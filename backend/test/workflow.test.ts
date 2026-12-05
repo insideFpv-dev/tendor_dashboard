@@ -1,6 +1,8 @@
 // Run: npx tsx --test test/workflow.test.ts
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { addMonths } from '../src/common/dates';
 import { parseGemBidText, splitBeneficiary } from '../src/documents/gem-parser';
 import { rankBidders, resultOutcome } from '../src/tenders/workflow';
@@ -65,6 +67,27 @@ test('parses a GeM-style bid text', () => {
   assert.equal(fields.customerName, 'Indian Army');
   assert.equal(fields.customerAddress, '12 Corps HQ, Jodhpur');
   assert.equal(fields.bidEndDate?.toISOString(), '2026-12-21T09:30:00.000Z');
+  assert.deepEqual(missing, []);
+});
+
+test('parses a real GeM bid (GEM/2026/B/8247394, garbled Hindi, values on later lines)', () => {
+  const text = readFileSync(join(__dirname, 'fixtures', 'gem-fpv-drone.txt'), 'utf8');
+  const { fields, missing } = parseGemBidText(text);
+  assert.equal(fields.bidNo, 'GEM/2026/B/8247394');
+  assert.equal(fields.bidReleaseDate?.toISOString(), '2026-11-26T18:30:00.000Z'); // 27-11-2026 IST
+  assert.equal(fields.bidEndDate?.toISOString(), '2026-12-18T08:30:00.000Z'); // 18-12-2026 14:00 IST
+  assert.equal(fields.quantity, 1000);
+  assert.equal(fields.itemCategory, 'FPV Drone');
+  assert.equal(fields.emdAmount, 2700000);
+  assert.equal(fields.epbgPercent, 5);
+  assert.equal(fields.epbgDuration, 38);
+  assert.equal(fields.customerName, '3 NAGA Regt');
+  assert.equal(fields.customerAddress, '116 Inf Bde, Birpur Cantt, Dehradun Uttarakhand- 248003');
+  assert.equal(fields.prebidDateTime?.toISOString(), '2026-12-04T06:30:00.000Z'); // 04-12-2026 12:00 IST
+  assert.equal(
+    fields.prebidVenue,
+    '3 NAGA Regt, 116 Inf Bde Birpur Cant, Dehradun, Proj Offr Contact Number-9996320678',
+  );
   assert.deepEqual(missing, []);
 });
 
