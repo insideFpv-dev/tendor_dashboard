@@ -4,6 +4,7 @@ import { IconCheck, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { DocList, DocUploader } from './Documents';
+import { PeoplePicker } from './PeoplePicker';
 import { useAuth } from '@/lib/auth';
 import { fmtDateTime, inr, type Employee, type Tender, type TenderStatus } from '@/lib/types';
 
@@ -117,24 +118,6 @@ function Field(props: { label: string; value: string; onChange: (v: string) => v
 }
 
 /** Harbor chips used to pick several employees. */
-function PeoplePicker(props: { label: string; options: Employee[]; value: string[]; onChange: (v: string[]) => void; required?: boolean }) {
-  const toggle = (id: string) =>
-    props.onChange(props.value.includes(id) ? props.value.filter((x) => x !== id) : [...props.value, id]);
-  return (
-    <div className="field full">
-      <label className={props.required ? 'req' : ''}>{props.label}</label>
-      <div className="chips" role="group" aria-label={props.label}>
-        {props.options.map((e) => (
-          <button key={e.id} type="button" className="chip" aria-pressed={props.value.includes(e.id)} onClick={() => toggle(e.id)}>
-            {e.name}<b>{e.role.name}</b>
-          </button>
-        ))}
-        {props.options.length === 0 && <span className="hint">No employees found</span>}
-      </div>
-    </div>
-  );
-}
-
 // ── Stage 2 · Tech: Yes / No / On hold ──
 
 function TechReview({ tender, onDone }: PanelProps) {
@@ -189,6 +172,7 @@ function BidPrep({ tender, onDone }: PanelProps) {
   const [attending, setAttending] = useState<'YES' | 'NO' | null>(null);
   const [skipReason, setSkipReason] = useState('');
   const [attendeeIds, setAttendeeIds] = useState<string[]>([]);
+  const [otherAttendees, setOtherAttendees] = useState<string[]>([]);
 
   return (
     <>
@@ -201,7 +185,10 @@ function BidPrep({ tender, onDone }: PanelProps) {
           <Choice label="Attending the pre-bid meeting?" value={attending} onChange={setAttending}
             options={[{ value: 'YES', label: 'Yes' }, { value: 'NO', label: 'No' }]} />
         </div>
-        {attending === 'YES' && <PeoplePicker label="Who will attend" options={employees} value={attendeeIds} onChange={setAttendeeIds} />}
+        {attending === 'YES' && (
+          <PeoplePicker label="Who will attend" required options={employees} value={attendeeIds} onChange={setAttendeeIds}
+            preferRole="Sales" allowOthers others={otherAttendees} onOthersChange={setOtherAttendees} />
+        )}
         {attending === 'NO' && <Field label="Why not?" required full value={skipReason} onChange={setSkipReason} />}
       </div>
 
@@ -215,7 +202,7 @@ function BidPrep({ tender, onDone }: PanelProps) {
       <Footer
         error={error}
         busy={busy}
-        disabled={!attending || (attending === 'NO' && !skipReason) || (attending === 'YES' && attendeeIds.length === 0)}
+        disabled={!attending || (attending === 'NO' && !skipReason) || (attending === 'YES' && attendeeIds.length + otherAttendees.length === 0)}
         label="Save and continue to quotation"
         onClick={() =>
           submit('bid-prep', {
@@ -223,6 +210,7 @@ function BidPrep({ tender, onDone }: PanelProps) {
             prebidAttending: attending === 'YES',
             prebidSkipReason: attending === 'NO' ? skipReason : undefined,
             attendeeIds: attending === 'YES' ? attendeeIds : [],
+            otherAttendees: attending === 'YES' ? otherAttendees : [],
           })
         }
       />
@@ -334,8 +322,8 @@ function Team({ tender, onDone }: PanelProps) {
           </select>
         </div>
         <TecInfo tender={tender} />
-        <PeoplePicker label="Team members" options={employees.filter((e) => e.id !== pm)} value={members} onChange={setMembers} />
-        <PeoplePicker label="Who from Tech goes to the TEC" required options={employees} value={tecIds} onChange={setTecIds} />
+        <PeoplePicker label="Team members" options={employees.filter((e) => e.id !== pm)} value={members} onChange={setMembers} preferRole="Tech" />
+        <PeoplePicker label="Who from Tech goes to the TEC" required options={employees} value={tecIds} onChange={setTecIds} preferRole="Tech" />
       </div>
       <Footer error={error} busy={busy} disabled={!pm || tecIds.length === 0} label="Save team and TEC attendees"
         onClick={() => submit('team', { projectManagerId: pm, memberIds: members, tecAttendeeIds: tecIds })} />
@@ -384,7 +372,7 @@ function Tec({ tender, onDone }: PanelProps) {
 
       <h3 style={{ fontSize: 14.5, margin: '4px 0 10px' }}>1. Who from Sales goes</h3>
       <div className="form">
-        <PeoplePicker label="Sales attendees" required options={employees} value={salesIds} onChange={setSalesIds} />
+        <PeoplePicker label="Sales attendees" required options={employees} value={salesIds} onChange={setSalesIds} preferRole="Sales" />
       </div>
       {att.error && <div className="alert bad" role="alert" style={{ marginTop: 12 }}>Error: {att.error}</div>}
       <div className="row" style={{ marginTop: 12 }}>

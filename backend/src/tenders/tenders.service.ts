@@ -92,7 +92,7 @@ export class TendersService {
       ...(can(P.techReview.view) ? {} : { techDecisions: [] }),
       ...(can(P.bidPrep.view) ? {} : {
         secondInChargeName: null, secondInChargePhone: null, coName: null, coPhone: null,
-        prebidAttending: null, prebidSkipReason: null, prebidAttendees: [],
+        prebidAttending: null, prebidSkipReason: null, prebidAttendees: [], prebidOtherAttendees: [],
       }),
       ...(can(P.quotation.view) ? {} : { quotedPrice: null }),
       ...(can(P.costing.view) ? {} : { costPrice: null, bomItems: [] }),
@@ -297,10 +297,14 @@ export class TendersService {
 
   async bidPrep(id: string, user: AuthUser, dto: BidPrepDto) {
     const t = await this.load(id, user, STAGE_RULES.bidPrep.from);
-    const { attendeeIds = [], ...fields } = dto;
+    const { attendeeIds = [], otherAttendees = [], ...fields } = dto;
+    const others = [...new Set(otherAttendees.map((n) => n.trim()).filter(Boolean))];
+    if (dto.prebidAttending && attendeeIds.length + others.length === 0) {
+      throw new BadRequestException('Choose who will attend the pre-bid');
+    }
 
     await this.prisma.$transaction([
-      this.prisma.tender.update({ where: { id }, data: fields }),
+      this.prisma.tender.update({ where: { id }, data: { ...fields, prebidOtherAttendees: dto.prebidAttending ? others : [] } }),
       this.prisma.prebidAttendee.deleteMany({ where: { tenderId: id } }),
       this.prisma.prebidAttendee.createMany({ data: attendeeIds.map((userId) => ({ tenderId: id, userId })) }),
     ]);
