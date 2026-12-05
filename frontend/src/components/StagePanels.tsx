@@ -3,6 +3,7 @@
 import { IconCheck, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { DocList, DocUploader } from './Documents';
 import { useAuth } from '@/lib/auth';
 import { fmtDateTime, inr, type Employee, type Tender, type TenderStatus } from '@/lib/types';
 
@@ -197,6 +198,14 @@ function BidPrep({ tender, onDone }: PanelProps) {
         {attending === 'YES' && <PeoplePicker label="Who will attend" options={employees} value={attendeeIds} onChange={setAttendeeIds} />}
         {attending === 'NO' && <Field label="Why not?" required full value={skipReason} onChange={setSkipReason} />}
       </div>
+
+      <h3 style={{ fontSize: 14.5, margin: '24px 0 10px', paddingTop: 18, borderTop: '1px solid var(--line)' }}>
+        Bid documents <span style={{ color: 'var(--muted)', fontWeight: 400 }}>· upload as many as needed; you can add more until the final prices</span>
+      </h3>
+      <DocList tender={tender} docs={tender.documents.filter((d) => d.type === 'BID_SUBMISSION')} canRemove onChanged={onDone}
+        empty="No bid documents uploaded yet" />
+      <div style={{ marginTop: 12 }}><DocUploader tender={tender} type="BID_SUBMISSION" onDone={onDone} /></div>
+
       <Footer
         error={error}
         busy={busy}
@@ -379,6 +388,10 @@ function Tec({ tender, onDone }: PanelProps) {
         </button>
         <span className="hint">Attendees are notified with the date and venue, and reminded the day before.</span>
       </div>
+
+      <h3 style={{ fontSize: 14.5, margin: '26px 0 10px', paddingTop: 18, borderTop: '1px solid var(--line)' }}>TEC documents <span style={{ color: 'var(--muted)', fontWeight: 400 }}>· optional: minutes, letters, competitor sheets</span></h3>
+      <DocList tender={tender} docs={tender.documents.filter((d) => d.type === 'TEC_DOCUMENT')} canRemove onChanged={onDone} empty="No TEC documents yet" />
+      <div style={{ marginTop: 12 }}><DocUploader tender={tender} type="TEC_DOCUMENT" onDone={onDone} /></div>
 
       <h3 style={{ fontSize: 14.5, margin: '26px 0 10px', paddingTop: 18, borderTop: '1px solid var(--line)' }}>2. TEC result (after the evaluation)</h3>
       <div className="form" style={{ marginBottom: 14 }}>

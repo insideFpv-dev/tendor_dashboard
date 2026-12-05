@@ -30,6 +30,21 @@ export class UpdateBidFieldsDto {
   @IsOptional() @IsString() prebidVenue?: string;
 }
 
+// Documents — multipart form: type, titles (JSON array, one per file, same order), files[]
+export class UploadDocumentsDto {
+  @IsIn(['BID_SUBMISSION', 'TEC_DOCUMENT']) type!: 'BID_SUBMISSION' | 'TEC_DOCUMENT';
+  @IsOptional() @IsString() titlesJson?: string;
+
+  titles(): string[] {
+    try {
+      const v = JSON.parse(this.titlesJson ?? '[]');
+      return Array.isArray(v) ? v.map((x) => String(x ?? '')) : [];
+    } catch {
+      return [];
+    }
+  }
+}
+
 // Admin — hand the tender to another owner
 export class SetOwnerDto {
   @IsString() ownerId!: string;

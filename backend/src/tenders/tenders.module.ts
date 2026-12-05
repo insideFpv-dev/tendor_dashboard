@@ -1,8 +1,9 @@
 import {
-  Body, Controller, Get, Module, Param, Patch, Post, Query,
+  Body, Controller, Delete, Get, Module, Param, Patch, Post, Query,
   UploadedFile, UploadedFiles, UseGuards, UseInterceptors,
 } from '@nestjs/common';
-import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
+import { FileFieldsInterceptor, FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
+import { MAX_FILES_PER_UPLOAD } from '../documents/document-rules';
 import { TenderStatus } from '@prisma/client';
 import { AuthUser, CurrentUser, JwtAuthGuard, PermissionsGuard, RequirePermissions } from '../auth/guards';
 import { P } from '../auth/permissions';
@@ -11,7 +12,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { RemindersModule } from '../reminders/reminders.module';
 import {
   BidPrepDto, CostingDto, OrderDto, QuotationDto, ResultDto,
-  SetOwnerDto, TeamDto, TecAttendeesDto, TecResultDto, TechDecisionDto, UpdateBidFieldsDto,
+  SetOwnerDto, TeamDto, UploadDocumentsDto, TecAttendeesDto, TecResultDto, TechDecisionDto, UpdateBidFieldsDto,
 } from './dto';
 import { TendersService } from './tenders.service';
 
@@ -36,6 +37,29 @@ export class TendersController {
   @Get(':id')
   get(@Param('id') id: string, @CurrentUser() u: AuthUser) {
     return this.tenders.get(id, u);
+  }
+
+  // Documents: several at once (bid documents after Tech Yes, TEC documents at the TEC).
+  // Permission is checked per document type in the service.
+  @Post(':id/documents')
+  @UseInterceptors(FilesInterceptor('files', MAX_FILES_PER_UPLOAD, PDF_LIMIT))
+  uploadDocuments(
+    @Param('id') id: string,
+    @CurrentUser() u: AuthUser,
+    @Body() dto: UploadDocumentsDto,
+    @UploadedFiles() files: Express.Multer.File[],
+  ) {
+    return this.tenders.uploadDocuments(id, u, dto.type, files, dto.titles());
+  }
+
+  @Get(':id/documents/:docId/link')
+  documentLink(@Param('id') id: string, @Param('docId') docId: string, @CurrentUser() u: AuthUser) {
+    return this.tenders.documentLink(id, docId, u);
+  }
+
+  @Delete(':id/documents/:docId')
+  deleteDocument(@Param('id') id: string, @Param('docId') docId: string, @CurrentUser() u: AuthUser) {
+    return this.tenders.deleteDocument(id, docId, u);
   }
 
   // Admin: reassign the owner

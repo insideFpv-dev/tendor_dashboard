@@ -31,6 +31,8 @@ enum TenderStatus {
 enum DocumentType {
   BID_DOCUMENT
   TECH_SPEC
+  BID_SUBMISSION  // uploaded by Sales after Tech says Yes (technical bid, BOQ, EMD, certificates…)
+  TEC_DOCUMENT    // uploaded by Sales after the TEC (minutes, letters, competitor sheets…)
   ORDER_DOCUMENT
   OTHER
 }
@@ -176,6 +178,9 @@ model TenderDocument {
   tenderId     String
   tender       Tender       @relation(fields: [tenderId], references: [id], onDelete: Cascade)
   type         DocumentType
+  title        String?      // name given at upload, e.g. "TEC minutes" or "Technical bid"
+  mimeType     String?
+  size         Int?         // bytes
   fileName     String
   fileUrl      String       // S3 / R2 key or URL
   uploadedById String
