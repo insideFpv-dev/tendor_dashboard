@@ -11,13 +11,35 @@
   --brand-crimson-text: #B81D2B;    /* small red text on light backgrounds (6:1) */
 }
 
-/* Black top bar */
-.tender-navbar {
+/* Black sidebar */
+.tender-sidebar {
   background: #000000 !important;
-  border-bottom: 3px solid var(--tblr-primary);
+  border-right: 3px solid var(--tblr-primary);
 }
-.tender-navbar .navbar-brand { color: #FFFFFF; font-weight: 700; letter-spacing: 0.01em; }
-.tender-navbar .navbar-brand span { color: var(--tblr-primary); }
+.tender-brand { color: #FFFFFF !important; font-weight: 700; font-size: 1.15rem; letter-spacing: 0.01em; }
+.tender-brand span { color: var(--tblr-primary); margin-left: 0.25rem; }
+.tender-nav-heading {
+  padding: 1rem 1rem 0.35rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9AA0A6;
+}
+.tender-sidebar .nav-item.active > .nav-link {
+  color: #FFFFFF;
+  background: color-mix(in srgb, var(--tblr-primary) 22%, transparent);
+  box-shadow: inset 3px 0 0 var(--tblr-primary);
+}
+.tender-sidebar .nav-link:hover { color: #FFFFFF; }
+.tender-sidebar-footer {
+  margin-top: auto;
+  padding: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* White top bar next to the sidebar */
+.tender-topbar { background: #FFFFFF; border-bottom: 1px solid var(--tblr-border-color); }
 
 .text-crimson { color: var(--brand-crimson-text) !important; }
 

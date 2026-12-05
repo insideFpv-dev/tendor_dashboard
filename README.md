@@ -22,7 +22,8 @@ tender-system/
     ├── src/app/page.tsx              dashboard with status tabs
     ├── src/app/tenders/new/          Stage 1: upload 2 PDFs, review extracted fields
     ├── src/app/tenders/[id]/         tender page + current stage action
-    ├── src/components/AppShell.tsx     black top bar, menu, user menu
+    ├── src/app/users/                  Admin: add users, change role, activate/deactivate
+    ├── src/components/AppShell.tsx     black sidebar, top bar with bell and user menu
     ├── src/components/StagePanels.tsx  forms for stages 2–8
     └── src/components/NotificationBell.tsx  bell + live popup
 ```
@@ -55,8 +56,8 @@ npm install
 npm run dev                                # http://localhost:3010
 ```
 
-Log in with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`, then create Sales and Tech users
-(`POST /api/users`; a user-management screen is still to be built).
+Log in with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`, then add Sales and Tech users from
+**Administration → Users** in the sidebar.
 
 ## The flow in the code
 
@@ -79,7 +80,7 @@ Admin is notified at every stage, including On hold. The person who made a chang
 - AI fallback for fields the parser misses
 - Email sending (Resend or SES)
 - Signed URLs to view PDFs in the browser
-- User and role management screens
+- Role management screen (create custom roles and tick permissions)
 - Calendar view of reminders on the dashboard
 
 ## Tests

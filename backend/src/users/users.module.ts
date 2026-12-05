@@ -1,7 +1,7 @@
-import { Body, Controller, Get, Injectable, Module, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Injectable, Module, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { IsArray, IsBoolean, IsEmail, IsOptional, IsString, MinLength } from 'class-validator';
-import { JwtAuthGuard, PermissionsGuard, RequirePermissions } from '../auth/guards';
+import { AuthUser, CurrentUser, JwtAuthGuard, PermissionsGuard, RequirePermissions } from '../auth/guards';
 import { PERMISSIONS } from '../auth/permissions';
 import { PrismaService } from '../prisma/prisma.module';
 
@@ -42,7 +42,10 @@ export class UsersService {
     });
   }
 
-  update(id: string, dto: UpdateUserDto) {
+  update(id: string, dto: UpdateUserDto, actor?: AuthUser) {
+    if (actor?.id === id && (dto.isActive === false || dto.roleId)) {
+      throw new BadRequestException('You cannot deactivate yourself or change your own role');
+    }
     return this.prisma.user.update({ where: { id }, data: dto, select: { id: true, isActive: true, roleId: true } });
   }
 
@@ -78,8 +81,8 @@ export class UsersController {
 
   @Patch('users/:id')
   @RequirePermissions(PERMISSIONS.USERS_MANAGE)
-  update(@Param('id') id: string, @Body() dto: UpdateUserDto) {
-    return this.users.update(id, dto);
+  update(@Param('id') id: string, @Body() dto: UpdateUserDto, @CurrentUser() actor: AuthUser) {
+    return this.users.update(id, dto, actor);
   }
 
   @Get('roles')
