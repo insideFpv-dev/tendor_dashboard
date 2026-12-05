@@ -97,10 +97,12 @@ export interface TenderRow {
   quantity: number | null;
   bidEndDate: string | null;
   status: TenderStatus;
+  owner?: { id: string; name: string } | null;
 }
 
 // Full tender as returned by GET /tenders/:id (Decimal fields arrive as strings)
 export interface Tender extends TenderRow {
+  ownerId: string | null;
   bidReleaseDate: string | null;
   emdAmount: string | null;
   epbgPercent: string | null;

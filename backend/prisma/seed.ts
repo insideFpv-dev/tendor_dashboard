@@ -30,7 +30,10 @@ async function main() {
     });
   }
 
-  // 3. First admin
+  // 3. Every tender needs an owner: older tenders get their uploader
+  await prisma.$executeRaw`UPDATE "Tender" SET "ownerId" = "createdById" WHERE "ownerId" IS NULL`;
+
+  // 4. First admin
   const adminRole = await prisma.role.findUniqueOrThrow({ where: { name: 'Admin' } });
   const email = process.env.SEED_ADMIN_EMAIL ?? 'admin@insidefpv.com';
   await prisma.user.upsert({
@@ -44,7 +47,7 @@ async function main() {
     },
   });
 
-  // 4. Settings
+  // 5. Settings
   const settings: Record<string, string> = {
     OUR_COMPANY_NAME: 'Inside FPV',
     ON_HOLD_DEFAULT_REMINDER_DAYS: '3',

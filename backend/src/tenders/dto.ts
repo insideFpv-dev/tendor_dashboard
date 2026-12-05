@@ -30,6 +30,11 @@ export class UpdateBidFieldsDto {
   @IsOptional() @IsString() prebidVenue?: string;
 }
 
+// Admin — hand the tender to another owner
+export class SetOwnerDto {
+  @IsString() ownerId!: string;
+}
+
 // Stage 2 — Tech decision
 export class TechDecisionDto {
   @IsIn(['YES', 'NO', 'ON_HOLD']) decision!: 'YES' | 'NO' | 'ON_HOLD';

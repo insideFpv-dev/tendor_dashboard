@@ -5,7 +5,7 @@ import {
 import * as bcrypt from 'bcrypt';
 import { IsArray, IsBoolean, IsEmail, IsOptional, IsString, MinLength } from 'class-validator';
 import { AuthUser, CurrentUser, JwtAuthGuard, PermissionsGuard, RequirePermissions } from '../auth/guards';
-import { ALL_PERMISSIONS, MODULES, P } from '../auth/permissions';
+import { ALL_PERMISSIONS, MODULES, P, VISIBILITY } from '../auth/permissions';
 import { PrismaService } from '../prisma/prisma.module';
 
 class CreateUserDto {
@@ -37,6 +37,7 @@ class UpdateRoleDto {
 function normalise(keys: string[]): string[] {
   const set = new Set(keys.filter((k) => ALL_PERMISSIONS.includes(k)));
   for (const k of [...set]) if (k.endsWith('.edit')) set.add(k.replace(/\.edit$/, '.view'));
+  if (set.has(VISIBILITY.all)) set.delete(VISIBILITY.ownOnly); // "All tenders" wins
   return [...set];
 }
 

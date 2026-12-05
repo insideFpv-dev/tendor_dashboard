@@ -113,11 +113,11 @@ export default function Dashboard() {
               <thead>
                 <tr>
                   <th>Bid No</th><th>Customer</th><th>Item category</th><th className="num">Qty</th>
-                  <th>Bid end date</th><th>Status</th><th>Next action</th>
+                  <th>Bid end date</th><th>Status</th><th>Owner</th><th>Next action</th>
                 </tr>
               </thead>
               <tbody>
-                {!rows && <tr><td colSpan={7} style={{ color: 'var(--muted)' }}>Loading tenders…</td></tr>}
+                {!rows && <tr><td colSpan={8} style={{ color: 'var(--muted)' }}>Loading tenders…</td></tr>}
                 {shown.map((t) => {
                   const d = daysUntil(t.bidEndDate);
                   const open = !CLOSED.includes(t.status);
@@ -137,6 +137,7 @@ export default function Dashboard() {
                         )}
                       </td>
                       <td><span className={STATUS_BADGE[t.status]}>{STATUS_LABEL[t.status]}</span></td>
+                      <td>{t.owner?.name ?? '—'}</td>
                       <td style={{ color: 'var(--muted)' }}>{NEXT_OWNER[t.status]}</td>
                     </tr>
                   );

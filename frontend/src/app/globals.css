@@ -95,3 +95,11 @@ button.av { border: 0; cursor: pointer; }
 .mini { margin-left: 6px; border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 0 6px;
   font-size: 11px; color: var(--muted); cursor: pointer; text-transform: none; letter-spacing: 0; }
 .mini:hover { color: var(--accent); border-color: var(--accent); }
+.scope { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.scope-opt { text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: calc(var(--r) - 3px);
+  padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; color: var(--text); }
+.scope-opt b { color: var(--ink); font-size: 13.5px; }
+.scope-opt span { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.scope-opt[aria-checked=true] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.scope-opt:disabled { cursor: not-allowed; opacity: .75; }
+@media (max-width: 860px) { .scope { grid-template-columns: 1fr; } }

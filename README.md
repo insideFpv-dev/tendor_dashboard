@@ -36,9 +36,20 @@ tender-system/
 Access is set per **role**, module by module, on **Administration → Roles & permissions**.
 Each module has **View** (see that part of a tender) and **Edit** (do that stage's work). Edit always includes View.
 
+**Which tenders can a role see?** (also on the Roles page)
+
+| Choice | Sees | Default |
+|---|---|---|
+| All tenders | every tender | Admin |
+| Their own + any at their stages | tenders they own or are part of, plus any tender waiting at a stage the role can edit | Tech |
+| Only their own | tenders they own or are part of (project team, pre-bid or TEC attendee) | Sales |
+
+Every tender has an **owner**: the Sales person who uploaded it. Admin can change the owner on the tender page.
+Sales-step notifications go to the owner. A tender someone can't see is hidden from the list and
+returns "not found" if opened by link or acted on.
+
 | Module | View | Edit |
 |---|---|---|
-| All tenders | every tender on the dashboard (otherwise only tenders at a stage they can edit, or that they are part of) | — |
 | 1 Bid upload | bid details, PDFs | upload bids, correct extracted fields |
 | 2 Tech review | Tech decisions | Yes / No / On hold |
 | 3 Bid preparation | 2IC, CO, pre-bid | fill them in |
