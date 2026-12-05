@@ -153,3 +153,14 @@ button.av { border: 0; cursor: pointer; }
 .pp-opt.on { background: var(--accent-soft); color: var(--accent-ink); }
 .pp-opt.add { border-top: 1px solid var(--line); color: var(--accent-ink); font-weight: 600; }
 .pp-empty { padding: 10px 12px; font-size: 13px; color: var(--muted); }
+
+/* Outcome colours: green when won, red when lost / disqualified / not bidding (Harbor's own --good / --bad) */
+.alert.outcome { margin-bottom: 18px; }
+.steps.won li.done::before, .steps.won li.cur::before { background: var(--good); border-color: var(--good); color: #fff; }
+.steps.won li.done::after, .steps.won li.cur::after { background: var(--good); }
+.steps.won li.cur, .steps.won li.open { color: var(--good); }
+.steps.lost li.done::before, .steps.lost li.cur::before { background: var(--bad); border-color: var(--bad); color: #fff; }
+.steps.lost li.done::after, .steps.lost li.cur::after { background: var(--bad); }
+.steps.lost li.cur, .steps.lost li.open { color: var(--bad); }
+.card.action.won { border-top-color: var(--good); }
+.card.action.won .eyebrow { color: var(--good); }

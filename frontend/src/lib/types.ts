@@ -36,7 +36,7 @@ export const STATUS_BADGE: Record<TenderStatus, string> = {
   RESULT_AWAITED: 'pill p-info',
   DISQUALIFIED: 'pill p-bad',
   WON: 'pill p-good',
-  LOST: 'pill p-mute',
+  LOST: 'pill p-bad',
   ORDER_RECEIVED: 'pill p-good',
 };
 
@@ -57,6 +57,11 @@ export const NEXT_OWNER: Record<TenderStatus, string> = {
   WON: 'Sales (order)',
   LOST: '—',
   ORDER_RECEIVED: '—',
+};
+
+/** Green for a won tender, red for one that ended without an order; otherwise the normal blue. */
+export const OUTCOME_TONE: Partial<Record<TenderStatus, 'won' | 'lost'>> = {
+  WON: 'won', ORDER_RECEIVED: 'won', LOST: 'lost', DISQUALIFIED: 'lost', NOT_BIDDING: 'lost',
 };
 
 export const CLOSED: TenderStatus[] = ['NOT_BIDDING', 'DISQUALIFIED', 'LOST', 'ORDER_RECEIVED'];

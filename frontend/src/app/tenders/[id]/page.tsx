@@ -9,7 +9,7 @@ import { StepSummary } from '@/components/StepSummary';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
-  fmtDate, fmtDateTime, inr, NEXT_OWNER, STAGE_INDEX, STAGES, STATUS_BADGE, STATUS_LABEL,
+  fmtDate, fmtDateTime, inr, NEXT_OWNER, OUTCOME_TONE, STAGE_INDEX, STAGES, STATUS_BADGE, STATUS_LABEL,
   type Employee, type Tender, type TenderDocument, type TenderStatus,
 } from '@/lib/types';
 
@@ -75,7 +75,8 @@ export default function TenderPage() {
       </div>
 
       <div className="card">
-        <ol className="steps" aria-label="Tender stages">
+        <OutcomeBanner tender={t} />
+        <ol className={`steps ${OUTCOME_TONE[t.status] ?? ''}`} aria-label="Tender stages">
           {STAGES.map((s, i) => {
             // Finished steps open read-only; so does the last step of a closed tender (Not bidding, Lost…)
             const viewable = i < stage || finished || (i === stage && !hasActionPanel(t.status));
@@ -233,6 +234,22 @@ export default function TenderPage() {
       </div>
     </>
   );
+}
+
+/** Green banner for a won tender, red for one that ended without an order. */
+function OutcomeBanner({ tender: t }: { tender: Tender }) {
+  const l1 = t.bidResults.find((b) => b.rank === 1);
+  const lastNo = t.techDecisions.find((d) => d.decision === 'NO');
+  const text: Partial<Record<TenderStatus, React.ReactNode>> = {
+    WON: <><b>Won.</b> Inside FPV is L1{l1?.finalPrice ? ` at ${inr(l1.finalPrice)}` : ''}. Record the purchase order to complete the tender.</>,
+    ORDER_RECEIVED: <><b>Order received.</b> Delivery due by {fmtDate(t.order?.deliveryDate ?? null)}.</>,
+    LOST: <><b>Lost.</b> {l1 ? `L1 was ${l1.bidderName}${l1.finalPrice ? ` at ${inr(l1.finalPrice)}` : ''}.` : 'Another bidder was L1.'}</>,
+    DISQUALIFIED: <><b>Disqualified at the TEC.</b> {t.disqualifyReason ?? ''}</>,
+    NOT_BIDDING: <><b>Not bidding.</b> {lastNo?.reason ?? ''}</>,
+  };
+  const tone = OUTCOME_TONE[t.status];
+  if (!tone || !text[t.status]) return null;
+  return <div className={`alert ${tone === 'won' ? 'good' : 'bad'} outcome`} role="status">{text[t.status]}</div>;
 }
 
 function Fact({ t, v }: { t: string; v: React.ReactNode }) {
