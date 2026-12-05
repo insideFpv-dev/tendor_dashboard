@@ -7,10 +7,11 @@ import {
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import { AuthUser, CurrentUser, JwtAuthGuard } from '../auth/guards';
+import { allowedOrigins } from '../common/origins';
 import { PrismaService } from '../prisma/prisma.module';
 
 /** Pushes live popups. Each user joins a room named after their user id. */
-@WebSocketGateway({ cors: { origin: process.env.FRONTEND_URL } })
+@WebSocketGateway({ cors: { origin: allowedOrigins() } })
 export class NotificationsGateway implements OnGatewayConnection {
   @WebSocketServer() server!: Server;
   constructor(private jwt: JwtService) {}
