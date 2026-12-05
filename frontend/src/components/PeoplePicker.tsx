@@ -17,6 +17,8 @@ export function PeoplePicker(props: {
   required?: boolean;
   preferRole?: string; // this role's people are listed first, e.g. "Tech"
   allowOthers?: boolean;
+  placeholder?: string;
+  emptyText?: string; // when there is nobody to pick
   others?: string[]; // names not in the employee list
   onOthersChange?: (names: string[]) => void;
 }) {
@@ -69,6 +71,7 @@ export function PeoplePicker(props: {
     }
   }
 
+  const oneRole = new Set(props.options.map((e) => e.role.name)).size <= 1; // no group headings then
   let lastRole = '';
   return (
     <div className="field full">
@@ -102,7 +105,7 @@ export function PeoplePicker(props: {
               aria-expanded={open}
               aria-controls={listId}
               aria-autocomplete="list"
-              placeholder={props.allowOthers ? 'Search employees or type a name' : 'Search employees'}
+              placeholder={props.placeholder ?? (props.allowOthers ? 'Search employees or type a name' : 'Search employees')}
               value={query}
               onChange={(e) => { setQuery(e.target.value); setOpen(true); setActive(0); }}
               onFocus={() => setOpen(true)}
@@ -113,7 +116,7 @@ export function PeoplePicker(props: {
         {open && (
           <ul className="pp-list" id={listId} role="listbox">
             {matches.map((e, i) => {
-              const head = e.role.name !== lastRole ? (lastRole = e.role.name) : null;
+              const head = !oneRole && e.role.name !== lastRole ? (lastRole = e.role.name) : null;
               return (
                 <li key={e.id} role="presentation">
                   {head && <div className="pp-group">{head}</div>}
@@ -134,7 +137,8 @@ export function PeoplePicker(props: {
             )}
             {total === 0 && (
               <li className="pp-empty">
-                {props.options.length === 0 ? 'No employees yet. Add them on the Users page.'
+                {props.options.length === 0 && !(props.allowOthers && typed.length > 1)
+                  ? (props.emptyText ?? 'No employees yet. Add them on the Users page.')
                   : q ? (props.allowOthers ? 'Type at least 2 letters to add a name' : 'No employee matches') : 'Everyone is already added'}
               </li>
             )}
