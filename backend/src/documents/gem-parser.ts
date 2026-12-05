@@ -3,7 +3,8 @@
  * ("English label/Hindi label  value"), so pattern matching on the English label works.
  *
  * No dependencies, so it can be unit-tested on its own.
- * TODO: tune every pattern against 5–10 real bid PDFs before go-live.
+ * Tuned against a real GeM bid (GEM/2026/B/8247394, see test/fixtures). In real PDFs the
+ * Hindi text comes out garbled and a value is often on a later line than its label.
  */
 
 export interface ExtractedBid {
@@ -38,17 +39,18 @@ export function parseGemBidText(text: string): ExtractionResult {
   const t = normalize(text);
 
   const fields: ExtractedBid = {
-    bidNo: match(t, /Bid Number[^\n]*?(GEM\/\d{4}\/[A-Z]\/\d+)/i),
+    bidNo:
+      match(t, /Bid Number[\s\S]{0,80}?(GEM\/\d{4}\/[A-Z]\/\d+)/i) ??
+      match(t, /(GEM\/\d{4}\/[A-Z]\/\d+)/),
     bidReleaseDate: toDate(match(t, /Dated[^\d\n]*(\d{2}-\d{2}-\d{4})/i)),
     bidEndDate: toDate(match(t, new RegExp(`Bid End Date\\/Time[^\\d]*${DATE_TIME}`, 'i'))),
     quantity: toNumber(match(t, /Total Quantity[^\d]*([\d,]+)/i)),
     itemCategory: valueAfterLabel(t, /Item Category/i),
     emdAmount: toNumber(match(t, /EMD Amount[^\d]*([\d,]+(?:\.\d+)?)/i)),
     epbgPercent: toNumber(match(t, /ePBG Percentage[^\d]*([\d.]+)/i)),
-    epbgDuration: toNumber(match(t, /Duration of ePBG required[^\d]*(\d+)/i)),
-    prebidDateTime: toDate(match(t, new RegExp(`Pre-?Bid Date and Time[^\\d]*${DATE_TIME}`, 'i'))),
-    prebidVenue: valueAfterLabel(t, /Pre-?Bid Venue/i),
-    ...splitBeneficiary(valueAfterLabel(t, /Beneficiary/i)),
+    epbgDuration: toNumber(match(t, /Duration of ePBG\s+required[^\d]*(\d+)/i)),
+    ...preBid(t),
+    ...splitBeneficiary(beneficiary(t)),
   };
 
   const missing = ALL_FIELDS.filter((k) => fields[k] === undefined || fields[k] === '');
@@ -69,7 +71,63 @@ export function splitBeneficiary(value?: string): Pick<ExtractedBid, 'customerNa
 // ── helpers ──────────────────────────────────────────────
 
 function normalize(text: string): string {
-  return text.replace(/\r/g, '').replace(/[ \t]+/g, ' ');
+  return text
+    .replace(/\r/g, '')
+    // Garbled Hindi from pdf-parse comes out as control characters; drop them.
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+    .replace(/[ \t]+/g, ' ');
+}
+
+const DATE_TIME_RE = new RegExp(DATE_TIME);
+const LINE_STOP = /[\u0900-\u097F]|\(\s*\d+\s*Units?\s*\)|Bid splitting/i;
+
+/**
+ * Lines that make up a value: the rest of the label line, then following lines,
+ * stopping at a blank line, Hindi text, the next section or after `max` lines.
+ * Lines ending in "-" are joined without a space ("Contact Number-9996320678").
+ */
+function collectLines(lines: string[], max: number, skip: (l: string) => boolean = () => false): string | undefined {
+  const out: string[] = [];
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!out.length && (!line || skip(line))) continue;
+    if (!line || LINE_STOP.test(line) || /^\(.*\)$/.test(line)) break;
+    out.push(line);
+    if (out.length >= max) break;
+  }
+  if (!out.length) return undefined;
+  return out.reduce((acc, l) => (acc.endsWith('-') ? acc + l : `${acc} ${l}`)).trim();
+}
+
+/**
+ * Pre-bid block. Two layouts seen:
+ *   "Pre-Bid Date and Time … 10-12-2026 11:00:00" / "Pre-Bid Venue … Hall A"   (one per line)
+ *   "Pre-Bid\nDate and Time\n…/Pre-Bid Venue\n04-12-2026 12:00:00\n<venue>\n<phone>" (real GeM)
+ */
+function preBid(t: string): Pick<ExtractedBid, 'prebidDateTime' | 'prebidVenue'> {
+  const label = /Pre-?\s*Bid\s+Date\s+and\s+Time/i.exec(t);
+  if (!label) return {};
+  const after = t.slice(label.index + label[0].length);
+  const prebidDateTime = toDate(match(after.slice(0, 300), DATE_TIME_RE));
+
+  const venueLabel = /Pre-?\s*Bid\s+Venue/i.exec(after);
+  if (!venueLabel) return { prebidDateTime };
+  const lines = after.slice(venueLabel.index + venueLabel[0].length).split('\n');
+  lines[0] = lines[0].replace(DEVANAGARI, '').replace(/^[\s/:()\-.]+/, '');
+  const prebidVenue = collectLines(lines, 3, (l) => new RegExp(`^${DATE_TIME}$`).test(l));
+  return { prebidDateTime, prebidVenue };
+}
+
+/**
+ * "Beneficiary :" block. Needs the colon so the sentence "…in favour of Beneficiary, wherever…"
+ * is not mistaken for it. Skips a "Consignee" heading line; stops before the "(contact name)" line.
+ */
+function beneficiary(t: string): string | undefined {
+  const m = /Beneficiary[^\n,]{0,30}:/i.exec(t);
+  if (!m) return undefined;
+  const lines = t.slice(m.index + m[0].length).split('\n');
+  lines[0] = lines[0].replace(DEVANAGARI, '');
+  return collectLines(lines, 3, (l) => /^(Consignee|Buyer)$/i.test(l));
 }
 
 function match(text: string, re: RegExp): string | undefined {
