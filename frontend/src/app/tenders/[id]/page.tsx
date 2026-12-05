@@ -42,7 +42,7 @@ export default function TenderPage() {
   const marginPct = margin != null && Number(t.quotedPrice) ? (margin / Number(t.quotedPrice)) * 100 : null;
   const tabs = [
     { id: 'decisions' as const, label: `Tech decisions (${t.techDecisions.length})` },
-    { id: 'result' as const, label: `Result (${t.bidResults.length})` },
+    { id: 'result' as const, label: `Competitors and result (${t.bidResults.length})` },
   ];
 
   return (
@@ -112,16 +112,21 @@ export default function TenderPage() {
               )
             )}
             {tab === 'result' && (
-              t.bidResults.length === 0 ? <p style={{ color: 'var(--muted)', margin: 0 }}>No result recorded yet.</p> : (
+              t.bidResults.length === 0 ? <p style={{ color: 'var(--muted)', margin: 0 }}>Nothing recorded yet. Competitors are added at the TEC.</p> : (
                 <div className="tw">
                   <table>
-                    <thead><tr><th>Rank</th><th>Bidder</th><th className="num">Final price</th></tr></thead>
+                    <thead><tr><th>Rank</th><th>Bidder</th><th>Qualified at TEC</th><th className="num">Final price</th></tr></thead>
                     <tbody>
                       {t.bidResults.map((b, i) => (
                         <tr key={i}>
                           <td className="t">{b.rank ? `L${b.rank}` : '—'}</td>
                           <td className={b.isOurCompany ? 't' : ''}>
                             {b.bidderName}{b.isOurCompany && <span className="pill p-info" style={{ marginLeft: 8 }}>Us</span>}
+                          </td>
+                          <td>
+                            {b.attendedTec
+                              ? <span className={`pill ${b.qualified ? 'p-good' : 'p-mute'}`}>{b.qualified ? 'Qualified' : 'Not qualified'}</span>
+                              : <span style={{ color: 'var(--muted)' }}>Not at TEC</span>}
                           </td>
                           <td className="num">{inr(b.finalPrice)}</td>
                         </tr>
@@ -148,8 +153,22 @@ export default function TenderPage() {
                   </span>
                 )}
               />
-              <Fact t="TEC" v={fmtDateTime(t.tecDateTime)} />
               {t.order && <Fact t="Delivery date" v={fmtDate(t.order.deliveryDate)} />}
+            </dl>
+          </div>
+          <div className="card">
+            <h2>TEC</h2>
+            <dl className="facts">
+              <Fact t="Date and time" v={fmtDateTime(t.tecDateTime)} />
+              <Fact t="Venue" v={t.tecVenue} />
+              <Fact t="Going from Tech" v={t.tecAttendees.filter((a) => a.side === 'TECH').map((a) => a.user.name).join(', ') || '—'} />
+              <Fact t="Going from Sales" v={t.tecAttendees.filter((a) => a.side === 'SALES').map((a) => a.user.name).join(', ') || '—'} />
+              <Fact
+                t="Did we qualify?"
+                v={t.qualified == null ? '—' : t.qualified
+                  ? <span className="pill p-good">Qualified</span>
+                  : <span><span className="pill p-bad">Not qualified</span>{t.disqualifyReason && <span style={{ display: 'block', fontWeight: 400, marginTop: 4 }}>{t.disqualifyReason}</span>}</span>}
+              />
             </dl>
           </div>
           <div className="card">

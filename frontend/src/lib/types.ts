@@ -1,6 +1,6 @@
 export type TenderStatus =
   | 'DRAFT' | 'PENDING_TECH_REVIEW' | 'ON_HOLD' | 'NOT_BIDDING' | 'BID_PREPARATION'
-  | 'QUOTATION' | 'COSTING' | 'TEAM_ASSIGNMENT' | 'RESULT_AWAITED'
+  | 'QUOTATION' | 'COSTING' | 'TEAM_ASSIGNMENT' | 'TEC' | 'RESULT_AWAITED'
   | 'DISQUALIFIED' | 'WON' | 'LOST' | 'ORDER_RECEIVED';
 
 export const STATUS_LABEL: Record<TenderStatus, string> = {
@@ -12,8 +12,9 @@ export const STATUS_LABEL: Record<TenderStatus, string> = {
   QUOTATION: 'Quotation',
   COSTING: 'Costing',
   TEAM_ASSIGNMENT: 'Team assignment',
-  RESULT_AWAITED: 'Result awaited',
-  DISQUALIFIED: 'Disqualified',
+  TEC: 'TEC',
+  RESULT_AWAITED: 'Final prices',
+  DISQUALIFIED: 'Disqualified at TEC',
   WON: 'Won',
   LOST: 'Lost',
   ORDER_RECEIVED: 'Order received',
@@ -29,6 +30,7 @@ export const STATUS_BADGE: Record<TenderStatus, string> = {
   QUOTATION: 'pill p-info',
   COSTING: 'pill p-warn',
   TEAM_ASSIGNMENT: 'pill p-warn',
+  TEC: 'pill p-info',
   RESULT_AWAITED: 'pill p-info',
   DISQUALIFIED: 'pill p-bad',
   WON: 'pill p-good',
@@ -46,6 +48,7 @@ export const NEXT_OWNER: Record<TenderStatus, string> = {
   QUOTATION: 'Sales',
   COSTING: 'Tech',
   TEAM_ASSIGNMENT: 'Tech',
+  TEC: 'Sales',
   RESULT_AWAITED: 'Sales',
   DISQUALIFIED: '—',
   WON: 'Sales (order)',
@@ -57,17 +60,17 @@ export const CLOSED: TenderStatus[] = ['NOT_BIDDING', 'DISQUALIFIED', 'LOST', 'O
 export const WAITING_ON_TECH: TenderStatus[] = ['PENDING_TECH_REVIEW', 'COSTING', 'TEAM_ASSIGNMENT'];
 
 /** The 8 stages, and which one each status sits at (for the step tracker). */
-export const STAGES = ['Upload', 'Tech review', 'Bid prep', 'Quotation', 'Costing', 'Team', 'Result', 'Order'];
+export const STAGES = ['Upload', 'Tech review', 'Bid prep', 'Quotation', 'Costing', 'Team', 'TEC', 'Result', 'Order'];
 export const STAGE_INDEX: Record<TenderStatus, number> = {
   DRAFT: 0, PENDING_TECH_REVIEW: 1, ON_HOLD: 1, NOT_BIDDING: 1, BID_PREPARATION: 2,
-  QUOTATION: 3, COSTING: 4, TEAM_ASSIGNMENT: 5, RESULT_AWAITED: 6,
-  DISQUALIFIED: 6, WON: 6, LOST: 6, ORDER_RECEIVED: 7,
+  QUOTATION: 3, COSTING: 4, TEAM_ASSIGNMENT: 5, TEC: 6, DISQUALIFIED: 6,
+  RESULT_AWAITED: 7, WON: 7, LOST: 7, ORDER_RECEIVED: 8,
 };
 
 /** Dashboard filter order. */
 export const STATUS_TABS: TenderStatus[] = [
   'PENDING_TECH_REVIEW', 'BID_PREPARATION', 'QUOTATION', 'COSTING', 'TEAM_ASSIGNMENT',
-  'RESULT_AWAITED', 'WON', 'ORDER_RECEIVED', 'ON_HOLD', 'NOT_BIDDING', 'DISQUALIFIED', 'LOST',
+  'TEC', 'RESULT_AWAITED', 'WON', 'ORDER_RECEIVED', 'ON_HOLD', 'NOT_BIDDING', 'DISQUALIFIED', 'LOST',
 ];
 
 export interface AuthUser {
@@ -108,10 +111,14 @@ export interface Tender extends TenderRow {
   quotedPrice: string | null;
   costPrice: string | null;
   tecDateTime: string | null;
+  tecVenue: string | null;
+  qualified: boolean | null;
+  disqualifyReason: string | null;
+  tecAttendees: { side: 'TECH' | 'SALES'; user: { id: string; name: string } }[];
   documents: { id: string; type: string; fileName: string; fileUrl: string }[];
   techDecisions: { decision: string; reason: string | null; reviewOn: string | null; createdAt: string; decidedBy: { name: string } }[];
   bomItems: { description: string; make: string | null; quantity: number; unitCost: string | null }[];
-  bidResults: { bidderName: string; isOurCompany: boolean; finalPrice: string | null; rank: number | null }[];
+  bidResults: { bidderName: string; isOurCompany: boolean; qualified: boolean; attendedTec: boolean; finalPrice: string | null; rank: number | null }[];
   order: { orderDate: string; durationMonths: number; deliveryDate: string } | null;
 }
 

@@ -10,7 +10,7 @@ import { PrismaService } from '../prisma/prisma.module';
 import { RemindersService } from '../reminders/reminders.module';
 import {
   BidPrepDto, CostingDto, OrderDto, QuotationDto, ResultDto,
-  TeamDto, TechDecisionDto, UpdateBidFieldsDto,
+  TeamDto, TecAttendeesDto, TecResultDto, TechDecisionDto, UpdateBidFieldsDto,
 } from './dto';
 import { rankBidders, resultOutcome, STAGE_RULES, TECH_VISIBLE_STATUSES } from './workflow';
 
@@ -60,6 +60,7 @@ export class TendersService {
         prebidAttendees: { include: { user: { select: { id: true, name: true } } } },
         bomItems: true,
         teamMembers: { include: { user: { select: { id: true, name: true } } } },
+        tecAttendees: { include: { user: { select: { id: true, name: true } } } },
         projectManager: { select: { id: true, name: true } },
         bidResults: { orderBy: { rank: 'asc' } },
         order: true,
@@ -207,12 +208,12 @@ export class TendersService {
     }
   }
 
-  // ──────────────── Stage 4 · Sales: quotation ────────────────
+  // ──────────────── Stage 4 · Sales: quotation + TEC date/venue ────────────────
 
   async quotation(id: string, user: AuthUser, dto: QuotationDto) {
     const t = await this.load(id, STAGE_RULES.quotation.from);
     const tecDateTime = new Date(dto.tecDateTime);
-    await this.prisma.tender.update({ where: { id }, data: { quotedPrice: dto.quotedPrice, tecDateTime } });
+    await this.prisma.tender.update({ where: { id }, data: { quotedPrice: dto.quotedPrice, tecDateTime, tecVenue: dto.tecVenue } });
     await this.setStatus(t, STAGE_RULES.quotation.to, user);
 
     await this.notifications.notify({
@@ -222,7 +223,7 @@ export class TendersService {
     await this.reminders.schedule({
       tenderId: id, userIds: [t.createdById], date: tecDateTime,
       daysBefore: await this.reminders.daysSetting('TEC_REMINDER_DAYS', '1'),
-      message: `TEC for ${t.bidNo} is tomorrow`,
+      message: `TEC for ${t.bidNo} is tomorrow at ${dto.tecVenue}`,
     });
   }
 
@@ -249,7 +250,7 @@ export class TendersService {
     });
   }
 
-  // ──────────────── Stage 6 · Tech: project team ────────────────
+  // ──────────────── Stage 6 · Tech: project team + Tech TEC attendees ────────────────
 
   async team(id: string, user: AuthUser, dto: TeamDto) {
     const t = await this.load(id, STAGE_RULES.team.from);
@@ -257,6 +258,11 @@ export class TendersService {
       this.prisma.tender.update({ where: { id }, data: { projectManagerId: dto.projectManagerId } }),
       this.prisma.tenderTeamMember.deleteMany({ where: { tenderId: id } }),
       this.prisma.tenderTeamMember.createMany({ data: dto.memberIds.map((userId) => ({ tenderId: id, userId })) }),
+      this.prisma.tecAttendee.deleteMany({ where: { tenderId: id, side: 'TECH' } }),
+      this.prisma.tecAttendee.createMany({
+        data: dto.tecAttendeeIds.map((userId) => ({ tenderId: id, userId, side: 'TECH' as const })),
+        skipDuplicates: true,
+      }),
     ]);
     await this.setStatus(t, STAGE_RULES.team.to, user);
 
@@ -264,32 +270,95 @@ export class TendersService {
       target: { roles: ['Admin'], userIds: [dto.projectManagerId, ...dto.memberIds] }, actorId: user.id, tenderId: id,
       type: 'ADDED_TO_TEAM', message: `You were added to the project team for ${t.bidNo}`,
     });
+    await this.notifyTecAttendees(t, user, dto.tecAttendeeIds);
+    // Sales now picks its TEC attendees and later records the TEC result
+    await this.notifications.notify({
+      target: { roles: ['Sales'] }, actorId: user.id, tenderId: id,
+      type: 'TEC_SALES_ATTENDEES', message: `Tech has picked its TEC attendees for ${t.bidNo}. Choose who from Sales goes.`,
+    });
   }
 
-  // ──────────────── Stage 7 · Sales: result ────────────────
+  // ──────────────── Stage 7a · Sales: Sales TEC attendees ────────────────
+
+  async tecAttendees(id: string, user: AuthUser, dto: TecAttendeesDto) {
+    const t = await this.load(id, STAGE_RULES.tecAttendees.from);
+    await this.prisma.$transaction([
+      this.prisma.tecAttendee.deleteMany({ where: { tenderId: id, side: 'SALES' } }),
+      this.prisma.tecAttendee.createMany({
+        data: dto.salesAttendeeIds.map((userId) => ({ tenderId: id, userId, side: 'SALES' as const })),
+        skipDuplicates: true,
+      }),
+    ]);
+    await this.log(id, user.id, 'TEC_ATTENDEES', { sales: dto.salesAttendeeIds });
+    await this.notifyTecAttendees(t, user, dto.salesAttendeeIds);
+  }
+
+  // ──────────────── Stage 7b · Sales: TEC result ────────────────
+
+  async tecResult(id: string, user: AuthUser, dto: TecResultDto) {
+    const t = await this.load(id, STAGE_RULES.tecResult.from);
+    const ourName = await this.prisma.getSetting('OUR_COMPANY_NAME', 'Inside FPV');
+    const rows = [
+      { tenderId: id, bidderName: ourName, isOurCompany: true, attendedTec: true, qualified: dto.weQualified },
+      ...dto.competitors
+        .filter((c) => c.bidderName.trim())
+        .map((c) => ({ tenderId: id, bidderName: c.bidderName.trim(), isOurCompany: false, attendedTec: true, qualified: c.qualified })),
+    ];
+
+    await this.prisma.$transaction([
+      this.prisma.tender.update({
+        where: { id },
+        data: { qualified: dto.weQualified, disqualifyReason: dto.weQualified ? null : dto.disqualifyReason },
+      }),
+      this.prisma.bidResult.deleteMany({ where: { tenderId: id } }),
+      this.prisma.bidResult.createMany({ data: rows }),
+    ]);
+    const next = dto.weQualified ? 'RESULT_AWAITED' : 'DISQUALIFIED';
+    await this.setStatus(t, next, user);
+
+    const qualifiedCompetitors = dto.competitors.filter((c) => c.qualified).map((c) => c.bidderName);
+    const message = dto.weQualified
+      ? `TEC result for ${t.bidNo}: we qualified. Competitors qualified: ${qualifiedCompetitors.join(', ') || 'none'}`
+      : `TEC result for ${t.bidNo}: we did not qualify (${dto.disqualifyReason}). Tender is Disqualified.`;
+    await this.notifications.notify({
+      target: { roles: ['Admin', 'Sales'], userIds: [...(await this.teamIds(id)), ...(await this.tecAttendeeIds(id))] },
+      actorId: user.id, tenderId: id, email: !dto.weQualified,
+      type: dto.weQualified ? 'TEC_QUALIFIED' : 'RESULT_DISQUALIFIED', message,
+    });
+  }
+
+  // ──────────────── Stage 8 · Sales: result (final prices) ────────────────
 
   async result(id: string, user: AuthUser, dto: ResultDto) {
     const t = await this.load(id, STAGE_RULES.result.from);
     const ourName = await this.prisma.getSetting('OUR_COMPANY_NAME', 'Inside FPV');
 
-    const bidders = [...dto.bidders];
+    // keep what the TEC recorded (qualified, attended) for bidders that were already listed
+    const tecRows = await this.prisma.bidResult.findMany({ where: { tenderId: id } });
+    const fromTec = new Map(tecRows.map((r) => [r.bidderName.toLowerCase(), r]));
+    const bidders = dto.bidders.map((b) => {
+      const prev = fromTec.get(b.bidderName.toLowerCase());
+      return {
+        bidderName: b.bidderName,
+        isOurCompany: b.isOurCompany ?? prev?.isOurCompany ?? false,
+        qualified: b.qualified ?? prev?.qualified ?? true,
+        attendedTec: prev?.attendedTec ?? false,
+        finalPrice: b.finalPrice,
+      };
+    });
     if (!bidders.some((b) => b.isOurCompany)) {
-      bidders.push({ bidderName: ourName, isOurCompany: true, finalPrice: Number(t.quotedPrice ?? 0) || undefined });
+      bidders.push({ bidderName: ourName, isOurCompany: true, qualified: true, attendedTec: true, finalPrice: Number(t.quotedPrice ?? 0) || undefined });
     }
     const ranked = rankBidders(bidders);
-    const outcome = resultOutcome(dto.qualified, ranked);
+    const outcome = resultOutcome(true, ranked); // we qualified at TEC to reach this stage
 
     await this.prisma.$transaction([
-      this.prisma.tender.update({
-        where: { id },
-        data: { qualified: dto.qualified, disqualifyReason: dto.disqualifyReason },
-      }),
       this.prisma.bidResult.deleteMany({ where: { tenderId: id } }),
       this.prisma.bidResult.createMany({ data: ranked.map((b) => ({ ...b, tenderId: id })) }),
     ]);
     await this.setStatus(t, outcome, user);
 
-    const label = { WON: 'Won', LOST: 'Lost', DISQUALIFIED: 'Disqualified' }[outcome as 'WON'];
+    const label = outcome === 'WON' ? 'Won' : 'Lost';
     await this.notifications.notify({
       target: { roles: ['Admin', 'Sales'], userIds: await this.teamIds(id) },
       actorId: user.id, tenderId: id, email: true,
@@ -298,7 +367,7 @@ export class TendersService {
     return { outcome, ranked };
   }
 
-  // ──────────────── Stage 8 · Sales: order ────────────────
+  // ──────────────── Stage 9 · Sales: order ────────────────
 
   async order(id: string, user: AuthUser, dto: OrderDto, orderDoc?: Express.Multer.File) {
     const t = await this.load(id, STAGE_RULES.order.from);
@@ -347,6 +416,28 @@ export class TendersService {
   private async setStatus(t: Tender, to: TenderStatus, user: AuthUser) {
     await this.prisma.tender.update({ where: { id: t.id }, data: { status: to } });
     await this.log(t.id, user.id, 'STATUS_CHANGED', { from: t.status, to });
+  }
+
+  /** Tells TEC attendees where and when to go, and reminds them the day before. */
+  private async notifyTecAttendees(t: Tender, actor: AuthUser, userIds: string[]) {
+    if (!userIds.length) return;
+    const when = t.tecDateTime ? t.tecDateTime.toLocaleString('en-IN') : 'date to be confirmed';
+    await this.notifications.notify({
+      target: { roles: ['Admin'], userIds }, actorId: actor.id, tenderId: t.id,
+      type: 'TEC_ATTENDEE', message: `TEC for ${t.bidNo}: ${when} at ${t.tecVenue ?? 'venue to be confirmed'}. Attendees updated.`,
+    });
+    if (t.tecDateTime) {
+      await this.reminders.schedule({
+        tenderId: t.id, userIds, date: t.tecDateTime,
+        daysBefore: await this.reminders.daysSetting('TEC_REMINDER_DAYS', '1'),
+        message: `TEC for ${t.bidNo} is tomorrow at ${t.tecVenue ?? 'the venue'}`,
+      });
+    }
+  }
+
+  private async tecAttendeeIds(tenderId: string): Promise<string[]> {
+    const rows = await this.prisma.tecAttendee.findMany({ where: { tenderId }, select: { userId: true } });
+    return rows.map((r) => r.userId);
   }
 
   private async teamIds(tenderId: string): Promise<string[]> {

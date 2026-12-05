@@ -4,7 +4,7 @@ import { IconCheck, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { inr, type Employee, type Tender, type TenderStatus } from '@/lib/types';
+import { fmtDateTime, inr, type Employee, type Tender, type TenderStatus } from '@/lib/types';
 
 type PanelProps = { tender: Tender; onDone: () => void };
 
@@ -13,11 +13,12 @@ const PANELS: Partial<Record<TenderStatus, { permission: string; stage: string; 
   PENDING_TECH_REVIEW: { permission: 'tender.tech_review', stage: 'Stage 2 · Tech', title: 'Can we bid for this?', notifies: 'Sales and Admin', Panel: TechReview },
   ON_HOLD: { permission: 'tender.tech_review', stage: 'Stage 2 · Tech', title: 'On hold: decide on this bid', notifies: 'Sales and Admin', Panel: TechReview },
   BID_PREPARATION: { permission: 'tender.bid_prep', stage: 'Stage 3 · Sales', title: 'Bid preparation', notifies: 'Pre-bid attendees and Admin', Panel: BidPrep },
-  QUOTATION: { permission: 'tender.quote', stage: 'Stage 4 · Sales', title: 'Quotation', notifies: 'Tech and Admin', Panel: Quotation },
+  QUOTATION: { permission: 'tender.quote', stage: 'Stage 4 · Sales', title: 'Quotation and TEC details', notifies: 'Tech and Admin', Panel: Quotation },
   COSTING: { permission: 'tender.costing', stage: 'Stage 5 · Tech', title: 'BOM and cost price', notifies: 'Sales (with margin) and Admin', Panel: Costing },
-  TEAM_ASSIGNMENT: { permission: 'tender.team', stage: 'Stage 6 · Tech', title: 'Project team', notifies: 'The project manager, team and Admin', Panel: Team },
-  RESULT_AWAITED: { permission: 'tender.result', stage: 'Stage 7 · Sales', title: 'Result', notifies: 'Admin, Sales and the project team', Panel: Result },
-  WON: { permission: 'tender.order', stage: 'Stage 8 · Sales', title: 'Order received', notifies: 'Admin, the project manager and team', Panel: Order },
+  TEAM_ASSIGNMENT: { permission: 'tender.team', stage: 'Stage 6 · Tech', title: 'Project team and TEC attendees', notifies: 'The project manager, team, Tech TEC attendees, Sales and Admin', Panel: Team },
+  TEC: { permission: 'tender.result', stage: 'Stage 7 · Sales', title: 'TEC', notifies: 'TEC attendees, Admin, Sales and the project team', Panel: Tec },
+  RESULT_AWAITED: { permission: 'tender.result', stage: 'Stage 8 · Sales', title: 'Final prices', notifies: 'Admin, Sales and the project team', Panel: Result },
+  WON: { permission: 'tender.order', stage: 'Stage 9 · Sales', title: 'Order received', notifies: 'Admin, the project manager and team', Panel: Order },
 };
 
 export function StagePanel({ tender, onDone }: PanelProps) {
@@ -111,12 +112,12 @@ function Field(props: { label: string; value: string; onChange: (v: string) => v
 }
 
 /** Harbor chips used to pick several employees. */
-function PeoplePicker(props: { label: string; options: Employee[]; value: string[]; onChange: (v: string[]) => void }) {
+function PeoplePicker(props: { label: string; options: Employee[]; value: string[]; onChange: (v: string[]) => void; required?: boolean }) {
   const toggle = (id: string) =>
     props.onChange(props.value.includes(id) ? props.value.filter((x) => x !== id) : [...props.value, id]);
   return (
     <div className="field full">
-      <label>{props.label}</label>
+      <label className={props.required ? 'req' : ''}>{props.label}</label>
       <div className="chips" role="group" aria-label={props.label}>
         {props.options.map((e) => (
           <button key={e.id} type="button" className="chip" aria-pressed={props.value.includes(e.id)} onClick={() => toggle(e.id)}>
@@ -214,21 +215,23 @@ function BidPrep({ tender, onDone }: PanelProps) {
   );
 }
 
-// ── Stage 4 · Sales: quoted price + TEC ──
+// ── Stage 4 · Sales: quoted price + TEC date/time and venue ──
 
 function Quotation({ tender, onDone }: PanelProps) {
   const { submit, error, busy } = useSubmit(tender, onDone);
   const [price, setPrice] = useState('');
   const [tec, setTec] = useState('');
+  const [venue, setVenue] = useState('');
   return (
     <>
       <div className="form">
         <Field label="Quoted price (₹)" required type="number" value={price} onChange={setPrice} />
         <Field label="TEC date and time" required type="datetime-local" value={tec} onChange={setTec} />
+        <Field label="TEC venue" required full value={venue} onChange={setVenue} hint="Where the technical evaluation will happen." />
         <div className="field full"><span className="hint">Tech enters the BOM and cost price next; you’ll then see the margin.</span></div>
       </div>
-      <Footer error={error} busy={busy} disabled={!price || !tec} label="Save and send to Tech for costing"
-        onClick={() => submit('quotation', { quotedPrice: Number(price), tecDateTime: iso(tec) })} />
+      <Footer error={error} busy={busy} disabled={!price || !tec || !venue.trim()} label="Save and send to Tech for costing"
+        onClick={() => submit('quotation', { quotedPrice: Number(price), tecDateTime: iso(tec), tecVenue: venue.trim() })} />
     </>
   );
 }
@@ -297,13 +300,15 @@ function Costing({ tender, onDone }: PanelProps) {
   );
 }
 
-// ── Stage 6 · Tech: project manager + team ──
+// ── Stage 6 · Tech: project manager + team + which Tech employees go to the TEC ──
 
 function Team({ tender, onDone }: PanelProps) {
   const { submit, error, busy } = useSubmit(tender, onDone);
   const employees = useEmployees();
   const [pm, setPm] = useState('');
   const [members, setMembers] = useState<string[]>([]);
+  const [tecIds, setTecIds] = useState<string[]>([]);
+  const techPeople = employees.filter((e) => e.role.name !== 'Sales');
   return (
     <>
       <div className="form">
@@ -314,24 +319,137 @@ function Team({ tender, onDone }: PanelProps) {
             {employees.map((e) => <option key={e.id} value={e.id}>{e.name} ({e.role.name})</option>)}
           </select>
         </div>
+        <TecInfo tender={tender} />
         <PeoplePicker label="Team members" options={employees.filter((e) => e.id !== pm)} value={members} onChange={setMembers} />
+        <PeoplePicker label="Who from Tech goes to the TEC" required options={techPeople} value={tecIds} onChange={setTecIds} />
       </div>
-      <Footer error={error} busy={busy} disabled={!pm} label="Save team"
-        onClick={() => submit('team', { projectManagerId: pm, memberIds: members })} />
+      <Footer error={error} busy={busy} disabled={!pm || tecIds.length === 0} label="Save team and TEC attendees"
+        onClick={() => submit('team', { projectManagerId: pm, memberIds: members, tecAttendeeIds: tecIds })} />
     </>
   );
 }
 
-// ── Stage 7 · Sales: competitors, L1/L2/L3 ──
+/** TEC date/venue as set by Sales, shown wherever someone picks attendees. */
+function TecInfo({ tender }: { tender: Tender }) {
+  return (
+    <dl className="facts" style={{ alignSelf: 'end' }}>
+      <div><dt>TEC date and time</dt><dd>{fmtDateTime(tender.tecDateTime)}</dd></div>
+      <div><dt>TEC venue</dt><dd>{tender.tecVenue ?? '—'}</dd></div>
+    </dl>
+  );
+}
+
+// ── Stage 7 · Sales: Sales TEC attendees, then the TEC result ──
+
+function Tec({ tender, onDone }: PanelProps) {
+  const employees = useEmployees();
+  const salesPeople = employees.filter((e) => e.role.name !== 'Tech');
+  const techGoing = tender.tecAttendees.filter((a) => a.side === 'TECH');
+  const salesSaved = tender.tecAttendees.filter((a) => a.side === 'SALES');
+
+  // 7a: Sales attendees (can be saved more than once)
+  const att = useSubmit(tender, onDone);
+  const [salesIds, setSalesIds] = useState<string[]>(salesSaved.map((a) => a.user.id));
+
+  // 7b: TEC result
+  const res = useSubmit(tender, onDone);
+  const [weQualified, setWeQualified] = useState<'YES' | 'NO' | null>(null);
+  const [reason, setReason] = useState('');
+  const [competitors, setCompetitors] = useState([{ bidderName: '', qualified: true }]);
+  const updateC = (idx: number, patch: Partial<{ bidderName: string; qualified: boolean }>) =>
+    setCompetitors(competitors.map((c, i) => (i === idx ? { ...c, ...patch } : c)));
+  const named = competitors.filter((c) => c.bidderName.trim());
+
+  return (
+    <>
+      <dl className="facts" style={{ marginBottom: 18 }}>
+        <div><dt>TEC date and time</dt><dd>{fmtDateTime(tender.tecDateTime)}</dd></div>
+        <div><dt>TEC venue</dt><dd>{tender.tecVenue ?? '—'}</dd></div>
+        <div><dt>Going from Tech</dt><dd>{techGoing.map((a) => a.user.name).join(', ') || '—'}</dd></div>
+        <div><dt>Going from Sales</dt><dd>{salesSaved.map((a) => a.user.name).join(', ') || 'Not chosen yet'}</dd></div>
+      </dl>
+
+      <h3 style={{ fontSize: 14.5, margin: '4px 0 10px' }}>1. Who from Sales goes</h3>
+      <div className="form">
+        <PeoplePicker label="Sales attendees" required options={salesPeople} value={salesIds} onChange={setSalesIds} />
+      </div>
+      {att.error && <div className="alert bad" role="alert" style={{ marginTop: 12 }}>Error: {att.error}</div>}
+      <div className="row" style={{ marginTop: 12 }}>
+        <button type="button" className="btn" disabled={att.busy || salesIds.length === 0}
+          onClick={() => att.submit('tec-attendees', { salesAttendeeIds: salesIds })}>
+          {att.busy ? <span className="spin" /> : <IconCheck className="i" stroke={2} />} {salesSaved.length ? 'Update Sales attendees' : 'Save Sales attendees'}
+        </button>
+        <span className="hint">Attendees are notified with the date and venue, and reminded the day before.</span>
+      </div>
+
+      <h3 style={{ fontSize: 14.5, margin: '26px 0 10px', paddingTop: 18, borderTop: '1px solid var(--line)' }}>2. TEC result (after the evaluation)</h3>
+      <div className="form" style={{ marginBottom: 14 }}>
+        <Choice label="Did Inside FPV qualify?" value={weQualified} onChange={setWeQualified} options={[{ value: 'YES', label: 'Yes' }, { value: 'NO', label: 'No' }]} />
+        {weQualified === 'NO' && <Field label="Why not?" required value={reason} onChange={setReason} />}
+      </div>
+      <div className="field"><label>Competitors at the TEC</label></div>
+      <div className="tw" style={{ margin: '8px -20px 14px' }}>
+        <table>
+          <thead><tr><th>Competitor</th><th style={{ width: 260 }}>Qualified?</th><th style={{ width: 56 }} /></tr></thead>
+          <tbody>
+            {competitors.map((c, i) => (
+              <tr key={i}>
+                <td><input className="cin" aria-label={`Competitor ${i + 1}`} placeholder="Competitor name" value={c.bidderName} onChange={(e) => updateC(i, { bidderName: e.target.value })} /></td>
+                <td>
+                  <div className="chips" role="group" aria-label={`Did competitor ${i + 1} qualify?`}>
+                    <button type="button" className="chip" aria-pressed={c.qualified} onClick={() => updateC(i, { qualified: true })}>Qualified</button>
+                    <button type="button" className="chip" aria-pressed={!c.qualified} onClick={() => updateC(i, { qualified: false })}>Not qualified</button>
+                  </div>
+                </td>
+                <td>
+                  <button type="button" className="btn ghost sm" aria-label={`Remove competitor ${i + 1}`} disabled={competitors.length === 1}
+                    onClick={() => setCompetitors(competitors.filter((_, j) => j !== i))}>
+                    <IconTrash className="i" stroke={1.8} />
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <button type="button" className="btn" onClick={() => setCompetitors([...competitors, { bidderName: '', qualified: true }])}>
+        <IconPlus className="i" stroke={2} /> Add competitor
+      </button>
+      {weQualified && (
+        <div className={`alert ${weQualified === 'YES' ? 'good' : 'warn'}`} role="status" style={{ marginTop: 14 }}>
+          {weQualified === 'YES'
+            ? `We qualified. ${named.filter((c) => c.qualified).length} of ${named.length} competitors qualified. Next: final prices.`
+            : 'We did not qualify. The tender will end as Disqualified at TEC.'}
+        </div>
+      )}
+      <Footer
+        error={res.error}
+        busy={res.busy}
+        disabled={!weQualified || (weQualified === 'NO' && !reason) || salesSaved.length === 0}
+        label="Save TEC result"
+        onClick={() =>
+          res.submit('tec-result', {
+            weQualified: weQualified === 'YES',
+            disqualifyReason: weQualified === 'NO' ? reason : undefined,
+            competitors: named.map((c) => ({ bidderName: c.bidderName.trim(), qualified: c.qualified })),
+          })
+        }
+      />
+      {salesSaved.length === 0 && <div className="hint" style={{ textAlign: 'right', marginTop: 6 }}>Save the Sales attendees first.</div>}
+    </>
+  );
+}
+
+// ── Stage 8 · Sales: final price for every competitor → L1/L2/L3 ──
 
 function Result({ tender, onDone }: PanelProps) {
   const { submit, error, busy } = useSubmit(tender, onDone);
-  const [qualified, setQualified] = useState<'YES' | 'NO' | null>(null);
-  const [reason, setReason] = useState('');
-  const [bidders, setBidders] = useState([
-    { bidderName: 'Inside FPV', isOurCompany: true, finalPrice: tender.quotedPrice ?? '' },
-    { bidderName: '', isOurCompany: false, finalPrice: '' },
-  ]);
+  // start from the TEC list (us + every competitor present), Sales can add more
+  const fromTec = tender.bidResults.length
+    ? tender.bidResults.map((b) => ({ bidderName: b.bidderName, isOurCompany: b.isOurCompany, qualified: b.qualified, fromTec: true,
+        finalPrice: b.finalPrice ?? (b.isOurCompany ? tender.quotedPrice ?? '' : '') }))
+    : [{ bidderName: 'Inside FPV', isOurCompany: true, qualified: true, fromTec: true, finalPrice: tender.quotedPrice ?? '' }];
+  const [bidders, setBidders] = useState(fromTec);
   const update = (idx: number, key: string, v: string) =>
     setBidders(bidders.map((b, i) => (i === idx ? { ...b, [key]: v } : b)));
 
@@ -340,28 +458,30 @@ function Result({ tender, onDone }: PanelProps) {
   const rank: Record<number, number> = {};
   priced.forEach((x, idx) => (rank[x.i] = idx > 0 && x.p === priced[idx - 1]!.p ? rank[priced[idx - 1]!.i]! : idx + 1));
   const ourRank = rank[bidders.findIndex((b) => b.isOurCompany)];
-  const outcome = qualified === 'NO' ? 'Disqualified' : qualified === 'YES' && priced.length ? (ourRank === 1 ? 'Won' : 'Lost') : null;
+  const outcome = priced.length ? (ourRank === 1 ? 'Won' : 'Lost') : null;
 
   return (
     <>
-      <div className="form" style={{ marginBottom: 14 }}>
-        <Choice label="Did we qualify?" value={qualified} onChange={setQualified} options={[{ value: 'YES', label: 'Yes' }, { value: 'NO', label: 'No' }]} />
-        {qualified === 'NO' && <Field label="Why not?" required value={reason} onChange={setReason} />}
-      </div>
+      <p className="hint" style={{ marginTop: 0 }}>Enter the final price for every competitor. The lowest price is L1.</p>
       <div className="tw" style={{ margin: '0 -20px 14px' }}>
         <table>
-          <thead><tr><th style={{ width: 70 }}>Rank</th><th>Bidder</th><th style={{ width: 220 }}>Final price (₹)</th><th style={{ width: 56 }} /></tr></thead>
+          <thead><tr><th style={{ width: 70 }}>Rank</th><th>Bidder</th><th>At TEC</th><th style={{ width: 220 }}>Final price (₹)</th><th style={{ width: 56 }} /></tr></thead>
           <tbody>
             {bidders.map((b, i) => (
               <tr key={i}>
                 <td className="t">{rank[i] ? `L${rank[i]}` : '—'}</td>
                 <td>
                   <input className="cin" aria-label={`Bidder ${i + 1}`} placeholder="Competitor name" value={b.bidderName}
-                    readOnly={b.isOurCompany} onChange={(e) => update(i, 'bidderName', e.target.value)} />
+                    readOnly={b.fromTec} onChange={(e) => update(i, 'bidderName', e.target.value)} />
+                </td>
+                <td>
+                  {b.fromTec
+                    ? <span className={`pill ${b.qualified ? 'p-good' : 'p-mute'}`}>{b.qualified ? 'Qualified' : 'Not qualified'}</span>
+                    : <span className="hint">Added now</span>}
                 </td>
                 <td><input className="cin" aria-label={`Final price ${i + 1}`} type="number" value={b.finalPrice} onChange={(e) => update(i, 'finalPrice', e.target.value)} /></td>
                 <td>
-                  {!b.isOurCompany && (
+                  {!b.isOurCompany && !b.fromTec && (
                     <button type="button" className="btn ghost sm" aria-label={`Remove bidder ${i + 1}`} onClick={() => setBidders(bidders.filter((_, j) => j !== i))}>
                       <IconTrash className="i" stroke={1.8} />
                     </button>
@@ -372,7 +492,7 @@ function Result({ tender, onDone }: PanelProps) {
           </tbody>
         </table>
       </div>
-      <button type="button" className="btn" onClick={() => setBidders([...bidders, { bidderName: '', isOurCompany: false, finalPrice: '' }])}>
+      <button type="button" className="btn" onClick={() => setBidders([...bidders, { bidderName: '', isOurCompany: false, qualified: true, fromTec: false, finalPrice: '' }])}>
         <IconPlus className="i" stroke={2} /> Add competitor
       </button>
       {outcome && (
@@ -383,15 +503,13 @@ function Result({ tender, onDone }: PanelProps) {
       <Footer
         error={error}
         busy={busy}
-        disabled={!qualified || (qualified === 'NO' && !reason)}
-        label="Save result"
+        disabled={!bidders.find((b) => b.isOurCompany)?.finalPrice}
+        label="Save final prices"
         onClick={() =>
           submit('result', {
-            qualified: qualified === 'YES',
-            disqualifyReason: qualified === 'NO' ? reason : undefined,
             bidders: bidders
               .filter((b) => b.bidderName)
-              .map((b) => ({ bidderName: b.bidderName, isOurCompany: b.isOurCompany, finalPrice: b.finalPrice ? Number(b.finalPrice) : undefined })),
+              .map((b) => ({ bidderName: b.bidderName, isOurCompany: b.isOurCompany, qualified: b.qualified, finalPrice: b.finalPrice ? Number(b.finalPrice) : undefined })),
           })
         }
       />
@@ -399,7 +517,7 @@ function Result({ tender, onDone }: PanelProps) {
   );
 }
 
-// ── Stage 8 · Sales: order + delivery date ──
+// ── Stage 9 · Sales: order + delivery date ──
 
 function Order({ tender, onDone }: PanelProps) {
   const [file, setFile] = useState<File | null>(null);

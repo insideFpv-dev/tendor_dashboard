@@ -8,9 +8,9 @@ export const PERMISSIONS = {
   TENDER_BID_PREP: 'tender.bid_prep',         // Stage 3: 2IC, CO, pre-bid
   TENDER_QUOTE: 'tender.quote',               // Stage 4: quoted price, TEC date
   TENDER_COSTING: 'tender.costing',           // Stage 5: BOM + cost price
-  TENDER_TEAM: 'tender.team',                 // Stage 6: project manager + team
-  TENDER_RESULT: 'tender.result',             // Stage 7: competitors, L1/L2/L3
-  TENDER_ORDER: 'tender.order',               // Stage 8: order, delivery date
+  TENDER_TEAM: 'tender.team',                 // Stage 6: project manager, team, Tech TEC attendees
+  TENDER_RESULT: 'tender.result',             // Stages 7–8: Sales TEC attendees, TEC result, final prices
+  TENDER_ORDER: 'tender.order',               // Stage 9: order, delivery date
   COST_VIEW: 'cost.view',                     // see BOM, cost price and margin
   USERS_MANAGE: 'users.manage',
   ROLES_MANAGE: 'roles.manage',

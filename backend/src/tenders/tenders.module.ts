@@ -11,7 +11,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { RemindersModule } from '../reminders/reminders.module';
 import {
   BidPrepDto, CostingDto, OrderDto, QuotationDto, ResultDto,
-  TeamDto, TechDecisionDto, UpdateBidFieldsDto,
+  TeamDto, TecAttendeesDto, TecResultDto, TechDecisionDto, UpdateBidFieldsDto,
 } from './dto';
 import { TendersService } from './tenders.service';
 
@@ -96,14 +96,28 @@ export class TendersController {
     return this.tenders.team(id, u, dto);
   }
 
-  // Stage 7
+  // Stage 7a: Sales TEC attendees (can be saved again while the tender is at TEC)
+  @Post(':id/tec-attendees')
+  @RequirePermissions(P.TENDER_RESULT)
+  tecAttendees(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: TecAttendeesDto) {
+    return this.tenders.tecAttendees(id, u, dto);
+  }
+
+  // Stage 7b: TEC result (who qualified)
+  @Post(':id/tec-result')
+  @RequirePermissions(P.TENDER_RESULT)
+  tecResult(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: TecResultDto) {
+    return this.tenders.tecResult(id, u, dto);
+  }
+
+  // Stage 8: final prices
   @Post(':id/result')
   @RequirePermissions(P.TENDER_RESULT)
   result(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: ResultDto) {
     return this.tenders.result(id, u, dto);
   }
 
-  // Stage 8
+  // Stage 9
   @Post(':id/order')
   @RequirePermissions(P.TENDER_ORDER)
   @UseInterceptors(FileInterceptor('orderDocument', PDF_LIMIT))
