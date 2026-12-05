@@ -18,10 +18,11 @@ tender-system/
 │   ├── src/notifications/      in-app notifications + live popups (Socket.io)
 │   ├── src/reminders/          scheduled reminders (on-hold review, bid end, pre-bid, TEC, delivery)
 │   └── test/workflow.test.ts   tests for parsing, ranking, delivery date
-└── frontend/                   Next.js (port 3010)
+└── frontend/                   Next.js + Tabler UI (@tabler/core), port 3010
     ├── src/app/page.tsx              dashboard with status tabs
     ├── src/app/tenders/new/          Stage 1: upload 2 PDFs, review extracted fields
     ├── src/app/tenders/[id]/         tender page + current stage action
+    ├── src/components/AppShell.tsx     black top bar, menu, user menu
     ├── src/components/StagePanels.tsx  forms for stages 2–8
     └── src/components/NotificationBell.tsx  bell + live popup
 ```

@@ -19,7 +19,52 @@ export const STATUS_LABEL: Record<TenderStatus, string> = {
   ORDER_RECEIVED: 'Order received',
 };
 
-/** Dashboard tab order. */
+/** Tabler badge classes per status (the label always says the status too). */
+export const STATUS_BADGE: Record<TenderStatus, string> = {
+  DRAFT: 'bg-secondary-lt',
+  PENDING_TECH_REVIEW: 'bg-orange-lt',
+  ON_HOLD: 'bg-yellow-lt',
+  NOT_BIDDING: 'bg-secondary-lt',
+  BID_PREPARATION: 'bg-blue-lt',
+  QUOTATION: 'bg-blue-lt',
+  COSTING: 'bg-orange-lt',
+  TEAM_ASSIGNMENT: 'bg-orange-lt',
+  RESULT_AWAITED: 'bg-purple-lt',
+  DISQUALIFIED: 'bg-secondary-lt',
+  WON: 'bg-green-lt',
+  LOST: 'bg-secondary-lt',
+  ORDER_RECEIVED: 'bg-green text-green-fg',
+};
+
+/** Who has to act next. */
+export const NEXT_OWNER: Record<TenderStatus, string> = {
+  DRAFT: 'Sales',
+  PENDING_TECH_REVIEW: 'Tech',
+  ON_HOLD: 'Tech',
+  NOT_BIDDING: '—',
+  BID_PREPARATION: 'Sales',
+  QUOTATION: 'Sales',
+  COSTING: 'Tech',
+  TEAM_ASSIGNMENT: 'Tech',
+  RESULT_AWAITED: 'Sales',
+  DISQUALIFIED: '—',
+  WON: 'Sales (order)',
+  LOST: '—',
+  ORDER_RECEIVED: '—',
+};
+
+export const CLOSED: TenderStatus[] = ['NOT_BIDDING', 'DISQUALIFIED', 'LOST', 'ORDER_RECEIVED'];
+export const WAITING_ON_TECH: TenderStatus[] = ['PENDING_TECH_REVIEW', 'COSTING', 'TEAM_ASSIGNMENT'];
+
+/** The 8 stages, and which one each status sits at (for the step tracker). */
+export const STAGES = ['Upload', 'Tech review', 'Bid prep', 'Quotation', 'Costing', 'Team', 'Result', 'Order'];
+export const STAGE_INDEX: Record<TenderStatus, number> = {
+  DRAFT: 0, PENDING_TECH_REVIEW: 1, ON_HOLD: 1, NOT_BIDDING: 1, BID_PREPARATION: 2,
+  QUOTATION: 3, COSTING: 4, TEAM_ASSIGNMENT: 5, RESULT_AWAITED: 6,
+  DISQUALIFIED: 6, WON: 6, LOST: 6, ORDER_RECEIVED: 7,
+};
+
+/** Dashboard filter order. */
 export const STATUS_TABS: TenderStatus[] = [
   'PENDING_TECH_REVIEW', 'BID_PREPARATION', 'QUOTATION', 'COSTING', 'TEAM_ASSIGNMENT',
   'RESULT_AWAITED', 'WON', 'ORDER_RECEIVED', 'ON_HOLD', 'NOT_BIDDING', 'DISQUALIFIED', 'LOST',
@@ -66,3 +111,15 @@ export interface Tender extends TenderRow {
   bidResults: { bidderName: string; isOurCompany: boolean; finalPrice: string | null; rank: number | null }[];
   order: { orderDate: string; durationMonths: number; deliveryDate: string } | null;
 }
+
+// ── formatting helpers ──
+export const inr = (v: string | number | null | undefined) =>
+  v == null || v === '' ? '—' : `₹${Number(v).toLocaleString('en-IN')}`;
+export const fmtDate = (v: string | null | undefined) =>
+  v ? new Date(v).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+export const fmtDateTime = (v: string | null | undefined) =>
+  v ? new Date(v).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+export const daysUntil = (v: string | null | undefined) =>
+  v ? Math.ceil((new Date(v).getTime() - Date.now()) / 86_400_000) : null;
+export const initials = (name: string) =>
+  name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');

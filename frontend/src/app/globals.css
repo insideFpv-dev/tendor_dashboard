@@ -1,20 +1,27 @@
-@import "tailwindcss";
+/* Tender dashboard theme on top of Tabler (@tabler/core).
+   Brand: Alizarin Crimson + Black + Porcelain. */
 
-/* Brand palette: Alizarin Crimson + Black + Porcelain */
-@theme {
-  --color-brand: #E32636;       /* Alizarin Crimson: buttons, active states, accents */
-  --color-brand-alt: #E52222;   /* Alizarin Crimson (alternate) */
-  --color-brand-dark: #C41E2D;  /* hover / pressed (white text 5.9:1) */
-  --color-brand-text: #B81D2B;  /* small red text on light backgrounds (6:1) */
-  --color-brand-tint: #FDECEE;  /* light red fill: highlights, missing fields */
-  --color-ink: #000000;         /* Black: text, header, table headings */
-  --color-porcelain: #F5F6F7;   /* Porcelain: page background */
+:root {
+  --tblr-primary: #E32636;          /* Alizarin Crimson: buttons, links, active states (white text 4.6:1) */
+  --tblr-primary-fg: #FFFFFF;
+  --tblr-body-bg: #F5F6F7;          /* Porcelain page background */
+  --tblr-bg-surface: #FFFFFF;       /* cards stay white */
+  --tblr-body-color: #000000;       /* black text */
+  --brand-crimson-alt: #E52222;     /* Alizarin Crimson (alternate) */
+  --brand-crimson-text: #B81D2B;    /* small red text on light backgrounds (6:1) */
 }
 
-body { background: var(--color-porcelain); color: var(--color-ink); }
+/* Black top bar */
+.tender-navbar {
+  background: #000000 !important;
+  border-bottom: 3px solid var(--tblr-primary);
+}
+.tender-navbar .navbar-brand { color: #FFFFFF; font-weight: 700; letter-spacing: 0.01em; }
+.tender-navbar .navbar-brand span { color: var(--tblr-primary); }
 
-.input { @apply w-full rounded-lg border border-gray-300 bg-white px-3 py-2 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30; }
-.label { @apply mb-1 block text-sm font-semibold text-gray-700; }
-.btn { @apply rounded-lg bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark disabled:opacity-50; }
-.btn-secondary { @apply rounded-lg border border-gray-300 bg-white px-4 py-2 font-semibold text-ink hover:border-ink; }
-.card { @apply rounded-xl border border-gray-200 bg-white p-6; }
+.text-crimson { color: var(--brand-crimson-text) !important; }
+
+/* Dropdowns are opened by React, not Tabler's JS */
+.notif-menu { position: absolute; right: 0; top: calc(100% + 8px); width: 380px; z-index: 1050; }
+.notif-list { max-height: 420px; overflow-y: auto; }
+.user-menu { position: absolute; right: 0; top: calc(100% + 8px); min-width: 200px; z-index: 1050; }
