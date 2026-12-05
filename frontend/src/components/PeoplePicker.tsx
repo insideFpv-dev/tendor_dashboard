@@ -19,6 +19,7 @@ export function PeoplePicker(props: {
   allowOthers?: boolean;
   placeholder?: string;
   emptyText?: string; // when there is nobody to pick
+  hint?: React.ReactNode; // shown under the box
   others?: string[]; // names not in the employee list
   onOthersChange?: (names: string[]) => void;
 }) {
@@ -145,6 +146,7 @@ export function PeoplePicker(props: {
           </ul>
         )}
       </div>
+      {props.hint && <span className="hint">{props.hint}</span>}
     </div>
   );
 }

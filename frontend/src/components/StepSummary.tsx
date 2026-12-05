@@ -29,7 +29,6 @@ export function StepSummary({ tender: t, step }: { tender: Tender; step: number 
 function Body({ t, step }: { t: Tender; step: number }) {
   const { can } = useAuth();
   const docs = (type: string) => t.documents.filter((d) => d.type === type);
-  const names = (list: { user: { name: string } }[]) => list.map((x) => x.user.name).join(', ') || '—';
 
   switch (step) {
     case 0: {
@@ -121,8 +120,8 @@ function Body({ t, step }: { t: Tender; step: number }) {
       return (
         <Facts rows={[
           ['Project manager', t.projectManager?.name],
-          ['Team', names(t.teamMembers)],
-          ['Going to the TEC from Tech', t.tecAttendees.filter((a) => a.side === 'TECH').map((a) => a.user.name).join(', ') || '—'],
+          ['Project team', [...t.teamMembers.map((m) => m.user.name), ...(t.teamOtherMembers ?? [])].join(', ') || '—'],
+          ['TEC attendees from Tech', [...t.tecAttendees.filter((a) => a.side === 'TECH').map((a) => a.user.name), ...(t.tecOtherTech ?? [])].join(', ') || '—'],
         ]} />
       );
     case 6:

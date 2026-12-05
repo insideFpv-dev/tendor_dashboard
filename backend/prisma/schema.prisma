@@ -130,6 +130,8 @@ model Tender {
   prebidAttending     Boolean?
   prebidSkipReason    String?
   prebidOtherAttendees String[] @default([]) // pre-bid attendees who aren't employees (names only)
+  teamOtherMembers     String[] @default([]) // project team members who aren't employees (names only)
+  tecOtherTech         String[] @default([]) // Tech-side TEC attendees who aren't employees (names only)
 
   // Stage 4 — Quotation (Sales), incl. TEC date/time and venue
   quotedPrice Decimal?  @db.Decimal(14, 2)

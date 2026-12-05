@@ -313,9 +313,17 @@ function Costing({ tender, onDone }: PanelProps) {
 function Team({ tender, onDone }: PanelProps) {
   const { submit, error, busy } = useSubmit(tender, onDone);
   const employees = useEmployees();
+  const tech = ofRole(employees, 'Tech');
   const [pm, setPm] = useState('');
   const [members, setMembers] = useState<string[]>([]);
+  const [otherMembers, setOtherMembers] = useState<string[]>([]);
   const [tecIds, setTecIds] = useState<string[]>([]);
+  const [otherTec, setOtherTec] = useState<string[]>([]);
+  // The TEC group is often the same people as the team: copy them in one click
+  const copyTeam = () => {
+    setTecIds([...new Set([...(pm ? [pm] : []), ...members])]);
+    setOtherTec(otherMembers);
+  };
   return (
     <>
       <div className="form">
@@ -323,17 +331,33 @@ function Team({ tender, onDone }: PanelProps) {
           <label className="req" htmlFor="pm">Project manager</label>
           <select id="pm" value={pm} onChange={(e) => setPm(e.target.value)}>
             <option value="">Select…</option>
-            {ofRole(employees, 'Tech').map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+            {tech.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select>
+          <span className="hint">Leads the project if the order is won.</span>
         </div>
         <TecInfo tender={tender} />
-        <PeoplePicker label="Team members" options={ofRole(employees, 'Tech').filter((e) => e.id !== pm)} value={members} onChange={setMembers}
-          emptyText={TECH_EMPTY} />
-        <PeoplePicker label="Who from Tech goes to the TEC" required options={ofRole(employees, 'Tech')} value={tecIds} onChange={setTecIds}
-          emptyText={TECH_EMPTY} />
+        <PeoplePicker label="Project team" options={tech.filter((e) => e.id !== pm)} value={members} onChange={setMembers}
+          allowOthers others={otherMembers} onOthersChange={setOtherMembers}
+          placeholder="Type a name and press Enter, or pick from Tech" emptyText="Type a name and press Enter"
+          hint="People who will work on the project if the order is won." />
+        <PeoplePicker label="TEC attendees from Tech" required options={tech} value={tecIds} onChange={setTecIds}
+          allowOthers others={otherTec} onOthersChange={setOtherTec}
+          placeholder="Type a name and press Enter, or pick from Tech" emptyText="Type a name and press Enter"
+          hint={
+            <>
+              People who will go to the TEC on {fmtDateTime(tender.tecDateTime)} for the presentation or demonstration.{' '}
+              {(pm || members.length > 0 || otherMembers.length > 0) && (
+                <button type="button" className="btn ghost sm" style={{ marginLeft: 4 }} onClick={copyTeam}>
+                  Same as the project team
+                </button>
+              )}
+            </>
+          } />
       </div>
-      <Footer error={error} busy={busy} disabled={!pm || tecIds.length === 0} label="Save team and TEC attendees"
-        onClick={() => submit('team', { projectManagerId: pm, memberIds: members, tecAttendeeIds: tecIds })} />
+      <Footer error={error} busy={busy} disabled={!pm || tecIds.length + otherTec.length === 0} label="Save team and TEC attendees"
+        onClick={() => submit('team', {
+          projectManagerId: pm, memberIds: members, otherMembers, tecAttendeeIds: tecIds, otherTecAttendees: otherTec,
+        })} />
     </>
   );
 }
@@ -373,7 +397,7 @@ function Tec({ tender, onDone }: PanelProps) {
       <dl className="facts" style={{ marginBottom: 18 }}>
         <div><dt>TEC date and time</dt><dd>{fmtDateTime(tender.tecDateTime)}</dd></div>
         <div><dt>TEC venue</dt><dd>{tender.tecVenue ?? '—'}</dd></div>
-        <div><dt>Going from Tech</dt><dd>{techGoing.map((a) => a.user.name).join(', ') || '—'}</dd></div>
+        <div><dt>Going from Tech</dt><dd>{[...techGoing.map((a) => a.user.name), ...(tender.tecOtherTech ?? [])].join(', ') || '—'}</dd></div>
         <div><dt>Going from Sales</dt><dd>{salesSaved.map((a) => a.user.name).join(', ') || 'Not chosen yet'}</dd></div>
       </dl>
 
