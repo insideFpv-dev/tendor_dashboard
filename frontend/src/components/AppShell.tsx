@@ -10,7 +10,10 @@ import { useAuth } from '@/lib/auth';
 import { initials } from '@/lib/types';
 import { NotificationBell } from './NotificationBell';
 
-/** Tabler vertical layout: black sidebar + white top bar + page wrapper. */
+/**
+ * Tabler vertical layout: black sidebar (aside.navbar-vertical, the only nav directly in .page)
+ * + white top bar inside .page-wrapper + page content.
+ */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { user, can } = useAuth();
@@ -98,40 +101,43 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      {/* Top bar */}
-      <header className="navbar navbar-expand-md d-print-none tender-topbar">
-        <div className="container-xl">
-          <div className="navbar-nav flex-row order-md-last ms-auto align-items-center gap-3">
-            <NotificationBell />
-            <div className="nav-item position-relative">
-              <button
-                type="button"
-                className="nav-link d-flex lh-1 p-0 px-2 border-0 bg-transparent"
-                onClick={() => setMenuOpen(!menuOpen)}
-                aria-expanded={menuOpen}
-                aria-label="Account menu"
-              >
-                <span className="avatar avatar-sm bg-primary text-primary-fg">{user ? initials(user.name) : ''}</span>
-                <div className="d-none d-xl-block ps-2 text-start">
-                  <div className="text-body">{user?.name ?? ''}</div>
-                  <div className="mt-1 small text-secondary">{user?.role ?? ''}</div>
-                </div>
-                <IconChevronDown size={16} className="ms-1 text-secondary align-self-center" />
-              </button>
-              {menuOpen && (
-                <div className="dropdown-menu dropdown-menu-end dropdown-menu-arrow show user-menu">
-                  <span className="dropdown-header">Signed in as {user?.role}</span>
-                  <button type="button" className="dropdown-item" onClick={logout}>
-                    <IconLogout size={18} className="me-2" /> Log out
-                  </button>
-                </div>
-              )}
+      {/* Top bar sits INSIDE .page-wrapper: if it were a direct child of .page next to the
+          sidebar, Tabler would treat it as the horizontal navbar and hide the sidebar. */}
+      <div className="page-wrapper">
+        {/* Top bar */}
+        <header className="navbar navbar-expand-md d-print-none tender-topbar">
+          <div className="container-xl">
+            <div className="navbar-nav flex-row order-md-last ms-auto align-items-center gap-3">
+              <NotificationBell />
+              <div className="nav-item position-relative">
+                <button
+                  type="button"
+                  className="nav-link d-flex lh-1 p-0 px-2 border-0 bg-transparent"
+                  onClick={() => setMenuOpen(!menuOpen)}
+                  aria-expanded={menuOpen}
+                  aria-label="Account menu"
+                >
+                  <span className="avatar avatar-sm bg-primary text-primary-fg">{user ? initials(user.name) : ''}</span>
+                  <div className="d-none d-xl-block ps-2 text-start">
+                    <div className="text-body">{user?.name ?? ''}</div>
+                    <div className="mt-1 small text-secondary">{user?.role ?? ''}</div>
+                  </div>
+                  <IconChevronDown size={16} className="ms-1 text-secondary align-self-center" />
+                </button>
+                {menuOpen && (
+                  <div className="dropdown-menu dropdown-menu-end dropdown-menu-arrow show user-menu">
+                    <span className="dropdown-header">Signed in as {user?.role}</span>
+                    <button type="button" className="dropdown-item" onClick={logout}>
+                      <IconLogout size={18} className="me-2" /> Log out
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      </header>
-
-      <div className="page-wrapper">{children}</div>
+        </header>
+        {children}
+      </div>
     </div>
   );
 }
