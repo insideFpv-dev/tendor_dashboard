@@ -43,6 +43,10 @@ export function StagePanel({ tender, onDone }: PanelProps) {
   );
 }
 
+/** Only people with this role, e.g. Tech staff for the Tech TEC attendees (Admin isn't listed). */
+const ofRole = (list: Employee[], role: string) => list.filter((e) => e.role.name === role);
+const TECH_EMPTY = 'No Tech employees yet. Add them on the Users page with the Tech role.';
+
 /** True if this status has an action form (otherwise the tender is finished or closed at that step). */
 export const hasActionPanel = (status: TenderStatus) => !!PANELS[status];
 
@@ -117,7 +121,6 @@ function Field(props: { label: string; value: string; onChange: (v: string) => v
   );
 }
 
-/** Harbor chips used to pick several employees. */
 // ── Stage 2 · Tech: Yes / No / On hold ──
 
 function TechReview({ tender, onDone }: PanelProps) {
@@ -186,8 +189,10 @@ function BidPrep({ tender, onDone }: PanelProps) {
             options={[{ value: 'YES', label: 'Yes' }, { value: 'NO', label: 'No' }]} />
         </div>
         {attending === 'YES' && (
-          <PeoplePicker label="Who will attend" required options={employees} value={attendeeIds} onChange={setAttendeeIds}
-            preferRole="Sales" allowOthers others={otherAttendees} onOthersChange={setOtherAttendees} />
+          <PeoplePicker label="Who will attend" required options={ofRole(employees, 'Sales')} value={attendeeIds} onChange={setAttendeeIds}
+            allowOthers others={otherAttendees} onOthersChange={setOtherAttendees}
+            placeholder="Type a name and press Enter, or pick from Sales"
+            emptyText="Type a name and press Enter" />
         )}
         {attending === 'NO' && <Field label="Why not?" required full value={skipReason} onChange={setSkipReason} />}
       </div>
@@ -318,12 +323,14 @@ function Team({ tender, onDone }: PanelProps) {
           <label className="req" htmlFor="pm">Project manager</label>
           <select id="pm" value={pm} onChange={(e) => setPm(e.target.value)}>
             <option value="">Select…</option>
-            {employees.map((e) => <option key={e.id} value={e.id}>{e.name} ({e.role.name})</option>)}
+            {ofRole(employees, 'Tech').map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select>
         </div>
         <TecInfo tender={tender} />
-        <PeoplePicker label="Team members" options={employees.filter((e) => e.id !== pm)} value={members} onChange={setMembers} preferRole="Tech" />
-        <PeoplePicker label="Who from Tech goes to the TEC" required options={employees} value={tecIds} onChange={setTecIds} preferRole="Tech" />
+        <PeoplePicker label="Team members" options={ofRole(employees, 'Tech').filter((e) => e.id !== pm)} value={members} onChange={setMembers}
+          emptyText={TECH_EMPTY} />
+        <PeoplePicker label="Who from Tech goes to the TEC" required options={ofRole(employees, 'Tech')} value={tecIds} onChange={setTecIds}
+          emptyText={TECH_EMPTY} />
       </div>
       <Footer error={error} busy={busy} disabled={!pm || tecIds.length === 0} label="Save team and TEC attendees"
         onClick={() => submit('team', { projectManagerId: pm, memberIds: members, tecAttendeeIds: tecIds })} />
@@ -372,7 +379,8 @@ function Tec({ tender, onDone }: PanelProps) {
 
       <h3 style={{ fontSize: 14.5, margin: '4px 0 10px' }}>1. Who from Sales goes</h3>
       <div className="form">
-        <PeoplePicker label="Sales attendees" required options={employees} value={salesIds} onChange={setSalesIds} preferRole="Sales" />
+        <PeoplePicker label="Sales attendees" required options={ofRole(employees, 'Sales')} value={salesIds} onChange={setSalesIds}
+          emptyText="No Sales employees yet. Add them on the Users page with the Sales role." />
       </div>
       {att.error && <div className="alert bad" role="alert" style={{ marginTop: 12 }}>Error: {att.error}</div>}
       <div className="row" style={{ marginTop: 12 }}>
