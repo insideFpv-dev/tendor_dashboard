@@ -7,7 +7,8 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:seed": "ts-node prisma/seed.ts"
+    "prisma:seed": "ts-node prisma/seed.ts",
+    "reset:tenders": "ts-node scripts/reset-tenders.ts"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"
