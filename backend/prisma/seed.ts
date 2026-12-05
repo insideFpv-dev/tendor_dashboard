@@ -41,6 +41,23 @@ async function main() {
     await prisma.setting.create({ data: { key: once, value: new Date().toISOString() } });
   }
 
+  // 2c. One-time change (Dec 2026): TEC outcome became its own module (step 8).
+  //     Existing Sales gets View+Edit, Tech gets View, like the new defaults.
+  const once2 = 'MIGRATION_TEC_OUTCOME_MODULE';
+  if (!(await prisma.setting.findUnique({ where: { key: once2 } }))) {
+    const grant = async (roleName: string, keys: string[]) => {
+      const role = await prisma.role.findUnique({ where: { name: roleName } });
+      if (!role) return;
+      const perms = await prisma.permission.findMany({ where: { key: { in: keys } } });
+      await prisma.rolePermission.createMany({
+        data: perms.map((p) => ({ roleId: role.id, permissionId: p.id })), skipDuplicates: true,
+      });
+    };
+    await grant('Sales', ['tec_outcome.view', 'tec_outcome.edit']);
+    await grant('Tech', ['tec_outcome.view']);
+    await prisma.setting.create({ data: { key: once2, value: new Date().toISOString() } });
+  }
+
   // 3. Every tender needs an owner: older tenders get their uploader
   await prisma.$executeRaw`UPDATE "Tender" SET "ownerId" = "createdById" WHERE "ownerId" IS NULL`;
 

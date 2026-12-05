@@ -1,6 +1,6 @@
 export type TenderStatus =
   | 'DRAFT' | 'PENDING_TECH_REVIEW' | 'ON_HOLD' | 'NOT_BIDDING' | 'BID_PREPARATION'
-  | 'QUOTATION' | 'COSTING' | 'TEAM_ASSIGNMENT' | 'TEC' | 'RESULT_AWAITED'
+  | 'QUOTATION' | 'COSTING' | 'TEAM_ASSIGNMENT' | 'TEC' | 'TEC_OUTCOME' | 'RESULT_AWAITED'
   | 'DISQUALIFIED' | 'WON' | 'LOST' | 'ORDER_RECEIVED';
 
 export const STATUS_LABEL: Record<TenderStatus, string> = {
@@ -13,6 +13,7 @@ export const STATUS_LABEL: Record<TenderStatus, string> = {
   COSTING: 'Cost price',
   TEAM_ASSIGNMENT: 'Team assignment',
   TEC: 'TEC',
+  TEC_OUTCOME: 'TEC outcome',
   RESULT_AWAITED: 'Final prices',
   DISQUALIFIED: 'Disqualified at TEC',
   WON: 'Won',
@@ -31,6 +32,7 @@ export const STATUS_BADGE: Record<TenderStatus, string> = {
   COSTING: 'pill p-warn',
   TEAM_ASSIGNMENT: 'pill p-warn',
   TEC: 'pill p-info',
+  TEC_OUTCOME: 'pill p-info',
   RESULT_AWAITED: 'pill p-info',
   DISQUALIFIED: 'pill p-bad',
   WON: 'pill p-good',
@@ -49,6 +51,7 @@ export const NEXT_OWNER: Record<TenderStatus, string> = {
   COSTING: 'Tech',
   TEAM_ASSIGNMENT: 'Tech',
   TEC: 'Sales',
+  TEC_OUTCOME: 'Sales',
   RESULT_AWAITED: 'Sales',
   DISQUALIFIED: '—',
   WON: 'Sales (order)',
@@ -59,20 +62,20 @@ export const NEXT_OWNER: Record<TenderStatus, string> = {
 export const CLOSED: TenderStatus[] = ['NOT_BIDDING', 'DISQUALIFIED', 'LOST', 'ORDER_RECEIVED'];
 export const WAITING_ON_TECH: TenderStatus[] = ['PENDING_TECH_REVIEW', 'COSTING', 'TEAM_ASSIGNMENT'];
 
-/** The 8 stages, and which one each status sits at (for the step tracker). */
-export const STAGES = ['Upload', 'Tech review', 'Bid participation', 'Quotation', 'Cost price', 'TEC team', 'TEC', 'Result', 'Order'];
+/** The 10 steps, and which one each status sits at (for the step tracker). */
+export const STAGES = ['Upload', 'Tech review', 'Bid participation', 'Quotation', 'Cost price', 'TEC team', 'TEC', 'TEC outcome', 'Final prices', 'Order'];
 /** Module whose View permission shows each stage's details (same order as STAGES). */
-export const STAGE_MODULE = ['bid_upload', 'tech_review', 'bid_prep', 'quotation', 'costing', 'team', 'tec', 'final_prices', 'orders'];
+export const STAGE_MODULE = ['bid_upload', 'tech_review', 'bid_prep', 'quotation', 'costing', 'team', 'tec', 'tec_outcome', 'final_prices', 'orders'];
 export const STAGE_INDEX: Record<TenderStatus, number> = {
   DRAFT: 0, PENDING_TECH_REVIEW: 1, ON_HOLD: 1, NOT_BIDDING: 1, BID_PREPARATION: 2,
-  QUOTATION: 3, COSTING: 4, TEAM_ASSIGNMENT: 5, TEC: 6, DISQUALIFIED: 6,
-  RESULT_AWAITED: 7, WON: 7, LOST: 7, ORDER_RECEIVED: 8,
+  QUOTATION: 3, COSTING: 4, TEAM_ASSIGNMENT: 5, TEC: 6, TEC_OUTCOME: 7, DISQUALIFIED: 7,
+  RESULT_AWAITED: 8, WON: 8, LOST: 8, ORDER_RECEIVED: 9,
 };
 
 /** Dashboard filter order. */
 export const STATUS_TABS: TenderStatus[] = [
   'PENDING_TECH_REVIEW', 'BID_PREPARATION', 'QUOTATION', 'COSTING', 'TEAM_ASSIGNMENT',
-  'TEC', 'RESULT_AWAITED', 'WON', 'ORDER_RECEIVED', 'ON_HOLD', 'NOT_BIDDING', 'DISQUALIFIED', 'LOST',
+  'TEC', 'TEC_OUTCOME', 'RESULT_AWAITED', 'WON', 'ORDER_RECEIVED', 'ON_HOLD', 'NOT_BIDDING', 'DISQUALIFIED', 'LOST',
 ];
 
 export interface AuthUser {

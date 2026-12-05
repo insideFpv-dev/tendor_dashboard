@@ -97,10 +97,10 @@ export class TendersService {
       ...(can(P.quotation.view) ? {} : { quotedPrice: null }),
       ...(can(P.costing.view) ? {} : { costPrice: null, bomItems: [] }),
       ...(can(P.team.view) ? {} : { projectManager: null, teamMembers: [], tecOtherTech: [] }),
-      ...(can(P.tec.view) || can(P.finalPrices.view) ? {} : { qualified: null, disqualifyReason: null }),
+      ...(can(P.tecOutcome.view) || can(P.finalPrices.view) ? {} : { qualified: null, disqualifyReason: null }),
       ...(can(P.tec.view) ? {} : { tecAttendees: tender.tecAttendees.filter((a) => a.userId === user.id), tecOtherSales: [] }),
       // competitors: TEC view shows who qualified, Final prices view adds prices and ranks
-      bidResults: !can(P.tec.view) && !can(P.finalPrices.view)
+      bidResults: !can(P.tecOutcome.view) && !can(P.finalPrices.view)
         ? []
         : can(P.finalPrices.view)
           ? tender.bidResults
@@ -423,10 +423,11 @@ export class TendersService {
       }),
     ]);
     await this.log(id, user.id, 'TEC_ATTENDEES', { sales: dto.salesAttendeeIds, others });
+    await this.setStatus(t, STAGE_RULES.tecAttendees.to, user); // step 8: record the outcome after the TEC
     await this.notifyTecAttendees(t, user, dto.salesAttendeeIds);
   }
 
-  // ──────────────── Stage 7b · Sales: TEC result ────────────────
+  // ──────────────── Stage 8 · Sales: TEC outcome ────────────────
 
   async tecResult(id: string, user: AuthUser, dto: TecResultDto) {
     const t = await this.load(id, user, STAGE_RULES.tecResult.from);
@@ -460,7 +461,7 @@ export class TendersService {
     });
   }
 
-  // ──────────────── Stage 8 · Sales: result (final prices) ────────────────
+  // ──────────────── Stage 9 · Sales: final prices ────────────────
 
   async result(id: string, user: AuthUser, dto: ResultDto) {
     const t = await this.load(id, user, STAGE_RULES.result.from);

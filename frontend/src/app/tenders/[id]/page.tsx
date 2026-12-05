@@ -15,15 +15,16 @@ import {
 
 // Documents on the tender page, grouped by where they come from.
 // Bid and TEC documents can also be added here after their own stage screen has moved on.
-const BID_STAGES: TenderStatus[] = ['BID_PREPARATION', 'QUOTATION', 'COSTING', 'TEAM_ASSIGNMENT', 'TEC', 'RESULT_AWAITED'];
+const BID_STAGES: TenderStatus[] = ['BID_PREPARATION', 'QUOTATION', 'COSTING', 'TEAM_ASSIGNMENT', 'TEC', 'TEC_OUTCOME', 'RESULT_AWAITED'];
 const DOC_GROUPS: {
   title: string;
   types: TenderDocument['type'][];
-  upload?: { type: 'BID_SUBMISSION' | 'TEC_DOCUMENT'; edit: string; statuses: TenderStatus[]; panelStatus: TenderStatus };
+  // panelStatuses: where the step form already has its own uploader, so it isn't repeated here
+  upload?: { type: 'BID_SUBMISSION' | 'TEC_DOCUMENT'; edit: string; statuses: TenderStatus[]; panelStatuses: TenderStatus[] };
 }[] = [
   { title: 'From the bid upload', types: ['BID_DOCUMENT', 'TECH_SPEC', 'OTHER'] },
-  { title: 'Bid documents', types: ['BID_SUBMISSION'], upload: { type: 'BID_SUBMISSION', edit: 'bid_prep.edit', statuses: BID_STAGES, panelStatus: 'BID_PREPARATION' } },
-  { title: 'TEC documents', types: ['TEC_DOCUMENT'], upload: { type: 'TEC_DOCUMENT', edit: 'tec.edit', statuses: ['TEC', 'RESULT_AWAITED'], panelStatus: 'TEC' } },
+  { title: 'Bid documents', types: ['BID_SUBMISSION'], upload: { type: 'BID_SUBMISSION', edit: 'bid_prep.edit', statuses: BID_STAGES, panelStatuses: ['BID_PREPARATION'] } },
+  { title: 'TEC documents', types: ['TEC_DOCUMENT'], upload: { type: 'TEC_DOCUMENT', edit: 'tec.edit', statuses: ['TEC', 'TEC_OUTCOME', 'RESULT_AWAITED'], panelStatuses: ['TEC', 'TEC_OUTCOME'] } },
   { title: 'Order', types: ['ORDER_DOCUMENT'] },
 ];
 const DECISION: Record<string, { label: string; pill: string }> = {
@@ -216,7 +217,7 @@ export default function TenderPage() {
             <h2>Documents <small>{t.documents.length}</small></h2>
             {DOC_GROUPS.map((g) => {
               const docs = t.documents.filter((d) => g.types.includes(d.type));
-              const canAdd = g.upload && can(g.upload.edit) && g.upload.statuses.includes(t.status) && t.status !== g.upload.panelStatus;
+              const canAdd = g.upload && can(g.upload.edit) && g.upload.statuses.includes(t.status) && !g.upload.panelStatuses.includes(t.status);
               if (!docs.length && !canAdd) return null;
               return (
                 <div key={g.title} style={{ marginBottom: 14 }}>

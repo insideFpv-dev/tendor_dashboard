@@ -15,7 +15,7 @@ export function StepSummary({ tender: t, step }: { tender: Tender; step: number 
 
   return (
     <div className="card done-step">
-      <div className="eyebrow">Step {step + 1} of 9 · Completed · Read only</div>
+      <div className="eyebrow">Step {step + 1} of {STAGES.length} · Completed · Read only</div>
       <h2 style={{ marginTop: 4 }}>{STAGES[step]}</h2>
       {!allowed ? (
         <p style={{ color: 'var(--muted)', margin: 0 }}>Your role can’t view this step.</p>
@@ -127,16 +127,24 @@ function Body({ t, step }: { t: Tender; step: number }) {
       return (
         <>
           <Facts rows={[
+            ['TEC date and time', fmtDateTime(t.tecDateTime)],
+            ['TEC venue', t.tecVenue],
+            ['TEC attendees from Tech', [...t.tecAttendees.filter((a) => a.side === 'TECH').map((a) => a.user.name), ...(t.tecOtherTech ?? [])].join(', ') || '—'],
             ['TEC attendees from Sales', [...t.tecAttendees.filter((a) => a.side === 'SALES').map((a) => a.user.name), ...(t.tecOtherSales ?? [])].join(', ') || '—'],
-            ['Did we qualify?', t.qualified == null ? '—' : t.qualified ? 'Qualified' : 'Not qualified'],
-            ...(t.qualified === false ? [['Reason', t.disqualifyReason] as Row] : []),
-            ['Competitors at the TEC', t.bidResults.filter((b) => !b.isOurCompany && b.attendedTec)
-              .map((b) => `${b.bidderName} (${b.qualified ? 'qualified' : 'not qualified'})`).join(', ') || '—'],
           ]} />
           <Docs t={t} title="TEC documents" list={docs('TEC_DOCUMENT')} />
         </>
       );
     case 7:
+      return (
+        <Facts rows={[
+          ['Was Inside FPV technically qualified?', t.qualified == null ? '—' : t.qualified ? 'Qualified' : 'Not qualified'],
+          ...(t.qualified === false ? [['Reason for disqualification', t.disqualifyReason] as Row] : []),
+          ['Competitors who attended the TEC', t.bidResults.filter((b) => !b.isOurCompany && b.attendedTec)
+            .map((b) => `${b.bidderName} (${b.qualified ? 'qualified' : 'not qualified'})`).join(', ') || '—'],
+        ]} />
+      );
+    case 8:
       return t.bidResults.length === 0 ? <Empty /> : (
         <div className="tw">
           <table>
@@ -153,7 +161,7 @@ function Body({ t, step }: { t: Tender; step: number }) {
           </table>
         </div>
       );
-    case 8:
+    case 9:
       return (
         <>
           <Facts rows={[

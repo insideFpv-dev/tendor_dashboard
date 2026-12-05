@@ -20,7 +20,8 @@ enum TenderStatus {
   QUOTATION            // Sales: quoted price, TEC date
   COSTING              // Tech: BOM + cost price
   TEAM_ASSIGNMENT      // Tech: project manager + team + Tech TEC attendees
-  TEC                  // Sales: Sales TEC attendees, then TEC result (who qualified)
+  TEC                  // Sales: Sales TEC attendees and TEC documents
+  TEC_OUTCOME          // Sales: TEC outcome (did we qualify, which competitors qualified)
   RESULT_AWAITED       // Qualified at TEC, waiting for final prices
   DISQUALIFIED         // We did not qualify at TEC
   WON                  // L1 is our company
