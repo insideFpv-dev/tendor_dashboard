@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  IconChevronDown, IconFilePlus, IconLayoutDashboard, IconLogout, IconMenu2, IconUsers, IconX,
+  IconChevronDown, IconFileDescription, IconFilePlus, IconLayoutDashboard, IconLogout, IconMenu2, IconUsers, IconX,
 } from '@tabler/icons-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -54,7 +54,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="page">
       {/* Sidebar */}
-      <aside className="navbar navbar-vertical navbar-expand-lg tender-sidebar" data-bs-theme="dark">
+      <aside className="navbar navbar-vertical navbar-expand-lg" data-bs-theme="dark">
         <div className="container-fluid">
           <button
             type="button"
@@ -65,9 +65,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             {sidebarOpen ? <IconX size={22} /> : <IconMenu2 size={22} />}
           </button>
-          <Link href="/" className="navbar-brand navbar-brand-autodark tender-brand">
-            Tender <span>Dashboard</span>
-          </Link>
+          <h1 className="navbar-brand navbar-brand-autodark">
+            <Link href="/" className="d-flex align-items-center gap-2 text-reset text-decoration-none">
+              <span className="avatar avatar-sm bg-primary text-primary-fg"><IconFileDescription size={18} /></span>
+              <span>Tender <span className="text-primary">Dashboard</span></span>
+            </Link>
+          </h1>
           <div className={`collapse navbar-collapse ${sidebarOpen ? 'show' : ''}`} id="sidebar-menu">
             <ul className="navbar-nav pt-lg-3">
               {sections.map((sec) => {
@@ -75,7 +78,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 if (!items.length) return null;
                 return (
                   <li key={sec.title} className="nav-item">
-                    <div className="tender-nav-heading">{sec.title}</div>
+                    <div className="px-3 pt-3 pb-1 text-uppercase small fw-bold text-secondary">{sec.title}</div>
                     <ul className="navbar-nav">
                       {items.map((i) => (
                         <li key={i.href} className={`nav-item ${isActive(i.href) ? 'active' : ''}`}>
@@ -90,13 +93,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 );
               })}
             </ul>
-            {user && (
-              <div className="tender-sidebar-footer d-none d-lg-block">
-                <div className="small text-secondary">Signed in as</div>
-                <div className="text-white">{user.name}</div>
-                <span className="badge bg-primary text-primary-fg mt-1">{user.role}</span>
-              </div>
-            )}
           </div>
         </div>
       </aside>
@@ -105,7 +101,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           sidebar, Tabler would treat it as the horizontal navbar and hide the sidebar. */}
       <div className="page-wrapper">
         {/* Top bar */}
-        <header className="navbar navbar-expand-md d-print-none tender-topbar">
+        <header className="navbar navbar-expand-md d-print-none">
           <div className="container-xl">
             <div className="navbar-nav flex-row order-md-last ms-auto align-items-center gap-3">
               <NotificationBell />
