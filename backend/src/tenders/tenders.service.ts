@@ -75,6 +75,7 @@ export class TendersService {
       teamUserIds: tender.teamMembers.map((m) => m.userId),
       tecAttendeeIds: tender.tecAttendees.map((a) => a.userId),
       prebidAttendeeIds: tender.prebidAttendees.map((a) => a.userId),
+      actorIds: await this.actorIds(id),
     }, user);
     if (!visible) throw new NotFoundException(); // same answer as "doesn't exist", so nothing leaks
 
@@ -548,9 +549,18 @@ export class TendersService {
       teamUserIds: t.teamMembers.map((m) => m.userId),
       tecAttendeeIds: t.tecAttendees.map((a) => a.userId),
       prebidAttendeeIds: t.prebidAttendees.map((a) => a.userId),
+      actorIds: await this.actorIds(id),
     }, user);
     if (!visible) throw new NotFoundException();
     return t;
+  }
+
+  /** Everyone who has done a step on the tender, so it stays visible to them afterwards. */
+  private async actorIds(tenderId: string): Promise<string[]> {
+    const rows = await this.prisma.activityLog.findMany({
+      where: { tenderId }, select: { userId: true }, distinct: ['userId'],
+    });
+    return rows.map((r) => r.userId);
   }
 
   private async setStatus(t: Tender, to: TenderStatus, user: AuthUser) {
