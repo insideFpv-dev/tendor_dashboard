@@ -43,18 +43,38 @@ export function parseGemBidText(text: string): ExtractionResult {
       match(t, /Bid Number[\s\S]{0,80}?(GEM\/\d{4}\/[A-Z]\/\d+)/i) ??
       match(t, /(GEM\/\d{4}\/[A-Z]\/\d+)/),
     bidReleaseDate: toDate(match(t, /Dated[^\d\n]*(\d{2}-\d{2}-\d{4})/i)),
-    bidEndDate: toDate(match(t, new RegExp(`Bid End Date\\/Time[^\\d]*${DATE_TIME}`, 'i'))),
-    quantity: toNumber(match(t, /Total Quantity[^\d]*([\d,]+)/i)),
+    // Same line, short gap, so a missing value isn't filled from the next label's value.
+    bidEndDate: toDate(match(t, new RegExp(`Bid End Date\\/Time[^\\d\\n]{0,40}${DATE_TIME}`, 'i'))),
+    quantity: toNumber(match(t, /Total Quantity[^\d\n]{0,15}([\d,]+)/i)),
     itemCategory: valueAfterLabel(t, /Item Category/i),
     emdAmount: toNumber(match(t, /EMD Amount[^\d]*([\d,]+(?:\.\d+)?)/i)),
     epbgPercent: toNumber(match(t, /ePBG Percentage[^\d]*([\d.]+)/i)),
-    epbgDuration: toNumber(match(t, /Duration of ePBG\s+required[^\d]*(\d+)/i)),
+    epbgDuration: toNumber(match(t, /Duration of ePBG(?:\s+required)?[^\d]{0,60}(\d+)/i)),
     ...preBid(t),
     ...splitBeneficiary(beneficiary(t)),
   };
 
   const missing = ALL_FIELDS.filter((k) => fields[k] === undefined || fields[k] === '');
   return { fields, missing, rawText: t };
+}
+
+/**
+ * Reads both versions of the text and combines them, field by field:
+ * the reading-order text (built from positions) wins, the stored-order text fills gaps.
+ * Reading order is right for edited PDFs; stored order is better for multi-line labels
+ * and the pre-bid table, where columns interleave.
+ */
+export function parseGemBid(storedText: string, readingOrderText?: string): ExtractionResult {
+  const stored = parseGemBidText(storedText);
+  if (!readingOrderText) return stored;
+  const reading = parseGemBidText(readingOrderText).fields;
+  const fields: ExtractedBid = { ...stored.fields };
+  for (const k of ALL_FIELDS) {
+    const v = reading[k];
+    if (v !== undefined && v !== '') (fields as Record<string, unknown>)[k] = v;
+  }
+  const missing = ALL_FIELDS.filter((k) => fields[k] === undefined || fields[k] === '');
+  return { fields, missing, rawText: stored.rawText };
 }
 
 /** Beneficiary: text before the FIRST comma = customer name, everything after = address. */
@@ -90,7 +110,7 @@ function collectLines(lines: string[], max: number, skip: (l: string) => boolean
   const out: string[] = [];
   for (const raw of lines) {
     const line = raw.trim();
-    if (!out.length && (!line || skip(line))) continue;
+    if ((!out.length && !line) || (line && skip(line))) continue;
     if (!line || LINE_STOP.test(line) || /^\(.*\)$/.test(line)) break;
     out.push(line);
     if (out.length >= max) break;
@@ -114,7 +134,9 @@ function preBid(t: string): Pick<ExtractedBid, 'prebidDateTime' | 'prebidVenue'>
   if (!venueLabel) return { prebidDateTime };
   const lines = after.slice(venueLabel.index + venueLabel[0].length).split('\n');
   lines[0] = lines[0].replace(DEVANAGARI, '').replace(/^[\s/:()\-.]+/, '');
-  const prebidVenue = collectLines(lines, 3, (l) => new RegExp(`^${DATE_TIME}$`).test(l));
+  // Skip the date line and, in reading order, the "Date and Time" label that lands here.
+  const prebidVenue = collectLines(lines, 3, (l) =>
+    new RegExp(`^${DATE_TIME}$`).test(l) || /^Date and Time$/i.test(l));
   return { prebidDateTime, prebidVenue };
 }
 
@@ -135,13 +157,15 @@ function match(text: string, re: RegExp): string | undefined {
 }
 
 const DEVANAGARI = /[ऀ-ॿ]+/g;
+const DEVANAGARI_ANY = /[ऀ-ॿ]/;
 
 /** Value printed after a label: rest of the label line, or the next line if that is empty. Hindi text removed. */
 function valueAfterLabel(text: string, label: RegExp): string | undefined {
   const m = label.exec(text);
   if (!m) return undefined;
   const after = text.slice(m.index + m[0].length).split('\n');
-  for (const line of after.slice(0, 3)) {
+  for (const [i, line] of after.slice(0, 3).entries()) {
+    if (i > 0 && DEVANAGARI_ANY.test(line)) return undefined; // next label, not a value
     const clean = line.replace(DEVANAGARI, '').replace(/^[\s/:()\-.]+/, '').trim();
     if (clean) return clean;
   }
