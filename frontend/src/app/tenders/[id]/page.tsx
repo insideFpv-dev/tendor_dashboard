@@ -47,6 +47,7 @@ export default function TenderPage() {
   if (!t) return <div style={{ color: 'var(--muted)' }}><span className="spin" /> Loading tender…</div>;
 
   const stage = STAGE_INDEX[t.status];
+  const fullBid = can('bid_upload.view'); // without it: bid no, item category, quantity and the tech spec only
   const finished = t.status === 'ORDER_RECEIVED';
   const margin = t.quotedPrice && t.costPrice ? Number(t.quotedPrice) - Number(t.costPrice) : null;
   const marginPct = margin != null && Number(t.quotedPrice) ? (margin / Number(t.quotedPrice)) * 100 : null;
@@ -61,10 +62,10 @@ export default function TenderPage() {
         <div>
           <div className="crumb"><Link href="/">Tenders</Link> / <span className="mono">{t.bidNo}</span></div>
           <h1>
-            {t.customerName ?? 'Customer not set'}{' '}
+            {fullBid ? (t.customerName ?? 'Customer not set') : (t.itemCategory ?? 'Item not set')}{' '}
             <span className={STATUS_BADGE[t.status]} style={{ verticalAlign: 'middle', fontSize: 13 }}>{STATUS_LABEL[t.status]}</span>
           </h1>
-          <p>{t.itemCategory ?? 'Item not set'} · Qty {t.quantity ?? '—'} · Owner: {t.owner?.name ?? '—'} · Next action: {NEXT_OWNER[t.status]}</p>
+          <p>{fullBid ? `${t.itemCategory ?? 'Item not set'} · ` : ''}Qty {t.quantity ?? '—'} · Owner: {t.owner?.name ?? '—'} · Next action: {NEXT_OWNER[t.status]}</p>
         </div>
         <OwnerControl tender={t} onDone={reload} />
       </div>
@@ -89,14 +90,18 @@ export default function TenderPage() {
               <Fact t="Bid No" v={<span className="mono">{t.bidNo}</span>} />
               <Fact t="Item category" v={t.itemCategory} />
               <Fact t="Quantity" v={t.quantity} />
-              <Fact t="Bid release date" v={fmtDate(t.bidReleaseDate)} />
-              <Fact t="Bid end date" v={fmtDateTime(t.bidEndDate)} />
-              <Fact t="EMD amount" v={inr(t.emdAmount)} />
-              <Fact t="ePBG" v={t.epbgPercent ? `${Number(t.epbgPercent)}% for ${t.epbgDuration ?? '—'} months` : '—'} />
-              <Fact t="Pre-bid" v={fmtDateTime(t.prebidDateTime)} />
-              <Fact t="Pre-bid venue" v={t.prebidVenue} />
-              <Fact t="Customer" v={t.customerName} />
-              <Fact t="Address" v={t.customerAddress} />
+              {fullBid && (
+                <>
+                  <Fact t="Bid release date" v={fmtDate(t.bidReleaseDate)} />
+                  <Fact t="Bid end date" v={fmtDateTime(t.bidEndDate)} />
+                  <Fact t="EMD amount" v={inr(t.emdAmount)} />
+                  <Fact t="ePBG" v={t.epbgPercent ? `${Number(t.epbgPercent)}% for ${t.epbgDuration ?? '—'} months` : '—'} />
+                  <Fact t="Pre-bid" v={fmtDateTime(t.prebidDateTime)} />
+                  <Fact t="Pre-bid venue" v={t.prebidVenue} />
+                  <Fact t="Customer" v={t.customerName} />
+                  <Fact t="Address" v={t.customerAddress} />
+                </>
+              )}
             </dl>
           </div>
 

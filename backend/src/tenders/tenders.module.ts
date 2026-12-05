@@ -53,8 +53,11 @@ export class TendersController {
   }
 
   @Get(':id/documents/:docId/link')
-  documentLink(@Param('id') id: string, @Param('docId') docId: string, @CurrentUser() u: AuthUser) {
-    return this.tenders.documentLink(id, docId, u);
+  documentLink(
+    @Param('id') id: string, @Param('docId') docId: string, @Query('download') download: string | undefined,
+    @CurrentUser() u: AuthUser,
+  ) {
+    return this.tenders.documentLink(id, docId, u, download === '1');
   }
 
   @Delete(':id/documents/:docId')

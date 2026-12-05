@@ -24,14 +24,19 @@ export const UPLOAD_RULES: Partial<Record<DocumentType, { edit: string; statuses
 };
 
 /** Which module's View is needed to see / download each document type. */
-export const VIEW_PERMISSION: Record<DocumentType, string> = {
-  BID_DOCUMENT: P.bidUpload.view,
-  TECH_SPEC: P.bidUpload.view,
-  BID_SUBMISSION: P.bidPrep.view,
-  TEC_DOCUMENT: P.tec.view,
-  ORDER_DOCUMENT: P.orders.view,
-  OTHER: P.bidUpload.view,
+/** Who can see (preview / download) each kind of document: any one of these permissions. */
+export const VIEW_PERMISSION: Record<DocumentType, string[]> = {
+  BID_DOCUMENT: [P.bidUpload.view],
+  // Tech reviews the tech spec, so Tech review View is enough for it (not for the bid PDF)
+  TECH_SPEC: [P.bidUpload.view, P.techReview.view],
+  BID_SUBMISSION: [P.bidPrep.view],
+  TEC_DOCUMENT: [P.tec.view],
+  ORDER_DOCUMENT: [P.orders.view],
+  OTHER: [P.bidUpload.view],
 };
+
+export const canViewDocument = (type: DocumentType, permissions: string[]) =>
+  VIEW_PERMISSION[type].some((p) => permissions.includes(p));
 
 export const ALLOWED_MIME = [
   'application/pdf',

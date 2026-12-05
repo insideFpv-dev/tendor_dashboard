@@ -12,6 +12,7 @@ import {
 
 export default function Dashboard() {
   const { user, can } = useAuth();
+  const fullBid = can('bid_upload.view'); // without it: bid no, item category and quantity only
   const [rows, setRows] = useState<TenderRow[] | null>(null);
   const [status, setStatus] = useState<TenderStatus | 'ALL'>('ALL');
   const [query, setQuery] = useState('');
@@ -80,7 +81,7 @@ export default function Dashboard() {
           <label className="inp">
             <IconSearch className="i" stroke={1.8} />
             <span className="sr">Search tenders</span>
-            <input type="search" placeholder="Search bid no, customer, item" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input type="search" placeholder={fullBid ? "Search bid no, customer, item" : "Search bid no, item"} value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>
           <div className="chips" role="group" aria-label="Filter by status">
             <button type="button" className="chip" aria-pressed={status === 'ALL'} onClick={() => setStatus('ALL')}>
@@ -112,12 +113,12 @@ export default function Dashboard() {
             <table>
               <thead>
                 <tr>
-                  <th>Bid No</th><th>Customer</th><th>Item category</th><th className="num">Qty</th>
-                  <th>Bid end date</th><th>Status</th><th>Owner</th><th>Next action</th>
+                  <th>Bid No</th>{fullBid && <th>Customer</th>}<th>Item category</th><th className="num">Qty</th>
+                  {fullBid && <th>Bid end date</th>}<th>Status</th><th>Owner</th><th>Next action</th>
                 </tr>
               </thead>
               <tbody>
-                {!rows && <tr><td colSpan={8} style={{ color: 'var(--muted)' }}>Loading tenders…</td></tr>}
+                {!rows && <tr><td colSpan={fullBid ? 8 : 6} style={{ color: 'var(--muted)' }}>Loading tenders…</td></tr>}
                 {shown.map((t) => {
                   const d = daysUntil(t.bidEndDate);
                   const open = !CLOSED.includes(t.status);
@@ -125,17 +126,17 @@ export default function Dashboard() {
                   return (
                     <tr key={t.id}>
                       <td><Link className="t mono" href={`/tenders/${t.id}`}>{t.bidNo}</Link></td>
-                      <td className="t">{t.customerName ?? '—'}</td>
+                      {fullBid && <td className="t">{t.customerName ?? '—'}</td>}
                       <td>{t.itemCategory ?? '—'}</td>
                       <td className="num">{t.quantity ?? '—'}</td>
-                      <td>
+                      {fullBid && <td>
                         {fmtDate(t.bidEndDate)}
                         {open && d != null && (
                           <span className={urgent ? 'down' : ''} style={{ display: 'block', fontSize: 12, color: urgent ? undefined : 'var(--muted)', fontWeight: urgent ? 600 : 400 }}>
                             {d < 0 ? 'Closed' : d === 0 ? 'Closes today' : `${d} day${d === 1 ? '' : 's'} left`}
                           </span>
                         )}
-                      </td>
+                      </td>}
                       <td><span className={STATUS_BADGE[t.status]}>{STATUS_LABEL[t.status]}</span></td>
                       <td>{t.owner?.name ?? '—'}</td>
                       <td style={{ color: 'var(--muted)' }}>{NEXT_OWNER[t.status]}</td>

@@ -147,11 +147,13 @@ function TechReview({ tender, onDone }: PanelProps) {
 
   return (
     <>
-      <dl className="facts" style={{ marginBottom: 18 }}>
-        <div><dt>Tech specification</dt><dd>{spec?.fileName ?? '—'}</dd></div>
-        <div><dt>Quantity</dt><dd>{tender.quantity ?? '—'}</dd></div>
+      <dl className="facts" style={{ marginBottom: 12 }}>
         <div><dt>Item category</dt><dd>{tender.itemCategory ?? '—'}</dd></div>
+        <div><dt>Quantity</dt><dd>{tender.quantity ?? '—'}</dd></div>
       </dl>
+      <div style={{ marginBottom: 18 }}>
+        <DocList tender={tender} docs={spec ? [spec] : []} empty="No tech specification uploaded" />
+      </div>
       <div className="form">
         <div className="field full">
           <Choice label="Decision" value={decision} onChange={setDecision}

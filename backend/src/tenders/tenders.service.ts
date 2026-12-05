@@ -3,7 +3,7 @@ import { DocumentType, Prisma, Tender, TenderStatus } from '@prisma/client';
 import { AuthUser } from '../auth/guards';
 import { P } from '../auth/permissions';
 import { addDays, addMonths } from '../common/dates';
-import { ALLOWED_MIME, MAX_FILE_BYTES, UPLOAD_RULES, VIEW_PERMISSION } from '../documents/document-rules';
+import { ALLOWED_MIME, MAX_FILE_BYTES, UPLOAD_RULES, canViewDocument } from '../documents/document-rules';
 import { ExtractionService } from '../documents/extraction.service';
 import { StorageService } from '../documents/documents.module';
 import { NotificationsService } from '../notifications/notifications.module';
@@ -28,10 +28,10 @@ export class TendersService {
 
   // ───────────────────────── Reading ─────────────────────────
 
-  list(user: AuthUser, status?: TenderStatus) {
+  async list(user: AuthUser, status?: TenderStatus) {
     // "All tenders", "Their own + any at their stages" or "Only their own", set per role on the Roles page
     const where: Prisma.TenderWhereInput = { AND: [status ? { status } : {}, visibilityWhere(user)] };
-    return this.prisma.tender.findMany({
+    const rows = await this.prisma.tender.findMany({
       where,
       orderBy: { bidEndDate: 'asc' },
       select: {
@@ -40,6 +40,9 @@ export class TendersService {
         owner: { select: { id: true, name: true } },
       },
     });
+    // Without Bid upload View only bid no, item category and quantity are shown
+    if (user.permissions.includes(P.bidUpload.view)) return rows;
+    return rows.map((r) => ({ ...r, customerName: null, bidEndDate: null }));
   }
 
   /** Counts per status for the dashboard tabs. */
@@ -79,6 +82,12 @@ export class TendersService {
     const can = (perm: string) => user.permissions.includes(perm);
     return {
       ...tender,
+      rawExtractedText: undefined, // never needed in the browser
+      // Without Bid upload View: only bid no, item category, quantity (and the tech spec below)
+      ...(can(P.bidUpload.view) ? {} : {
+        bidReleaseDate: null, bidEndDate: null, emdAmount: null, epbgPercent: null, epbgDuration: null,
+        customerName: null, customerAddress: null, prebidDateTime: null, prebidVenue: null,
+      }),
       ...(can(P.techReview.view) ? {} : { techDecisions: [] }),
       ...(can(P.bidPrep.view) ? {} : {
         secondInChargeName: null, secondInChargePhone: null, coName: null, coPhone: null,
@@ -96,7 +105,7 @@ export class TendersService {
           ? tender.bidResults
           : tender.bidResults.map((b) => ({ ...b, finalPrice: null, rank: null })),
       ...(can(P.orders.view) ? {} : { order: null }),
-      documents: tender.documents.filter((d) => can(VIEW_PERMISSION[d.type])).map(({ fileUrl: _key, ...d }) => d),
+      documents: tender.documents.filter((d) => canViewDocument(d.type, user.permissions)).map(({ fileUrl: _key, ...d }) => d),
       ...(can(P.users.view) || can(P.tenders.view) ? {} : { activityLogs: [] }),
     };
   }
@@ -154,11 +163,11 @@ export class TendersService {
   }
 
   /** A 5-minute link to open a document, for anyone who can see the tender and that document's module. */
-  async documentLink(id: string, docId: string, user: AuthUser) {
+  async documentLink(id: string, docId: string, user: AuthUser, download = false) {
     await this.loadVisible(id, user);
     const doc = await this.prisma.tenderDocument.findFirst({ where: { id: docId, tenderId: id } });
-    if (!doc || !user.permissions.includes(VIEW_PERMISSION[doc.type])) throw new NotFoundException();
-    return { url: await this.storage.signedUrl(doc.fileUrl, doc.fileName) };
+    if (!doc || !canViewDocument(doc.type, user.permissions)) throw new NotFoundException();
+    return { url: await this.storage.signedUrl(doc.fileUrl, doc.fileName, download) };
   }
 
   /** Remove a wrongly uploaded bid or TEC document while that stage is still open. */

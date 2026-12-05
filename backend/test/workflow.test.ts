@@ -218,15 +218,24 @@ test('Admin sees everything; reassigned owner takes over', () => {
 });
 
 // ── bid documents ──
-import { UPLOAD_RULES, VIEW_PERMISSION } from '../src/documents/document-rules';
+import { UPLOAD_RULES, canViewDocument } from '../src/documents/document-rules';
 
 test('bid documents: Sales uploads after Tech Yes until final prices; Tech can view', () => {
   const rule = UPLOAD_RULES.BID_SUBMISSION!;
   assert.ok(DEFAULT_ROLES.Sales!.includes(rule.edit));
   assert.ok(!DEFAULT_ROLES.Tech!.includes(rule.edit));
-  assert.ok(DEFAULT_ROLES.Tech!.includes(VIEW_PERMISSION.BID_SUBMISSION));
+  assert.ok(canViewDocument('BID_SUBMISSION', DEFAULT_ROLES.Tech!));
   assert.ok(rule.statuses.includes('BID_PREPARATION') && rule.statuses.includes('RESULT_AWAITED'));
   assert.ok(!rule.statuses.includes('PENDING_TECH_REVIEW' as never) && !rule.statuses.includes('WON' as never));
+});
+
+test('Tech sees the tech spec PDF but not the bid PDF or full bid details', () => {
+  const tech = DEFAULT_ROLES.Tech!;
+  assert.ok(!tech.includes('bid_upload.view'));
+  assert.equal(canViewDocument('TECH_SPEC', tech), true);
+  assert.equal(canViewDocument('BID_DOCUMENT', tech), false);
+  assert.equal(canViewDocument('BID_DOCUMENT', DEFAULT_ROLES.Sales!), true);
+  assert.equal(canViewDocument('TECH_SPEC', DEFAULT_ROLES.Sales!), true);
 });
 
 test('an unreadable or empty PDF gives empty fields, not an error', () => {

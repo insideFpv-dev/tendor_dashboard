@@ -11,8 +11,8 @@ export interface ModuleDef {
 
 export const MODULES: ModuleDef[] = [
   { key: 'tenders', label: 'All tenders', view: 'See every tender on the dashboard (otherwise only tenders at their stage or that they are part of)' },
-  { key: 'bid_upload', label: '1 · Bid upload', view: 'Bid details and PDFs', edit: 'Upload bids and correct extracted fields' },
-  { key: 'tech_review', label: '2 · Tech review', view: 'Tech decisions', edit: 'Decide Yes / No / On hold' },
+  { key: 'bid_upload', label: '1 · Bid upload', view: 'All bid details and the bid PDF (without it: only bid no, item category and quantity)', edit: 'Upload bids and correct extracted fields' },
+  { key: 'tech_review', label: '2 · Tech review', view: 'Tech decisions and the tech spec PDF', edit: 'Decide Yes / No / On hold' },
   { key: 'bid_prep', label: '3 · Bid participation', view: '2IC, CO and pre-bid', edit: 'Fill in 2IC, CO and pre-bid' },
   { key: 'quotation', label: '4 · Quotation & TEC details', view: 'Quoted price, TEC date and venue', edit: 'Enter quoted price, TEC date and venue' },
   { key: 'costing', label: '5 · Costing', view: 'BOM, cost price and margin', edit: 'Enter BOM and cost price' },
@@ -83,7 +83,8 @@ export const DEFAULT_ROLES: Record<string, string[]> = {
     ...both('bid_upload', 'bid_prep', 'quotation', 'tec', 'final_prices', 'orders'),
   ],
   Tech: [ // no visibility key = their own + any tender waiting at a Tech stage
-    ...view('bid_upload', 'bid_prep', 'quotation', 'tec', 'final_prices', 'orders'),
+    // No Bid upload View: Tech sees only bid no, item category, quantity and the tech spec
+    ...view('bid_prep', 'quotation', 'tec', 'final_prices', 'orders'),
     ...both('tech_review', 'costing', 'team'),
   ],
 };
