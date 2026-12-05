@@ -105,7 +105,7 @@ function Body({ t, step }: { t: Tender; step: number }) {
           {t.bomItems.length > 0 && (
             <div className="tw" style={{ marginTop: 14 }}>
               <table>
-                <thead><tr><th>BOM item</th><th>Make</th><th className="num">Qty</th></tr></thead>
+                <thead><tr><th>Item description</th><th>Manufacturer / Brand</th><th className="num">Quantity</th></tr></thead>
                 <tbody>
                   {t.bomItems.map((b, i) => (
                     <tr key={i}><td className="t">{b.description}</td><td>{b.make ?? '—'}</td><td className="num">{b.quantity}</td></tr>
