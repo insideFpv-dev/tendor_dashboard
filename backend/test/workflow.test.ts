@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { addMonths } from '../src/common/dates';
-import { parseGemBidText, splitBeneficiary } from '../src/documents/gem-parser';
+import { parseGemBid, parseGemBidText, splitBeneficiary } from '../src/documents/gem-parser';
+import { layoutText } from '../src/documents/pdf-layout';
 import { rankBidders, resultOutcome } from '../src/tenders/workflow';
 
 test('beneficiary: text before first comma is customer name', () => {
@@ -89,6 +90,56 @@ test('parses a real GeM bid (GEM/2026/B/8247394, garbled Hindi, values on later 
     '3 NAGA Regt, 116 Inf Bde Birpur Cant, Dehradun, Proj Offr Contact Number-9996320678',
   );
   assert.deepEqual(missing, []);
+});
+
+const fixture = (name: string) => readFileSync(join(__dirname, 'fixtures', name), 'utf8');
+
+test('the same real bid, read with text positions too, gives the same values', () => {
+  const { fields, missing } = parseGemBid(
+    fixture('gem-fpv-drone.txt'),
+    layoutText(JSON.parse(fixture('gem-fpv-drone.positions.json'))),
+  );
+  assert.equal(fields.bidNo, 'GEM/2026/B/8247394');
+  assert.equal(fields.customerName, '3 NAGA Regt');
+  assert.equal(fields.epbgDuration, 38);
+  assert.equal(fields.prebidDateTime?.toISOString(), '2026-12-04T06:30:00.000Z');
+  assert.equal(fields.prebidVenue, '3 NAGA Regt, 116 Inf Bde Birpur Cant, Dehradun, Proj Offr Contact Number-9996320678');
+  assert.deepEqual(missing, []);
+});
+
+test('a bid PDF edited after download: changed values are read from their place on the page', () => {
+  const stored = fixture('gem-fpv-drone-edited.txt'); // edited text sits at the end of the page here
+
+  // Stored order alone must not pick up a neighbouring label's value (it used to give the
+  // bid OPENING date, quantity 0 and a junk item category).
+  const alone = parseGemBidText(stored).fields;
+  assert.equal(alone.bidEndDate, undefined);
+  assert.equal(alone.quantity, undefined);
+  assert.equal(alone.itemCategory, undefined);
+
+  const { fields, missing } = parseGemBid(stored, layoutText(JSON.parse(fixture('gem-fpv-drone-edited.positions.json'))));
+  assert.equal(fields.bidNo, 'GEM/2026/B/123456');
+  assert.equal(fields.bidReleaseDate?.toISOString(), '2026-11-27T18:30:00.000Z'); // 28-11-2026 IST
+  assert.equal(fields.bidEndDate?.toISOString(), '2026-12-28T08:30:00.000Z'); // 28-12-2026 14:00 IST
+  assert.equal(fields.quantity, 2000);
+  assert.equal(fields.itemCategory, 'FPV PROPELLER');
+  assert.equal(fields.customerName, 'Army');
+  assert.equal(fields.customerAddress, 'Shilong Mananli 354534');
+  assert.equal(fields.epbgDuration, 38);
+  assert.equal(fields.prebidDateTime?.toISOString(), '2026-12-04T06:30:00.000Z');
+  assert.deepEqual(missing, []);
+});
+
+test('reading order: pieces sorted top to bottom, left to right', () => {
+  assert.equal(
+    layoutText([[
+      { str: 'Beneficiary :', x: 40, y: 700, w: 60 },
+      { str: '(Contact)', x: 40, y: 680, w: 40 },
+      { str: 'Army, Shillong 793001', x: 40, y: 690, w: 90 }, // stored last, sits in the middle
+      { str: 'Value', x: 200, y: 701, w: 30 },
+    ]]),
+    'Beneficiary : Value\nArmy, Shillong 793001\n(Contact)',
+  );
 });
 
 test('ranking keeps TEC flags and ranks every competitor', () => {

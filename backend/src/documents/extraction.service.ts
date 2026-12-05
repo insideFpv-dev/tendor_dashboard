@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ExtractionResult, parseGemBidText } from './gem-parser';
+import { ExtractionResult, parseGemBid } from './gem-parser';
+import { layoutText, TextPiece } from './pdf-layout';
 
 @Injectable()
 export class ExtractionService {
@@ -14,12 +15,27 @@ export class ExtractionService {
       // Loaded lazily: pdf-parse runs a debug script if required at the top level.
       // eslint-disable-next-line @typescript-eslint/no-var-requires
       const pdfParse = require('pdf-parse/lib/pdf-parse.js');
-      const { text } = await pdfParse(pdf);
+      // Keep each text piece's position too, so the text can also be read in page order
+      // (needed for PDFs edited after download). See pdf-layout.ts.
+      const pages: TextPiece[][] = [];
+      const pagerender = async (pageData: any) => {
+        const content = await pageData.getTextContent({ normalizeWhitespace: false, disableCombineTextItems: false });
+        pages.push(content.items.map((it: any) => ({ str: it.str, x: it.transform[4], y: it.transform[5], w: it.width ?? 0 })));
+        // Same as pdf-parse's own page render: stored order, new line when the baseline changes.
+        let lastY: number | undefined;
+        let text = '';
+        for (const it of content.items) {
+          text += lastY === it.transform[5] || lastY === undefined ? it.str : `\n${it.str}`;
+          lastY = it.transform[5];
+        }
+        return text;
+      };
+      const { text } = await pdfParse(pdf, { pagerender });
       // TODO: if result.missing is not empty, send result.rawText to an AI model as a fallback.
-      return parseGemBidText(text ?? '');
+      return parseGemBid(text ?? '', layoutText(pages));
     } catch (e) {
       this.logger.warn(`Could not read the bid PDF, fields left empty: ${(e as Error).message}`);
-      return parseGemBidText('');
+      return parseGemBid('');
     }
   }
 }
