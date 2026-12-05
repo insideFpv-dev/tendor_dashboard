@@ -11,7 +11,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { RemindersModule } from '../reminders/reminders.module';
 import {
   BidPrepDto, CostingDto, OrderDto, QuotationDto, ResultDto,
-  TeamDto, TecAttendeesDto, TecResultDto, TechDecisionDto, UpdateBidFieldsDto,
+  SetOwnerDto, TeamDto, TecAttendeesDto, TecResultDto, TechDecisionDto, UpdateBidFieldsDto,
 } from './dto';
 import { TendersService } from './tenders.service';
 
@@ -36,6 +36,13 @@ export class TendersController {
   @Get(':id')
   get(@Param('id') id: string, @CurrentUser() u: AuthUser) {
     return this.tenders.get(id, u);
+  }
+
+  // Admin: reassign the owner
+  @Patch(':id/owner')
+  @RequirePermissions(P.users.edit)
+  setOwner(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: SetOwnerDto) {
+    return this.tenders.setOwner(id, u, dto.ownerId);
   }
 
   // Stage 1

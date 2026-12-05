@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, Tender, TenderStatus } from '@prisma/client';
 import { AuthUser } from '../auth/guards';
-import { P, STATUS_MODULE } from '../auth/permissions';
+import { P } from '../auth/permissions';
 import { addDays, addMonths } from '../common/dates';
 import { ExtractionService } from '../documents/extraction.service';
 import { StorageService } from '../documents/documents.module';
@@ -12,6 +12,7 @@ import {
   BidPrepDto, CostingDto, OrderDto, QuotationDto, ResultDto,
   TeamDto, TecAttendeesDto, TecResultDto, TechDecisionDto, UpdateBidFieldsDto,
 } from './dto';
+import { canSeeTender, visibilityWhere } from './visibility';
 import { rankBidders, resultOutcome, STAGE_RULES } from './workflow';
 
 @Injectable()
@@ -27,26 +28,15 @@ export class TendersService {
   // ───────────────────────── Reading ─────────────────────────
 
   list(user: AuthUser, status?: TenderStatus) {
-    const where: Prisma.TenderWhereInput = status ? { status } : {};
-    if (!user.permissions.includes(P.tenders.view)) {
-      // without "All tenders": only tenders at a stage they can work on, or that they are part of
-      const myStatuses = Object.entries(STATUS_MODULE)
-        .filter(([, mod]) => user.permissions.includes(`${mod}.edit`))
-        .map(([st]) => st as TenderStatus);
-      where.OR = [
-        { status: { in: myStatuses } },
-        { projectManagerId: user.id },
-        { teamMembers: { some: { userId: user.id } } },
-        { tecAttendees: { some: { userId: user.id } } },
-        { prebidAttendees: { some: { userId: user.id } } },
-      ];
-    }
+    // "All tenders", "Their own + any at their stages" or "Only their own", set per role on the Roles page
+    const where: Prisma.TenderWhereInput = { AND: [status ? { status } : {}, visibilityWhere(user)] };
     return this.prisma.tender.findMany({
       where,
       orderBy: { bidEndDate: 'asc' },
       select: {
         id: true, bidNo: true, customerName: true, itemCategory: true,
         quantity: true, bidEndDate: true, status: true, updatedAt: true,
+        owner: { select: { id: true, name: true } },
       },
     });
   }
@@ -68,12 +58,21 @@ export class TendersService {
         teamMembers: { include: { user: { select: { id: true, name: true } } } },
         tecAttendees: { include: { user: { select: { id: true, name: true } } } },
         projectManager: { select: { id: true, name: true } },
+        owner: { select: { id: true, name: true } },
         bidResults: { orderBy: { rank: 'asc' } },
         order: true,
         activityLogs: { orderBy: { createdAt: 'desc' }, take: 30 },
       },
     });
     if (!tender) throw new NotFoundException();
+    const visible = canSeeTender({
+      status: tender.status, ownerId: tender.ownerId, createdById: tender.createdById,
+      projectManagerId: tender.projectManagerId,
+      teamUserIds: tender.teamMembers.map((m) => m.userId),
+      tecAttendeeIds: tender.tecAttendees.map((a) => a.userId),
+      prebidAttendeeIds: tender.prebidAttendees.map((a) => a.userId),
+    }, user);
+    if (!visible) throw new NotFoundException(); // same answer as "doesn't exist", so nothing leaks
 
     // Hide each module's data from users without that module's View permission
     const can = (perm: string) => user.permissions.includes(perm);
@@ -100,6 +99,23 @@ export class TendersService {
     };
   }
 
+  // ──────────────── Owner (Admin) ────────────────
+
+  /** Hands the tender to another person, e.g. when someone leaves. Needs Users & roles Edit. */
+  async setOwner(id: string, user: AuthUser, ownerId: string) {
+    const t = await this.prisma.tender.findUnique({ where: { id } });
+    if (!t) throw new NotFoundException();
+    const owner = await this.prisma.user.findUnique({ where: { id: ownerId } });
+    if (!owner || !owner.isActive) throw new BadRequestException('Choose an active user as the owner');
+    await this.prisma.tender.update({ where: { id }, data: { ownerId } });
+    await this.log(id, user.id, 'OWNER_CHANGED', { from: t.ownerId ?? t.createdById, to: ownerId });
+    await this.notifications.notify({
+      target: { userIds: [ownerId] }, actorId: user.id, tenderId: id,
+      type: 'OWNER_ASSIGNED', message: `You are now the owner of bid ${t.bidNo}`,
+    });
+    return { ownerId };
+  }
+
   // ──────────────── Stage 1 · Sales: upload + extract ────────────────
 
   async createFromUpload(user: AuthUser, bidDoc: Express.Multer.File, techSpec: Express.Multer.File) {
@@ -117,6 +133,7 @@ export class TendersService {
         bidNo: fields.bidNo ?? `DRAFT-${Date.now()}`, // Sales must correct this before sending
         rawExtractedText: rawText,
         createdById: user.id,
+        ownerId: user.id,
         documents: {
           create: [
             { type: 'BID_DOCUMENT', fileName: bidDoc.originalname, fileUrl: bidKey, uploadedById: user.id },
@@ -130,14 +147,14 @@ export class TendersService {
   }
 
   async updateDraft(id: string, user: AuthUser, dto: UpdateBidFieldsDto) {
-    await this.load(id, STAGE_RULES.updateDraft.from);
+    await this.load(id, user, STAGE_RULES.updateDraft.from);
     const tender = await this.prisma.tender.update({ where: { id }, data: dto });
     await this.log(id, user.id, 'FIELDS_UPDATED', dto);
     return tender;
   }
 
   async sendToTech(id: string, user: AuthUser) {
-    const t = await this.load(id, STAGE_RULES.sendToTech.from);
+    const t = await this.load(id, user, STAGE_RULES.sendToTech.from);
     if (t.bidNo.startsWith('DRAFT-') || !t.bidEndDate) {
       throw new BadRequestException('Bid No and Bid end date are required before sending to Tech');
     }
@@ -150,7 +167,7 @@ export class TendersService {
     });
     // Bid end date reminders to the Sales owner
     await this.reminders.schedule({
-      tenderId: id, userIds: [t.createdById], date: t.bidEndDate,
+      tenderId: id, userIds: [ownerOf(t)], date: t.bidEndDate,
       daysBefore: await this.reminders.daysSetting('BID_END_REMINDER_DAYS', '3,1'),
       message: `Bid end date for ${t.bidNo} is approaching`,
     });
@@ -159,7 +176,7 @@ export class TendersService {
   // ──────────────── Stage 2 · Tech: Yes / No / On hold ────────────────
 
   async techDecision(id: string, user: AuthUser, dto: TechDecisionDto) {
-    const t = await this.load(id, STAGE_RULES.techDecision.from);
+    const t = await this.load(id, user, STAGE_RULES.techDecision.from);
 
     let reviewOn: Date | undefined;
     if (dto.decision === 'ON_HOLD') {
@@ -174,19 +191,19 @@ export class TendersService {
     if (dto.decision === 'YES') {
       await this.setStatus(t, 'BID_PREPARATION', user);
       await this.notifications.notify({
-        target: { roles: ['Admin'], permissions: [P.bidPrep.edit] }, actorId: user.id, tenderId: id,
+        target: { roles: ['Admin'], userIds: [ownerOf(t)] }, actorId: user.id, tenderId: id,
         type: 'TECH_ACCEPTED', message: `Tech has accepted bid ${t.bidNo}`,
       });
     } else if (dto.decision === 'NO') {
       await this.setStatus(t, 'NOT_BIDDING', user);
       await this.notifications.notify({
-        target: { roles: ['Admin'], permissions: [P.bidUpload.edit] }, actorId: user.id, tenderId: id, email: true,
+        target: { roles: ['Admin'], userIds: [ownerOf(t)] }, actorId: user.id, tenderId: id, email: true,
         type: 'TECH_REJECTED', message: `Tech rejected bid ${t.bidNo}: ${dto.reason}`,
       });
     } else {
       await this.setStatus(t, 'ON_HOLD', user);
       await this.notifications.notify({
-        target: { roles: ['Admin'], permissions: [P.bidUpload.edit] }, actorId: user.id, tenderId: id,
+        target: { roles: ['Admin'], userIds: [ownerOf(t)] }, actorId: user.id, tenderId: id,
         type: 'TECH_ON_HOLD',
         message: `Bid ${t.bidNo} is on hold until ${reviewOn!.toDateString()}: ${dto.reason}`,
       });
@@ -200,7 +217,7 @@ export class TendersService {
   // ──────────────── Stage 3 · Sales: bid preparation ────────────────
 
   async bidPrep(id: string, user: AuthUser, dto: BidPrepDto) {
-    const t = await this.load(id, STAGE_RULES.bidPrep.from);
+    const t = await this.load(id, user, STAGE_RULES.bidPrep.from);
     const { attendeeIds = [], ...fields } = dto;
 
     await this.prisma.$transaction([
@@ -235,7 +252,7 @@ export class TendersService {
   // ──────────────── Stage 4 · Sales: quotation + TEC date/venue ────────────────
 
   async quotation(id: string, user: AuthUser, dto: QuotationDto) {
-    const t = await this.load(id, STAGE_RULES.quotation.from);
+    const t = await this.load(id, user, STAGE_RULES.quotation.from);
     const tecDateTime = new Date(dto.tecDateTime);
     await this.prisma.tender.update({ where: { id }, data: { quotedPrice: dto.quotedPrice, tecDateTime, tecVenue: dto.tecVenue } });
     await this.setStatus(t, STAGE_RULES.quotation.to, user);
@@ -245,7 +262,7 @@ export class TendersService {
       type: 'COSTING_REQUIRED', message: `Add BOM and cost price for ${t.bidNo}`,
     });
     await this.reminders.schedule({
-      tenderId: id, userIds: [t.createdById], date: tecDateTime,
+      tenderId: id, userIds: [ownerOf(t)], date: tecDateTime,
       daysBefore: await this.reminders.daysSetting('TEC_REMINDER_DAYS', '1'),
       message: `TEC for ${t.bidNo} is tomorrow at ${dto.tecVenue}`,
     });
@@ -254,7 +271,7 @@ export class TendersService {
   // ──────────────── Stage 5 · Tech: BOM + cost price ────────────────
 
   async costing(id: string, user: AuthUser, dto: CostingDto) {
-    const t = await this.load(id, STAGE_RULES.costing.from);
+    const t = await this.load(id, user, STAGE_RULES.costing.from);
     const costPrice = dto.costPrice; // entered by Tech
 
     await this.prisma.$transaction([
@@ -268,7 +285,7 @@ export class TendersService {
     const margin = quoted - costPrice;
     const marginPct = quoted ? ((margin / quoted) * 100).toFixed(1) : '-';
     await this.notifications.notify({
-      target: { roles: ['Admin'], permissions: [P.quotation.edit] }, actorId: user.id, tenderId: id,
+      target: { roles: ['Admin'], userIds: [ownerOf(t)] }, actorId: user.id, tenderId: id,
       type: 'COST_READY',
       message: `Cost price ready for ${t.bidNo}: ₹${costPrice.toLocaleString('en-IN')} (margin ${marginPct}%)`,
     });
@@ -277,7 +294,7 @@ export class TendersService {
   // ──────────────── Stage 6 · Tech: project team + Tech TEC attendees ────────────────
 
   async team(id: string, user: AuthUser, dto: TeamDto) {
-    const t = await this.load(id, STAGE_RULES.team.from);
+    const t = await this.load(id, user, STAGE_RULES.team.from);
     await this.prisma.$transaction([
       this.prisma.tender.update({ where: { id }, data: { projectManagerId: dto.projectManagerId } }),
       this.prisma.tenderTeamMember.deleteMany({ where: { tenderId: id } }),
@@ -297,7 +314,7 @@ export class TendersService {
     await this.notifyTecAttendees(t, user, dto.tecAttendeeIds);
     // Sales now picks its TEC attendees and later records the TEC result
     await this.notifications.notify({
-      target: { permissions: [P.tec.edit] }, actorId: user.id, tenderId: id,
+      target: { userIds: [ownerOf(t)] }, actorId: user.id, tenderId: id,
       type: 'TEC_SALES_ATTENDEES', message: `Tech has picked its TEC attendees for ${t.bidNo}. Choose who from Sales goes.`,
     });
   }
@@ -305,7 +322,7 @@ export class TendersService {
   // ──────────────── Stage 7a · Sales: Sales TEC attendees ────────────────
 
   async tecAttendees(id: string, user: AuthUser, dto: TecAttendeesDto) {
-    const t = await this.load(id, STAGE_RULES.tecAttendees.from);
+    const t = await this.load(id, user, STAGE_RULES.tecAttendees.from);
     await this.prisma.$transaction([
       this.prisma.tecAttendee.deleteMany({ where: { tenderId: id, side: 'SALES' } }),
       this.prisma.tecAttendee.createMany({
@@ -320,7 +337,7 @@ export class TendersService {
   // ──────────────── Stage 7b · Sales: TEC result ────────────────
 
   async tecResult(id: string, user: AuthUser, dto: TecResultDto) {
-    const t = await this.load(id, STAGE_RULES.tecResult.from);
+    const t = await this.load(id, user, STAGE_RULES.tecResult.from);
     const ourName = await this.prisma.getSetting('OUR_COMPANY_NAME', 'Inside FPV');
     const rows = [
       { tenderId: id, bidderName: ourName, isOurCompany: true, attendedTec: true, qualified: dto.weQualified },
@@ -345,7 +362,7 @@ export class TendersService {
       ? `TEC result for ${t.bidNo}: we qualified. Competitors qualified: ${qualifiedCompetitors.join(', ') || 'none'}`
       : `TEC result for ${t.bidNo}: we did not qualify (${dto.disqualifyReason}). Tender is Disqualified.`;
     await this.notifications.notify({
-      target: { roles: ['Admin'], permissions: [P.finalPrices.edit], userIds: [...(await this.teamIds(id)), ...(await this.tecAttendeeIds(id))] },
+      target: { roles: ['Admin'], userIds: [ownerOf(t), ...(await this.teamIds(id)), ...(await this.tecAttendeeIds(id))] },
       actorId: user.id, tenderId: id, email: !dto.weQualified,
       type: dto.weQualified ? 'TEC_QUALIFIED' : 'RESULT_DISQUALIFIED', message,
     });
@@ -354,7 +371,7 @@ export class TendersService {
   // ──────────────── Stage 8 · Sales: result (final prices) ────────────────
 
   async result(id: string, user: AuthUser, dto: ResultDto) {
-    const t = await this.load(id, STAGE_RULES.result.from);
+    const t = await this.load(id, user, STAGE_RULES.result.from);
     const ourName = await this.prisma.getSetting('OUR_COMPANY_NAME', 'Inside FPV');
 
     // keep what the TEC recorded (qualified, attended) for bidders that were already listed
@@ -384,7 +401,7 @@ export class TendersService {
 
     const label = outcome === 'WON' ? 'Won' : 'Lost';
     await this.notifications.notify({
-      target: { roles: ['Admin'], permissions: [P.orders.edit], userIds: await this.teamIds(id) },
+      target: { roles: ['Admin'], userIds: [ownerOf(t), ...(await this.teamIds(id))] },
       actorId: user.id, tenderId: id, email: true,
       type: `RESULT_${outcome}`, message: `Bid ${t.bidNo}: ${label}`,
     });
@@ -394,7 +411,7 @@ export class TendersService {
   // ──────────────── Stage 9 · Sales: order ────────────────
 
   async order(id: string, user: AuthUser, dto: OrderDto, orderDoc?: Express.Multer.File) {
-    const t = await this.load(id, STAGE_RULES.order.from);
+    const t = await this.load(id, user, STAGE_RULES.order.from);
     if (!orderDoc) throw new BadRequestException('The formal order document is required');
 
     const orderDate = new Date(dto.orderDate);
@@ -428,9 +445,24 @@ export class TendersService {
 
   // ───────────────────────── helpers ─────────────────────────
 
-  private async load(id: string, allowed: readonly TenderStatus[]): Promise<Tender> {
-    const t = await this.prisma.tender.findUnique({ where: { id } });
+  /** Loads a tender for a stage action: it must exist, be visible to the user and be at the right stage. */
+  private async load(id: string, user: AuthUser, allowed: readonly TenderStatus[]): Promise<Tender> {
+    const t = await this.prisma.tender.findUnique({
+      where: { id },
+      include: {
+        teamMembers: { select: { userId: true } },
+        tecAttendees: { select: { userId: true } },
+        prebidAttendees: { select: { userId: true } },
+      },
+    });
     if (!t) throw new NotFoundException();
+    const visible = canSeeTender({
+      status: t.status, ownerId: t.ownerId, createdById: t.createdById, projectManagerId: t.projectManagerId,
+      teamUserIds: t.teamMembers.map((m) => m.userId),
+      tecAttendeeIds: t.tecAttendees.map((a) => a.userId),
+      prebidAttendeeIds: t.prebidAttendees.map((a) => a.userId),
+    }, user);
+    if (!visible) throw new NotFoundException();
     if (!allowed.includes(t.status)) {
       throw new ForbiddenException(`This step is not allowed while the tender is ${t.status}`);
     }
@@ -477,4 +509,9 @@ export class TendersService {
       data: { tenderId, userId, action, details: details as Prisma.InputJsonValue },
     });
   }
+}
+
+/** The tender's owner (older tenders without one fall back to whoever uploaded them). */
+function ownerOf(t: { ownerId: string | null; createdById: string }): string {
+  return t.ownerId ?? t.createdById;
 }

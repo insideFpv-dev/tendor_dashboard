@@ -61,6 +61,7 @@ model User {
   updatedAt    DateTime @updatedAt
 
   tendersCreated   Tender[]           @relation("TenderCreatedBy")
+  tendersOwned     Tender[]           @relation("TenderOwner")
   tendersManaged   Tender[]           @relation("TenderProjectManager")
   documents        TenderDocument[]
   techDecisions    TechDecision[]
@@ -145,6 +146,11 @@ model Tender {
 
   createdById String
   createdBy   User     @relation("TenderCreatedBy", fields: [createdById], references: [id])
+
+  // Owner: the Sales person responsible (starts as the uploader; Admin can reassign).
+  // Roles set to "Only their own" see tenders they own or are part of.
+  ownerId String?
+  owner   User?   @relation("TenderOwner", fields: [ownerId], references: [id])
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -162,6 +168,7 @@ model Tender {
 
   @@index([status])
   @@index([bidEndDate])
+  @@index([ownerId])
 }
 
 model TenderDocument {

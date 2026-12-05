@@ -6,8 +6,9 @@ import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { StagePanel } from '@/components/StagePanels';
 import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import {
-  fmtDate, fmtDateTime, inr, NEXT_OWNER, STAGE_INDEX, STAGES, STATUS_BADGE, STATUS_LABEL, type Tender,
+  fmtDate, fmtDateTime, inr, NEXT_OWNER, STAGE_INDEX, STAGES, STATUS_BADGE, STATUS_LABEL, type Employee, type Tender,
 } from '@/lib/types';
 
 const DOC_LABEL: Record<string, string> = {
@@ -54,8 +55,9 @@ export default function TenderPage() {
             {t.customerName ?? 'Customer not set'}{' '}
             <span className={STATUS_BADGE[t.status]} style={{ verticalAlign: 'middle', fontSize: 13 }}>{STATUS_LABEL[t.status]}</span>
           </h1>
-          <p>{t.itemCategory ?? 'Item not set'} · Qty {t.quantity ?? '—'} · Next action: {NEXT_OWNER[t.status]}</p>
+          <p>{t.itemCategory ?? 'Item not set'} · Qty {t.quantity ?? '—'} · Owner: {t.owner?.name ?? '—'} · Next action: {NEXT_OWNER[t.status]}</p>
         </div>
+        <OwnerControl tender={t} onDone={reload} />
       </div>
 
       <div className="card">
@@ -197,6 +199,46 @@ function Fact({ t, v }: { t: string; v: React.ReactNode }) {
     <div>
       <dt>{t}</dt>
       <dd>{v ?? '—'}</dd>
+    </div>
+  );
+}
+
+/** Admin (Users & roles Edit) can hand the tender to another owner. */
+function OwnerControl({ tender, onDone }: { tender: Tender; onDone: () => void }) {
+  const { can } = useAuth();
+  const [people, setPeople] = useState<Employee[]>([]);
+  const [ownerId, setOwnerId] = useState(tender.owner?.id ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const allowed = can('users.edit');
+
+  useEffect(() => {
+    if (allowed) api<Employee[]>('/employees').then((l) => setPeople(l.filter((e) => e.isActive !== false))).catch(() => {});
+  }, [allowed]);
+
+  if (!allowed) return null;
+  async function save() {
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/tenders/${tender.id}/owner`, { method: 'PATCH', body: { ownerId } });
+      onDone();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="row">
+      <label className="sr" htmlFor="owner">Owner</label>
+      <select id="owner" value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
+        {people.map((p) => <option key={p.id} value={p.id}>Owner: {p.name} ({p.role.name})</option>)}
+      </select>
+      <button type="button" className="btn" disabled={busy || !ownerId || ownerId === tender.owner?.id} onClick={save}>
+        {busy ? <span className="spin" /> : null} Change owner
+      </button>
+      {error && <span className="down" style={{ fontSize: 12.5 }}>{error}</span>}
     </div>
   );
 }

@@ -23,10 +23,22 @@ export const MODULES: ModuleDef[] = [
   { key: 'users', label: 'Users & roles', view: 'See users and roles', edit: 'Add users, change roles, create and edit roles' },
 ];
 
-/** Every permission key, e.g. ["tenders.view", "bid_upload.view", "bid_upload.edit", …] */
-export const ALL_PERMISSIONS: string[] = MODULES.flatMap((m) =>
-  m.edit ? [`${m.key}.view`, `${m.key}.edit`] : [`${m.key}.view`],
-);
+/**
+ * Which tenders a role can see (set on the Roles page):
+ *   "tenders.view"      → All tenders
+ *   (neither)           → Their own + any tender at a stage their role can edit
+ *   "tenders.own_only"  → Only their own (owner, team, pre-bid or TEC attendee)
+ */
+export const VISIBILITY = {
+  all: 'tenders.view',
+  ownOnly: 'tenders.own_only',
+} as const;
+
+/** Every permission key, e.g. ["tenders.view", "bid_upload.view", "bid_upload.edit", …, "tenders.own_only"] */
+export const ALL_PERMISSIONS: string[] = [
+  ...MODULES.flatMap((m) => (m.edit ? [`${m.key}.view`, `${m.key}.edit`] : [`${m.key}.view`])),
+  VISIBILITY.ownOnly,
+];
 
 export type PermissionKey = string;
 
@@ -64,12 +76,13 @@ const view = (...keys: string[]) => keys.map((k) => `${k}.view`);
 
 // Default roles created by the seed script. Admin always has everything and can't be edited.
 export const DEFAULT_ROLES: Record<string, string[]> = {
-  Admin: ALL_PERMISSIONS,
+  Admin: ALL_PERMISSIONS.filter((k) => k !== VISIBILITY.ownOnly), // sees all tenders
   Sales: [
-    ...view('tenders', 'tech_review', 'costing', 'team'),
+    VISIBILITY.ownOnly, // only their own tenders
+    ...view('tech_review', 'costing', 'team'),
     ...both('bid_upload', 'bid_prep', 'quotation', 'tec', 'final_prices', 'orders'),
   ],
-  Tech: [
+  Tech: [ // no visibility key = their own + any tender waiting at a Tech stage
     ...view('bid_upload', 'bid_prep', 'quotation', 'tec', 'final_prices', 'orders'),
     ...both('tech_review', 'costing', 'team'),
   ],

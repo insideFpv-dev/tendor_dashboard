@@ -90,7 +90,9 @@ test('default roles only use real module permissions, and every edit comes with 
       assert.ok(keys.includes(k.replace('.edit', '.view')), `${role}: ${k} without view`);
     }
   }
-  assert.equal(DEFAULT_ROLES.Admin!.length, ALL_PERMISSIONS.length);
+  assert.equal(DEFAULT_ROLES.Admin!.length, ALL_PERMISSIONS.length - 1); // everything except 'own only'
+  assert.ok(DEFAULT_ROLES.Sales!.includes('tenders.own_only'));
+  assert.ok(!DEFAULT_ROLES.Tech!.includes('tenders.own_only') && !DEFAULT_ROLES.Tech!.includes('tenders.view'));
 });
 
 test('every stage that needs work maps to a module that has edit', () => {
@@ -104,4 +106,39 @@ test('Sales and Tech split the stages as agreed', () => {
   const edits = (r: string) => DEFAULT_ROLES[r]!.filter((k) => k.endsWith('.edit')).map((k) => k.split('.')[0]).sort();
   assert.deepEqual(edits('Sales'), ['bid_prep', 'bid_upload', 'final_prices', 'orders', 'quotation', 'tec']);
   assert.deepEqual(edits('Tech'), ['costing', 'team', 'tech_review']);
+});
+
+// ── tender visibility ──
+import { canSeeTender, scopeOf } from '../src/tenders/visibility';
+
+const tender = (over: Partial<Parameters<typeof canSeeTender>[0]> = {}) => ({
+  status: 'QUOTATION', ownerId: 'salesA', createdById: 'salesA', projectManagerId: null,
+  teamUserIds: [], tecAttendeeIds: [], prebidAttendeeIds: [], ...over,
+});
+const salesPerms = DEFAULT_ROLES.Sales!;
+const techPerms = DEFAULT_ROLES.Tech!;
+
+test('Sales "only their own": A sees own tender, B does not', () => {
+  assert.equal(scopeOf(salesPerms), 'OWN');
+  assert.equal(canSeeTender(tender(), { id: 'salesA', permissions: salesPerms }), true);
+  assert.equal(canSeeTender(tender(), { id: 'salesB', permissions: salesPerms }), false);
+});
+
+test('Sales B sees it when added to the TEC or pre-bid', () => {
+  assert.equal(canSeeTender(tender({ tecAttendeeIds: ['salesB'] }), { id: 'salesB', permissions: salesPerms }), true);
+  assert.equal(canSeeTender(tender({ prebidAttendeeIds: ['salesB'] }), { id: 'salesB', permissions: salesPerms }), true);
+});
+
+test('Tech sees any tender waiting for Tech review, but not others unless involved', () => {
+  assert.equal(scopeOf(techPerms), 'STAGE');
+  assert.equal(canSeeTender(tender({ status: 'PENDING_TECH_REVIEW' }), { id: 'tech1', permissions: techPerms }), true);
+  assert.equal(canSeeTender(tender({ status: 'QUOTATION' }), { id: 'tech1', permissions: techPerms }), false);
+  assert.equal(canSeeTender(tender({ status: 'QUOTATION', teamUserIds: ['tech1'] }), { id: 'tech1', permissions: techPerms }), true);
+});
+
+test('Admin sees everything; reassigned owner takes over', () => {
+  assert.equal(canSeeTender(tender(), { id: 'admin', permissions: DEFAULT_ROLES.Admin! }), true);
+  const moved = tender({ ownerId: 'salesB' });
+  assert.equal(canSeeTender(moved, { id: 'salesB', permissions: salesPerms }), true);
+  assert.equal(canSeeTender(moved, { id: 'salesA', permissions: salesPerms }), false);
 });

@@ -18,6 +18,14 @@ interface Role {
 
 const NEW = '__new__';
 
+// Which tenders a role can see (stored as permissions: tenders.view = all, tenders.own_only = own only)
+type Scope = 'ALL' | 'STAGE' | 'OWN';
+const SCOPES: { value: Scope; label: string; help: string }[] = [
+  { value: 'ALL', label: 'All tenders', help: 'Every tender, whoever owns it.' },
+  { value: 'STAGE', label: 'Their own + any at their stages', help: 'Tenders they own or are part of, plus any tender waiting at a stage this role can edit (e.g. Tech sees every bid waiting for review).' },
+  { value: 'OWN', label: 'Only their own', help: 'Only tenders they own or are part of (project team, pre-bid or TEC attendee). Two people in this role can’t see each other’s bids.' },
+];
+
 /** Admin: choose, module by module, what each role can View and Edit across the bid flow. */
 export default function RolesPage() {
   const { user, can } = useAuth();
@@ -67,6 +75,7 @@ export default function RolesPage() {
   const role = roles?.find((r) => r.id === selected) ?? null;
   const isNew = selected === NEW;
   const locked = !!role?.locked || !canEdit;
+  const gridModules = modules.filter((m) => m.key !== 'tenders'); // 'All tenders' is the visibility choice above the grid
 
   const dirty = useMemo(() => {
     if (isNew) return true;
@@ -90,10 +99,21 @@ export default function RolesPage() {
     setKeys(next);
   }
 
+  const scope: Scope = keys.has('tenders.view') ? 'ALL' : keys.has('tenders.own_only') ? 'OWN' : 'STAGE';
+  function setScope(v: Scope) {
+    if (locked) return;
+    const next = new Set(keys);
+    next.delete('tenders.view');
+    next.delete('tenders.own_only');
+    if (v === 'ALL') next.add('tenders.view');
+    if (v === 'OWN') next.add('tenders.own_only');
+    setKeys(next);
+  }
+
   function setAll(action: 'view' | 'edit', on: boolean) {
     if (locked) return;
     const next = new Set(keys);
-    for (const m of modules) {
+    for (const m of gridModules) {
       if (action === 'edit' && !m.edit) continue;
       const k = `${m.key}.${action}`;
       if (on) { next.add(k); next.add(`${m.key}.view`); } else { next.delete(k); if (action === 'view') next.delete(`${m.key}.edit`); }
@@ -149,8 +169,8 @@ export default function RolesPage() {
     return <div className="alert warn" role="alert">You don’t have access to Roles & permissions.</div>;
   }
 
-  const editable = modules.filter((m) => m.edit);
-  const allView = modules.length > 0 && modules.every((m) => keys.has(`${m.key}.view`));
+  const editable = gridModules.filter((m) => m.edit);
+  const allView = gridModules.length > 0 && gridModules.every((m) => keys.has(`${m.key}.view`));
   const allEdit = editable.length > 0 && editable.every((m) => keys.has(`${m.key}.edit`));
 
   return (
@@ -188,7 +208,7 @@ export default function RolesPage() {
                   </span>
                   <span className="grow">
                     <b>{r.name}</b>
-                    <span>{r.userCount} {r.userCount === 1 ? 'person' : 'people'} · {r.permissionKeys.length} permissions</span>
+                    <span>{r.userCount} {r.userCount === 1 ? 'person' : 'people'} · {r.permissionKeys.includes('tenders.view') ? 'All tenders' : r.permissionKeys.includes('tenders.own_only') ? 'Only their own' : 'Own + their stages'}</span>
                   </span>
                   <span className={`pill ${r.isSystem ? 'p-mute' : 'p-info'}`}>{r.isSystem ? 'Built-in' : 'Custom'}</span>
                 </button>
@@ -236,6 +256,19 @@ export default function RolesPage() {
               </div>
             )}
 
+            <div className="field" style={{ marginBottom: 16 }}>
+              <label>Which tenders can people in this role see?</label>
+              <div className="scope" role="radiogroup" aria-label="Which tenders can people in this role see?">
+                {SCOPES.map((o) => (
+                  <button key={o.value} type="button" role="radio" aria-checked={scope === o.value} disabled={locked}
+                    className="scope-opt" onClick={() => setScope(o.value)}>
+                    <b>{o.label}</b>
+                    <span>{o.help}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="tw" style={{ margin: '0 -20px' }}>
               <table className="perm">
                 <thead>
@@ -252,7 +285,7 @@ export default function RolesPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {modules.map((m) => {
+                  {gridModules.map((m) => {
                     const v = keys.has(`${m.key}.view`);
                     const e = keys.has(`${m.key}.edit`);
                     return (
