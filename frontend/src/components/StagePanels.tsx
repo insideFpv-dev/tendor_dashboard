@@ -51,7 +51,7 @@ export function StagePanel({ tender, onDone }: PanelProps) {
 function useEmployees() {
   const [list, setList] = useState<Employee[]>([]);
   useEffect(() => {
-    api<Employee[]>('/employees').then(setList).catch(() => {});
+    api<Employee[]>('/employees').then((l) => setList(l.filter((e) => e.isActive !== false))).catch(() => {});
   }, []);
   return list;
 }

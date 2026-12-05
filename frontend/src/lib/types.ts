@@ -80,7 +80,10 @@ export interface AuthUser {
 export interface Employee {
   id: string;
   name: string;
-  role: { name: string };
+  email?: string;
+  phone?: string | null;
+  isActive?: boolean;
+  role: { id?: string; name: string };
 }
 
 export interface TenderRow {
