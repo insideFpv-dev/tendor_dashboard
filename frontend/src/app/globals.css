@@ -164,3 +164,17 @@ button.av { border: 0; cursor: pointer; }
 .steps.lost li.cur, .steps.lost li.open { color: var(--bad); }
 .card.action.won { border-top-color: var(--good); }
 .card.action.won .eyebrow { color: var(--good); }
+
+/* Notifications: wider, larger, easier to read */
+.dd.notif { width: min(440px, calc(100vw - 24px)); }
+.dd.notif .hd { gap: 8px; padding: 12px 12px 12px 18px; }
+.dd.notif .hd h3 { font-size: 15.5px; display: flex; align-items: center; }
+.dd.notif .bd { max-height: min(560px, 70vh); }
+.dd.notif .it { position: relative; padding: 14px 18px 14px 32px; }
+.dd.notif .it p { margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--text); white-space: normal; }
+.dd.notif .it span { font-size: 12.5px; margin-top: 4px; }
+.dd.notif .it.unread { background: var(--accent-soft); }
+.dd.notif .it.unread p { color: var(--ink); font-weight: 600; }
+.dd.notif .it.unread::before { content: ""; position: absolute; left: 14px; top: 21px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.dd.notif .it.empty { padding: 28px 18px; text-align: center; color: var(--muted); font-size: 14px; }
+.toast p { font-size: 14.5px; line-height: 1.45; }

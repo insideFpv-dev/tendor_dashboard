@@ -1,4 +1,4 @@
-import { Controller, Get, Injectable, Logger, Module, Param, Patch, UseGuards } from '@nestjs/common';
+import { Controller, Delete, Get, Injectable, Logger, Module, Param, Patch, UseGuards } from '@nestjs/common';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import {
   OnGatewayConnection,
@@ -112,6 +112,17 @@ export class NotificationsService {
   markRead(userId: string, id: string) {
     return this.prisma.notification.updateMany({ where: { id, userId }, data: { readAt: new Date() } });
   }
+
+  async markAllRead(userId: string) {
+    const { count } = await this.prisma.notification.updateMany({ where: { userId, readAt: null }, data: { readAt: new Date() } });
+    return { count };
+  }
+
+  /** Clears the user's own list (other people's notifications are untouched). */
+  async clearAll(userId: string) {
+    const { count } = await this.prisma.notification.deleteMany({ where: { userId } });
+    return { count };
+  }
 }
 
 @Controller('notifications')
@@ -122,6 +133,16 @@ export class NotificationsController {
   @Get()
   list(@CurrentUser() user: AuthUser) {
     return this.notifications.forUser(user.id);
+  }
+
+  @Patch('read-all')
+  readAll(@CurrentUser() user: AuthUser) {
+    return this.notifications.markAllRead(user.id);
+  }
+
+  @Delete()
+  clear(@CurrentUser() user: AuthUser) {
+    return this.notifications.clearAll(user.id);
   }
 
   @Patch(':id/read')
