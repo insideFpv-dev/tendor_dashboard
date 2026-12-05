@@ -272,7 +272,7 @@ export class TendersService {
     }
   }
 
-  // ──────────────── Stage 3 · Sales: bid preparation ────────────────
+  // ──────────────── Stage 3 · Sales: bid participation ────────────────
 
   async bidPrep(id: string, user: AuthUser, dto: BidPrepDto) {
     const t = await this.load(id, user, STAGE_RULES.bidPrep.from);

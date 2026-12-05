@@ -62,7 +62,7 @@ export class TechDecisionDto {
   @IsOptional() @IsDateString() reviewOn?: string;
 }
 
-// Stage 3 — Bid preparation
+// Stage 3 — Bid participation
 export class BidPrepDto {
   @IsString() secondInChargeName!: string;
   @IsString() secondInChargePhone!: string;

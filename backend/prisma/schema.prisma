@@ -122,7 +122,7 @@ model Tender {
   prebidVenue     String?
   rawExtractedText String?  @db.Text // kept for re-extraction / debugging
 
-  // Stage 3 — Bid preparation (Sales)
+  // Stage 3 — Bid participation (Sales)
   secondInChargeName  String?
   secondInChargePhone String?
   coName              String?
