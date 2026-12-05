@@ -1,7 +1,7 @@
 'use client';
 
 import { IconCheck, IconPlus, IconTrash } from '@tabler/icons-react';
-import { Fragment, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { inr, type Employee, type Tender, type TenderStatus } from '@/lib/types';
@@ -26,21 +26,15 @@ export function StagePanel({ tender, onDone }: PanelProps) {
   if (!cfg) return null;
   if (!can(cfg.permission)) {
     return (
-      <div className="alert alert-info mb-0" role="status">
+      <div className="alert info" role="status">
         Waiting on <b>{cfg.stage}</b>: {cfg.title.toLowerCase()}. You’ll see it here when it’s done.
       </div>
     );
   }
   return (
-    <div className="card">
-      <div className="card-status-start bg-primary" />
-      <div className="card-header">
-        <div>
-          <div className="text-uppercase text-secondary small fw-bold">{cfg.stage} · your action</div>
-          <h3 className="card-title fs-3 mt-1">{cfg.title}</h3>
-        </div>
-        <div className="card-actions text-secondary small">On save, notifies: {cfg.notifies}</div>
-      </div>
+    <div className="card action">
+      <div className="eyebrow">{cfg.stage} · your action</div>
+      <h2 style={{ marginTop: 4 }}>{cfg.title} <small>On save, notifies {cfg.notifies}</small></h2>
       <cfg.Panel tender={tender} onDone={onDone} />
     </div>
   );
@@ -78,65 +72,58 @@ const iso = (v: string) => (v ? new Date(v).toISOString() : undefined);
 
 function Footer(props: { error: string; busy: boolean; disabled?: boolean; label: string; onClick: () => void }) {
   return (
-    <div className="card-footer">
-      {props.error && <div className="alert alert-danger" role="alert">Error: {props.error}</div>}
-      <div className="d-flex">
-        <button type="button" className="btn btn-primary ms-auto" disabled={props.busy || props.disabled} onClick={props.onClick}>
-          {props.busy ? <span className="spinner-border spinner-border-sm me-2" /> : <IconCheck size={18} className="me-2" />}
-          {props.label}
+    <>
+      {props.error && <div className="alert bad" role="alert" style={{ marginTop: 16 }}>Error: {props.error}</div>}
+      <div className="row end">
+        <button type="button" className="btn pri" disabled={props.busy || props.disabled} onClick={props.onClick}>
+          {props.busy ? <span className="spin" /> : <IconCheck className="i" stroke={2} />} {props.label}
         </button>
+      </div>
+    </>
+  );
+}
+
+/** Harbor chips used as a single choice. */
+function Choice<T extends string>(props: { label: string; value: T | null; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  return (
+    <div className="field">
+      <label className="req">{props.label}</label>
+      <div className="chips" role="group" aria-label={props.label}>
+        {props.options.map((o) => (
+          <button key={o.value} type="button" className="chip" aria-pressed={props.value === o.value} onClick={() => props.onChange(o.value)}>
+            {o.label}
+          </button>
+        ))}
       </div>
     </div>
   );
 }
 
-/** Tabler button group acting as radio buttons. */
-function Choice<T extends string>(props: { name: string; value: T | null; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
-  return (
-    <div className="btn-group w-100" role="group" aria-label={props.name}>
-      {props.options.map((o) => (
-        <Fragment key={o.value}>
-          <input
-            type="radio"
-            className="btn-check"
-            name={props.name}
-            id={`${props.name}-${o.value}`}
-            checked={props.value === o.value}
-            onChange={() => props.onChange(o.value)}
-          />
-          <label className="btn btn-outline-primary" htmlFor={`${props.name}-${o.value}`}>{o.label}</label>
-        </Fragment>
-      ))}
-    </div>
-  );
-}
-
-function Field(props: { label: string; value: string; onChange: (v: string) => void; type?: string; required?: boolean; hint?: string }) {
+function Field(props: { label: string; value: string; onChange: (v: string) => void; type?: string; required?: boolean; hint?: string; full?: boolean }) {
   const id = props.label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   return (
-    <div>
-      <label className={`form-label ${props.required ? 'required' : ''}`} htmlFor={id}>{props.label}</label>
-      <input id={id} className="form-control" type={props.type ?? 'text'} value={props.value} onChange={(e) => props.onChange(e.target.value)} />
-      {props.hint && <small className="form-hint">{props.hint}</small>}
+    <div className={`field ${props.full ? 'full' : ''}`}>
+      <label className={props.required ? 'req' : ''} htmlFor={id}>{props.label}</label>
+      <input id={id} type={props.type ?? 'text'} value={props.value} onChange={(e) => props.onChange(e.target.value)} />
+      {props.hint && <span className="hint">{props.hint}</span>}
     </div>
   );
 }
 
-/** Tabler selectgroup pills for picking several employees. */
+/** Harbor chips used to pick several employees. */
 function PeoplePicker(props: { label: string; options: Employee[]; value: string[]; onChange: (v: string[]) => void }) {
   const toggle = (id: string) =>
     props.onChange(props.value.includes(id) ? props.value.filter((x) => x !== id) : [...props.value, id]);
   return (
-    <div>
-      <div className="form-label">{props.label}</div>
-      <div className="form-selectgroup form-selectgroup-pills">
+    <div className="field full">
+      <label>{props.label}</label>
+      <div className="chips" role="group" aria-label={props.label}>
         {props.options.map((e) => (
-          <label key={e.id} className="form-selectgroup-item">
-            <input type="checkbox" className="form-selectgroup-input" checked={props.value.includes(e.id)} onChange={() => toggle(e.id)} />
-            <span className="form-selectgroup-label">{e.name} <span className="text-secondary">· {e.role.name}</span></span>
-          </label>
+          <button key={e.id} type="button" className="chip" aria-pressed={props.value.includes(e.id)} onClick={() => toggle(e.id)}>
+            {e.name}<b>{e.role.name}</b>
+          </button>
         ))}
-        {props.options.length === 0 && <span className="text-secondary">No employees found</span>}
+        {props.options.length === 0 && <span className="hint">No employees found</span>}
       </div>
     </div>
   );
@@ -158,33 +145,26 @@ function TechReview({ tender, onDone }: PanelProps) {
 
   return (
     <>
-      <div className="card-body">
-        <div className="row g-3">
-          <div className="col-md-5">
-            <div className="datagrid">
-              <div className="datagrid-item"><div className="datagrid-title">Tech specification</div><div className="datagrid-content">{spec?.fileName ?? '—'}</div></div>
-              <div className="datagrid-item"><div className="datagrid-title">Quantity</div><div className="datagrid-content">{tender.quantity ?? '—'}</div></div>
-              <div className="datagrid-item"><div className="datagrid-title">Item category</div><div className="datagrid-content">{tender.itemCategory ?? '—'}</div></div>
-            </div>
-          </div>
-          <div className="col-md-7">
-            <div className="form-label">Decision</div>
-            <Choice name="decision" value={decision} onChange={setDecision}
-              options={[{ value: 'YES', label: 'Yes' }, { value: 'NO', label: 'No' }, { value: 'ON_HOLD', label: 'On hold' }]} />
-            <div className="form-hint mt-2">{next}</div>
-            {decision !== 'YES' && (
-              <div className="mt-3">
-                <label className="form-label required" htmlFor="reason">Reason</label>
-                <textarea id="reason" className="form-control" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
-              </div>
-            )}
-            {decision === 'ON_HOLD' && (
-              <div className="mt-3">
-                <Field label="Review on" type="date" value={reviewOn} onChange={setReviewOn} hint="Leave empty for 3 days from today." />
-              </div>
-            )}
-          </div>
+      <dl className="facts" style={{ marginBottom: 18 }}>
+        <div><dt>Tech specification</dt><dd>{spec?.fileName ?? '—'}</dd></div>
+        <div><dt>Quantity</dt><dd>{tender.quantity ?? '—'}</dd></div>
+        <div><dt>Item category</dt><dd>{tender.itemCategory ?? '—'}</dd></div>
+      </dl>
+      <div className="form">
+        <div className="field full">
+          <Choice label="Decision" value={decision} onChange={setDecision}
+            options={[{ value: 'YES', label: 'Yes' }, { value: 'NO', label: 'No' }, { value: 'ON_HOLD', label: 'On hold' }]} />
+          <span className="hint">{next}</span>
         </div>
+        {decision !== 'YES' && (
+          <div className="field full">
+            <label className="req" htmlFor="reason">Reason</label>
+            <textarea id="reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </div>
+        )}
+        {decision === 'ON_HOLD' && (
+          <Field label="Review on" type="date" value={reviewOn} onChange={setReviewOn} hint="Leave empty for 3 days from today." />
+        )}
       </div>
       <Footer error={error} busy={busy} disabled={decision !== 'YES' && !reason} label="Submit decision"
         onClick={() => submit('tech-decision', { decision, reason: reason || undefined, reviewOn: iso(reviewOn) })} />
@@ -204,21 +184,17 @@ function BidPrep({ tender, onDone }: PanelProps) {
 
   return (
     <>
-      <div className="card-body">
-        <div className="row g-3">
-          <div className="col-md-6 col-lg-3"><Field label="2IC name" required value={f.secondInChargeName} onChange={(v) => setF({ ...f, secondInChargeName: v })} /></div>
-          <div className="col-md-6 col-lg-3"><Field label="2IC phone" required type="tel" value={f.secondInChargePhone} onChange={(v) => setF({ ...f, secondInChargePhone: v })} /></div>
-          <div className="col-md-6 col-lg-3"><Field label="CO name" required value={f.coName} onChange={(v) => setF({ ...f, coName: v })} /></div>
-          <div className="col-md-6 col-lg-3"><Field label="CO phone" required type="tel" value={f.coPhone} onChange={(v) => setF({ ...f, coPhone: v })} /></div>
-          <div className="col-md-4">
-            <div className="form-label required">Attending the pre-bid meeting?</div>
-            <Choice name="prebid" value={attending} onChange={setAttending} options={[{ value: 'YES', label: 'Yes' }, { value: 'NO', label: 'No' }]} />
-          </div>
-          <div className="col-md-8">
-            {attending === 'YES' && <PeoplePicker label="Who will attend" options={employees} value={attendeeIds} onChange={setAttendeeIds} />}
-            {attending === 'NO' && <Field label="Why not?" required value={skipReason} onChange={setSkipReason} />}
-          </div>
+      <div className="form">
+        <Field label="2IC name" required value={f.secondInChargeName} onChange={(v) => setF({ ...f, secondInChargeName: v })} />
+        <Field label="2IC phone" required type="tel" value={f.secondInChargePhone} onChange={(v) => setF({ ...f, secondInChargePhone: v })} />
+        <Field label="CO name" required value={f.coName} onChange={(v) => setF({ ...f, coName: v })} />
+        <Field label="CO phone" required type="tel" value={f.coPhone} onChange={(v) => setF({ ...f, coPhone: v })} />
+        <div className="field full">
+          <Choice label="Attending the pre-bid meeting?" value={attending} onChange={setAttending}
+            options={[{ value: 'YES', label: 'Yes' }, { value: 'NO', label: 'No' }]} />
         </div>
+        {attending === 'YES' && <PeoplePicker label="Who will attend" options={employees} value={attendeeIds} onChange={setAttendeeIds} />}
+        {attending === 'NO' && <Field label="Why not?" required full value={skipReason} onChange={setSkipReason} />}
       </div>
       <Footer
         error={error}
@@ -246,12 +222,10 @@ function Quotation({ tender, onDone }: PanelProps) {
   const [tec, setTec] = useState('');
   return (
     <>
-      <div className="card-body">
-        <div className="row g-3">
-          <div className="col-md-6"><Field label="Quoted price (₹)" required type="number" value={price} onChange={setPrice} /></div>
-          <div className="col-md-6"><Field label="TEC date and time" required type="datetime-local" value={tec} onChange={setTec} /></div>
-        </div>
-        <div className="form-hint mt-2">Tech enters the BOM and cost price next; you’ll then see the margin here.</div>
+      <div className="form">
+        <Field label="Quoted price (₹)" required type="number" value={price} onChange={setPrice} />
+        <Field label="TEC date and time" required type="datetime-local" value={tec} onChange={setTec} />
+        <div className="field full"><span className="hint">Tech enters the BOM and cost price next; you’ll then see the margin.</span></div>
       </div>
       <Footer error={error} busy={busy} disabled={!price || !tec} label="Save and send to Tech for costing"
         onClick={() => submit('quotation', { quotedPrice: Number(price), tecDateTime: iso(tec) })} />
@@ -272,19 +246,19 @@ function Costing({ tender, onDone }: PanelProps) {
 
   return (
     <>
-      <div className="table-responsive">
-        <table className="table card-table table-vcenter">
-          <thead><tr><th>Item</th><th>Make</th><th style={{ width: 140 }}>Qty</th><th className="w-1" /></tr></thead>
+      <div className="tw" style={{ margin: '0 -20px 14px' }}>
+        <table>
+          <thead><tr><th>Item</th><th>Make</th><th style={{ width: 130 }}>Qty</th><th style={{ width: 56 }} /></tr></thead>
           <tbody>
             {items.map((it, i) => (
               <tr key={i}>
-                <td><input className="form-control" aria-label={`Item ${i + 1}`} value={it.description} onChange={(e) => update(i, 'description', e.target.value)} /></td>
-                <td><input className="form-control" aria-label={`Make ${i + 1}`} value={it.make} onChange={(e) => update(i, 'make', e.target.value)} /></td>
-                <td><input className="form-control" aria-label={`Quantity ${i + 1}`} type="number" min={1} value={it.quantity} onChange={(e) => update(i, 'quantity', e.target.value)} /></td>
+                <td><input className="cin" aria-label={`Item ${i + 1}`} value={it.description} onChange={(e) => update(i, 'description', e.target.value)} /></td>
+                <td><input className="cin" aria-label={`Make ${i + 1}`} value={it.make} onChange={(e) => update(i, 'make', e.target.value)} /></td>
+                <td><input className="cin" aria-label={`Quantity ${i + 1}`} type="number" min={1} value={it.quantity} onChange={(e) => update(i, 'quantity', e.target.value)} /></td>
                 <td>
-                  <button type="button" className="btn btn-ghost-secondary btn-icon" aria-label={`Remove line ${i + 1}`}
-                    disabled={items.length === 1} onClick={() => setItems(items.filter((_, j) => j !== i))}>
-                    <IconTrash size={18} />
+                  <button type="button" className="btn ghost sm" aria-label={`Remove line ${i + 1}`} disabled={items.length === 1}
+                    onClick={() => setItems(items.filter((_, j) => j !== i))}>
+                    <IconTrash className="i" stroke={1.8} />
                   </button>
                 </td>
               </tr>
@@ -292,24 +266,20 @@ function Costing({ tender, onDone }: PanelProps) {
           </tbody>
         </table>
       </div>
-      <div className="card-body">
-        <button type="button" className="btn btn-outline-secondary mb-3" onClick={() => setItems([...items, { description: '', make: '', quantity: '1' }])}>
-          <IconPlus size={18} className="me-2" /> Add BOM line
-        </button>
-        <div className="row g-3 align-items-end">
-          <div className="col-md-4"><Field label="Cost price (₹)" required type="number" value={costPrice} onChange={setCostPrice} hint="Entered by Tech." /></div>
-          <div className="col-md-8">
-            <div className="datagrid">
-              <div className="datagrid-item"><div className="datagrid-title">Quoted price (Sales)</div><div className="datagrid-content">{inr(quoted)}</div></div>
-              <div className="datagrid-item">
-                <div className="datagrid-title">Margin Sales will see</div>
-                <div className={`datagrid-content fw-bold ${margin != null && margin < 0 ? 'text-crimson' : ''}`}>
-                  {margin == null ? '—' : `${inr(margin)}${quoted ? ` (${((margin / quoted) * 100).toFixed(1)}%)` : ''}${margin < 0 ? ', below cost' : ''}`}
-                </div>
-              </div>
-            </div>
+      <button type="button" className="btn" onClick={() => setItems([...items, { description: '', make: '', quantity: '1' }])}>
+        <IconPlus className="i" stroke={2} /> Add BOM line
+      </button>
+      <div className="form" style={{ marginTop: 18 }}>
+        <Field label="Cost price (₹)" required type="number" value={costPrice} onChange={setCostPrice} hint="Entered by Tech." />
+        <dl className="facts" style={{ alignSelf: 'end' }}>
+          <div><dt>Quoted price (Sales)</dt><dd>{inr(quoted)}</dd></div>
+          <div>
+            <dt>Margin Sales will see</dt>
+            <dd className={margin != null ? (margin < 0 ? 'down' : 'up') : ''}>
+              {margin == null ? '—' : `${inr(margin)}${quoted ? ` (${((margin / quoted) * 100).toFixed(1)}%)` : ''}${margin < 0 ? ', below cost' : ''}`}
+            </dd>
           </div>
-        </div>
+        </dl>
       </div>
       <Footer
         error={error}
@@ -336,19 +306,15 @@ function Team({ tender, onDone }: PanelProps) {
   const [members, setMembers] = useState<string[]>([]);
   return (
     <>
-      <div className="card-body">
-        <div className="row g-3">
-          <div className="col-md-4">
-            <label className="form-label required" htmlFor="pm">Project manager</label>
-            <select id="pm" className="form-select" value={pm} onChange={(e) => setPm(e.target.value)}>
-              <option value="">Select…</option>
-              {employees.map((e) => <option key={e.id} value={e.id}>{e.name} ({e.role.name})</option>)}
-            </select>
-          </div>
-          <div className="col-md-8">
-            <PeoplePicker label="Team members" options={employees.filter((e) => e.id !== pm)} value={members} onChange={setMembers} />
-          </div>
+      <div className="form">
+        <div className="field">
+          <label className="req" htmlFor="pm">Project manager</label>
+          <select id="pm" value={pm} onChange={(e) => setPm(e.target.value)}>
+            <option value="">Select…</option>
+            {employees.map((e) => <option key={e.id} value={e.id}>{e.name} ({e.role.name})</option>)}
+          </select>
         </div>
+        <PeoplePicker label="Team members" options={employees.filter((e) => e.id !== pm)} value={members} onChange={setMembers} />
       </div>
       <Footer error={error} busy={busy} disabled={!pm} label="Save team"
         onClick={() => submit('team', { projectManagerId: pm, memberIds: members })} />
@@ -378,32 +344,26 @@ function Result({ tender, onDone }: PanelProps) {
 
   return (
     <>
-      <div className="card-body">
-        <div className="row g-3">
-          <div className="col-md-4">
-            <div className="form-label required">Did we qualify?</div>
-            <Choice name="qualified" value={qualified} onChange={setQualified} options={[{ value: 'YES', label: 'Yes' }, { value: 'NO', label: 'No' }]} />
-          </div>
-          {qualified === 'NO' && <div className="col-md-8"><Field label="Why not?" required value={reason} onChange={setReason} /></div>}
-        </div>
+      <div className="form" style={{ marginBottom: 14 }}>
+        <Choice label="Did we qualify?" value={qualified} onChange={setQualified} options={[{ value: 'YES', label: 'Yes' }, { value: 'NO', label: 'No' }]} />
+        {qualified === 'NO' && <Field label="Why not?" required value={reason} onChange={setReason} />}
       </div>
-      <div className="table-responsive">
-        <table className="table card-table table-vcenter">
-          <thead><tr><th className="w-1">Rank</th><th>Bidder</th><th style={{ width: 240 }}>Final price (₹)</th><th className="w-1" /></tr></thead>
+      <div className="tw" style={{ margin: '0 -20px 14px' }}>
+        <table>
+          <thead><tr><th style={{ width: 70 }}>Rank</th><th>Bidder</th><th style={{ width: 220 }}>Final price (₹)</th><th style={{ width: 56 }} /></tr></thead>
           <tbody>
             {bidders.map((b, i) => (
               <tr key={i}>
-                <td className="fw-bold">{rank[i] ? `L${rank[i]}` : '—'}</td>
+                <td className="t">{rank[i] ? `L${rank[i]}` : '—'}</td>
                 <td>
-                  <input className="form-control" aria-label={`Bidder ${i + 1}`} placeholder="Competitor name" value={b.bidderName}
+                  <input className="cin" aria-label={`Bidder ${i + 1}`} placeholder="Competitor name" value={b.bidderName}
                     readOnly={b.isOurCompany} onChange={(e) => update(i, 'bidderName', e.target.value)} />
                 </td>
-                <td><input className="form-control" aria-label={`Final price ${i + 1}`} type="number" value={b.finalPrice} onChange={(e) => update(i, 'finalPrice', e.target.value)} /></td>
+                <td><input className="cin" aria-label={`Final price ${i + 1}`} type="number" value={b.finalPrice} onChange={(e) => update(i, 'finalPrice', e.target.value)} /></td>
                 <td>
                   {!b.isOurCompany && (
-                    <button type="button" className="btn btn-ghost-secondary btn-icon" aria-label={`Remove bidder ${i + 1}`}
-                      onClick={() => setBidders(bidders.filter((_, j) => j !== i))}>
-                      <IconTrash size={18} />
+                    <button type="button" className="btn ghost sm" aria-label={`Remove bidder ${i + 1}`} onClick={() => setBidders(bidders.filter((_, j) => j !== i))}>
+                      <IconTrash className="i" stroke={1.8} />
                     </button>
                   )}
                 </td>
@@ -412,16 +372,14 @@ function Result({ tender, onDone }: PanelProps) {
           </tbody>
         </table>
       </div>
-      <div className="card-body">
-        <button type="button" className="btn btn-outline-secondary" onClick={() => setBidders([...bidders, { bidderName: '', isOurCompany: false, finalPrice: '' }])}>
-          <IconPlus size={18} className="me-2" /> Add competitor
-        </button>
-        {outcome && (
-          <div className={`alert mt-3 mb-0 ${outcome === 'Won' ? 'alert-success' : 'alert-secondary'}`} role="status">
-            <b>Outcome: {outcome}.</b> L1 (lowest price) is Inside FPV → Won; anyone else at L1 → Lost.
-          </div>
-        )}
-      </div>
+      <button type="button" className="btn" onClick={() => setBidders([...bidders, { bidderName: '', isOurCompany: false, finalPrice: '' }])}>
+        <IconPlus className="i" stroke={2} /> Add competitor
+      </button>
+      {outcome && (
+        <div className={`alert ${outcome === 'Won' ? 'good' : 'warn'}`} role="status" style={{ marginTop: 14 }}>
+          <b>Outcome: {outcome}.</b> L1 (lowest price) is Inside FPV → Won; anyone else at L1 → Lost.
+        </div>
+      )}
       <Footer
         error={error}
         busy={busy}
@@ -476,23 +434,17 @@ function Order({ tender, onDone }: PanelProps) {
 
   return (
     <>
-      <div className="card-body">
-        <div className="row g-3">
-          <div className="col-12">
-            <label className="form-label required" htmlFor="orderDoc">Formal order document (PDF)</label>
-            <input id="orderDoc" type="file" accept="application/pdf" className="form-control" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-          </div>
-          <div className="col-md-4"><Field label="Order no" value={orderNo} onChange={setOrderNo} /></div>
-          <div className="col-md-4"><Field label="Order date" required type="date" value={orderDate} onChange={setOrderDate} /></div>
-          <div className="col-md-4"><Field label="Duration (months)" required type="number" value={months} onChange={setMonths} /></div>
-          <div className="col-12">
-            <div className="card card-sm bg-primary-lt border-0">
-              <div className="card-body">
-                <div className="text-secondary small fw-bold text-uppercase">Delivery date (order date + duration)</div>
-                <div className="h2 mb-0 mt-1">{preview}</div>
-              </div>
-            </div>
-          </div>
+      <div className="form">
+        <div className="field full">
+          <label className="req" htmlFor="orderDoc">Formal order document (PDF)</label>
+          <input id="orderDoc" type="file" accept="application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        </div>
+        <Field label="Order no" value={orderNo} onChange={setOrderNo} />
+        <Field label="Order date" required type="date" value={orderDate} onChange={setOrderDate} />
+        <Field label="Duration (months)" required type="number" value={months} onChange={setMonths} />
+        <div className="card kpi" style={{ background: 'var(--accent-soft)', boxShadow: 'none' }}>
+          <div className="l">Delivery date (order date + duration)</div>
+          <div className="v">{preview}</div>
         </div>
       </div>
       <Footer error={error} busy={busy} disabled={!file || !orderDate || !months} label="Save order" onClick={save} />

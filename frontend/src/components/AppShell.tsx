@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  IconChevronDown, IconFileDescription, IconFilePlus, IconLayoutDashboard, IconLogout, IconMenu2, IconUsers, IconX,
+  IconFilePlus, IconLayoutDashboard, IconLogout, IconMenu2, IconMoon, IconSun, IconUsers,
 } from '@tabler/icons-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -10,23 +10,44 @@ import { useAuth } from '@/lib/auth';
 import { initials } from '@/lib/types';
 import { NotificationBell } from './NotificationBell';
 
-/**
- * Tabler vertical layout: black sidebar (aside.navbar-vertical, the only nav directly in .page)
- * + white top bar inside .page-wrapper + page content.
- */
+const THEME_KEY = 'theme-tender';
+
+/** Harbor layout: .app grid → black sidebar (.sb) + main column (.tb top bar, .ct content). */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { user, can } = useAuth();
-  const [menuOpen, setMenuOpen] = useState(false);     // user dropdown
-  const [sidebarOpen, setSidebarOpen] = useState(false); // sidebar on phones
+  const [navOpen, setNavOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [dark, setDark] = useState(false);
 
-  // close menus when the page changes
+  // light / dark theme, remembered per browser (Harbor's data-theme switch)
   useEffect(() => {
+    try {
+      setDark(localStorage.getItem(THEME_KEY) === 'dark');
+    } catch {}
+  }, []);
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  }, [dark]);
+
+  // mobile menu: Harbor slides the sidebar in when body has .nav-open
+  useEffect(() => {
+    document.body.classList.toggle('nav-open', navOpen);
+  }, [navOpen]);
+  useEffect(() => {
+    setNavOpen(false);
     setMenuOpen(false);
-    setSidebarOpen(false);
   }, [path]);
 
   if (path === '/login') return <>{children}</>;
+
+  function toggleTheme() {
+    const next = !dark;
+    setDark(next);
+    try {
+      localStorage.setItem(THEME_KEY, next ? 'dark' : 'light');
+    } catch {}
+  }
 
   function logout() {
     localStorage.removeItem('token');
@@ -37,102 +58,86 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     {
       title: 'Tenders',
       items: [
-        { href: '/', label: 'Dashboard', icon: <IconLayoutDashboard size={20} stroke={1.75} />, show: true },
-        { href: '/tenders/new', label: 'New tender', icon: <IconFilePlus size={20} stroke={1.75} />, show: can('tender.create') },
+        { href: '/', label: 'Dashboard', icon: <IconLayoutDashboard className="i" stroke={1.8} />, show: true },
+        { href: '/tenders/new', label: 'New tender', icon: <IconFilePlus className="i" stroke={1.8} />, show: can('tender.create') },
       ],
     },
     {
       title: 'Administration',
-      items: [
-        { href: '/users', label: 'Users', icon: <IconUsers size={20} stroke={1.75} />, show: can('users.manage') },
-      ],
+      items: [{ href: '/users', label: 'Users', icon: <IconUsers className="i" stroke={1.8} />, show: can('users.manage') }],
     },
   ];
-
   const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
 
   return (
-    <div className="page">
-      {/* Sidebar */}
-      <aside className="navbar navbar-vertical navbar-expand-lg" data-bs-theme="dark">
-        <div className="container-fluid">
-          <button
-            type="button"
-            className="navbar-toggler"
-            aria-label={sidebarOpen ? 'Close menu' : 'Open menu'}
-            aria-expanded={sidebarOpen}
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-          >
-            {sidebarOpen ? <IconX size={22} /> : <IconMenu2 size={22} />}
-          </button>
-          <h1 className="navbar-brand navbar-brand-autodark">
-            <Link href="/" className="d-flex align-items-center gap-2 text-reset text-decoration-none">
-              <span className="avatar avatar-sm bg-primary text-primary-fg"><IconFileDescription size={18} /></span>
-              <span>Tender <span className="text-primary">Dashboard</span></span>
-            </Link>
-          </h1>
-          <div className={`collapse navbar-collapse ${sidebarOpen ? 'show' : ''}`} id="sidebar-menu">
-            <ul className="navbar-nav pt-lg-3">
-              {sections.map((sec) => {
-                const items = sec.items.filter((i) => i.show);
-                if (!items.length) return null;
-                return (
-                  <li key={sec.title} className="nav-item">
-                    <div className="px-3 pt-3 pb-1 text-uppercase small fw-bold text-secondary">{sec.title}</div>
-                    <ul className="navbar-nav">
-                      {items.map((i) => (
-                        <li key={i.href} className={`nav-item ${isActive(i.href) ? 'active' : ''}`}>
-                          <Link className="nav-link" href={i.href} aria-current={isActive(i.href) ? 'page' : undefined}>
-                            <span className="nav-link-icon d-md-none d-lg-inline-block">{i.icon}</span>
-                            <span className="nav-link-title">{i.label}</span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </div>
-      </aside>
-
-      {/* Top bar sits INSIDE .page-wrapper: if it were a direct child of .page next to the
-          sidebar, Tabler would treat it as the horizontal navbar and hide the sidebar. */}
-      <div className="page-wrapper">
-        {/* Top bar */}
-        <header className="navbar navbar-expand-md d-print-none">
-          <div className="container-xl">
-            <div className="navbar-nav flex-row order-md-last ms-auto align-items-center gap-3">
-              <NotificationBell />
-              <div className="nav-item position-relative">
-                <button
-                  type="button"
-                  className="nav-link d-flex lh-1 p-0 px-2 border-0 bg-transparent"
-                  onClick={() => setMenuOpen(!menuOpen)}
-                  aria-expanded={menuOpen}
-                  aria-label="Account menu"
-                >
-                  <span className="avatar avatar-sm bg-primary text-primary-fg">{user ? initials(user.name) : ''}</span>
-                  <div className="d-none d-xl-block ps-2 text-start">
-                    <div className="text-body">{user?.name ?? ''}</div>
-                    <div className="mt-1 small text-secondary">{user?.role ?? ''}</div>
-                  </div>
-                  <IconChevronDown size={16} className="ms-1 text-secondary align-self-center" />
-                </button>
-                {menuOpen && (
-                  <div className="dropdown-menu dropdown-menu-end dropdown-menu-arrow show user-menu">
-                    <span className="dropdown-header">Signed in as {user?.role}</span>
-                    <button type="button" className="dropdown-item" onClick={logout}>
-                      <IconLogout size={18} className="me-2" /> Log out
-                    </button>
-                  </div>
-                )}
+    <div className="app">
+      <aside className="sb" aria-label="Main navigation">
+        <Link className="brand" href="/">
+          <span className="mk">T</span>
+          <span>
+            Tender Dashboard<small>Inside FPV</small>
+          </span>
+        </Link>
+        <nav className="nav">
+          {sections.map((sec) => {
+            const items = sec.items.filter((i) => i.show);
+            if (!items.length) return null;
+            return (
+              <div key={sec.title} className="nav">
+                <div className="lbl">{sec.title}</div>
+                {items.map((i) => (
+                  <Link key={i.href} href={i.href} aria-current={isActive(i.href) ? 'page' : undefined}>
+                    {i.icon}
+                    <span>{i.label}</span>
+                  </Link>
+                ))}
               </div>
-            </div>
+            );
+          })}
+        </nav>
+        {user && (
+          <div className="foot">
+            <b>{user.name}</b>
+            {user.role}
+            <br />
+            <button type="button" onClick={logout}>Sign out</button>
+          </div>
+        )}
+      </aside>
+      {navOpen && <div className="scrim" onClick={() => setNavOpen(false)} />}
+
+      <div className="main">
+        <header className="tb">
+          <button type="button" className="ib burger" aria-label="Open menu" aria-expanded={navOpen} onClick={() => setNavOpen(!navOpen)}>
+            <IconMenu2 className="i" stroke={1.8} />
+          </button>
+          <span className="sp" />
+          <button type="button" className="ib" aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} onClick={toggleTheme}>
+            {dark ? <IconSun className="i" stroke={1.8} /> : <IconMoon className="i" stroke={1.8} />}
+          </button>
+          <NotificationBell />
+          <div className="pos">
+            <button type="button" className="av" aria-label="Account menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+              {user ? initials(user.name) : ''}
+            </button>
+            {menuOpen && (
+              <div className="card dd menu">
+                <div className="hd">
+                  <div className="who-name">
+                    <b>{user?.name}</b>
+                    <small>{user?.role}</small>
+                  </div>
+                </div>
+                <button type="button" onClick={logout}>
+                  <IconLogout className="i" stroke={1.8} /> Sign out
+                </button>
+              </div>
+            )}
           </div>
         </header>
-        {children}
+        <main className="ct" id="main">
+          {children}
+        </main>
       </div>
     </div>
   );

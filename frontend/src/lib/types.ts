@@ -19,21 +19,21 @@ export const STATUS_LABEL: Record<TenderStatus, string> = {
   ORDER_RECEIVED: 'Order received',
 };
 
-/** Tabler badge classes per status (the label always says the status too). */
+/** Harbor pill classes per status (the label always says the status too). */
 export const STATUS_BADGE: Record<TenderStatus, string> = {
-  DRAFT: 'bg-secondary-lt',
-  PENDING_TECH_REVIEW: 'bg-orange-lt',
-  ON_HOLD: 'bg-yellow-lt',
-  NOT_BIDDING: 'bg-secondary-lt',
-  BID_PREPARATION: 'bg-blue-lt',
-  QUOTATION: 'bg-blue-lt',
-  COSTING: 'bg-orange-lt',
-  TEAM_ASSIGNMENT: 'bg-orange-lt',
-  RESULT_AWAITED: 'bg-purple-lt',
-  DISQUALIFIED: 'bg-secondary-lt',
-  WON: 'bg-green-lt',
-  LOST: 'bg-secondary-lt',
-  ORDER_RECEIVED: 'bg-green text-green-fg',
+  DRAFT: 'pill p-mute',
+  PENDING_TECH_REVIEW: 'pill p-warn',
+  ON_HOLD: 'pill p-warn',
+  NOT_BIDDING: 'pill p-mute',
+  BID_PREPARATION: 'pill p-info',
+  QUOTATION: 'pill p-info',
+  COSTING: 'pill p-warn',
+  TEAM_ASSIGNMENT: 'pill p-warn',
+  RESULT_AWAITED: 'pill p-info',
+  DISQUALIFIED: 'pill p-bad',
+  WON: 'pill p-good',
+  LOST: 'pill p-mute',
+  ORDER_RECEIVED: 'pill p-good',
 };
 
 /** Who has to act next. */

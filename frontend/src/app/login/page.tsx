@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { api } from '@/lib/api';
 
-/** Tabler sign-in page. */
+/** Harbor auth page: crimson panel on the left, sign-in form on the right. */
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -25,37 +25,38 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="page page-center">
-      <div className="container container-tight py-4">
-        <div className="text-center mb-4">
-          <span className="navbar-brand fs-2 fw-bold">
-            Tender <span className="text-primary">Dashboard</span>
-          </span>
-          <div className="text-secondary">Inside FPV</div>
+    <div className="auth">
+      <div className="art">
+        <div className="brand" style={{ color: 'inherit', padding: 0 }}>
+          <span className="mk" style={{ background: 'var(--on-accent)', color: 'var(--accent)' }}>T</span>
+          Tender Dashboard
         </div>
-        <div className="card card-md">
-          <div className="card-status-top bg-primary" />
-          <form className="card-body" onSubmit={submit} autoComplete="on">
-            <h2 className="h2 text-center mb-4">Sign in to your account</h2>
-            {error && <div className="alert alert-danger" role="alert">Error: {error}</div>}
-            <div className="mb-3">
-              <label className="form-label" htmlFor="email">Email address</label>
-              <input id="email" type="email" className="form-control" autoComplete="username"
-                value={email} onChange={(e) => setEmail(e.target.value)} required />
-            </div>
-            <div className="mb-2">
-              <label className="form-label" htmlFor="password">Password</label>
-              <input id="password" type="password" className="form-control" autoComplete="current-password"
-                value={password} onChange={(e) => setPassword(e.target.value)} required />
-            </div>
-            <div className="form-footer">
-              <button type="submit" className="btn btn-primary w-100" disabled={busy}>
-                {busy ? 'Signing in…' : 'Sign in'}
-              </button>
-            </div>
-          </form>
+        <div>
+          <h2>Every tender, from bid to order.</h2>
+          <p>Sales and Tech work each stage together, and everyone is notified as the tender moves on.</p>
         </div>
-        <div className="text-center text-secondary mt-3">Accounts are created by your admin.</div>
+        <small style={{ opacity: 0.85 }}>Inside FPV</small>
+      </div>
+      <div className="fm">
+        <form className="box" onSubmit={submit}>
+          <h1 style={{ fontSize: 26 }}>Welcome back</h1>
+          <p style={{ color: 'var(--muted)', margin: 0 }}>Sign in to your account.</p>
+          {error && <div className="alert bad" role="alert">Error: {error}</div>}
+          <div className="field">
+            <label htmlFor="le">Email</label>
+            <input id="le" type="email" placeholder="name@insidefpv.com" autoComplete="username" required
+              value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="lp">Password</label>
+            <input id="lp" type="password" placeholder="Your password" autoComplete="current-password" required
+              value={password} onChange={(e) => setPassword(e.target.value)} />
+          </div>
+          <button className="btn pri" type="submit" style={{ justifyContent: 'center' }} disabled={busy}>
+            {busy && <span className="spin" />} {busy ? 'Signing in…' : 'Sign in'}
+          </button>
+          <p style={{ color: 'var(--muted)', margin: 0 }}>Accounts are created by your admin.</p>
+        </form>
       </div>
     </div>
   );
