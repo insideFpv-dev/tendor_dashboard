@@ -64,12 +64,15 @@ export class StorageService {
   }
 
   /** A short-lived link (5 minutes) to open a stored document. */
-  async signedUrl(key: string, fileName: string): Promise<string> {
+  /** 5-minute link. download=false opens in the browser (preview), true saves the file. */
+  async signedUrl(key: string, fileName: string, download = false): Promise<string> {
+    const disposition = `${download ? 'attachment' : 'inline'}; filename="${fileName.replace(/"/g, '')}"`;
     if (key.startsWith(LOCAL_PREFIX)) {
       const k = key.slice(LOCAL_PREFIX.length);
       const exp = Math.floor(Date.now() / 1000) + LINK_SECONDS;
       const base = process.env.PUBLIC_API_URL || `http://localhost:${process.env.PORT ?? 4010}`;
       const q = new URLSearchParams({ k, n: fileName, e: String(exp), s: this.sign(k, fileName, exp) });
+      if (download) q.set('d', '1');
       return `${base}/api/files?${q.toString()}`;
     }
     return getSignedUrl(
@@ -77,7 +80,7 @@ export class StorageService {
       new GetObjectCommand({
         Bucket: process.env.S3_BUCKET,
         Key: key,
-        ResponseContentDisposition: `inline; filename="${fileName.replace(/"/g, '')}"`,
+        ResponseContentDisposition: disposition,
       }),
       { expiresIn: LINK_SECONDS },
     );
@@ -113,12 +116,15 @@ export class FilesController {
   constructor(private storage: StorageService) {}
 
   @Get()
-  file(@Query('k') k: string, @Query('n') n: string, @Query('e') e: string, @Query('s') s: string, @Res() res: Response) {
+  file(
+    @Query('k') k: string, @Query('n') n: string, @Query('e') e: string, @Query('s') s: string,
+    @Query('d') d: string | undefined, @Res() res: Response,
+  ) {
     const path = this.storage.verifyLocalLink(k, n ?? '', e, s);
     const name = (n || 'document').replace(/["\r\n]/g, '');
     const type = name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream';
     res.setHeader('Content-Type', type);
-    res.setHeader('Content-Disposition', `inline; filename="${name}"`);
+    res.setHeader('Content-Disposition', `${d === '1' ? 'attachment' : 'inline'}; filename="${name}"`);
     res.setHeader('Cache-Control', 'private, no-store');
     createReadStream(path).pipe(res);
   }

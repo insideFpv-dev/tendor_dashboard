@@ -1,7 +1,7 @@
 'use client';
 
-import { IconExternalLink, IconFileTypePdf, IconPaperclip, IconTrash, IconUpload, IconX } from '@tabler/icons-react';
-import { useState } from 'react';
+import { IconDownload, IconExternalLink, IconEye, IconFileTypePdf, IconPaperclip, IconTrash, IconUpload, IconX } from '@tabler/icons-react';
+import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { fmtDateTime, type Tender, type TenderDocument } from '@/lib/types';
 
@@ -30,17 +30,51 @@ const MAX_BYTES = 25 * 1024 * 1024;
 const kb = (n: number | null) =>
   n == null ? '' : n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 
-/** Opens a document through a 5-minute link from the server. */
-async function openDoc(tenderId: string, docId: string) {
-  const win = window.open('', '_blank'); // open now so the browser doesn't block it as a popup
-  try {
-    const { url } = await api<{ url: string }>(`/tenders/${tenderId}/documents/${docId}/link`);
-    if (win) win.location.href = url;
-    else window.location.href = url;
-  } catch (e) {
-    win?.close();
-    throw e;
-  }
+/** A 5-minute link from the server: to show in the browser, or (download) to save the file. */
+const docLink = (tenderId: string, docId: string, download = false) =>
+  api<{ url: string }>(`/tenders/${tenderId}/documents/${docId}/link${download ? '?download=1' : ''}`).then((r) => r.url);
+
+/** PDFs and pictures can be shown in the page; Word, Excel and zip files can only be downloaded. */
+const canPreview = (d: TenderDocument) =>
+  !d.mimeType || d.mimeType === 'application/pdf' || d.mimeType.startsWith('image/') || d.fileName.toLowerCase().endsWith('.pdf');
+
+/** Full-screen preview of a PDF or picture, with Download. Esc or Close shuts it. */
+function PreviewDialog({ tenderId, doc, url, onClose }: { tenderId: string; doc: TenderDocument; url: string; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  const title = doc.title ?? DOC_LABEL[doc.type];
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label={`Preview: ${title}`} onClick={(e) => e.stopPropagation()}>
+        <div className="modal-h">
+          <div className="grow">
+            <b>{title}</b>
+            <span>{doc.fileName}</span>
+          </div>
+          <button type="button" className="btn sm" onClick={() => downloadDoc(tenderId, doc.id)}>
+            <IconDownload className="i" stroke={1.8} /> Download
+          </button>
+          <a className="btn ghost sm" href={url} target="_blank" rel="noreferrer" aria-label="Open in a new tab">
+            <IconExternalLink className="i" stroke={1.8} />
+          </a>
+          <button type="button" className="btn ghost sm" onClick={onClose} aria-label="Close preview">
+            <IconX className="i" stroke={1.8} />
+          </button>
+        </div>
+        {doc.mimeType?.startsWith('image/')
+          ? <div className="modal-b img"><img src={url} alt={title} /></div>
+          : <iframe className="modal-b" src={url} title={title} />}
+      </div>
+    </div>
+  );
+}
+
+async function downloadDoc(tenderId: string, docId: string) {
+  // The server sends it as an attachment, so the page stays where it is
+  window.location.href = await docLink(tenderId, docId, true);
 }
 
 /** List of documents with Open (and Remove when allowed). */
@@ -61,18 +95,25 @@ export function DocList(props: { tender: Tender; docs: TenderDocument[]; canRemo
     }
   }
 
-  async function open(d: TenderDocument) {
+  const [preview, setPreview] = useState<{ doc: TenderDocument; url: string } | null>(null);
+
+  async function run(d: TenderDocument, action: 'preview' | 'download') {
     setError('');
+    setBusyId(d.id);
     try {
-      await openDoc(props.tender.id, d.id);
+      if (action === 'download') await downloadDoc(props.tender.id, d.id);
+      else setPreview({ doc: d, url: await docLink(props.tender.id, d.id) });
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setBusyId('');
     }
   }
 
   return (
     <>
       {error && <div className="alert bad" role="alert" style={{ marginBottom: 10 }}>Error: {error}</div>}
+      {preview && <PreviewDialog tenderId={props.tender.id} doc={preview.doc} url={preview.url} onClose={() => setPreview(null)} />}
       <ul className="list">
         {props.docs.length === 0 && <li style={{ color: 'var(--muted)' }}>{props.empty ?? 'No documents yet'}</li>}
         {props.docs.map((d) => (
@@ -86,8 +127,13 @@ export function DocList(props: { tender: Tender; docs: TenderDocument[]; canRemo
                 {d.fileName}{d.size ? ` · ${kb(d.size)}` : ''}{d.uploadedBy ? ` · ${d.uploadedBy.name}` : ''} · {fmtDateTime(d.uploadedAt)}
               </span>
             </div>
-            <button type="button" className="btn sm" onClick={() => open(d)} aria-label={`Open ${d.title ?? d.fileName}`}>
-              <IconExternalLink className="i" stroke={1.8} /> Open
+            {canPreview(d) && (
+              <button type="button" className="btn sm" disabled={busyId === d.id} onClick={() => run(d, 'preview')} aria-label={`Preview ${d.title ?? d.fileName}`}>
+                <IconEye className="i" stroke={1.8} /> Preview
+              </button>
+            )}
+            <button type="button" className="btn ghost sm" disabled={busyId === d.id} onClick={() => run(d, 'download')} aria-label={`Download ${d.title ?? d.fileName}`}>
+              <IconDownload className="i" stroke={1.8} />
             </button>
             {props.canRemove && (d.type === 'BID_SUBMISSION' || d.type === 'TEC_DOCUMENT') && (
               <button type="button" className="btn ghost sm" disabled={busyId === d.id} onClick={() => remove(d)} aria-label={`Remove ${d.title ?? d.fileName}`}>

@@ -30,6 +30,17 @@ async function main() {
     });
   }
 
+  // 2b. One-time change (Dec 2026): Tech no longer sees the full bid details or the bid PDF,
+  //     only bid no, item category, quantity and the tech spec. Runs once, so if Admin ticks
+  //     Bid upload View for Tech again on the Roles page, that choice is kept.
+  const once = 'MIGRATION_TECH_BID_DETAILS_HIDDEN';
+  if (!(await prisma.setting.findUnique({ where: { key: once } }))) {
+    await prisma.rolePermission.deleteMany({
+      where: { role: { name: 'Tech' }, permission: { key: 'bid_upload.view' } },
+    });
+    await prisma.setting.create({ data: { key: once, value: new Date().toISOString() } });
+  }
+
   // 3. Every tender needs an owner: older tenders get their uploader
   await prisma.$executeRaw`UPDATE "Tender" SET "ownerId" = "createdById" WHERE "ownerId" IS NULL`;
 
