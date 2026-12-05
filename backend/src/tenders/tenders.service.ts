@@ -528,7 +528,9 @@ export class TendersService {
   private async load(id: string, user: AuthUser, allowed: readonly TenderStatus[]): Promise<Tender> {
     const t = await this.loadVisible(id, user);
     if (!allowed.includes(t.status)) {
-      throw new ForbiddenException(`This step is not allowed while the tender is ${t.status}`);
+      // Usually a second click or an old page: the step is already done
+      const now = t.status.toLowerCase().replace(/_/g, ' ');
+      throw new ConflictException(`This step is already done: the tender is now at "${now}". The page has been refreshed.`);
     }
     return t;
   }

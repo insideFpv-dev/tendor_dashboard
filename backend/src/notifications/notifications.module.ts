@@ -1,4 +1,4 @@
-import { Controller, Get, Injectable, Module, Param, Patch, UseGuards } from '@nestjs/common';
+import { Controller, Get, Injectable, Logger, Module, Param, Patch, UseGuards } from '@nestjs/common';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import {
   OnGatewayConnection,
@@ -41,18 +41,33 @@ export interface NotifyTarget {
   userIds?: string[];     // e.g. pre-bid attendees, project team
 }
 
+export interface NotifyOptions {
+  target: NotifyTarget;
+  actorId: string;
+  tenderId: string;
+  type: string;
+  message: string;
+  email?: boolean; // key outcomes also go by email
+}
+
 @Injectable()
 export class NotificationsService {
+  private readonly logger = new Logger('Notifications');
   constructor(private prisma: PrismaService, private gateway: NotificationsGateway) {}
 
-  async notify(opts: {
-    target: NotifyTarget;
-    actorId: string;
-    tenderId: string;
-    type: string;
-    message: string;
-    email?: boolean; // key outcomes also go by email
-  }) {
+  /**
+   * Sends after the step is saved. If sending fails, the step still counts: the error is
+   * logged instead of being returned to the user (who would otherwise click again).
+   */
+  async notify(opts: NotifyOptions) {
+    try {
+      await this.send(opts);
+    } catch (e) {
+      this.logger.error(`Could not send "${opts.type}" for tender ${opts.tenderId}: ${(e as Error).message}`, (e as Error).stack);
+    }
+  }
+
+  private async send(opts: NotifyOptions) {
     const byRole = opts.target.roles?.length
       ? await this.prisma.user.findMany({
           where: { isActive: true, role: { name: { in: opts.target.roles } } },
@@ -75,7 +90,11 @@ export class NotificationsService {
       const n = await this.prisma.notification.create({
         data: { userId, tenderId: opts.tenderId, type: opts.type, message: opts.message },
       });
-      this.gateway.push(userId, n);
+      try {
+        this.gateway.push(userId, n); // live popup; the bell still shows it if this fails
+      } catch (e) {
+        this.logger.warn(`Live popup failed: ${(e as Error).message}`);
+      }
     }
     if (opts.email) {
       // TODO: send email (Resend / SES) to the same users
