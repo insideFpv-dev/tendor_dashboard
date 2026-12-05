@@ -17,9 +17,10 @@ export const MODULES: ModuleDef[] = [
   { key: 'quotation', label: '4 · Quotation & TEC details', view: 'Quoted price, TEC date and venue', edit: 'Enter quoted price, TEC date and venue' },
   { key: 'costing', label: '5 · Cost price', view: 'Cost price, BOM and margin', edit: 'Enter the cost price and BOM' },
   { key: 'team', label: '6 · TEC team (Tech)', view: 'Project manager and Tech TEC attendees', edit: 'Choose the project manager and who from Tech goes to the TEC' },
-  { key: 'tec', label: '7 · TEC', view: 'TEC attendees and who qualified', edit: 'Choose Sales TEC attendees and record the TEC result' },
-  { key: 'final_prices', label: '8 · Final prices', view: 'Final prices and L1/L2/L3', edit: 'Enter final prices' },
-  { key: 'orders', label: '9 · Orders', view: 'Order and delivery date', edit: 'Record the order' },
+  { key: 'tec', label: '7 · TEC', view: 'TEC attendees and TEC documents', edit: 'Choose Sales TEC attendees and upload TEC documents' },
+  { key: 'tec_outcome', label: '8 · TEC outcome', view: 'Whether we qualified and which competitors qualified', edit: 'Record the TEC outcome' },
+  { key: 'final_prices', label: '9 · Final prices', view: 'Final prices and L1/L2/L3', edit: 'Enter final prices' },
+  { key: 'orders', label: '10 · Orders', view: 'Order and delivery date', edit: 'Record the order' },
   { key: 'users', label: 'Users & roles', view: 'See users and roles', edit: 'Add users, change roles, create and edit roles' },
 ];
 
@@ -52,6 +53,7 @@ export const P = {
   costing: { view: 'costing.view', edit: 'costing.edit' },
   team: { view: 'team.view', edit: 'team.edit' },
   tec: { view: 'tec.view', edit: 'tec.edit' },
+  tecOutcome: { view: 'tec_outcome.view', edit: 'tec_outcome.edit' },
   finalPrices: { view: 'final_prices.view', edit: 'final_prices.edit' },
   orders: { view: 'orders.view', edit: 'orders.edit' },
   users: { view: 'users.view', edit: 'users.edit' },
@@ -67,6 +69,7 @@ export const STATUS_MODULE: Record<string, string> = {
   COSTING: 'costing',
   TEAM_ASSIGNMENT: 'team',
   TEC: 'tec',
+  TEC_OUTCOME: 'tec_outcome',
   RESULT_AWAITED: 'final_prices',
   WON: 'orders',
 };
@@ -80,11 +83,11 @@ export const DEFAULT_ROLES: Record<string, string[]> = {
   Sales: [
     VISIBILITY.ownOnly, // only their own tenders
     ...view('tech_review', 'costing', 'team'),
-    ...both('bid_upload', 'bid_prep', 'quotation', 'tec', 'final_prices', 'orders'),
+    ...both('bid_upload', 'bid_prep', 'quotation', 'tec', 'tec_outcome', 'final_prices', 'orders'),
   ],
   Tech: [ // no visibility key = their own + any tender waiting at a Tech stage
     // No Bid upload View: Tech sees only bid no, item category, quantity and the tech spec
-    ...view('bid_prep', 'quotation', 'tec', 'final_prices', 'orders'),
+    ...view('bid_prep', 'quotation', 'tec', 'tec_outcome', 'final_prices', 'orders'),
     ...both('tech_review', 'costing', 'team'),
   ],
 };

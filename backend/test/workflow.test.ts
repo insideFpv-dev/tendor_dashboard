@@ -178,7 +178,7 @@ test('every stage that needs work maps to a module that has edit', () => {
 
 test('Sales and Tech split the stages as agreed', () => {
   const edits = (r: string) => DEFAULT_ROLES[r]!.filter((k) => k.endsWith('.edit')).map((k) => k.split('.')[0]).sort();
-  assert.deepEqual(edits('Sales'), ['bid_prep', 'bid_upload', 'final_prices', 'orders', 'quotation', 'tec']);
+  assert.deepEqual(edits('Sales'), ['bid_prep', 'bid_upload', 'final_prices', 'orders', 'quotation', 'tec', 'tec_outcome']);
   assert.deepEqual(edits('Tech'), ['costing', 'team', 'tech_review']);
 });
 
@@ -240,6 +240,16 @@ test('Tech sees the tech spec PDF but not the bid PDF or full bid details', () =
   assert.equal(canViewDocument('BID_DOCUMENT', tech), false);
   assert.equal(canViewDocument('BID_DOCUMENT', DEFAULT_ROLES.Sales!), true);
   assert.equal(canViewDocument('TECH_SPEC', DEFAULT_ROLES.Sales!), true);
+});
+
+test('TEC outcome is its own step after the TEC, with its own module', async () => {
+  const { STAGE_RULES } = await import('../src/tenders/workflow');
+  const { STATUS_MODULE } = await import('../src/auth/permissions');
+  assert.equal(STAGE_RULES.tecAttendees.to, 'TEC_OUTCOME');
+  assert.deepEqual([...STAGE_RULES.tecResult.from], ['TEC_OUTCOME']);
+  assert.equal(STATUS_MODULE.TEC_OUTCOME, 'tec_outcome');
+  assert.ok(DEFAULT_ROLES.Sales!.includes('tec_outcome.edit'));
+  assert.ok(DEFAULT_ROLES.Tech!.includes('tec_outcome.view') && !DEFAULT_ROLES.Tech!.includes('tec_outcome.edit'));
 });
 
 test('an unreadable or empty PDF gives empty fields, not an error', () => {

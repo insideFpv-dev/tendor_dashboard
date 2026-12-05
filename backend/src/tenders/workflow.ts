@@ -12,8 +12,8 @@ export const STAGE_RULES = {
   quotation:    { from: ['QUOTATION'],                       to: 'COSTING' },
   costing:      { from: ['COSTING'],                         to: 'TEAM_ASSIGNMENT' },
   team:         { from: ['TEAM_ASSIGNMENT'],                 to: 'TEC' },
-  tecAttendees: { from: ['TEC'] },                           // Sales attendees; status unchanged
-  tecResult:    { from: ['TEC'] },                           // → RESULT_AWAITED | DISQUALIFIED
+  tecAttendees: { from: ['TEC'],                             to: 'TEC_OUTCOME' }, // Sales attendees
+  tecResult:    { from: ['TEC_OUTCOME'] },                   // → RESULT_AWAITED | DISQUALIFIED
   result:       { from: ['RESULT_AWAITED'] },                // → WON | LOST
   order:        { from: ['WON'],                             to: 'ORDER_RECEIVED' },
 } as const satisfies Record<string, { from: readonly TenderStatus[]; to?: TenderStatus }>;

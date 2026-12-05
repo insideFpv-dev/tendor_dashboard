@@ -16,11 +16,11 @@ export const UPLOAD_RULES: Partial<Record<DocumentType, { edit: string; statuses
   // after Tech says Yes, until the final prices are recorded
   BID_SUBMISSION: {
     edit: P.bidPrep.edit,
-    statuses: ['BID_PREPARATION', 'QUOTATION', 'COSTING', 'TEAM_ASSIGNMENT', 'TEC', 'RESULT_AWAITED'],
+    statuses: ['BID_PREPARATION', 'QUOTATION', 'COSTING', 'TEAM_ASSIGNMENT', 'TEC', 'TEC_OUTCOME', 'RESULT_AWAITED'],
     folder: 'bid-submission',
   },
   // at and after the TEC (minutes, letters, competitor sheets…)
-  TEC_DOCUMENT: { edit: P.tec.edit, statuses: ['TEC', 'RESULT_AWAITED'], folder: 'tec' },
+  TEC_DOCUMENT: { edit: P.tec.edit, statuses: ['TEC', 'TEC_OUTCOME', 'RESULT_AWAITED'], folder: 'tec' },
 };
 
 /** Which module's View is needed to see / download each document type. */

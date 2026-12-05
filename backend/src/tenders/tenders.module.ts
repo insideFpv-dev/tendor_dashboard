@@ -139,7 +139,7 @@ export class TendersController {
 
   // Stage 7b: TEC result (who qualified)
   @Post(':id/tec-result')
-  @RequirePermissions(P.tec.edit)
+  @RequirePermissions(P.tecOutcome.edit)
   tecResult(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: TecResultDto) {
     return this.tenders.tecResult(id, u, dto);
   }
