@@ -140,6 +140,8 @@ export interface Tender extends TenderRow {
   prebidOtherAttendees: string[]; // not employees, names only
   projectManager: { id: string; name: string } | null;
   teamMembers: { user: { id: string; name: string } }[];
+  teamOtherMembers: string[]; // not employees, names only
+  tecOtherTech: string[]; // Tech-side TEC attendees who aren't employees
   documents: TenderDocument[];
   techDecisions: { decision: string; reason: string | null; reviewOn: string | null; createdAt: string; decidedBy: { name: string } }[];
   bomItems: { description: string; make: string | null; quantity: number; unitCost: string | null }[];

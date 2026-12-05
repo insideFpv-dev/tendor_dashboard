@@ -110,7 +110,10 @@ export class CostingDto {
 export class TeamDto {
   @IsString() projectManagerId!: string;
   @IsArray() memberIds!: string[];
-  @IsArray() @ArrayMinSize(1) tecAttendeeIds!: string[];
+  @IsArray() tecAttendeeIds!: string[]; // at least one TEC attendee in total (employees + others)
+  // Names of people who aren't employees
+  @IsOptional() @IsArray() @IsString({ each: true }) @MaxLength(80, { each: true }) otherMembers?: string[];
+  @IsOptional() @IsArray() @IsString({ each: true }) @MaxLength(80, { each: true }) otherTecAttendees?: string[];
 }
 
 // Stage 7a — which Sales employees go to the TEC (can be saved more than once)
