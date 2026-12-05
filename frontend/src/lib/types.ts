@@ -8,7 +8,7 @@ export const STATUS_LABEL: Record<TenderStatus, string> = {
   PENDING_TECH_REVIEW: 'Pending tech review',
   ON_HOLD: 'On hold',
   NOT_BIDDING: 'Not bidding',
-  BID_PREPARATION: 'Bid preparation',
+  BID_PREPARATION: 'Bid participation',
   QUOTATION: 'Quotation',
   COSTING: 'Costing',
   TEAM_ASSIGNMENT: 'Team assignment',
@@ -60,7 +60,7 @@ export const CLOSED: TenderStatus[] = ['NOT_BIDDING', 'DISQUALIFIED', 'LOST', 'O
 export const WAITING_ON_TECH: TenderStatus[] = ['PENDING_TECH_REVIEW', 'COSTING', 'TEAM_ASSIGNMENT'];
 
 /** The 8 stages, and which one each status sits at (for the step tracker). */
-export const STAGES = ['Upload', 'Tech review', 'Bid prep', 'Quotation', 'Costing', 'Team', 'TEC', 'Result', 'Order'];
+export const STAGES = ['Upload', 'Tech review', 'Bid participation', 'Quotation', 'Costing', 'Team', 'TEC', 'Result', 'Order'];
 export const STAGE_INDEX: Record<TenderStatus, number> = {
   DRAFT: 0, PENDING_TECH_REVIEW: 1, ON_HOLD: 1, NOT_BIDDING: 1, BID_PREPARATION: 2,
   QUOTATION: 3, COSTING: 4, TEAM_ASSIGNMENT: 5, TEC: 6, DISQUALIFIED: 6,

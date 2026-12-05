@@ -52,7 +52,7 @@ returns "not found" if opened by link or acted on.
 |---|---|---|
 | 1 Bid upload | bid details, PDFs | upload bids, correct extracted fields |
 | 2 Tech review | Tech decisions | Yes / No / On hold |
-| 3 Bid preparation | 2IC, CO, pre-bid | fill them in |
+| 3 Bid participation | 2IC, CO, pre-bid | fill them in |
 | 4 Quotation & TEC details | quoted price, TEC date and venue | enter them |
 | 5 Costing | BOM, cost price, margin | enter them |
 | 6 Team & Tech TEC attendees | project manager, team | choose them and Tech TEC attendees |
@@ -102,9 +102,9 @@ Log in with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`, then add Sales and Tech 
 | Stage | Who | Route (POST unless noted) | Status after | Notified |
 |---|---|---|---|---|
 | 1 Upload | Sales | `/tenders` (multipart: bidDocument, techSpec), `PATCH /tenders/:id`, `/tenders/:id/send-to-tech` | Pending tech review | Tech, Admin |
-| 2 Review | Tech | `/tenders/:id/tech-decision` | Bid preparation / Not bidding / On hold | Yes / No / Hold → Sales + Admin; Hold also reminds Tech |
-| 3 Bid prep | Sales | `/tenders/:id/bid-prep` (2IC, CO, pre-bid yes/no, attendees) | Quotation | Pre-bid attendees, Admin |
-| 3+ Bid documents | Sales | `/tenders/:id/documents` (multipart: type=BID_SUBMISSION, titlesJson, files[]; from bid preparation until final prices) | unchanged | Owner, Admin |
+| 2 Review | Tech | `/tenders/:id/tech-decision` | Bid participation / Not bidding / On hold | Yes / No / Hold → Sales + Admin; Hold also reminds Tech |
+| 3 Bid participation | Sales | `/tenders/:id/bid-prep` (2IC, CO, pre-bid yes/no, attendees) | Quotation | Pre-bid attendees, Admin |
+| 3+ Bid documents | Sales | `/tenders/:id/documents` (multipart: type=BID_SUBMISSION, titlesJson, files[]; from bid participation until final prices) | unchanged | Owner, Admin |
 | 4 Quotation | Sales | `/tenders/:id/quotation` (quoted price, TEC date/time and venue) | Costing | Tech, Admin |
 | 5 Costing | Tech | `/tenders/:id/costing` (BOM + cost price entered by Tech) | Team assignment | Sales (cost + margin), Admin |
 | 6 Team | Tech | `/tenders/:id/team` (project manager, team, Tech TEC attendees) | TEC | Project manager + team, Tech TEC attendees, Sales, Admin |
@@ -122,7 +122,7 @@ TEC attendees (Tech and Sales) are reminded the day before the TEC. Final prices
 - **Bid documents** (after Tech says Yes): Sales uploads as many as needed, each with a type
   (Technical bid, Financial bid / BOQ, EMD, OEM authorisation, Certificates, Past performance,
   Undertakings, Other). PDF, Word, Excel, JPG, PNG, ZIP; 25 MB each; 20 per upload. Allowed from
-  bid preparation until the final prices; wrong files can be removed in that time.
+  bid participation until the final prices; wrong files can be removed in that time.
 - **TEC documents** (optional, at the TEC): minutes, letters, competitor sheets.
 - Every document opens through a 5-minute signed link (`GET /tenders/:id/documents/:docId/link`),
   only for people who can see the tender and that document's module.

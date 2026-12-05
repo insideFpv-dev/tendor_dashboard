@@ -13,7 +13,7 @@ type PanelProps = { tender: Tender; onDone: () => void };
 const PANELS: Partial<Record<TenderStatus, { permission: string; stage: string; title: string; notifies: string; Panel: (p: PanelProps) => React.JSX.Element }>> = {
   PENDING_TECH_REVIEW: { permission: 'tech_review.edit', stage: 'Stage 2 · Tech', title: 'Can we bid for this?', notifies: 'Sales and Admin', Panel: TechReview },
   ON_HOLD: { permission: 'tech_review.edit', stage: 'Stage 2 · Tech', title: 'On hold: decide on this bid', notifies: 'Sales and Admin', Panel: TechReview },
-  BID_PREPARATION: { permission: 'bid_prep.edit', stage: 'Stage 3 · Sales', title: 'Bid preparation', notifies: 'Pre-bid attendees and Admin', Panel: BidPrep },
+  BID_PREPARATION: { permission: 'bid_prep.edit', stage: 'Stage 3 · Sales', title: 'Bid participation', notifies: 'Pre-bid attendees and Admin', Panel: BidPrep },
   QUOTATION: { permission: 'quotation.edit', stage: 'Stage 4 · Sales', title: 'Quotation and TEC details', notifies: 'Tech and Admin', Panel: Quotation },
   COSTING: { permission: 'costing.edit', stage: 'Stage 5 · Tech', title: 'BOM and cost price', notifies: 'Sales (with margin) and Admin', Panel: Costing },
   TEAM_ASSIGNMENT: { permission: 'team.edit', stage: 'Stage 6 · Tech', title: 'Project team and TEC attendees', notifies: 'The project manager, team, Tech TEC attendees, Sales and Admin', Panel: Team },
@@ -140,7 +140,7 @@ function TechReview({ tender, onDone }: PanelProps) {
   const [reviewOn, setReviewOn] = useState('');
   const spec = tender.documents.find((d) => d.type === 'TECH_SPEC');
   const next = {
-    YES: 'Moves to bid preparation (Sales).',
+    YES: 'Moves to bid participation (Sales).',
     NO: 'The tender moves to Not bidding and stops.',
     ON_HOLD: 'The tender is parked until the review date; you get a reminder that day.',
   }[decision];

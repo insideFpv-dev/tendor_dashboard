@@ -13,7 +13,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'tenders', label: 'All tenders', view: 'See every tender on the dashboard (otherwise only tenders at their stage or that they are part of)' },
   { key: 'bid_upload', label: '1 · Bid upload', view: 'Bid details and PDFs', edit: 'Upload bids and correct extracted fields' },
   { key: 'tech_review', label: '2 · Tech review', view: 'Tech decisions', edit: 'Decide Yes / No / On hold' },
-  { key: 'bid_prep', label: '3 · Bid preparation', view: '2IC, CO and pre-bid', edit: 'Fill in 2IC, CO and pre-bid' },
+  { key: 'bid_prep', label: '3 · Bid participation', view: '2IC, CO and pre-bid', edit: 'Fill in 2IC, CO and pre-bid' },
   { key: 'quotation', label: '4 · Quotation & TEC details', view: 'Quoted price, TEC date and venue', edit: 'Enter quoted price, TEC date and venue' },
   { key: 'costing', label: '5 · Costing', view: 'BOM, cost price and margin', edit: 'Enter BOM and cost price' },
   { key: 'team', label: '6 · Team & Tech TEC attendees', view: 'Project manager and team', edit: 'Choose project manager, team and Tech TEC attendees' },
