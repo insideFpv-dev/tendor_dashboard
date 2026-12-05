@@ -15,7 +15,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'tech_review', label: '2 · Tech review', view: 'Tech decisions and the tech spec PDF', edit: 'Decide Yes / No / On hold' },
   { key: 'bid_prep', label: '3 · Bid participation', view: '2IC, CO and pre-bid', edit: 'Fill in 2IC, CO and pre-bid' },
   { key: 'quotation', label: '4 · Quotation & TEC details', view: 'Quoted price, TEC date and venue', edit: 'Enter quoted price, TEC date and venue' },
-  { key: 'costing', label: '5 · Costing', view: 'BOM, cost price and margin', edit: 'Enter BOM and cost price' },
+  { key: 'costing', label: '5 · Cost price', view: 'Cost price, BOM and margin', edit: 'Enter the cost price and BOM' },
   { key: 'team', label: '6 · Team & Tech TEC attendees', view: 'Project manager and team', edit: 'Choose project manager, team and Tech TEC attendees' },
   { key: 'tec', label: '7 · TEC', view: 'TEC attendees and who qualified', edit: 'Choose Sales TEC attendees and record the TEC result' },
   { key: 'final_prices', label: '8 · Final prices', view: 'Final prices and L1/L2/L3', edit: 'Enter final prices' },

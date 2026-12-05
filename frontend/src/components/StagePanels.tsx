@@ -15,7 +15,7 @@ const PANELS: Partial<Record<TenderStatus, { permission: string; stage: string; 
   ON_HOLD: { permission: 'tech_review.edit', stage: 'Stage 2 · Tech', title: 'On hold: decide on this bid', notifies: 'Sales and Admin', Panel: TechReview },
   BID_PREPARATION: { permission: 'bid_prep.edit', stage: 'Stage 3 · Sales', title: 'Bid participation', notifies: 'Pre-bid attendees and Admin', Panel: BidPrep },
   QUOTATION: { permission: 'quotation.edit', stage: 'Stage 4 · Sales', title: 'Quotation and TEC details', notifies: 'Tech and Admin', Panel: Quotation },
-  COSTING: { permission: 'costing.edit', stage: 'Stage 5 · Tech', title: 'BOM and cost price', notifies: 'Sales (with margin) and Admin', Panel: Costing },
+  COSTING: { permission: 'costing.edit', stage: 'Stage 5 · Tech', title: 'Cost price and BOM', notifies: 'Sales (with margin) and Admin', Panel: Costing },
   TEAM_ASSIGNMENT: { permission: 'team.edit', stage: 'Stage 6 · Tech', title: 'Project team and TEC attendees', notifies: 'The project manager, team, Tech TEC attendees, Sales and Admin', Panel: Team },
   TEC: { permission: 'tec.edit', stage: 'Stage 7 · Sales', title: 'TEC', notifies: 'TEC attendees, Admin, Sales and the project team', Panel: Tec },
   RESULT_AWAITED: { permission: 'final_prices.edit', stage: 'Stage 8 · Sales', title: 'Final prices', notifies: 'Admin, Sales and the project team', Panel: Result },
@@ -41,6 +41,9 @@ export function StagePanel({ tender, onDone }: PanelProps) {
     </div>
   );
 }
+
+/** True if this status has an action form (otherwise the tender is finished or closed at that step). */
+export const hasActionPanel = (status: TenderStatus) => !!PANELS[status];
 
 // ── shared helpers ──
 
@@ -242,7 +245,7 @@ function Quotation({ tender, onDone }: PanelProps) {
         <Field label="TEC venue" required full value={venue} onChange={setVenue} hint="Where the technical evaluation will happen." />
         <div className="field full"><span className="hint">Tech enters the BOM and cost price next; you’ll then see the margin.</span></div>
       </div>
-      <Footer error={error} busy={busy} disabled={!price || !tec || !venue.trim()} label="Save and send to Tech for costing"
+      <Footer error={error} busy={busy} disabled={!price || !tec || !venue.trim()} label="Save and send to Tech for cost price"
         onClick={() => submit('quotation', { quotedPrice: Number(price), tecDateTime: iso(tec), tecVenue: venue.trim() })} />
     </>
   );

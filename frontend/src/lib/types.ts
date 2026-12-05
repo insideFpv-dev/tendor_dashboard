@@ -10,7 +10,7 @@ export const STATUS_LABEL: Record<TenderStatus, string> = {
   NOT_BIDDING: 'Not bidding',
   BID_PREPARATION: 'Bid participation',
   QUOTATION: 'Quotation',
-  COSTING: 'Costing',
+  COSTING: 'Cost price',
   TEAM_ASSIGNMENT: 'Team assignment',
   TEC: 'TEC',
   RESULT_AWAITED: 'Final prices',
@@ -60,7 +60,9 @@ export const CLOSED: TenderStatus[] = ['NOT_BIDDING', 'DISQUALIFIED', 'LOST', 'O
 export const WAITING_ON_TECH: TenderStatus[] = ['PENDING_TECH_REVIEW', 'COSTING', 'TEAM_ASSIGNMENT'];
 
 /** The 8 stages, and which one each status sits at (for the step tracker). */
-export const STAGES = ['Upload', 'Tech review', 'Bid participation', 'Quotation', 'Costing', 'Team', 'TEC', 'Result', 'Order'];
+export const STAGES = ['Upload', 'Tech review', 'Bid participation', 'Quotation', 'Cost price', 'Team', 'TEC', 'Result', 'Order'];
+/** Module whose View permission shows each stage's details (same order as STAGES). */
+export const STAGE_MODULE = ['bid_upload', 'tech_review', 'bid_prep', 'quotation', 'costing', 'team', 'tec', 'final_prices', 'orders'];
 export const STAGE_INDEX: Record<TenderStatus, number> = {
   DRAFT: 0, PENDING_TECH_REVIEW: 1, ON_HOLD: 1, NOT_BIDDING: 1, BID_PREPARATION: 2,
   QUOTATION: 3, COSTING: 4, TEAM_ASSIGNMENT: 5, TEC: 6, DISQUALIFIED: 6,
@@ -128,6 +130,15 @@ export interface Tender extends TenderRow {
   qualified: boolean | null;
   disqualifyReason: string | null;
   tecAttendees: { side: 'TECH' | 'SALES'; user: { id: string; name: string } }[];
+  secondInChargeName: string | null;
+  secondInChargePhone: string | null;
+  coName: string | null;
+  coPhone: string | null;
+  prebidAttending: boolean | null;
+  prebidSkipReason: string | null;
+  prebidAttendees: { user: { id: string; name: string } }[];
+  projectManager: { id: string; name: string } | null;
+  teamMembers: { user: { id: string; name: string } }[];
   documents: TenderDocument[];
   techDecisions: { decision: string; reason: string | null; reviewOn: string | null; createdAt: string; decidedBy: { name: string } }[];
   bomItems: { description: string; make: string | null; quantity: number; unitCost: string | null }[];

@@ -87,7 +87,7 @@ export class QuotationDto {
   @IsString() tecVenue!: string;
 }
 
-// Stage 5 — Costing
+// Stage 5 — Cost price
 export class BomItemDto {
   @IsString() description!: string;
   @IsOptional() @IsString() make?: string;
