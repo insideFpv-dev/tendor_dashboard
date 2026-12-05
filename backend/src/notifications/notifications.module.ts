@@ -36,8 +36,9 @@ export class NotificationsGateway implements OnGatewayConnection {
  * The actor (person who made the change) is ALWAYS removed.
  */
 export interface NotifyTarget {
-  roles?: string[];   // e.g. ['Tech'], ['Sales', 'Admin']
-  userIds?: string[]; // e.g. pre-bid attendees, project team
+  roles?: string[];       // e.g. ['Admin']
+  permissions?: string[]; // everyone whose role has any of these, e.g. ['costing.edit'] (works for custom roles)
+  userIds?: string[];     // e.g. pre-bid attendees, project team
 }
 
 @Injectable()
@@ -58,7 +59,16 @@ export class NotificationsService {
           select: { id: true },
         })
       : [];
-    const ids = new Set([...byRole.map((u) => u.id), ...(opts.target.userIds ?? [])]);
+    const byPermission = opts.target.permissions?.length
+      ? await this.prisma.user.findMany({
+          where: {
+            isActive: true,
+            role: { permissions: { some: { permission: { key: { in: opts.target.permissions } } } } },
+          },
+          select: { id: true },
+        })
+      : [];
+    const ids = new Set([...byRole.map((u) => u.id), ...byPermission.map((u) => u.id), ...(opts.target.userIds ?? [])]);
     ids.delete(opts.actorId);
 
     for (const userId of ids) {

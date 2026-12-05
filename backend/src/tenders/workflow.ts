@@ -1,13 +1,5 @@
 import type { TenderStatus } from '@prisma/client';
 
-/** Statuses Tech users can see even before they are on the project team. */
-export const TECH_VISIBLE_STATUSES: TenderStatus[] = [
-  'PENDING_TECH_REVIEW',
-  'ON_HOLD',
-  'COSTING',
-  'TEAM_ASSIGNMENT',
-];
-
 /**
  * Which status each stage action is allowed from, and where it goes.
  * One place to read the whole flow; the service enforces it.

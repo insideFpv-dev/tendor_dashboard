@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, Tender, TenderStatus } from '@prisma/client';
 import { AuthUser } from '../auth/guards';
-import { PERMISSIONS } from '../auth/permissions';
+import { P, STATUS_MODULE } from '../auth/permissions';
 import { addDays, addMonths } from '../common/dates';
 import { ExtractionService } from '../documents/extraction.service';
 import { StorageService } from '../documents/documents.module';
@@ -12,7 +12,7 @@ import {
   BidPrepDto, CostingDto, OrderDto, QuotationDto, ResultDto,
   TeamDto, TecAttendeesDto, TecResultDto, TechDecisionDto, UpdateBidFieldsDto,
 } from './dto';
-import { rankBidders, resultOutcome, STAGE_RULES, TECH_VISIBLE_STATUSES } from './workflow';
+import { rankBidders, resultOutcome, STAGE_RULES } from './workflow';
 
 @Injectable()
 export class TendersService {
@@ -28,11 +28,17 @@ export class TendersService {
 
   list(user: AuthUser, status?: TenderStatus) {
     const where: Prisma.TenderWhereInput = status ? { status } : {};
-    if (!user.permissions.includes(PERMISSIONS.TENDER_VIEW_ALL)) {
+    if (!user.permissions.includes(P.tenders.view)) {
+      // without "All tenders": only tenders at a stage they can work on, or that they are part of
+      const myStatuses = Object.entries(STATUS_MODULE)
+        .filter(([, mod]) => user.permissions.includes(`${mod}.edit`))
+        .map(([st]) => st as TenderStatus);
       where.OR = [
-        { status: { in: TECH_VISIBLE_STATUSES } },
+        { status: { in: myStatuses } },
         { projectManagerId: user.id },
         { teamMembers: { some: { userId: user.id } } },
+        { tecAttendees: { some: { userId: user.id } } },
+        { prebidAttendees: { some: { userId: user.id } } },
       ];
     }
     return this.prisma.tender.findMany({
@@ -69,11 +75,29 @@ export class TendersService {
     });
     if (!tender) throw new NotFoundException();
 
-    // Hide cost and BOM from users without cost.view
-    if (!user.permissions.includes(PERMISSIONS.COST_VIEW)) {
-      return { ...tender, costPrice: null, bomItems: [] };
-    }
-    return tender;
+    // Hide each module's data from users without that module's View permission
+    const can = (perm: string) => user.permissions.includes(perm);
+    return {
+      ...tender,
+      ...(can(P.techReview.view) ? {} : { techDecisions: [] }),
+      ...(can(P.bidPrep.view) ? {} : {
+        secondInChargeName: null, secondInChargePhone: null, coName: null, coPhone: null,
+        prebidAttending: null, prebidSkipReason: null, prebidAttendees: [],
+      }),
+      ...(can(P.quotation.view) ? {} : { quotedPrice: null }),
+      ...(can(P.costing.view) ? {} : { costPrice: null, bomItems: [] }),
+      ...(can(P.team.view) ? {} : { projectManager: null, teamMembers: [] }),
+      ...(can(P.tec.view) || can(P.finalPrices.view) ? {} : { qualified: null, disqualifyReason: null }),
+      ...(can(P.tec.view) ? {} : { tecAttendees: tender.tecAttendees.filter((a) => a.userId === user.id) }),
+      // competitors: TEC view shows who qualified, Final prices view adds prices and ranks
+      bidResults: !can(P.tec.view) && !can(P.finalPrices.view)
+        ? []
+        : can(P.finalPrices.view)
+          ? tender.bidResults
+          : tender.bidResults.map((b) => ({ ...b, finalPrice: null, rank: null })),
+      ...(can(P.orders.view) ? {} : { order: null, documents: tender.documents.filter((d) => d.type !== 'ORDER_DOCUMENT') }),
+      ...(can(P.users.view) || can(P.tenders.view) ? {} : { activityLogs: [] }),
+    };
   }
 
   // ──────────────── Stage 1 · Sales: upload + extract ────────────────
@@ -120,7 +144,7 @@ export class TendersService {
     await this.setStatus(t, STAGE_RULES.sendToTech.to, user);
 
     await this.notifications.notify({
-      target: { roles: ['Tech', 'Admin'] }, actorId: user.id, tenderId: id,
+      target: { roles: ['Admin'], permissions: [P.techReview.edit] }, actorId: user.id, tenderId: id,
       type: 'TECH_REVIEW_REQUIRED',
       message: `New bid ${t.bidNo} (${t.itemCategory ?? ''}, qty ${t.quantity ?? '-'}) needs your review`,
     });
@@ -150,19 +174,19 @@ export class TendersService {
     if (dto.decision === 'YES') {
       await this.setStatus(t, 'BID_PREPARATION', user);
       await this.notifications.notify({
-        target: { roles: ['Sales', 'Admin'] }, actorId: user.id, tenderId: id,
+        target: { roles: ['Admin'], permissions: [P.bidPrep.edit] }, actorId: user.id, tenderId: id,
         type: 'TECH_ACCEPTED', message: `Tech has accepted bid ${t.bidNo}`,
       });
     } else if (dto.decision === 'NO') {
       await this.setStatus(t, 'NOT_BIDDING', user);
       await this.notifications.notify({
-        target: { roles: ['Sales', 'Admin'] }, actorId: user.id, tenderId: id, email: true,
+        target: { roles: ['Admin'], permissions: [P.bidUpload.edit] }, actorId: user.id, tenderId: id, email: true,
         type: 'TECH_REJECTED', message: `Tech rejected bid ${t.bidNo}: ${dto.reason}`,
       });
     } else {
       await this.setStatus(t, 'ON_HOLD', user);
       await this.notifications.notify({
-        target: { roles: ['Sales', 'Admin'] }, actorId: user.id, tenderId: id,
+        target: { roles: ['Admin'], permissions: [P.bidUpload.edit] }, actorId: user.id, tenderId: id,
         type: 'TECH_ON_HOLD',
         message: `Bid ${t.bidNo} is on hold until ${reviewOn!.toDateString()}: ${dto.reason}`,
       });
@@ -217,7 +241,7 @@ export class TendersService {
     await this.setStatus(t, STAGE_RULES.quotation.to, user);
 
     await this.notifications.notify({
-      target: { roles: ['Tech', 'Admin'] }, actorId: user.id, tenderId: id,
+      target: { roles: ['Admin'], permissions: [P.costing.edit] }, actorId: user.id, tenderId: id,
       type: 'COSTING_REQUIRED', message: `Add BOM and cost price for ${t.bidNo}`,
     });
     await this.reminders.schedule({
@@ -244,7 +268,7 @@ export class TendersService {
     const margin = quoted - costPrice;
     const marginPct = quoted ? ((margin / quoted) * 100).toFixed(1) : '-';
     await this.notifications.notify({
-      target: { roles: ['Sales', 'Admin'] }, actorId: user.id, tenderId: id,
+      target: { roles: ['Admin'], permissions: [P.quotation.edit] }, actorId: user.id, tenderId: id,
       type: 'COST_READY',
       message: `Cost price ready for ${t.bidNo}: ₹${costPrice.toLocaleString('en-IN')} (margin ${marginPct}%)`,
     });
@@ -273,7 +297,7 @@ export class TendersService {
     await this.notifyTecAttendees(t, user, dto.tecAttendeeIds);
     // Sales now picks its TEC attendees and later records the TEC result
     await this.notifications.notify({
-      target: { roles: ['Sales'] }, actorId: user.id, tenderId: id,
+      target: { permissions: [P.tec.edit] }, actorId: user.id, tenderId: id,
       type: 'TEC_SALES_ATTENDEES', message: `Tech has picked its TEC attendees for ${t.bidNo}. Choose who from Sales goes.`,
     });
   }
@@ -321,7 +345,7 @@ export class TendersService {
       ? `TEC result for ${t.bidNo}: we qualified. Competitors qualified: ${qualifiedCompetitors.join(', ') || 'none'}`
       : `TEC result for ${t.bidNo}: we did not qualify (${dto.disqualifyReason}). Tender is Disqualified.`;
     await this.notifications.notify({
-      target: { roles: ['Admin', 'Sales'], userIds: [...(await this.teamIds(id)), ...(await this.tecAttendeeIds(id))] },
+      target: { roles: ['Admin'], permissions: [P.finalPrices.edit], userIds: [...(await this.teamIds(id)), ...(await this.tecAttendeeIds(id))] },
       actorId: user.id, tenderId: id, email: !dto.weQualified,
       type: dto.weQualified ? 'TEC_QUALIFIED' : 'RESULT_DISQUALIFIED', message,
     });
@@ -360,7 +384,7 @@ export class TendersService {
 
     const label = outcome === 'WON' ? 'Won' : 'Lost';
     await this.notifications.notify({
-      target: { roles: ['Admin', 'Sales'], userIds: await this.teamIds(id) },
+      target: { roles: ['Admin'], permissions: [P.orders.edit], userIds: await this.teamIds(id) },
       actorId: user.id, tenderId: id, email: true,
       type: `RESULT_${outcome}`, message: `Bid ${t.bidNo}: ${label}`,
     });

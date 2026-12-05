@@ -1,42 +1,76 @@
-// Every permission in the system. Roles are just named sets of these,
-// so Admin can create custom roles later without code changes.
-export const PERMISSIONS = {
-  TENDER_CREATE: 'tender.create',             // Stage 1: upload bid + tech spec
-  TENDER_VIEW_ALL: 'tender.view_all',
-  TENDER_VIEW_ASSIGNED: 'tender.view_assigned',
-  TENDER_TECH_REVIEW: 'tender.tech_review',   // Stage 2: Yes / No / On hold
-  TENDER_BID_PREP: 'tender.bid_prep',         // Stage 3: 2IC, CO, pre-bid
-  TENDER_QUOTE: 'tender.quote',               // Stage 4: quoted price, TEC date
-  TENDER_COSTING: 'tender.costing',           // Stage 5: BOM + cost price
-  TENDER_TEAM: 'tender.team',                 // Stage 6: project manager, team, Tech TEC attendees
-  TENDER_RESULT: 'tender.result',             // Stages 7–8: Sales TEC attendees, TEC result, final prices
-  TENDER_ORDER: 'tender.order',               // Stage 9: order, delivery date
-  COST_VIEW: 'cost.view',                     // see BOM, cost price and margin
-  USERS_MANAGE: 'users.manage',
-  ROLES_MANAGE: 'roles.manage',
+// Access is organised in MODULES, one per part of the bid flow.
+// Each module has a "view" and (for most) an "edit" permission, e.g. "costing.view", "costing.edit".
+// Roles are named sets of these, so Admin can create and change roles from the Roles page.
+
+export interface ModuleDef {
+  key: string;
+  label: string;
+  view: string;        // what View allows
+  edit?: string;       // what Edit allows (absent = view-only module)
+}
+
+export const MODULES: ModuleDef[] = [
+  { key: 'tenders', label: 'All tenders', view: 'See every tender on the dashboard (otherwise only tenders at their stage or that they are part of)' },
+  { key: 'bid_upload', label: '1 · Bid upload', view: 'Bid details and PDFs', edit: 'Upload bids and correct extracted fields' },
+  { key: 'tech_review', label: '2 · Tech review', view: 'Tech decisions', edit: 'Decide Yes / No / On hold' },
+  { key: 'bid_prep', label: '3 · Bid preparation', view: '2IC, CO and pre-bid', edit: 'Fill in 2IC, CO and pre-bid' },
+  { key: 'quotation', label: '4 · Quotation & TEC details', view: 'Quoted price, TEC date and venue', edit: 'Enter quoted price, TEC date and venue' },
+  { key: 'costing', label: '5 · Costing', view: 'BOM, cost price and margin', edit: 'Enter BOM and cost price' },
+  { key: 'team', label: '6 · Team & Tech TEC attendees', view: 'Project manager and team', edit: 'Choose project manager, team and Tech TEC attendees' },
+  { key: 'tec', label: '7 · TEC', view: 'TEC attendees and who qualified', edit: 'Choose Sales TEC attendees and record the TEC result' },
+  { key: 'final_prices', label: '8 · Final prices', view: 'Final prices and L1/L2/L3', edit: 'Enter final prices' },
+  { key: 'orders', label: '9 · Orders', view: 'Order and delivery date', edit: 'Record the order' },
+  { key: 'users', label: 'Users & roles', view: 'See users and roles', edit: 'Add users, change roles, create and edit roles' },
+];
+
+/** Every permission key, e.g. ["tenders.view", "bid_upload.view", "bid_upload.edit", …] */
+export const ALL_PERMISSIONS: string[] = MODULES.flatMap((m) =>
+  m.edit ? [`${m.key}.view`, `${m.key}.edit`] : [`${m.key}.view`],
+);
+
+export type PermissionKey = string;
+
+/** Shorthand used in code: P.costing.edit === 'costing.edit' */
+export const P = {
+  tenders: { view: 'tenders.view' },
+  bidUpload: { view: 'bid_upload.view', edit: 'bid_upload.edit' },
+  techReview: { view: 'tech_review.view', edit: 'tech_review.edit' },
+  bidPrep: { view: 'bid_prep.view', edit: 'bid_prep.edit' },
+  quotation: { view: 'quotation.view', edit: 'quotation.edit' },
+  costing: { view: 'costing.view', edit: 'costing.edit' },
+  team: { view: 'team.view', edit: 'team.edit' },
+  tec: { view: 'tec.view', edit: 'tec.edit' },
+  finalPrices: { view: 'final_prices.view', edit: 'final_prices.edit' },
+  orders: { view: 'orders.view', edit: 'orders.edit' },
+  users: { view: 'users.view', edit: 'users.edit' },
 } as const;
 
-export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
+/** Which module's Edit permission acts on a tender at each status. */
+export const STATUS_MODULE: Record<string, string> = {
+  DRAFT: 'bid_upload',
+  PENDING_TECH_REVIEW: 'tech_review',
+  ON_HOLD: 'tech_review',
+  BID_PREPARATION: 'bid_prep',
+  QUOTATION: 'quotation',
+  COSTING: 'costing',
+  TEAM_ASSIGNMENT: 'team',
+  TEC: 'tec',
+  RESULT_AWAITED: 'final_prices',
+  WON: 'orders',
+};
 
-const P = PERMISSIONS;
+const both = (...keys: string[]) => keys.flatMap((k) => [`${k}.view`, `${k}.edit`]);
+const view = (...keys: string[]) => keys.map((k) => `${k}.view`);
 
-// Default roles created by the seed script.
-export const DEFAULT_ROLES: Record<string, PermissionKey[]> = {
-  Admin: Object.values(P),
+// Default roles created by the seed script. Admin always has everything and can't be edited.
+export const DEFAULT_ROLES: Record<string, string[]> = {
+  Admin: ALL_PERMISSIONS,
   Sales: [
-    P.TENDER_CREATE,
-    P.TENDER_VIEW_ALL,
-    P.TENDER_BID_PREP,
-    P.TENDER_QUOTE,
-    P.TENDER_RESULT,
-    P.TENDER_ORDER,
-    P.COST_VIEW, // Sales sees cost + margin after Tech saves it
+    ...view('tenders', 'tech_review', 'costing', 'team'),
+    ...both('bid_upload', 'bid_prep', 'quotation', 'tec', 'final_prices', 'orders'),
   ],
   Tech: [
-    P.TENDER_VIEW_ASSIGNED,
-    P.TENDER_TECH_REVIEW,
-    P.TENDER_COSTING,
-    P.TENDER_TEAM,
-    P.COST_VIEW,
+    ...view('bid_upload', 'bid_prep', 'quotation', 'tec', 'final_prices', 'orders'),
+    ...both('tech_review', 'costing', 'team'),
   ],
 };

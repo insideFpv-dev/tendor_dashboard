@@ -79,3 +79,29 @@ test('ranking keeps TEC flags and ranks every competitor', () => {
   ]);
   assert.equal(resultOutcome(true, ranked), 'LOST');
 });
+
+// ── module permissions ──
+import { ALL_PERMISSIONS, DEFAULT_ROLES, MODULES, STATUS_MODULE } from '../src/auth/permissions';
+
+test('default roles only use real module permissions, and every edit comes with view', () => {
+  for (const [role, keys] of Object.entries(DEFAULT_ROLES)) {
+    for (const k of keys) assert.ok(ALL_PERMISSIONS.includes(k), `${role}: unknown ${k}`);
+    for (const k of keys.filter((x) => x.endsWith('.edit'))) {
+      assert.ok(keys.includes(k.replace('.edit', '.view')), `${role}: ${k} without view`);
+    }
+  }
+  assert.equal(DEFAULT_ROLES.Admin!.length, ALL_PERMISSIONS.length);
+});
+
+test('every stage that needs work maps to a module that has edit', () => {
+  for (const [status, mod] of Object.entries(STATUS_MODULE)) {
+    const m = MODULES.find((x) => x.key === mod);
+    assert.ok(m?.edit, `${status} → ${mod} has no edit`);
+  }
+});
+
+test('Sales and Tech split the stages as agreed', () => {
+  const edits = (r: string) => DEFAULT_ROLES[r]!.filter((k) => k.endsWith('.edit')).map((k) => k.split('.')[0]).sort();
+  assert.deepEqual(edits('Sales'), ['bid_prep', 'bid_upload', 'final_prices', 'orders', 'quotation', 'tec']);
+  assert.deepEqual(edits('Tech'), ['costing', 'team', 'tech_review']);
+});

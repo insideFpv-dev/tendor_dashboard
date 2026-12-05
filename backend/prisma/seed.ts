@@ -1,22 +1,28 @@
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import { DEFAULT_ROLES, PERMISSIONS } from '../src/auth/permissions';
+import { ALL_PERMISSIONS, DEFAULT_ROLES, MODULES } from '../src/auth/permissions';
 
 const prisma = new PrismaClient();
 
 async function main() {
-  // 1. Permissions
-  for (const key of Object.values(PERMISSIONS)) {
-    await prisma.permission.upsert({ where: { key }, update: {}, create: { key } });
+  // 1. Module permissions (e.g. "costing.view", "costing.edit"); remove any old permission names
+  const labels = Object.fromEntries(MODULES.flatMap((m) => [[`${m.key}.view`, `${m.label}: view`], [`${m.key}.edit`, `${m.label}: edit`]]));
+  for (const key of ALL_PERMISSIONS) {
+    await prisma.permission.upsert({ where: { key }, update: { description: labels[key] }, create: { key, description: labels[key] } });
   }
+  await prisma.permission.deleteMany({ where: { key: { notIn: ALL_PERMISSIONS } } }); // role links cascade
 
-  // 2. System roles with their permissions
+  // 2. System roles. Admin always gets everything. Sales/Tech get their defaults only when they
+  //    have no permissions yet (first run, or after the old names were removed), so changes
+  //    Admin made on the Roles page are kept when the seed runs again.
   for (const [name, keys] of Object.entries(DEFAULT_ROLES)) {
     const role = await prisma.role.upsert({
       where: { name },
       update: {},
       create: { name, isSystem: true },
     });
+    const current = await prisma.rolePermission.count({ where: { roleId: role.id } });
+    if (name !== 'Admin' && current > 0) continue;
     const perms = await prisma.permission.findMany({ where: { key: { in: keys } } });
     await prisma.rolePermission.deleteMany({ where: { roleId: role.id } });
     await prisma.rolePermission.createMany({

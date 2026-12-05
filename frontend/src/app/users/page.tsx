@@ -27,11 +27,11 @@ export default function UsersPage() {
   }, []);
 
   useEffect(() => {
-    if (can('users.manage')) load();
+    if (can('users.view')) load();
   }, [can, load]);
 
-  if (user && !can('users.manage')) {
-    return <div className="alert warn" role="alert">Only Admin can manage users.</div>;
+  if (user && !can('users.view')) {
+    return <div className="alert warn" role="alert">You don’t have access to Users & roles.</div>;
   }
 
   async function addUser(e: React.FormEvent) {
@@ -62,6 +62,7 @@ export default function UsersPage() {
     }
   }
 
+  const canEdit = can('users.edit');
   const list = users ?? [];
   const activeCount = list.filter((u) => u.isActive !== false).length;
 
@@ -73,12 +74,12 @@ export default function UsersPage() {
           <h1>Users</h1>
           <p>{users ? `${activeCount} active of ${list.length}. Add people and choose what they can do.` : 'Loading…'}</p>
         </div>
-        <div className="row">
+        {canEdit && <div className="row">
           <button type="button" className={showForm ? 'btn' : 'btn pri'} onClick={() => { setShowForm(!showForm); setNotice(''); }}>
             {showForm ? <IconX className="i" stroke={2} /> : <IconUserPlus className="i" stroke={1.8} />}
             {showForm ? 'Cancel' : 'Add user'}
           </button>
-        </div>
+        </div>}
       </div>
 
       {error && <div className="alert bad" role="alert">Error: {error}</div>}
@@ -148,7 +149,7 @@ export default function UsersPage() {
                     </td>
                     <td className="mono">{u.phone || '—'}</td>
                     <td>
-                      {me ? (
+                      {me || !canEdit ? (
                         <span className="pill p-info">{u.role.name}</span>
                       ) : (
                         <select
@@ -165,7 +166,7 @@ export default function UsersPage() {
                     </td>
                     <td><span className={`pill ${active ? 'p-good' : 'p-mute'}`}>{active ? 'Active' : 'Inactive'}</span></td>
                     <td style={{ textAlign: 'right' }}>
-                      {!me && (
+                      {!me && canEdit && (
                         <button
                           type="button"
                           className="btn sm"
