@@ -63,6 +63,7 @@ function useSubmit(tender: Tender, onDone: () => void) {
       onDone();
     } catch (e) {
       setError((e as Error).message);
+      onDone(); // reload anyway: if the step did go through, the page moves on to the next stage
     } finally {
       setBusy(false);
     }
