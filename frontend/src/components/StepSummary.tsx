@@ -74,7 +74,9 @@ function Body({ t, step }: { t: Tender; step: number }) {
             ['2IC', join(t.secondInChargeName, t.secondInChargePhone)],
             ['CO', join(t.coName, t.coPhone)],
             ['Attending the pre-bid?', t.prebidAttending == null ? '—' : t.prebidAttending ? 'Yes' : 'No'],
-            t.prebidAttending ? ['Who attends', names(t.prebidAttendees)] : ['Why not', t.prebidSkipReason],
+            t.prebidAttending
+              ? ['Who attends', [...t.prebidAttendees.map((a) => a.user.name), ...(t.prebidOtherAttendees ?? [])].join(', ') || '—']
+              : ['Why not', t.prebidSkipReason],
           ]} />
           <Docs t={t} title="Bid documents" list={docs('BID_SUBMISSION')} />
         </>

@@ -137,6 +137,7 @@ export interface Tender extends TenderRow {
   prebidAttending: boolean | null;
   prebidSkipReason: string | null;
   prebidAttendees: { user: { id: string; name: string } }[];
+  prebidOtherAttendees: string[]; // not employees, names only
   projectManager: { id: string; name: string } | null;
   teamMembers: { user: { id: string; name: string } }[];
   documents: TenderDocument[];

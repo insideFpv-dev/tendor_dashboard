@@ -9,6 +9,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  MaxLength,
   Min,
   ValidateIf,
   ValidateNested,
@@ -74,10 +75,13 @@ export class BidPrepDto {
   @IsString()
   prebidSkipReason?: string;
 
-  @ValidateIf((o) => o.prebidAttending === true)
-  @IsArray()
-  @ArrayMinSize(1)
+  // Employees attending; at least one person in total (employees + others) when attending
+  @IsOptional() @IsArray() @IsString({ each: true })
   attendeeIds?: string[];
+
+  // People who aren't employees, by name (e.g. from the OEM)
+  @IsOptional() @IsArray() @IsString({ each: true }) @MaxLength(80, { each: true })
+  otherAttendees?: string[];
 }
 
 // Stage 4 — Quotation (incl. TEC date/time and venue)
