@@ -1,0 +1,292 @@
+// Tender Management System - Prisma schema (PostgreSQL)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────── Enums ───────────────────────────
+
+enum TenderStatus {
+  DRAFT                // Sales uploaded, still verifying extracted fields
+  PENDING_TECH_REVIEW  // Waiting for Tech Yes / No / On Hold
+  ON_HOLD              // Tech put it on hold (has review date)
+  NOT_BIDDING          // Tech said No
+  BID_PREPARATION      // Sales: 2IC, CO, pre-bid
+  QUOTATION            // Sales: quoted price, TEC date
+  COSTING              // Tech: BOM + cost price
+  TEAM_ASSIGNMENT      // Tech: project manager + team
+  RESULT_AWAITED       // Submitted, waiting for result
+  DISQUALIFIED
+  WON                  // L1 is our company
+  LOST
+  ORDER_RECEIVED       // Formal order uploaded
+}
+
+enum DocumentType {
+  BID_DOCUMENT
+  TECH_SPEC
+  ORDER_DOCUMENT
+  OTHER
+}
+
+enum TechDecisionType {
+  YES
+  NO
+  ON_HOLD
+}
+
+// ─────────────────────── Users & access ───────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  phone        String?
+  passwordHash String
+  isActive     Boolean  @default(true)
+  roleId       String
+  role         Role     @relation(fields: [roleId], references: [id])
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tendersCreated   Tender[]           @relation("TenderCreatedBy")
+  tendersManaged   Tender[]           @relation("TenderProjectManager")
+  documents        TenderDocument[]
+  techDecisions    TechDecision[]
+  prebidAttendance PrebidAttendee[]
+  teamMemberships  TenderTeamMember[]
+  reminders        Reminder[]
+  notifications    Notification[]
+  activityLogs     ActivityLog[]
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  name        String           @unique // "Admin", "Sales", "Tech", later custom roles
+  description String?
+  isSystem    Boolean          @default(false) // Admin/Sales/Tech cannot be deleted
+  users       User[]
+  permissions RolePermission[]
+  createdAt   DateTime         @default(now())
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  key         String           @unique // e.g. "tender.create", "bom.edit", "cost.view"
+  description String?
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+// ─────────────────────────── Tender ───────────────────────────
+
+model Tender {
+  id     String       @id @default(cuid())
+  status TenderStatus @default(DRAFT)
+
+  // Stage 1 — extracted from Bid PDF (Sales verifies)
+  bidNo           String    @unique
+  bidReleaseDate  DateTime?
+  bidEndDate      DateTime?
+  quantity        Int?
+  itemCategory    String?
+  emdAmount       Decimal?  @db.Decimal(14, 2)
+  epbgPercent     Decimal?  @db.Decimal(5, 2)
+  epbgDuration    Int?      // months
+  customerName    String?   // Beneficiary text before first comma
+  customerAddress String?   // Beneficiary text after first comma
+  prebidDateTime  DateTime?
+  prebidVenue     String?
+  rawExtractedText String?  @db.Text // kept for re-extraction / debugging
+
+  // Stage 3 — Bid preparation (Sales)
+  secondInChargeName  String?
+  secondInChargePhone String?
+  coName              String?
+  coPhone             String?
+  prebidAttending     Boolean?
+  prebidSkipReason    String?
+
+  // Stage 4 — Quotation (Sales)
+  quotedPrice Decimal?  @db.Decimal(14, 2)
+  tecDateTime DateTime?
+
+  // Stage 5 — Costing (Tech) — cost price is ENTERED by Tech (not calculated from the BOM)
+  costPrice Decimal? @db.Decimal(14, 2)
+
+  // Stage 6 — Project team (Tech)
+  projectManagerId String?
+  projectManager   User?   @relation("TenderProjectManager", fields: [projectManagerId], references: [id])
+
+  // Stage 7 — Result (Sales)
+  qualified           Boolean?
+  disqualifyReason    String?
+
+  createdById String
+  createdBy   User     @relation("TenderCreatedBy", fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  documents       TenderDocument[]
+  techDecisions   TechDecision[]
+  prebidAttendees PrebidAttendee[]
+  bomItems        BomItem[]
+  teamMembers     TenderTeamMember[]
+  bidResults      BidResult[]
+  order           Order?
+  reminders       Reminder[]
+  notifications   Notification[]
+  activityLogs    ActivityLog[]
+
+  @@index([status])
+  @@index([bidEndDate])
+}
+
+model TenderDocument {
+  id           String       @id @default(cuid())
+  tenderId     String
+  tender       Tender       @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  type         DocumentType
+  fileName     String
+  fileUrl      String       // S3 / R2 key or URL
+  uploadedById String
+  uploadedBy   User         @relation(fields: [uploadedById], references: [id])
+  uploadedAt   DateTime     @default(now())
+
+  @@index([tenderId, type])
+}
+
+// Stage 2 — every decision kept as history (On Hold → Yes later, etc.)
+model TechDecision {
+  id          String           @id @default(cuid())
+  tenderId    String
+  tender      Tender           @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  decision    TechDecisionType
+  reason      String?          // required for NO and ON_HOLD (enforce in API)
+  reviewOn    DateTime?        // required for ON_HOLD: reminder date
+  decidedById String
+  decidedBy   User             @relation(fields: [decidedById], references: [id])
+  createdAt   DateTime         @default(now())
+
+  @@index([tenderId])
+}
+
+model PrebidAttendee {
+  tenderId String
+  userId   String
+  tender   Tender @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  user     User   @relation(fields: [userId], references: [id])
+
+  @@id([tenderId, userId])
+}
+
+// Stage 5 — BOM line items (Tech)
+model BomItem {
+  id          String  @id @default(cuid())
+  tenderId    String
+  tender      Tender  @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  description String
+  make        String? // brand / model, optional
+  quantity    Int
+  unitCost    Decimal? @db.Decimal(14, 2) // optional; the cost price is entered by Tech, not totalled
+
+  @@index([tenderId])
+}
+
+model TenderTeamMember {
+  tenderId String
+  userId   String
+  tender   Tender @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  user     User   @relation(fields: [userId], references: [id])
+
+  @@id([tenderId, userId])
+}
+
+// Stage 7 — one row per bidder, including our own company
+model BidResult {
+  id           String  @id @default(cuid())
+  tenderId     String
+  tender       Tender  @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  bidderName   String
+  isOurCompany Boolean @default(false) // true for "Inside FPV"
+  qualified    Boolean @default(true)
+  finalPrice   Decimal? @db.Decimal(14, 2)
+  rank         Int?     // 1 = L1 (lowest), computed when results are saved
+
+  @@index([tenderId])
+}
+
+// Stage 8 — Order (Sales). Order PDF lives in TenderDocument (ORDER_DOCUMENT)
+model Order {
+  id             String   @id @default(cuid())
+  tenderId       String   @unique
+  tender         Tender   @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  orderNo        String?
+  orderDate      DateTime
+  durationMonths Int
+  deliveryDate   DateTime // orderDate + durationMonths (computed in code)
+  createdAt      DateTime @default(now())
+}
+
+// ───────────────── Reminders, notifications, audit ─────────────────
+
+model Reminder {
+  id        String   @id @default(cuid())
+  tenderId  String
+  tender    Tender   @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  remindAt  DateTime // on-hold review date, bid end date, TEC date, pre-bid date
+  message   String
+  isDone    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([remindAt, isDone])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenderId  String?
+  tender    Tender?   @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  type      String    // "TECH_REVIEW_REQUIRED", "TECH_ACCEPTED", "COST_READY", ...
+  message   String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt])
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  tenderId  String?
+  tender    Tender?  @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  action    String   // "STATUS_CHANGED", "FIELD_UPDATED", "DOCUMENT_UPLOADED", ...
+  details   Json?    // { from: "...", to: "..." }
+  createdAt DateTime @default(now())
+
+  @@index([tenderId])
+}
+
+// Company-wide settings, e.g. OUR_COMPANY_NAME = "Inside FPV",
+// ON_HOLD_DEFAULT_REMINDER_DAYS = "3"
+model Setting {
+  key   String @id
+  value String
+}

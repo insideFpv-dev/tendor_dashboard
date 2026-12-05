@@ -1,0 +1,69 @@
+// Run: npx tsx --test test/workflow.test.ts
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { addMonths } from '../src/common/dates';
+import { parseGemBidText, splitBeneficiary } from '../src/documents/gem-parser';
+import { rankBidders, resultOutcome } from '../src/tenders/workflow';
+
+test('beneficiary: text before first comma is customer name', () => {
+  assert.deepEqual(splitBeneficiary('Indian Army, 12 Corps HQ, Jodhpur, Rajasthan'), {
+    customerName: 'Indian Army',
+    customerAddress: '12 Corps HQ, Jodhpur, Rajasthan',
+  });
+  assert.deepEqual(splitBeneficiary('Only Name'), { customerName: 'Only Name' });
+});
+
+test('delivery date = order date + duration in months', () => {
+  assert.equal(addMonths(new Date(2026, 11, 5), 3).toDateString(), new Date(2027, 2, 5).toDateString());
+  assert.equal(addMonths(new Date(2027, 0, 31), 1).toDateString(), new Date(2027, 1, 28).toDateString());
+});
+
+test('L1 is our company → WON', () => {
+  const ranked = rankBidders([
+    { bidderName: 'Competitor A', finalPrice: 120000 },
+    { bidderName: 'Inside FPV', isOurCompany: true, finalPrice: 100000 },
+    { bidderName: 'Competitor B', finalPrice: 110000 },
+  ]);
+  assert.deepEqual(ranked.map((b) => [b.bidderName, b.rank]), [
+    ['Inside FPV', 1], ['Competitor B', 2], ['Competitor A', 3],
+  ]);
+  assert.equal(resultOutcome(true, ranked), 'WON');
+});
+
+test('someone else is L1 → LOST; not qualified → DISQUALIFIED', () => {
+  const ranked = rankBidders([
+    { bidderName: 'Competitor A', finalPrice: 90000 },
+    { bidderName: 'Inside FPV', isOurCompany: true, finalPrice: 100000 },
+  ]);
+  assert.equal(resultOutcome(true, ranked), 'LOST');
+  assert.equal(resultOutcome(false, ranked), 'DISQUALIFIED');
+});
+
+test('parses a GeM-style bid text', () => {
+  const sample = [
+    'Bid Number/बोली क्रमांक (बिड संख्या): GEM/2026/B/1234567',
+    'Dated/दिनांक : 01-12-2026',
+    'Bid End Date/Time/बिड बंद होने की तारीख/समय 21-12-2026 15:00:00',
+    'Total Quantity/कुल मात्रा 10',
+    'Item Category/मद केटेगरी Drone Kit',
+    'EMD Amount/ईएमडी राशि 50,000',
+    'ePBG Percentage(%)/ईपीबीजी प्रतिशत (%) 3.00',
+    'Duration of ePBG required (Months)/ईपीबीजी की आवश्यक अवधि (माह). 14',
+    'Pre-Bid Date and Time/पूर्व-बोली दिनांक और समय 10-12-2026 11:00:00',
+    'Pre-Bid Venue/पूर्व-बोली स्थल Conference Hall, Block A',
+    'Beneficiary/लाभार्थी :',
+    'Indian Army, 12 Corps HQ, Jodhpur',
+  ].join('\n');
+  const { fields, missing } = parseGemBidText(sample);
+  assert.equal(fields.bidNo, 'GEM/2026/B/1234567');
+  assert.equal(fields.quantity, 10);
+  assert.equal(fields.itemCategory, 'Drone Kit');
+  assert.equal(fields.emdAmount, 50000);
+  assert.equal(fields.epbgPercent, 3);
+  assert.equal(fields.epbgDuration, 14);
+  assert.equal(fields.prebidVenue, 'Conference Hall, Block A');
+  assert.equal(fields.customerName, 'Indian Army');
+  assert.equal(fields.customerAddress, '12 Corps HQ, Jodhpur');
+  assert.equal(fields.bidEndDate?.toISOString(), '2026-12-21T09:30:00.000Z');
+  assert.deepEqual(missing, []);
+});

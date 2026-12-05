@@ -1,0 +1,125 @@
+import {
+  Body, Controller, Get, Module, Param, Patch, Post, Query,
+  UploadedFile, UploadedFiles, UseGuards, UseInterceptors,
+} from '@nestjs/common';
+import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
+import { TenderStatus } from '@prisma/client';
+import { AuthUser, CurrentUser, JwtAuthGuard, PermissionsGuard, RequirePermissions } from '../auth/guards';
+import { PERMISSIONS as P } from '../auth/permissions';
+import { DocumentsModule } from '../documents/documents.module';
+import { NotificationsModule } from '../notifications/notifications.module';
+import { RemindersModule } from '../reminders/reminders.module';
+import {
+  BidPrepDto, CostingDto, OrderDto, QuotationDto, ResultDto,
+  TeamDto, TechDecisionDto, UpdateBidFieldsDto,
+} from './dto';
+import { TendersService } from './tenders.service';
+
+const PDF_LIMIT = { limits: { fileSize: 25 * 1024 * 1024 } };
+
+@Controller('tenders')
+@UseGuards(JwtAuthGuard, PermissionsGuard)
+export class TendersController {
+  constructor(private tenders: TendersService) {}
+
+  @Get()
+  list(@CurrentUser() u: AuthUser, @Query('status') status?: TenderStatus) {
+    return this.tenders.list(u, status);
+  }
+
+  @Get('counts')
+  @RequirePermissions(P.TENDER_VIEW_ALL)
+  counts() {
+    return this.tenders.counts();
+  }
+
+  @Get(':id')
+  get(@Param('id') id: string, @CurrentUser() u: AuthUser) {
+    return this.tenders.get(id, u);
+  }
+
+  // Stage 1
+  @Post()
+  @RequirePermissions(P.TENDER_CREATE)
+  @UseInterceptors(FileFieldsInterceptor([{ name: 'bidDocument', maxCount: 1 }, { name: 'techSpec', maxCount: 1 }], PDF_LIMIT))
+  create(
+    @CurrentUser() u: AuthUser,
+    @UploadedFiles() files: { bidDocument?: Express.Multer.File[]; techSpec?: Express.Multer.File[] },
+  ) {
+    return this.tenders.createFromUpload(u, files.bidDocument?.[0]!, files.techSpec?.[0]!);
+  }
+
+  @Patch(':id')
+  @RequirePermissions(P.TENDER_CREATE)
+  updateDraft(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: UpdateBidFieldsDto) {
+    return this.tenders.updateDraft(id, u, dto);
+  }
+
+  @Post(':id/send-to-tech')
+  @RequirePermissions(P.TENDER_CREATE)
+  sendToTech(@Param('id') id: string, @CurrentUser() u: AuthUser) {
+    return this.tenders.sendToTech(id, u);
+  }
+
+  // Stage 2
+  @Post(':id/tech-decision')
+  @RequirePermissions(P.TENDER_TECH_REVIEW)
+  techDecision(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: TechDecisionDto) {
+    return this.tenders.techDecision(id, u, dto);
+  }
+
+  // Stage 3
+  @Post(':id/bid-prep')
+  @RequirePermissions(P.TENDER_BID_PREP)
+  bidPrep(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: BidPrepDto) {
+    return this.tenders.bidPrep(id, u, dto);
+  }
+
+  // Stage 4
+  @Post(':id/quotation')
+  @RequirePermissions(P.TENDER_QUOTE)
+  quotation(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: QuotationDto) {
+    return this.tenders.quotation(id, u, dto);
+  }
+
+  // Stage 5
+  @Post(':id/costing')
+  @RequirePermissions(P.TENDER_COSTING)
+  costing(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: CostingDto) {
+    return this.tenders.costing(id, u, dto);
+  }
+
+  // Stage 6
+  @Post(':id/team')
+  @RequirePermissions(P.TENDER_TEAM)
+  team(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: TeamDto) {
+    return this.tenders.team(id, u, dto);
+  }
+
+  // Stage 7
+  @Post(':id/result')
+  @RequirePermissions(P.TENDER_RESULT)
+  result(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: ResultDto) {
+    return this.tenders.result(id, u, dto);
+  }
+
+  // Stage 8
+  @Post(':id/order')
+  @RequirePermissions(P.TENDER_ORDER)
+  @UseInterceptors(FileInterceptor('orderDocument', PDF_LIMIT))
+  order(
+    @Param('id') id: string,
+    @CurrentUser() u: AuthUser,
+    @Body() dto: OrderDto,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.tenders.order(id, u, dto, file);
+  }
+}
+
+@Module({
+  imports: [DocumentsModule, NotificationsModule, RemindersModule],
+  controllers: [TendersController],
+  providers: [TendersService],
+})
+export class TendersModule {}
