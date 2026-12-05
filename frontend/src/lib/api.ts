@@ -23,5 +23,8 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     const err = await res.json().catch(() => ({}));
     throw new Error(Array.isArray(err.message) ? err.message.join(', ') : err.message ?? 'Request failed');
   }
-  return res.status === 204 ? (undefined as T) : res.json();
+  // Many steps reply with an empty body (Nest sends 201 with nothing for a void handler),
+  // so read the text first and only parse it when there is something to parse.
+  const text = await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
