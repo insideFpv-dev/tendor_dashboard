@@ -4,8 +4,8 @@ Admin, Sales and Tech roles, an 8-stage tender flow, popups, reminders and GeM b
 
 ```
 tender-system/
-├── docker-compose.yml          PostgreSQL for local development
-├── backend/                    NestJS + Prisma (port 4000)
+├── docker-compose.yml          PostgreSQL for the tender system only (port 5440)
+├── backend/                    NestJS + Prisma (port 4010)
 │   ├── prisma/schema.prisma    all tables
 │   ├── prisma/seed.ts          permissions, Admin/Sales/Tech roles, first admin, settings
 │   ├── src/auth/               login (JWT), permissions list, permission guard
@@ -18,7 +18,7 @@ tender-system/
 │   ├── src/notifications/      in-app notifications + live popups (Socket.io)
 │   ├── src/reminders/          scheduled reminders (on-hold review, bid end, pre-bid, TEC, delivery)
 │   └── test/workflow.test.ts   tests for parsing, ranking, delivery date
-└── frontend/                   Next.js (port 3000)
+└── frontend/                   Next.js (port 3010)
     ├── src/app/page.tsx              dashboard with status tabs
     ├── src/app/tenders/new/          Stage 1: upload 2 PDFs, review extracted fields
     ├── src/app/tenders/[id]/         tender page + current stage action
@@ -26,22 +26,32 @@ tender-system/
     └── src/components/NotificationBell.tsx  bell + live popup
 ```
 
+## Ports
+
+The tender system shares nothing with the vendor dashboard (8080, 8000, 5432, 6379):
+
+| Part | Port | Docker name |
+|---|---|---|
+| PostgreSQL | 5440 | container `tender-postgres`, network `tender-net`, volume `tender-pgdata` |
+| Backend API | 4010 | |
+| Frontend | 3010 | |
+
 ## Run locally
 
 ```bash
-docker compose up -d                       # PostgreSQL
+docker compose up -d                       # PostgreSQL on port 5440 (container tender-postgres)
 
 cd backend
 cp .env.example .env                       # set JWT_SECRET, S3 keys, admin login
 npm install
 npx prisma migrate dev --name init
 npx prisma db seed
-npm run start:dev                          # http://localhost:4000/api
+npm run start:dev                          # http://localhost:4010/api
 
 cd ../frontend
 cp .env.example .env.local
 npm install
-npm run dev                                # http://localhost:3000
+npm run dev                                # http://localhost:3010
 ```
 
 Log in with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`, then create Sales and Tech users
