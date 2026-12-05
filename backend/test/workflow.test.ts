@@ -187,7 +187,7 @@ import { canSeeTender, scopeOf } from '../src/tenders/visibility';
 
 const tender = (over: Partial<Parameters<typeof canSeeTender>[0]> = {}) => ({
   status: 'QUOTATION', ownerId: 'salesA', createdById: 'salesA', projectManagerId: null,
-  teamUserIds: [], tecAttendeeIds: [], prebidAttendeeIds: [], ...over,
+  teamUserIds: [], tecAttendeeIds: [], prebidAttendeeIds: [], actorIds: [], ...over,
 });
 const salesPerms = DEFAULT_ROLES.Sales!;
 const techPerms = DEFAULT_ROLES.Tech!;
@@ -208,6 +208,9 @@ test('Tech sees any tender waiting for Tech review, but not others unless involv
   assert.equal(canSeeTender(tender({ status: 'PENDING_TECH_REVIEW' }), { id: 'tech1', permissions: techPerms }), true);
   assert.equal(canSeeTender(tender({ status: 'QUOTATION' }), { id: 'tech1', permissions: techPerms }), false);
   assert.equal(canSeeTender(tender({ status: 'QUOTATION', teamUserIds: ['tech1'] }), { id: 'tech1', permissions: techPerms }), true);
+  // The Tech who said Yes still sees it after it moves on to Sales
+  assert.equal(canSeeTender(tender({ status: 'BID_PREPARATION', actorIds: ['tech1'] }), { id: 'tech1', permissions: techPerms }), true);
+  assert.equal(canSeeTender(tender({ status: 'BID_PREPARATION', actorIds: ['tech1'] }), { id: 'tech2', permissions: techPerms }), false);
 });
 
 test('Admin sees everything; reassigned owner takes over', () => {

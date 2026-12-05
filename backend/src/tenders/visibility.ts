@@ -25,9 +25,10 @@ export interface TenderAccessFacts {
   teamUserIds: string[];
   tecAttendeeIds: string[];
   prebidAttendeeIds: string[];
+  actorIds: string[]; // anyone who did a step on it (e.g. the Tech who said Yes)
 }
 
-/** True if the user owns the tender or is part of it. */
+/** True if the user owns the tender, is part of it, or has done a step on it. */
 export function isInvolved(t: TenderAccessFacts, userId: string): boolean {
   const owner = t.ownerId ?? t.createdById;
   return (
@@ -35,7 +36,8 @@ export function isInvolved(t: TenderAccessFacts, userId: string): boolean {
     t.projectManagerId === userId ||
     t.teamUserIds.includes(userId) ||
     t.tecAttendeeIds.includes(userId) ||
-    t.prebidAttendeeIds.includes(userId)
+    t.prebidAttendeeIds.includes(userId) ||
+    t.actorIds.includes(userId)
   );
 }
 
@@ -57,6 +59,7 @@ export function visibilityWhere(user: { id: string; permissions: string[] }): Pr
     { teamMembers: { some: { userId: user.id } } },
     { tecAttendees: { some: { userId: user.id } } },
     { prebidAttendees: { some: { userId: user.id } } },
+    { activityLogs: { some: { userId: user.id } } },
   ];
   const atMyStages: Prisma.TenderWhereInput[] =
     scope === 'STAGE' ? [{ status: { in: editableStatuses(user.permissions) } }] : [];
