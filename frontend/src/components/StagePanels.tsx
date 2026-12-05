@@ -11,16 +11,16 @@ import { fmtDateTime, inr, type Employee, type Tender, type TenderStatus } from 
 type PanelProps = { tender: Tender; onDone: () => void };
 
 /** Which panel appears at each status, and the permission needed to see it. */
-const PANELS: Partial<Record<TenderStatus, { permission: string; stage: string; title: string; notifies: string; Panel: (p: PanelProps) => React.JSX.Element }>> = {
-  PENDING_TECH_REVIEW: { permission: 'tech_review.edit', stage: 'Stage 2 · Tech', title: 'Can we bid for this?', notifies: 'Sales and Admin', Panel: TechReview },
-  ON_HOLD: { permission: 'tech_review.edit', stage: 'Stage 2 · Tech', title: 'On hold: decide on this bid', notifies: 'Sales and Admin', Panel: TechReview },
-  BID_PREPARATION: { permission: 'bid_prep.edit', stage: 'Stage 3 · Sales', title: 'Bid participation', notifies: 'Pre-bid attendees and Admin', Panel: BidPrep },
-  QUOTATION: { permission: 'quotation.edit', stage: 'Stage 4 · Sales', title: 'Quotation and TEC details', notifies: 'Tech and Admin', Panel: Quotation },
-  COSTING: { permission: 'costing.edit', stage: 'Stage 5 · Tech', title: 'Cost price and BOM', notifies: 'Sales (with margin) and Admin', Panel: Costing },
-  TEAM_ASSIGNMENT: { permission: 'team.edit', stage: 'Stage 6 · Tech', title: 'Project team and TEC attendees', notifies: 'The project manager, team, Tech TEC attendees, Sales and Admin', Panel: Team },
-  TEC: { permission: 'tec.edit', stage: 'Stage 7 · Sales', title: 'TEC', notifies: 'TEC attendees, Admin, Sales and the project team', Panel: Tec },
-  RESULT_AWAITED: { permission: 'final_prices.edit', stage: 'Stage 8 · Sales', title: 'Final prices', notifies: 'Admin, Sales and the project team', Panel: Result },
-  WON: { permission: 'orders.edit', stage: 'Stage 9 · Sales', title: 'Order received', notifies: 'Admin, the project manager and team', Panel: Order },
+const PANELS: Partial<Record<TenderStatus, { permission: string; step: number; team: string; title: string; Panel: (p: PanelProps) => React.JSX.Element }>> = {
+  PENDING_TECH_REVIEW: { permission: 'tech_review.edit', step: 2, team: 'Tech', title: 'Technical Feasibility Review', Panel: TechReview },
+  ON_HOLD: { permission: 'tech_review.edit', step: 2, team: 'Tech', title: 'Technical Feasibility Review (On Hold)', Panel: TechReview },
+  BID_PREPARATION: { permission: 'bid_prep.edit', step: 3, team: 'Sales', title: 'Bid Participation Details', Panel: BidPrep },
+  QUOTATION: { permission: 'quotation.edit', step: 4, team: 'Sales', title: 'Quotation and TEC Schedule', Panel: Quotation },
+  COSTING: { permission: 'costing.edit', step: 5, team: 'Tech', title: 'Cost Price and Bill of Materials', Panel: Costing },
+  TEAM_ASSIGNMENT: { permission: 'team.edit', step: 6, team: 'Tech', title: 'Project Team and TEC Nomination', Panel: Team },
+  TEC: { permission: 'tec.edit', step: 7, team: 'Sales', title: 'Technical Evaluation Committee (TEC)', Panel: Tec },
+  RESULT_AWAITED: { permission: 'final_prices.edit', step: 8, team: 'Sales', title: 'Final Prices and Ranking', Panel: Result },
+  WON: { permission: 'orders.edit', step: 9, team: 'Sales', title: 'Purchase Order Details', Panel: Order },
 };
 
 export function StagePanel({ tender, onDone }: PanelProps) {
@@ -30,14 +30,14 @@ export function StagePanel({ tender, onDone }: PanelProps) {
   if (!can(cfg.permission)) {
     return (
       <div className="alert info" role="status">
-        Waiting on <b>{cfg.stage}</b>: {cfg.title.toLowerCase()}. You’ll see it here when it’s done.
+        <b>Pending with {cfg.team}:</b> {cfg.title} (step {cfg.step} of 9).
       </div>
     );
   }
   return (
     <div className="card action">
-      <div className="eyebrow">{cfg.stage} · your action</div>
-      <h2 style={{ marginTop: 4 }}>{cfg.title} <small>On save, notifies {cfg.notifies}</small></h2>
+      <div className="eyebrow">Step {cfg.step} of 9 · Action required</div>
+      <h2 style={{ marginTop: 4 }}>{cfg.title}</h2>
       <cfg.Panel tender={tender} onDone={onDone} />
     </div>
   );

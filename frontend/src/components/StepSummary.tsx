@@ -15,7 +15,7 @@ export function StepSummary({ tender: t, step }: { tender: Tender; step: number 
 
   return (
     <div className="card done-step">
-      <div className="eyebrow">Stage {step + 1} · done · view only</div>
+      <div className="eyebrow">Step {step + 1} of 9 · Completed · Read only</div>
       <h2 style={{ marginTop: 4 }}>{STAGES[step]}</h2>
       {!allowed ? (
         <p style={{ color: 'var(--muted)', margin: 0 }}>Your role can’t view this step.</p>
