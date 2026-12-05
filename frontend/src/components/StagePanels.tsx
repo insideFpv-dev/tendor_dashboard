@@ -259,12 +259,12 @@ function Costing({ tender, onDone }: PanelProps) {
     <>
       <div className="tw" style={{ margin: '0 -20px 14px' }}>
         <table>
-          <thead><tr><th>Item</th><th>Make</th><th style={{ width: 130 }}>Qty</th><th style={{ width: 56 }} /></tr></thead>
+          <thead><tr><th>Item description</th><th>Manufacturer / Brand <span style={{ fontWeight: 400, color: 'var(--muted)' }}>(optional)</span></th><th style={{ width: 130 }}>Quantity</th><th style={{ width: 56 }} /></tr></thead>
           <tbody>
             {items.map((it, i) => (
               <tr key={i}>
-                <td><input className="cin" aria-label={`Item ${i + 1}`} value={it.description} onChange={(e) => update(i, 'description', e.target.value)} /></td>
-                <td><input className="cin" aria-label={`Make ${i + 1}`} value={it.make} onChange={(e) => update(i, 'make', e.target.value)} /></td>
+                <td><input className="cin" aria-label={`Item description ${i + 1}`} placeholder="e.g. Brushless motor 2207" value={it.description} onChange={(e) => update(i, 'description', e.target.value)} /></td>
+                <td><input className="cin" aria-label={`Manufacturer or brand ${i + 1}`} placeholder="e.g. T-Motor" value={it.make} onChange={(e) => update(i, 'make', e.target.value)} /></td>
                 <td><input className="cin" aria-label={`Quantity ${i + 1}`} type="number" min={1} value={it.quantity} onChange={(e) => update(i, 'quantity', e.target.value)} /></td>
                 <td>
                   <button type="button" className="btn ghost sm" aria-label={`Remove line ${i + 1}`} disabled={items.length === 1}
