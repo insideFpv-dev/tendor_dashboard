@@ -27,7 +27,7 @@ export function StagePanel({ tender, onDone }: PanelProps) {
     return <div className="card text-gray-600">Waiting on: {cfg.title}</div>;
   }
   return (
-    <div className="card border-l-8 border-l-orange-500">
+    <div className="card border-l-8 border-l-brand">
       <h2 className="mb-4 text-xl font-bold">{cfg.title}</h2>
       <cfg.Panel tender={tender} onDone={onDone} />
     </div>
@@ -95,7 +95,7 @@ function TechReview({ tender, onDone }: PanelProps) {
           <input className="input" type="date" value={reviewOn} onChange={(e) => setReviewOn(e.target.value)} />
         </div>
       )}
-      {error && <p className="text-red-700">{error}</p>}
+      {error && <p className="font-semibold text-brand-text">Error: {error}</p>}
       <button
         className="btn"
         disabled={busy || (decision !== 'YES' && !reason)}
@@ -134,7 +134,7 @@ function BidPrep({ tender, onDone }: PanelProps) {
       {attending === true && (
         <MultiSelect label="Who will attend" options={employees} value={attendeeIds} onChange={setAttendeeIds} />
       )}
-      {error && <p className="text-red-700">{error}</p>}
+      {error && <p className="font-semibold text-brand-text">Error: {error}</p>}
       <button
         className="btn"
         disabled={busy || attending === null}
@@ -165,7 +165,7 @@ function Quotation({ tender, onDone }: PanelProps) {
         <Field label="Quoted price (₹)" type="number" value={price} onChange={setPrice} />
         <Field label="TEC date and time" type="datetime-local" value={tec} onChange={setTec} />
       </div>
-      {error && <p className="text-red-700">{error}</p>}
+      {error && <p className="font-semibold text-brand-text">Error: {error}</p>}
       <button className="btn" disabled={busy || !price || !tec} onClick={() => submit('quotation', { quotedPrice: Number(price), tecDateTime: iso(tec) })}>
         Save and send to Tech for costing
       </button>
@@ -203,7 +203,7 @@ function Costing({ tender, onDone }: PanelProps) {
         <Field label="Cost price (₹), entered by Tech" type="number" value={costPrice} onChange={setCostPrice} />
         <p className="self-end text-lg">Quoted: <b>₹{quoted.toLocaleString('en-IN')}</b> · Margin: <b>{margin == null ? '-' : `₹${margin.toLocaleString('en-IN')}`}</b></p>
       </div>
-      {error && <p className="text-red-700">{error}</p>}
+      {error && <p className="font-semibold text-brand-text">Error: {error}</p>}
       <button
         className="btn"
         disabled={busy || !costPrice || items.some((i) => !i.description)}
@@ -237,7 +237,7 @@ function Team({ tender, onDone }: PanelProps) {
         </select>
       </div>
       <MultiSelect label="Team members" options={employees.filter((e) => e.id !== pm)} value={members} onChange={setMembers} />
-      {error && <p className="text-red-700">{error}</p>}
+      {error && <p className="font-semibold text-brand-text">Error: {error}</p>}
       <button className="btn" disabled={busy || !pm} onClick={() => submit('team', { projectManagerId: pm, memberIds: members })}>
         Save team
       </button>
@@ -276,7 +276,7 @@ function Result({ tender, onDone }: PanelProps) {
       ))}
       <button className="btn-secondary" onClick={() => setBidders([...bidders, { bidderName: '', isOurCompany: false, finalPrice: '' }])}>+ Add competitor</button>
       <p className="text-sm text-gray-600">The system ranks prices L1 (lowest), L2, L3. If L1 is Inside FPV the tender is Won, otherwise Lost.</p>
-      {error && <p className="text-red-700">{error}</p>}
+      {error && <p className="font-semibold text-brand-text">Error: {error}</p>}
       <button
         className="btn"
         disabled={busy || qualified === null || (qualified === false && !reason)}
@@ -334,7 +334,7 @@ function Order({ tender, onDone }: PanelProps) {
         <Field label="Duration (months)" type="number" value={months} onChange={setMonths} />
       </div>
       <p className="text-lg">Delivery date: <b>{preview}</b></p>
-      {error && <p className="text-red-700">{error}</p>}
+      {error && <p className="font-semibold text-brand-text">Error: {error}</p>}
       <button className="btn" disabled={!file || !orderDate || !months} onClick={save}>Save order</button>
     </div>
   );
@@ -373,7 +373,7 @@ function MultiSelect(props: { label: string; options: Employee[]; value: string[
             key={e.id}
             type="button"
             onClick={() => toggle(e.id)}
-            className={`rounded-full border px-3 py-1 text-sm ${props.value.includes(e.id) ? 'bg-[#14213D] text-white' : 'bg-white'}`}
+            className={`rounded-full border px-3 py-1 text-sm ${props.value.includes(e.id) ? 'border-brand bg-brand text-white' : 'bg-white'}`}
           >
             {e.name}
           </button>

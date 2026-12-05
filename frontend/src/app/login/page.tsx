@@ -30,7 +30,7 @@ export default function LoginPage() {
         <label className="label">Password</label>
         <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
       </div>
-      {error && <p className="text-sm text-red-700">{error}</p>}
+      {error && <p className="text-sm font-semibold text-brand-text">Error: {error}</p>}
       <button className="btn w-full">Sign in</button>
     </form>
   );

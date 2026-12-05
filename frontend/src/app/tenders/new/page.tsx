@@ -91,7 +91,7 @@ export default function NewTender() {
               <div key={f.key}>
                 <label className="label">{f.label}</label>
                 <input
-                  className={`input ${missing.includes(f.key) ? 'border-orange-500 bg-orange-50' : ''}`}
+                  className={`input ${missing.includes(f.key) ? 'border-brand bg-brand-tint' : ''}`}
                   type={f.type}
                   value={values[f.key] ?? ''}
                   onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
@@ -102,7 +102,7 @@ export default function NewTender() {
           <button className="btn" disabled={busy} onClick={sendToTech}>Save and send to Tech</button>
         </div>
       )}
-      {error && <p className="text-red-700">{error}</p>}
+      {error && <p className="font-semibold text-brand-text">Error: {error}</p>}
     </div>
   );
 }
