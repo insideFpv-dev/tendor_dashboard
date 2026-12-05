@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { DocList, DocUploader } from '@/components/Documents';
-import { StagePanel } from '@/components/StagePanels';
+import { hasActionPanel, StagePanel } from '@/components/StagePanels';
+import { StepSummary } from '@/components/StepSummary';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
@@ -37,11 +38,13 @@ export default function TenderPage() {
   const [t, setT] = useState<Tender | null>(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<'decisions' | 'result'>('decisions');
+  const [viewStep, setViewStep] = useState<number | null>(null); // a finished step opened from the tracker
 
   const reload = useCallback(() => {
     api<Tender>(`/tenders/${id}`).then(setT).catch((e) => setError((e as Error).message));
   }, [id]);
   useEffect(reload, [reload]);
+  useEffect(() => setViewStep(null), [t?.status]); // back to the action form when the tender moves on
 
   if (error) return <div className="alert bad" role="alert">Error: {error}</div>;
   if (!t) return <div style={{ color: 'var(--muted)' }}><span className="spin" /> Loading tender…</div>;
@@ -72,15 +75,37 @@ export default function TenderPage() {
 
       <div className="card">
         <ol className="steps" aria-label="Tender stages">
-          {STAGES.map((s, i) => (
-            <li key={s} className={i < stage || finished ? 'done' : i === stage ? 'cur' : ''} aria-current={i === stage ? 'step' : undefined}>
-              {s}
-            </li>
-          ))}
+          {STAGES.map((s, i) => {
+            // Finished steps open read-only; so does the last step of a closed tender (Not bidding, Lost…)
+            const viewable = i < stage || finished || (i === stage && !hasActionPanel(t.status));
+            const cls = [i < stage || finished ? 'done' : i === stage ? 'cur' : '', viewStep === i ? 'open' : ''].join(' ').trim();
+            return (
+              <li key={s} className={cls} aria-current={i === stage ? 'step' : undefined}>
+                {viewable ? (
+                  <button type="button" className="step-btn" aria-pressed={viewStep === i}
+                    onClick={() => setViewStep(viewStep === i ? null : i)} title={`View ${s}`}>
+                    {s}
+                  </button>
+                ) : s}
+              </li>
+            );
+          })}
         </ol>
+        <p style={{ margin: "10px 0 0", textAlign: "center", color: "var(--muted)", fontSize: 12 }}>Click a finished step to see what was entered.</p>
       </div>
 
-      <StagePanel tender={t} onDone={reload} />
+      {viewStep != null ? (
+        <>
+          <StepSummary tender={t} step={viewStep} />
+          {hasActionPanel(t.status) && (
+            <div className="row" style={{ justifyContent: 'center' }}>
+              <button type="button" className="btn" onClick={() => setViewStep(null)}>Back to the current step</button>
+            </div>
+          )}
+        </>
+      ) : (
+        <StagePanel tender={t} onDone={reload} />
+      )}
 
       <div className="g g21">
         <div className="g">

@@ -338,7 +338,7 @@ export class TendersService {
 
     await this.notifications.notify({
       target: { roles: ['Admin'], permissions: [P.costing.edit] }, actorId: user.id, tenderId: id,
-      type: 'COSTING_REQUIRED', message: `Add BOM and cost price for ${t.bidNo}`,
+      type: 'COSTING_REQUIRED', message: `Enter the cost price and BOM for ${t.bidNo}`,
     });
     await this.reminders.schedule({
       tenderId: id, userIds: [ownerOf(t)], date: tecDateTime,
@@ -347,7 +347,7 @@ export class TendersService {
     });
   }
 
-  // ──────────────── Stage 5 · Tech: BOM + cost price ────────────────
+  // ──────────────── Stage 5 · Tech: cost price + BOM ────────────────
 
   async costing(id: string, user: AuthUser, dto: CostingDto) {
     const t = await this.load(id, user, STAGE_RULES.costing.from);

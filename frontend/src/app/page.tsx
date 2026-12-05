@@ -30,7 +30,7 @@ export default function Dashboard() {
 
   const kpis = [
     { label: 'Active tenders', value: active.length, note: `${all.length} in total`, icon: <IconFileText className="i" stroke={1.8} /> },
-    { label: 'Waiting on Tech', value: all.filter((t) => WAITING_ON_TECH.includes(t.status)).length, note: 'Review, costing or team', icon: <IconTool className="i" stroke={1.8} /> },
+    { label: 'Waiting on Tech', value: all.filter((t) => WAITING_ON_TECH.includes(t.status)).length, note: 'Review, cost price or team', icon: <IconTool className="i" stroke={1.8} /> },
     { label: 'Bids closing in 7 days', value: closingSoon, note: `${all.filter((t) => t.status === 'ON_HOLD').length} on hold`, icon: <IconAlarm className="i" stroke={1.8} /> },
     { label: 'Won', value: all.filter((t) => t.status === 'WON' || t.status === 'ORDER_RECEIVED').length, note: `${all.filter((t) => t.status === 'ORDER_RECEIVED').length} with order received`, icon: <IconTrophy className="i" stroke={1.8} /> },
   ];
