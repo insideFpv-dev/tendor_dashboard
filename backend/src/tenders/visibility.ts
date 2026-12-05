@@ -1,3 +1,4 @@
+import type { Prisma, TenderStatus } from '@prisma/client';
 import { STATUS_MODULE, VISIBILITY } from '../auth/permissions';
 
 export type Scope = 'ALL' | 'STAGE' | 'OWN';
@@ -10,10 +11,10 @@ export function scopeOf(permissions: string[]): Scope {
 }
 
 /** Statuses whose stage this user's role can work on (e.g. Tech → review, costing, team). */
-export function editableStatuses(permissions: string[]): string[] {
+export function editableStatuses(permissions: string[]): TenderStatus[] {
   return Object.entries(STATUS_MODULE)
     .filter(([, mod]) => permissions.includes(`${mod}.edit`))
-    .map(([status]) => status);
+    .map(([status]) => status as TenderStatus);
 }
 
 export interface TenderAccessFacts {
@@ -42,14 +43,14 @@ export function canSeeTender(t: TenderAccessFacts, user: { id: string; permissio
   const scope = scopeOf(user.permissions);
   if (scope === 'ALL') return true;
   if (isInvolved(t, user.id)) return true;
-  return scope === 'STAGE' && editableStatuses(user.permissions).includes(t.status);
+  return scope === 'STAGE' && (editableStatuses(user.permissions) as string[]).includes(t.status);
 }
 
 /** The same rule as a Prisma `where` for the tender list. Returns {} for "All tenders". */
-export function visibilityWhere(user: { id: string; permissions: string[] }) {
+export function visibilityWhere(user: { id: string; permissions: string[] }): Prisma.TenderWhereInput {
   const scope = scopeOf(user.permissions);
   if (scope === 'ALL') return {};
-  const involved = [
+  const involved: Prisma.TenderWhereInput[] = [
     { ownerId: user.id },
     { ownerId: null, createdById: user.id },
     { projectManagerId: user.id },
@@ -57,6 +58,7 @@ export function visibilityWhere(user: { id: string; permissions: string[] }) {
     { tecAttendees: { some: { userId: user.id } } },
     { prebidAttendees: { some: { userId: user.id } } },
   ];
-  const atMyStages = scope === 'STAGE' ? [{ status: { in: editableStatuses(user.permissions) } }] : [];
+  const atMyStages: Prisma.TenderWhereInput[] =
+    scope === 'STAGE' ? [{ status: { in: editableStatuses(user.permissions) } }] : [];
   return { OR: [...involved, ...atMyStages] };
 }
