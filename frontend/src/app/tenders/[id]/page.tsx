@@ -202,8 +202,8 @@ export default function TenderPage() {
             <dl className="facts">
               <Fact t="Date and time" v={fmtDateTime(t.tecDateTime)} />
               <Fact t="Venue" v={t.tecVenue} />
-              <Fact t="Going from Tech" v={[...t.tecAttendees.filter((a) => a.side === 'TECH').map((a) => a.user.name), ...(t.tecOtherTech ?? [])].join(', ') || '—'} />
-              <Fact t="Going from Sales" v={t.tecAttendees.filter((a) => a.side === 'SALES').map((a) => a.user.name).join(', ') || '—'} />
+              <Fact t="Attending from Tech" v={[...t.tecAttendees.filter((a) => a.side === 'TECH').map((a) => a.user.name), ...(t.tecOtherTech ?? [])].join(', ') || '—'} />
+              <Fact t="Attending from Sales" v={[...t.tecAttendees.filter((a) => a.side === 'SALES').map((a) => a.user.name), ...(t.tecOtherSales ?? [])].join(', ') || '—'} />
               <Fact
                 t="Did we qualify?"
                 v={t.qualified == null ? '—' : t.qualified

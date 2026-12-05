@@ -116,7 +116,8 @@ export class TeamDto {
 
 // Stage 7a — which Sales employees go to the TEC (can be saved more than once)
 export class TecAttendeesDto {
-  @IsArray() @ArrayMinSize(1) salesAttendeeIds!: string[];
+  @IsArray() salesAttendeeIds!: string[]; // at least one attendee in total (employees + others)
+  @IsOptional() @IsArray() @IsString({ each: true }) @MaxLength(80, { each: true }) otherSalesAttendees?: string[];
 }
 
 // Stage 7b — TEC result

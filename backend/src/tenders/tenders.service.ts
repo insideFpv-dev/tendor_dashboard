@@ -98,7 +98,7 @@ export class TendersService {
       ...(can(P.costing.view) ? {} : { costPrice: null, bomItems: [] }),
       ...(can(P.team.view) ? {} : { projectManager: null, teamMembers: [], tecOtherTech: [] }),
       ...(can(P.tec.view) || can(P.finalPrices.view) ? {} : { qualified: null, disqualifyReason: null }),
-      ...(can(P.tec.view) ? {} : { tecAttendees: tender.tecAttendees.filter((a) => a.userId === user.id) }),
+      ...(can(P.tec.view) ? {} : { tecAttendees: tender.tecAttendees.filter((a) => a.userId === user.id), tecOtherSales: [] }),
       // competitors: TEC view shows who qualified, Final prices view adds prices and ranks
       bidResults: !can(P.tec.view) && !can(P.finalPrices.view)
         ? []
@@ -412,14 +412,17 @@ export class TendersService {
 
   async tecAttendees(id: string, user: AuthUser, dto: TecAttendeesDto) {
     const t = await this.load(id, user, STAGE_RULES.tecAttendees.from);
+    const others = [...new Set((dto.otherSalesAttendees ?? []).map((n) => n.trim()).filter(Boolean))];
+    if (dto.salesAttendeeIds.length + others.length === 0) throw new BadRequestException('Choose who from Sales goes to the TEC');
     await this.prisma.$transaction([
+      this.prisma.tender.update({ where: { id }, data: { tecOtherSales: others } }),
       this.prisma.tecAttendee.deleteMany({ where: { tenderId: id, side: 'SALES' } }),
       this.prisma.tecAttendee.createMany({
         data: dto.salesAttendeeIds.map((userId) => ({ tenderId: id, userId, side: 'SALES' as const })),
         skipDuplicates: true,
       }),
     ]);
-    await this.log(id, user.id, 'TEC_ATTENDEES', { sales: dto.salesAttendeeIds });
+    await this.log(id, user.id, 'TEC_ATTENDEES', { sales: dto.salesAttendeeIds, others });
     await this.notifyTecAttendees(t, user, dto.salesAttendeeIds);
   }
 
