@@ -1,8 +1,8 @@
 'use client';
 
-import { IconBell, IconX } from '@tabler/icons-react';
+import { IconBell, IconChecks, IconTrash, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import { api, API_URL, getToken } from '@/lib/api';
 import { fmtDateTime } from '@/lib/types';
@@ -21,10 +21,14 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [toast, setToast] = useState<Notification | null>(null);
 
+  const load = useCallback(() => {
+    api<Notification[]>('/notifications').then(setItems).catch(() => {});
+  }, []);
+
   useEffect(() => {
     const token = getToken();
     if (!token) return;
-    api<Notification[]>('/notifications').then(setItems).catch(() => {});
+    load();
 
     const socket = io(API_URL, { auth: { token } });
     socket.on('notification', (n: Notification) => {
@@ -35,7 +39,7 @@ export function NotificationBell() {
     return () => {
       socket.disconnect();
     };
-  }, []);
+  }, [load]);
 
   const unread = items.filter((n) => !n.readAt).length;
 
@@ -46,6 +50,18 @@ export function NotificationBell() {
     setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, readAt: new Date().toISOString() } : x)));
   }
 
+  async function markAllRead() {
+    const now = new Date().toISOString();
+    setItems((prev) => prev.map((x) => (x.readAt ? x : { ...x, readAt: now })));
+    await api('/notifications/read-all', { method: 'PATCH' }).catch(load);
+  }
+
+  async function clearAll() {
+    if (!window.confirm('Remove all your notifications? This cannot be undone.')) return;
+    setItems([]);
+    await api('/notifications', { method: 'DELETE' }).catch(load);
+  }
+
   return (
     <>
       <div className="pos">
@@ -54,20 +70,27 @@ export function NotificationBell() {
           className="ib"
           aria-label={`Notifications, ${unread} unread`}
           aria-expanded={open}
-          onClick={() => setOpen(!open)}
+          onClick={() => { if (!open) load(); setOpen(!open); }}
         >
           <IconBell className="i" stroke={1.8} />
           {unread > 0 && <span className="dot" />}
         </button>
 
         {open && (
-          <div className="card dd">
+          <div className="card dd notif">
             <div className="hd">
-              <h3>Notifications</h3>
-              {unread > 0 && <span className="pill p-info">{unread} unread</span>}
+              <h3>Notifications {unread > 0 && <span className="pill p-info" style={{ marginLeft: 6 }}>{unread} unread</span>}</h3>
+              <div className="row" style={{ gap: 4 }}>
+                <button type="button" className="btn ghost sm" disabled={unread === 0} onClick={markAllRead}>
+                  <IconChecks className="i" stroke={1.8} /> Mark all as read
+                </button>
+                <button type="button" className="btn ghost sm" disabled={items.length === 0} onClick={clearAll} aria-label="Clear all notifications" title="Clear all">
+                  <IconTrash className="i" stroke={1.8} />
+                </button>
+              </div>
             </div>
             <div className="bd">
-              {items.length === 0 && <div className="it">No notifications yet</div>}
+              {items.length === 0 && <div className="it empty">You’re all caught up. No notifications.</div>}
               {items.map((n) => (
                 <Link
                   key={n.id}
@@ -75,8 +98,8 @@ export function NotificationBell() {
                   onClick={() => markRead(n)}
                   className={`it ${n.readAt ? '' : 'unread'}`}
                 >
-                  {n.readAt ? n.message : <b>{n.message}</b>}
-                  <span>{n.readAt ? '' : 'Unread · '}{fmtDateTime(n.createdAt)}</span>
+                  <p>{n.message}</p>
+                  <span>{fmtDateTime(n.createdAt)}</span>
                 </Link>
               ))}
             </div>
