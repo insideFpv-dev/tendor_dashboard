@@ -1,19 +1,5 @@
-/* Brand colours on top of the Harbor theme (harbor.css).
-   Alizarin Crimson accent, black sidebar, Porcelain background. */
-:root {
-  --accent: #E32636;           /* Alizarin Crimson (white text 4.6:1) */
-  --on-accent: #FFFFFF;
-  --c1: #E32636;
-  --sb-bg: #000000;            /* black sidebar */
-  --sb-text: #D1D5DB;
-}
-/* light mode only, so Harbor's dark theme keeps its own values */
-:root:not([data-theme=dark]) {
-  --bg: #F5F6F7;               /* Porcelain */
-  --surface: #FFFFFF;
-  --ink: #000000;              /* black headings */
-  --bad: #B81D2B;              /* small red text stays readable (6:1) */
-}
+/* Harbor theme colours are used exactly as shipped in harbor.css (blue accent, navy sidebar).
+   This file only adds the few pieces Harbor doesn't ship, built from its variables. */
 
 /* ── small additions Harbor doesn't ship, built from its variables ── */
 
@@ -91,5 +77,5 @@ button.av { border: 0; cursor: pointer; }
 .cin:read-only { background: var(--surface-2); }
 .tw td:has(.cin) { padding-top: 7px; padding-bottom: 7px; }
 
-/* dark mode: lighter crimson for small accent text so it stays readable */
+/* dark mode: lighter accent for small accent text so it stays readable */
 [data-theme=dark] { --accent-ink: color-mix(in srgb, var(--accent) 65%, #fff); }
