@@ -142,3 +142,15 @@ test('Admin sees everything; reassigned owner takes over', () => {
   assert.equal(canSeeTender(moved, { id: 'salesB', permissions: salesPerms }), true);
   assert.equal(canSeeTender(moved, { id: 'salesA', permissions: salesPerms }), false);
 });
+
+// ── bid documents ──
+import { UPLOAD_RULES, VIEW_PERMISSION } from '../src/documents/document-rules';
+
+test('bid documents: Sales uploads after Tech Yes until final prices; Tech can view', () => {
+  const rule = UPLOAD_RULES.BID_SUBMISSION!;
+  assert.ok(DEFAULT_ROLES.Sales!.includes(rule.edit));
+  assert.ok(!DEFAULT_ROLES.Tech!.includes(rule.edit));
+  assert.ok(DEFAULT_ROLES.Tech!.includes(VIEW_PERMISSION.BID_SUBMISSION));
+  assert.ok(rule.statuses.includes('BID_PREPARATION') && rule.statuses.includes('RESULT_AWAITED'));
+  assert.ok(!rule.statuses.includes('PENDING_TECH_REVIEW' as never) && !rule.statuses.includes('WON' as never));
+});

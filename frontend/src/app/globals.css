@@ -103,3 +103,11 @@ button.av { border: 0; cursor: pointer; }
 .scope-opt[aria-checked=true] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .scope-opt:disabled { cursor: not-allowed; opacity: .75; }
 @media (max-width: 860px) { .scope { grid-template-columns: 1fr; } }
+
+/* Document uploader and lists */
+.uploader .drop { position: relative; display: flex; gap: 10px; align-items: center; border: 2px dashed var(--line);
+  border-radius: var(--r); padding: 14px 16px; color: var(--muted); cursor: pointer; font-size: 13px; }
+.uploader .drop b { color: var(--ink); }
+.uploader .drop:hover, .uploader .drop:focus-within { border-color: var(--accent); color: var(--accent-ink); }
+.uploader .drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; } /* covers the box: click or drag files onto it */
+.eyebrow-sm { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin: 4px 0 2px; }

@@ -1,22 +1,30 @@
 'use client';
 
-import { IconFileTypePdf } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
+import { DocList, DocUploader } from '@/components/Documents';
 import { StagePanel } from '@/components/StagePanels';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
-  fmtDate, fmtDateTime, inr, NEXT_OWNER, STAGE_INDEX, STAGES, STATUS_BADGE, STATUS_LABEL, type Employee, type Tender,
+  fmtDate, fmtDateTime, inr, NEXT_OWNER, STAGE_INDEX, STAGES, STATUS_BADGE, STATUS_LABEL,
+  type Employee, type Tender, type TenderDocument, type TenderStatus,
 } from '@/lib/types';
 
-const DOC_LABEL: Record<string, string> = {
-  BID_DOCUMENT: 'Bid document',
-  TECH_SPEC: 'Technical specification',
-  ORDER_DOCUMENT: 'Order document',
-  OTHER: 'Other',
-};
+// Documents on the tender page, grouped by where they come from.
+// Bid and TEC documents can also be added here after their own stage screen has moved on.
+const BID_STAGES: TenderStatus[] = ['BID_PREPARATION', 'QUOTATION', 'COSTING', 'TEAM_ASSIGNMENT', 'TEC', 'RESULT_AWAITED'];
+const DOC_GROUPS: {
+  title: string;
+  types: TenderDocument['type'][];
+  upload?: { type: 'BID_SUBMISSION' | 'TEC_DOCUMENT'; edit: string; statuses: TenderStatus[]; panelStatus: TenderStatus };
+}[] = [
+  { title: 'From the bid upload', types: ['BID_DOCUMENT', 'TECH_SPEC', 'OTHER'] },
+  { title: 'Bid documents', types: ['BID_SUBMISSION'], upload: { type: 'BID_SUBMISSION', edit: 'bid_prep.edit', statuses: BID_STAGES, panelStatus: 'BID_PREPARATION' } },
+  { title: 'TEC documents', types: ['TEC_DOCUMENT'], upload: { type: 'TEC_DOCUMENT', edit: 'tec.edit', statuses: ['TEC', 'RESULT_AWAITED'], panelStatus: 'TEC' } },
+  { title: 'Order', types: ['ORDER_DOCUMENT'] },
+];
 const DECISION: Record<string, { label: string; pill: string }> = {
   YES: { label: 'Yes', pill: 'pill p-good' },
   NO: { label: 'No', pill: 'pill p-mute' },
@@ -25,6 +33,7 @@ const DECISION: Record<string, { label: string; pill: string }> = {
 
 export default function TenderPage() {
   const { id } = useParams<{ id: string }>();
+  const { can } = useAuth();
   const [t, setT] = useState<Tender | null>(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<'decisions' | 'result'>('decisions');
@@ -175,18 +184,19 @@ export default function TenderPage() {
           </div>
           <div className="card">
             <h2>Documents <small>{t.documents.length}</small></h2>
-            <ul className="list">
-              {t.documents.length === 0 && <li style={{ color: 'var(--muted)' }}>No documents</li>}
-              {t.documents.map((d) => (
-                <li key={d.id}>
-                  <span className="av" style={{ borderRadius: 8 }}><IconFileTypePdf className="i" stroke={1.8} /></span>
-                  <div className="grow">
-                    <b>{DOC_LABEL[d.type] ?? d.type}</b>
-                    <span>{d.fileName}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            {DOC_GROUPS.map((g) => {
+              const docs = t.documents.filter((d) => g.types.includes(d.type));
+              const canAdd = g.upload && can(g.upload.edit) && g.upload.statuses.includes(t.status) && t.status !== g.upload.panelStatus;
+              if (!docs.length && !canAdd) return null;
+              return (
+                <div key={g.title} style={{ marginBottom: 14 }}>
+                  <div className="eyebrow-sm">{g.title}</div>
+                  <DocList tender={t} docs={docs} canRemove={!!canAdd} onChanged={reload} />
+                  {canAdd && <div style={{ marginTop: 10 }}><DocUploader tender={t} type={g.upload!.type} onDone={reload} /></div>}
+                </div>
+              );
+            })}
+            {t.documents.length === 0 && <p style={{ color: 'var(--muted)', margin: 0 }}>No documents you can see yet.</p>}
           </div>
         </div>
       </div>

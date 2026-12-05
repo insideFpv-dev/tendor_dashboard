@@ -1,8 +1,9 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, Tender, TenderStatus } from '@prisma/client';
+import { DocumentType, Prisma, Tender, TenderStatus } from '@prisma/client';
 import { AuthUser } from '../auth/guards';
 import { P } from '../auth/permissions';
 import { addDays, addMonths } from '../common/dates';
+import { ALLOWED_MIME, MAX_FILE_BYTES, UPLOAD_RULES, VIEW_PERMISSION } from '../documents/document-rules';
 import { ExtractionService } from '../documents/extraction.service';
 import { StorageService } from '../documents/documents.module';
 import { NotificationsService } from '../notifications/notifications.module';
@@ -51,7 +52,7 @@ export class TendersService {
     const tender = await this.prisma.tender.findUnique({
       where: { id },
       include: {
-        documents: true,
+        documents: { orderBy: { uploadedAt: 'desc' }, include: { uploadedBy: { select: { name: true } } } },
         techDecisions: { orderBy: { createdAt: 'desc' }, include: { decidedBy: { select: { name: true } } } },
         prebidAttendees: { include: { user: { select: { id: true, name: true } } } },
         bomItems: true,
@@ -94,7 +95,8 @@ export class TendersService {
         : can(P.finalPrices.view)
           ? tender.bidResults
           : tender.bidResults.map((b) => ({ ...b, finalPrice: null, rank: null })),
-      ...(can(P.orders.view) ? {} : { order: null, documents: tender.documents.filter((d) => d.type !== 'ORDER_DOCUMENT') }),
+      ...(can(P.orders.view) ? {} : { order: null }),
+      documents: tender.documents.filter((d) => can(VIEW_PERMISSION[d.type])).map(({ fileUrl: _key, ...d }) => d),
       ...(can(P.users.view) || can(P.tenders.view) ? {} : { activityLogs: [] }),
     };
   }
@@ -114,6 +116,62 @@ export class TendersService {
       type: 'OWNER_ASSIGNED', message: `You are now the owner of bid ${t.bidNo}`,
     });
     return { ownerId };
+  }
+
+  // ──────────────── Documents: bid submission (after Tech Yes) and TEC ────────────────
+
+  /** Upload several documents at once, each with a title (e.g. "Technical bid"). */
+  async uploadDocuments(id: string, user: AuthUser, type: DocumentType, files: Express.Multer.File[], titles: string[]) {
+    const rule = UPLOAD_RULES[type];
+    if (!rule) throw new BadRequestException('These documents can’t be uploaded here');
+    if (!user.permissions.includes(rule.edit)) throw new ForbiddenException('You do not have permission for this action');
+    const t = await this.load(id, user, rule.statuses);
+    if (!files?.length) throw new BadRequestException('Choose at least one file');
+    for (const f of files) {
+      if (!ALLOWED_MIME.includes(f.mimetype)) throw new BadRequestException(`${f.originalname}: use PDF, Word, Excel, JPG, PNG or ZIP`);
+      if (f.size > MAX_FILE_BYTES) throw new BadRequestException(`${f.originalname} is larger than 25 MB`);
+    }
+
+    const saved: { id: string; title: string | null; fileName: string }[] = [];
+    for (const [i, f] of files.entries()) {
+      const key = await this.storage.upload(f, `${rule.folder}/${id}`);
+      saved.push(await this.prisma.tenderDocument.create({
+        data: {
+          tenderId: id, type, fileName: f.originalname, fileUrl: key, mimeType: f.mimetype, size: f.size,
+          title: titles[i]?.trim() || null, uploadedById: user.id,
+        },
+        select: { id: true, title: true, fileName: true },
+      }));
+    }
+    await this.log(id, user.id, 'DOCUMENTS_UPLOADED', { type, files: saved.map((d) => d.fileName) });
+    const what = type === 'TEC_DOCUMENT' ? 'TEC document' : 'bid document';
+    await this.notifications.notify({
+      target: { roles: ['Admin'], userIds: [ownerOf(t)] }, actorId: user.id, tenderId: id,
+      type: 'DOCUMENTS_UPLOADED',
+      message: `${saved.length} ${what}${saved.length === 1 ? '' : 's'} uploaded for ${t.bidNo}: ${saved.map((d) => d.title ?? d.fileName).join(', ')}`,
+    });
+    return saved;
+  }
+
+  /** A 5-minute link to open a document, for anyone who can see the tender and that document's module. */
+  async documentLink(id: string, docId: string, user: AuthUser) {
+    await this.loadVisible(id, user);
+    const doc = await this.prisma.tenderDocument.findFirst({ where: { id: docId, tenderId: id } });
+    if (!doc || !user.permissions.includes(VIEW_PERMISSION[doc.type])) throw new NotFoundException();
+    return { url: await this.storage.signedUrl(doc.fileUrl, doc.fileName) };
+  }
+
+  /** Remove a wrongly uploaded bid or TEC document while that stage is still open. */
+  async deleteDocument(id: string, docId: string, user: AuthUser) {
+    const doc = await this.prisma.tenderDocument.findFirst({ where: { id: docId, tenderId: id } });
+    const rule = doc ? UPLOAD_RULES[doc.type] : undefined;
+    if (!doc || !rule) throw new NotFoundException();
+    if (!user.permissions.includes(rule.edit)) throw new ForbiddenException('You do not have permission for this action');
+    await this.load(id, user, rule.statuses);
+    await this.prisma.tenderDocument.delete({ where: { id: docId } });
+    await this.storage.remove(doc.fileUrl).catch(() => {}); // the record is gone either way
+    await this.log(id, user.id, 'DOCUMENT_REMOVED', { fileName: doc.fileName, title: doc.title });
+    return { id: docId };
   }
 
   // ──────────────── Stage 1 · Sales: upload + extract ────────────────
@@ -447,6 +505,15 @@ export class TendersService {
 
   /** Loads a tender for a stage action: it must exist, be visible to the user and be at the right stage. */
   private async load(id: string, user: AuthUser, allowed: readonly TenderStatus[]): Promise<Tender> {
+    const t = await this.loadVisible(id, user);
+    if (!allowed.includes(t.status)) {
+      throw new ForbiddenException(`This step is not allowed while the tender is ${t.status}`);
+    }
+    return t;
+  }
+
+  /** The tender if it exists and this user may see it; otherwise "not found". */
+  private async loadVisible(id: string, user: AuthUser): Promise<Tender> {
     const t = await this.prisma.tender.findUnique({
       where: { id },
       include: {
@@ -463,9 +530,6 @@ export class TendersService {
       prebidAttendeeIds: t.prebidAttendees.map((a) => a.userId),
     }, user);
     if (!visible) throw new NotFoundException();
-    if (!allowed.includes(t.status)) {
-      throw new ForbiddenException(`This step is not allowed while the tender is ${t.status}`);
-    }
     return t;
   }
 

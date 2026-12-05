@@ -100,6 +100,17 @@ export interface TenderRow {
   owner?: { id: string; name: string } | null;
 }
 
+export interface TenderDocument {
+  id: string;
+  type: 'BID_DOCUMENT' | 'TECH_SPEC' | 'BID_SUBMISSION' | 'TEC_DOCUMENT' | 'ORDER_DOCUMENT' | 'OTHER';
+  title: string | null;
+  fileName: string;
+  mimeType: string | null;
+  size: number | null;
+  uploadedAt: string;
+  uploadedBy?: { name: string };
+}
+
 // Full tender as returned by GET /tenders/:id (Decimal fields arrive as strings)
 export interface Tender extends TenderRow {
   ownerId: string | null;
@@ -117,7 +128,7 @@ export interface Tender extends TenderRow {
   qualified: boolean | null;
   disqualifyReason: string | null;
   tecAttendees: { side: 'TECH' | 'SALES'; user: { id: string; name: string } }[];
-  documents: { id: string; type: string; fileName: string; fileUrl: string }[];
+  documents: TenderDocument[];
   techDecisions: { decision: string; reason: string | null; reviewOn: string | null; createdAt: string; decidedBy: { name: string } }[];
   bomItems: { description: string; make: string | null; quantity: number; unitCost: string | null }[];
   bidResults: { bidderName: string; isOurCompany: boolean; qualified: boolean; attendedTec: boolean; finalPrice: string | null; rank: number | null }[];

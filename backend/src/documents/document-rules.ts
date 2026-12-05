@@ -1,0 +1,48 @@
+import type { DocumentType, TenderStatus } from '@prisma/client';
+import { P } from '../auth/permissions';
+
+/** Document types people upload during the flow, and the choices shown in the "Type" dropdown. */
+export const BID_DOCUMENT_TITLES = [
+  'Technical bid',
+  'Financial bid / BOQ',
+  'EMD / bid security',
+  'OEM authorisation',
+  'Certificates (ISO, GST, PAN, MSME)',
+  'Past performance / work orders',
+  'Undertakings / declarations',
+];
+
+export const UPLOAD_RULES: Partial<Record<DocumentType, { edit: string; statuses: TenderStatus[]; folder: string }>> = {
+  // after Tech says Yes, until the final prices are recorded
+  BID_SUBMISSION: {
+    edit: P.bidPrep.edit,
+    statuses: ['BID_PREPARATION', 'QUOTATION', 'COSTING', 'TEAM_ASSIGNMENT', 'TEC', 'RESULT_AWAITED'],
+    folder: 'bid-submission',
+  },
+  // at and after the TEC (minutes, letters, competitor sheets…)
+  TEC_DOCUMENT: { edit: P.tec.edit, statuses: ['TEC', 'RESULT_AWAITED'], folder: 'tec' },
+};
+
+/** Which module's View is needed to see / download each document type. */
+export const VIEW_PERMISSION: Record<DocumentType, string> = {
+  BID_DOCUMENT: P.bidUpload.view,
+  TECH_SPEC: P.bidUpload.view,
+  BID_SUBMISSION: P.bidPrep.view,
+  TEC_DOCUMENT: P.tec.view,
+  ORDER_DOCUMENT: P.orders.view,
+  OTHER: P.bidUpload.view,
+};
+
+export const ALLOWED_MIME = [
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'image/jpeg',
+  'image/png',
+  'application/zip',
+  'application/x-zip-compressed',
+];
+export const MAX_FILE_BYTES = 25 * 1024 * 1024;
+export const MAX_FILES_PER_UPLOAD = 20;
