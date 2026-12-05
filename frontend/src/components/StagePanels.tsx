@@ -36,7 +36,7 @@ export function StagePanel({ tender, onDone }: PanelProps) {
     );
   }
   return (
-    <div className="card action">
+    <div className={`card action${tender.status === 'WON' ? ' won' : ''}`}>
       <div className="eyebrow">Step {cfg.step} of {STAGES.length} · Action required</div>
       <h2 style={{ marginTop: 4 }}>{cfg.title}</h2>
       <cfg.Panel tender={tender} onDone={onDone} />
