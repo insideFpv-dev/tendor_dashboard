@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { api } from '@/lib/api';
 
-/** Harbor auth page: crimson panel on the left, sign-in form on the right. */
+/** Harbor auth page: accent-coloured panel on the left, sign-in form on the right. */
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
