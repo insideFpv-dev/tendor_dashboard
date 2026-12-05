@@ -1,14 +1,33 @@
+# Tender system only. Fully separate from vendor_dashboard_prod:
+# own project name, container, network, volume and ports (DB 5440, backend 4010, frontend 3010).
+name: tender
+
 services:
   postgres:
-    image: postgres:16
+    image: postgres:16-alpine
+    container_name: tender-postgres
+    command: ["postgres", "-p", "5440"]
     environment:
       POSTGRES_USER: tender
       POSTGRES_PASSWORD: tender
       POSTGRES_DB: tender
     ports:
-      - "5432:5432"
+      - "5440:5440"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - tender-pgdata:/var/lib/postgresql/data
+    networks:
+      - tender-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tender -d tender -p 5440"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
 
 volumes:
-  pgdata:
+  tender-pgdata:
+    name: tender-pgdata
+
+networks:
+  tender-net:
+    name: tender-net
