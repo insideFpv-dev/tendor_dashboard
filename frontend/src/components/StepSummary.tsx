@@ -127,7 +127,7 @@ function Body({ t, step }: { t: Tender; step: number }) {
       return (
         <>
           <Facts rows={[
-            ['Going to the TEC from Sales', t.tecAttendees.filter((a) => a.side === 'SALES').map((a) => a.user.name).join(', ') || '—'],
+            ['TEC attendees from Sales', [...t.tecAttendees.filter((a) => a.side === 'SALES').map((a) => a.user.name), ...(t.tecOtherSales ?? [])].join(', ') || '—'],
             ['Did we qualify?', t.qualified == null ? '—' : t.qualified ? 'Qualified' : 'Not qualified'],
             ...(t.qualified === false ? [['Reason', t.disqualifyReason] as Row] : []),
             ['Competitors at the TEC', t.bidResults.filter((b) => !b.isOurCompany && b.attendedTec)

@@ -359,6 +359,8 @@ function Tec({ tender, onDone }: PanelProps) {
   // 7a: Sales attendees (can be saved more than once)
   const att = useSubmit(tender, onDone);
   const [salesIds, setSalesIds] = useState<string[]>(salesSaved.map((a) => a.user.id));
+  const [otherSales, setOtherSales] = useState<string[]>(tender.tecOtherSales ?? []);
+  const salesNames = [...salesSaved.map((a) => a.user.name), ...(tender.tecOtherSales ?? [])];
 
   // 7b: TEC result
   const res = useSubmit(tender, onDone);
@@ -374,37 +376,41 @@ function Tec({ tender, onDone }: PanelProps) {
       <dl className="facts" style={{ marginBottom: 18 }}>
         <div><dt>TEC date and time</dt><dd>{fmtDateTime(tender.tecDateTime)}</dd></div>
         <div><dt>TEC venue</dt><dd>{tender.tecVenue ?? '—'}</dd></div>
-        <div><dt>Going from Tech</dt><dd>{[...techGoing.map((a) => a.user.name), ...(tender.tecOtherTech ?? [])].join(', ') || '—'}</dd></div>
-        <div><dt>Going from Sales</dt><dd>{salesSaved.map((a) => a.user.name).join(', ') || 'Not chosen yet'}</dd></div>
+        <div><dt>Attending from Tech</dt><dd>{[...techGoing.map((a) => a.user.name), ...(tender.tecOtherTech ?? [])].join(', ') || '—'}</dd></div>
+        <div><dt>Attending from Sales</dt><dd>{salesNames.join(', ') || 'Not selected yet'}</dd></div>
       </dl>
 
-      <h3 style={{ fontSize: 14.5, margin: '4px 0 10px' }}>1. Who from Sales goes</h3>
+      <h3 style={{ fontSize: 14.5, margin: '4px 0 4px' }}>Sales Representatives for the TEC</h3>
+      <p style={{ margin: '0 0 12px', color: 'var(--muted)', fontSize: 13 }}>Select who from Sales will attend the evaluation. You can update this until the result is recorded.</p>
       <div className="form">
-        <PeoplePicker label="Sales attendees" required options={ofRole(employees, 'Sales')} value={salesIds} onChange={setSalesIds}
-          emptyText="No Sales employees yet. Add them on the Users page with the Sales role." />
+        <PeoplePicker label="Attendees from Sales" required options={ofRole(employees, 'Sales')} value={salesIds} onChange={setSalesIds}
+          allowOthers others={otherSales} onOthersChange={setOtherSales}
+          placeholder="Type a name and press Enter, or pick from Sales" emptyText="Type a name and press Enter" />
       </div>
       {att.error && <div className="alert bad" role="alert" style={{ marginTop: 12 }}>Error: {att.error}</div>}
       <div className="row" style={{ marginTop: 12 }}>
-        <button type="button" className="btn" disabled={att.busy || salesIds.length === 0}
-          onClick={() => att.submit('tec-attendees', { salesAttendeeIds: salesIds })}>
-          {att.busy ? <span className="spin" /> : <IconCheck className="i" stroke={2} />} {salesSaved.length ? 'Update Sales attendees' : 'Save Sales attendees'}
+        <button type="button" className="btn" disabled={att.busy || salesIds.length + otherSales.length === 0}
+          onClick={() => att.submit('tec-attendees', { salesAttendeeIds: salesIds, otherSalesAttendees: otherSales })}>
+          {att.busy ? <span className="spin" /> : <IconCheck className="i" stroke={2} />} {salesNames.length ? 'Update attendees' : 'Save attendees'}
         </button>
-        <span className="hint">Attendees are notified with the date and venue, and reminded the day before.</span>
+        <span className="hint">Attendees with a login receive the date and venue now and a reminder one day before.</span>
       </div>
 
-      <h3 style={{ fontSize: 14.5, margin: '26px 0 10px', paddingTop: 18, borderTop: '1px solid var(--line)' }}>TEC documents <span style={{ color: 'var(--muted)', fontWeight: 400 }}>· optional: minutes, letters, competitor sheets</span></h3>
-      <DocList tender={tender} docs={tender.documents.filter((d) => d.type === 'TEC_DOCUMENT')} canRemove onChanged={onDone} empty="No TEC documents yet" />
+      <h3 style={{ fontSize: 14.5, margin: '26px 0 4px', paddingTop: 18, borderTop: '1px solid var(--line)' }}>TEC Documents <span style={{ color: 'var(--muted)', fontWeight: 400 }}>(optional)</span></h3>
+      <p style={{ margin: '0 0 12px', color: 'var(--muted)', fontSize: 13 }}>Minutes of the meeting, letters from the buyer or competitor comparison sheets.</p>
+      <DocList tender={tender} docs={tender.documents.filter((d) => d.type === 'TEC_DOCUMENT')} canRemove onChanged={onDone} empty="No documents uploaded yet" />
       <div style={{ marginTop: 12 }}><DocUploader tender={tender} type="TEC_DOCUMENT" onDone={onDone} /></div>
 
-      <h3 style={{ fontSize: 14.5, margin: '26px 0 10px', paddingTop: 18, borderTop: '1px solid var(--line)' }}>2. TEC result (after the evaluation)</h3>
+      <h3 style={{ fontSize: 14.5, margin: '26px 0 4px', paddingTop: 18, borderTop: '1px solid var(--line)' }}>TEC Outcome</h3>
+      <p style={{ margin: '0 0 12px', color: 'var(--muted)', fontSize: 13 }}>Record this once the evaluation is complete. Saving it moves the tender to final prices, or to Disqualified.</p>
       <div className="form" style={{ marginBottom: 14 }}>
-        <Choice label="Did Inside FPV qualify?" value={weQualified} onChange={setWeQualified} options={[{ value: 'YES', label: 'Yes' }, { value: 'NO', label: 'No' }]} />
-        {weQualified === 'NO' && <Field label="Why not?" required value={reason} onChange={setReason} />}
+        <Choice label="Was Inside FPV technically qualified?" value={weQualified} onChange={setWeQualified} options={[{ value: 'YES', label: 'Yes' }, { value: 'NO', label: 'No' }]} />
+        {weQualified === 'NO' && <Field label="Reason for disqualification" required value={reason} onChange={setReason} />}
       </div>
-      <div className="field"><label>Competitors at the TEC</label></div>
+      <div className="field"><label>Competitors who attended the TEC</label></div>
       <div className="tw" style={{ margin: '8px -20px 14px' }}>
         <table>
-          <thead><tr><th>Competitor</th><th style={{ width: 260 }}>Qualified?</th><th style={{ width: 56 }} /></tr></thead>
+          <thead><tr><th>Competitor</th><th style={{ width: 260 }}>Technical result</th><th style={{ width: 56 }} /></tr></thead>
           <tbody>
             {competitors.map((c, i) => (
               <tr key={i}>
@@ -440,7 +446,7 @@ function Tec({ tender, onDone }: PanelProps) {
         error={res.error}
         busy={res.busy}
         disabled={!weQualified || (weQualified === 'NO' && !reason) || salesSaved.length === 0}
-        label="Save TEC result"
+        label="Save TEC outcome"
         onClick={() =>
           res.submit('tec-result', {
             weQualified: weQualified === 'YES',
