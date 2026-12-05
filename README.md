@@ -67,14 +67,17 @@ Log in with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`, then add Sales and Tech 
 |---|---|---|---|---|
 | 1 Upload | Sales | `/tenders` (multipart: bidDocument, techSpec), `PATCH /tenders/:id`, `/tenders/:id/send-to-tech` | Pending tech review | Tech, Admin |
 | 2 Review | Tech | `/tenders/:id/tech-decision` | Bid preparation / Not bidding / On hold | Yes / No / Hold → Sales + Admin; Hold also reminds Tech |
-| 3 Bid prep | Sales | `/tenders/:id/bid-prep` | Quotation | Pre-bid attendees, Admin |
-| 4 Quotation | Sales | `/tenders/:id/quotation` | Costing | Tech, Admin |
+| 3 Bid prep | Sales | `/tenders/:id/bid-prep` (2IC, CO, pre-bid yes/no, attendees) | Quotation | Pre-bid attendees, Admin |
+| 4 Quotation | Sales | `/tenders/:id/quotation` (quoted price, TEC date/time and venue) | Costing | Tech, Admin |
 | 5 Costing | Tech | `/tenders/:id/costing` (BOM + cost price entered by Tech) | Team assignment | Sales (cost + margin), Admin |
-| 6 Team | Tech | `/tenders/:id/team` | Result awaited | Project manager + team, Admin |
-| 7 Result | Sales | `/tenders/:id/result` | Won / Lost / Disqualified | Admin, Sales, project team |
-| 8 Order | Sales | `/tenders/:id/order` (multipart: orderDocument) | Order received | Admin, project manager + team |
+| 6 Team | Tech | `/tenders/:id/team` (project manager, team, Tech TEC attendees) | TEC | Project manager + team, Tech TEC attendees, Sales, Admin |
+| 7a TEC attendees | Sales | `/tenders/:id/tec-attendees` (Sales TEC attendees; can be updated) | TEC | Sales TEC attendees, Admin |
+| 7b TEC result | Sales | `/tenders/:id/tec-result` (did we qualify + why not, every competitor present with qualified yes/no) | Final prices / Disqualified | Admin, Sales, project team, TEC attendees |
+| 8 Final prices | Sales | `/tenders/:id/result` (final price for every competitor → L1/L2/L3) | Won / Lost | Admin, Sales, project team |
+| 9 Order | Sales | `/tenders/:id/order` (multipart: orderDocument) | Order received | Admin, project manager + team |
 
-Admin is notified at every stage, including On hold. The person who made a change is never notified. Reminder timings are in the `Setting` table.
+Admin is notified at every stage, including On hold. The person who made a change is never notified.
+TEC attendees (Tech and Sales) are reminded the day before the TEC. Final prices rank every competitor, qualified or not. Reminder timings are in the `Setting` table.
 
 ## Still to do (marked `TODO` in the code)
 

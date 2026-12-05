@@ -19,9 +19,10 @@ enum TenderStatus {
   BID_PREPARATION      // Sales: 2IC, CO, pre-bid
   QUOTATION            // Sales: quoted price, TEC date
   COSTING              // Tech: BOM + cost price
-  TEAM_ASSIGNMENT      // Tech: project manager + team
-  RESULT_AWAITED       // Submitted, waiting for result
-  DISQUALIFIED
+  TEAM_ASSIGNMENT      // Tech: project manager + team + Tech TEC attendees
+  TEC                  // Sales: Sales TEC attendees, then TEC result (who qualified)
+  RESULT_AWAITED       // Qualified at TEC, waiting for final prices
+  DISQUALIFIED         // We did not qualify at TEC
   WON                  // L1 is our company
   LOST
   ORDER_RECEIVED       // Formal order uploaded
@@ -32,6 +33,11 @@ enum DocumentType {
   TECH_SPEC
   ORDER_DOCUMENT
   OTHER
+}
+
+enum TecSide {
+  TECH
+  SALES
 }
 
 enum TechDecisionType {
@@ -60,6 +66,7 @@ model User {
   techDecisions    TechDecision[]
   prebidAttendance PrebidAttendee[]
   teamMemberships  TenderTeamMember[]
+  tecAttendance    TecAttendee[]
   reminders        Reminder[]
   notifications    Notification[]
   activityLogs     ActivityLog[]
@@ -120,9 +127,10 @@ model Tender {
   prebidAttending     Boolean?
   prebidSkipReason    String?
 
-  // Stage 4 — Quotation (Sales)
+  // Stage 4 — Quotation (Sales), incl. TEC date/time and venue
   quotedPrice Decimal?  @db.Decimal(14, 2)
   tecDateTime DateTime?
+  tecVenue    String?
 
   // Stage 5 — Costing (Tech) — cost price is ENTERED by Tech (not calculated from the BOM)
   costPrice Decimal? @db.Decimal(14, 2)
@@ -131,7 +139,7 @@ model Tender {
   projectManagerId String?
   projectManager   User?   @relation("TenderProjectManager", fields: [projectManagerId], references: [id])
 
-  // Stage 7 — Result (Sales)
+  // Stage 7 — TEC result (Sales): did we qualify
   qualified           Boolean?
   disqualifyReason    String?
 
@@ -145,6 +153,7 @@ model Tender {
   prebidAttendees PrebidAttendee[]
   bomItems        BomItem[]
   teamMembers     TenderTeamMember[]
+  tecAttendees    TecAttendee[]
   bidResults      BidResult[]
   order           Order?
   reminders       Reminder[]
@@ -215,13 +224,26 @@ model TenderTeamMember {
   @@id([tenderId, userId])
 }
 
-// Stage 7 — one row per bidder, including our own company
+// Stage 6/7 — who goes to the TEC. Tech picks TECH attendees, Sales picks SALES attendees.
+model TecAttendee {
+  tenderId String
+  userId   String
+  side     TecSide
+  tender   Tender  @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  user     User    @relation(fields: [userId], references: [id])
+
+  @@id([tenderId, userId])
+}
+
+// Stage 7 (TEC) creates one row per bidder, incl. our company, with qualified yes/no.
+// Stage 8 (Result) adds each bidder's final price and the L1/L2/L3 rank.
 model BidResult {
   id           String  @id @default(cuid())
   tenderId     String
   tender       Tender  @relation(fields: [tenderId], references: [id], onDelete: Cascade)
   bidderName   String
   isOurCompany Boolean @default(false) // true for "Inside FPV"
+  attendedTec  Boolean @default(false)
   qualified    Boolean @default(true)
   finalPrice   Decimal? @db.Decimal(14, 2)
   rank         Int?     // 1 = L1 (lowest), computed when results are saved

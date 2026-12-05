@@ -67,3 +67,15 @@ test('parses a GeM-style bid text', () => {
   assert.equal(fields.bidEndDate?.toISOString(), '2026-12-21T09:30:00.000Z');
   assert.deepEqual(missing, []);
 });
+
+test('ranking keeps TEC flags and ranks every competitor', () => {
+  const ranked = rankBidders([
+    { bidderName: 'Inside FPV', isOurCompany: true, qualified: true, attendedTec: true, finalPrice: 100000 },
+    { bidderName: 'Competitor A', qualified: false, attendedTec: true, finalPrice: 95000 },
+    { bidderName: 'Competitor B', qualified: true, attendedTec: true, finalPrice: 110000 },
+  ]);
+  assert.deepEqual(ranked.map((b) => [b.bidderName, b.rank, b.qualified, b.attendedTec]), [
+    ['Competitor A', 1, false, true], ['Inside FPV', 2, true, true], ['Competitor B', 3, true, true],
+  ]);
+  assert.equal(resultOutcome(true, ranked), 'LOST');
+});

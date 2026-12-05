@@ -60,10 +60,11 @@ export class BidPrepDto {
   attendeeIds?: string[];
 }
 
-// Stage 4 — Quotation
+// Stage 4 — Quotation (incl. TEC date/time and venue)
 export class QuotationDto {
   @IsNumber() @Min(0) quotedPrice!: number;
   @IsDateString() tecDateTime!: string;
+  @IsString() tecVenue!: string;
 }
 
 // Stage 5 — Costing
@@ -81,26 +82,44 @@ export class CostingDto {
   @IsNumber() @Min(0) costPrice!: number;
 }
 
-// Stage 6 — Project team
+// Stage 6 — Project team + which Tech employees go to the TEC
 export class TeamDto {
   @IsString() projectManagerId!: string;
   @IsArray() memberIds!: string[];
+  @IsArray() @ArrayMinSize(1) tecAttendeeIds!: string[];
 }
 
-// Stage 7 — Result
-export class BidderDto {
+// Stage 7a — which Sales employees go to the TEC (can be saved more than once)
+export class TecAttendeesDto {
+  @IsArray() @ArrayMinSize(1) salesAttendeeIds!: string[];
+}
+
+// Stage 7b — TEC result
+export class TecCompetitorDto {
   @IsString() bidderName!: string;
-  @IsOptional() @IsBoolean() isOurCompany?: boolean;
-  @IsOptional() @IsNumber() finalPrice?: number;
-}
-export class ResultDto {
   @IsBoolean() qualified!: boolean;
+}
+export class TecResultDto {
+  @IsBoolean() weQualified!: boolean;
 
-  @ValidateIf((o) => o.qualified === false)
+  @ValidateIf((o) => o.weQualified === false)
   @IsString()
   disqualifyReason?: string;
 
-  // Competitors + our own row (added automatically if missing)
+  // every competitor present at the TEC, each qualified or not
+  @IsArray() @ValidateNested({ each: true }) @Type(() => TecCompetitorDto)
+  competitors!: TecCompetitorDto[];
+}
+
+// Stage 8 — Result: final price for every competitor
+export class BidderDto {
+  @IsString() bidderName!: string;
+  @IsOptional() @IsBoolean() isOurCompany?: boolean;
+  @IsOptional() @IsBoolean() qualified?: boolean;
+  @IsOptional() @IsNumber() finalPrice?: number;
+}
+export class ResultDto {
+  // every competitor (from the TEC list, plus any added) + our own row (added automatically if missing)
   @IsArray() @ValidateNested({ each: true }) @Type(() => BidderDto)
   bidders!: BidderDto[];
 }
