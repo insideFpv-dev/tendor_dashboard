@@ -5,7 +5,7 @@ import {
 import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
 import { TenderStatus } from '@prisma/client';
 import { AuthUser, CurrentUser, JwtAuthGuard, PermissionsGuard, RequirePermissions } from '../auth/guards';
-import { PERMISSIONS as P } from '../auth/permissions';
+import { P } from '../auth/permissions';
 import { DocumentsModule } from '../documents/documents.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { RemindersModule } from '../reminders/reminders.module';
@@ -28,7 +28,7 @@ export class TendersController {
   }
 
   @Get('counts')
-  @RequirePermissions(P.TENDER_VIEW_ALL)
+  @RequirePermissions(P.tenders.view)
   counts() {
     return this.tenders.counts();
   }
@@ -40,7 +40,7 @@ export class TendersController {
 
   // Stage 1
   @Post()
-  @RequirePermissions(P.TENDER_CREATE)
+  @RequirePermissions(P.bidUpload.edit)
   @UseInterceptors(FileFieldsInterceptor([{ name: 'bidDocument', maxCount: 1 }, { name: 'techSpec', maxCount: 1 }], PDF_LIMIT))
   create(
     @CurrentUser() u: AuthUser,
@@ -50,76 +50,76 @@ export class TendersController {
   }
 
   @Patch(':id')
-  @RequirePermissions(P.TENDER_CREATE)
+  @RequirePermissions(P.bidUpload.edit)
   updateDraft(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: UpdateBidFieldsDto) {
     return this.tenders.updateDraft(id, u, dto);
   }
 
   @Post(':id/send-to-tech')
-  @RequirePermissions(P.TENDER_CREATE)
+  @RequirePermissions(P.bidUpload.edit)
   sendToTech(@Param('id') id: string, @CurrentUser() u: AuthUser) {
     return this.tenders.sendToTech(id, u);
   }
 
   // Stage 2
   @Post(':id/tech-decision')
-  @RequirePermissions(P.TENDER_TECH_REVIEW)
+  @RequirePermissions(P.techReview.edit)
   techDecision(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: TechDecisionDto) {
     return this.tenders.techDecision(id, u, dto);
   }
 
   // Stage 3
   @Post(':id/bid-prep')
-  @RequirePermissions(P.TENDER_BID_PREP)
+  @RequirePermissions(P.bidPrep.edit)
   bidPrep(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: BidPrepDto) {
     return this.tenders.bidPrep(id, u, dto);
   }
 
   // Stage 4
   @Post(':id/quotation')
-  @RequirePermissions(P.TENDER_QUOTE)
+  @RequirePermissions(P.quotation.edit)
   quotation(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: QuotationDto) {
     return this.tenders.quotation(id, u, dto);
   }
 
   // Stage 5
   @Post(':id/costing')
-  @RequirePermissions(P.TENDER_COSTING)
+  @RequirePermissions(P.costing.edit)
   costing(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: CostingDto) {
     return this.tenders.costing(id, u, dto);
   }
 
   // Stage 6
   @Post(':id/team')
-  @RequirePermissions(P.TENDER_TEAM)
+  @RequirePermissions(P.team.edit)
   team(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: TeamDto) {
     return this.tenders.team(id, u, dto);
   }
 
   // Stage 7a: Sales TEC attendees (can be saved again while the tender is at TEC)
   @Post(':id/tec-attendees')
-  @RequirePermissions(P.TENDER_RESULT)
+  @RequirePermissions(P.tec.edit)
   tecAttendees(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: TecAttendeesDto) {
     return this.tenders.tecAttendees(id, u, dto);
   }
 
   // Stage 7b: TEC result (who qualified)
   @Post(':id/tec-result')
-  @RequirePermissions(P.TENDER_RESULT)
+  @RequirePermissions(P.tec.edit)
   tecResult(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: TecResultDto) {
     return this.tenders.tecResult(id, u, dto);
   }
 
   // Stage 8: final prices
   @Post(':id/result')
-  @RequirePermissions(P.TENDER_RESULT)
+  @RequirePermissions(P.finalPrices.edit)
   result(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: ResultDto) {
     return this.tenders.result(id, u, dto);
   }
 
   // Stage 9
   @Post(':id/order')
-  @RequirePermissions(P.TENDER_ORDER)
+  @RequirePermissions(P.orders.edit)
   @UseInterceptors(FileInterceptor('orderDocument', PDF_LIMIT))
   order(
     @Param('id') id: string,

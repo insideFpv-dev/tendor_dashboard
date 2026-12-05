@@ -10,15 +10,15 @@ type PanelProps = { tender: Tender; onDone: () => void };
 
 /** Which panel appears at each status, and the permission needed to see it. */
 const PANELS: Partial<Record<TenderStatus, { permission: string; stage: string; title: string; notifies: string; Panel: (p: PanelProps) => React.JSX.Element }>> = {
-  PENDING_TECH_REVIEW: { permission: 'tender.tech_review', stage: 'Stage 2 · Tech', title: 'Can we bid for this?', notifies: 'Sales and Admin', Panel: TechReview },
-  ON_HOLD: { permission: 'tender.tech_review', stage: 'Stage 2 · Tech', title: 'On hold: decide on this bid', notifies: 'Sales and Admin', Panel: TechReview },
-  BID_PREPARATION: { permission: 'tender.bid_prep', stage: 'Stage 3 · Sales', title: 'Bid preparation', notifies: 'Pre-bid attendees and Admin', Panel: BidPrep },
-  QUOTATION: { permission: 'tender.quote', stage: 'Stage 4 · Sales', title: 'Quotation and TEC details', notifies: 'Tech and Admin', Panel: Quotation },
-  COSTING: { permission: 'tender.costing', stage: 'Stage 5 · Tech', title: 'BOM and cost price', notifies: 'Sales (with margin) and Admin', Panel: Costing },
-  TEAM_ASSIGNMENT: { permission: 'tender.team', stage: 'Stage 6 · Tech', title: 'Project team and TEC attendees', notifies: 'The project manager, team, Tech TEC attendees, Sales and Admin', Panel: Team },
-  TEC: { permission: 'tender.result', stage: 'Stage 7 · Sales', title: 'TEC', notifies: 'TEC attendees, Admin, Sales and the project team', Panel: Tec },
-  RESULT_AWAITED: { permission: 'tender.result', stage: 'Stage 8 · Sales', title: 'Final prices', notifies: 'Admin, Sales and the project team', Panel: Result },
-  WON: { permission: 'tender.order', stage: 'Stage 9 · Sales', title: 'Order received', notifies: 'Admin, the project manager and team', Panel: Order },
+  PENDING_TECH_REVIEW: { permission: 'tech_review.edit', stage: 'Stage 2 · Tech', title: 'Can we bid for this?', notifies: 'Sales and Admin', Panel: TechReview },
+  ON_HOLD: { permission: 'tech_review.edit', stage: 'Stage 2 · Tech', title: 'On hold: decide on this bid', notifies: 'Sales and Admin', Panel: TechReview },
+  BID_PREPARATION: { permission: 'bid_prep.edit', stage: 'Stage 3 · Sales', title: 'Bid preparation', notifies: 'Pre-bid attendees and Admin', Panel: BidPrep },
+  QUOTATION: { permission: 'quotation.edit', stage: 'Stage 4 · Sales', title: 'Quotation and TEC details', notifies: 'Tech and Admin', Panel: Quotation },
+  COSTING: { permission: 'costing.edit', stage: 'Stage 5 · Tech', title: 'BOM and cost price', notifies: 'Sales (with margin) and Admin', Panel: Costing },
+  TEAM_ASSIGNMENT: { permission: 'team.edit', stage: 'Stage 6 · Tech', title: 'Project team and TEC attendees', notifies: 'The project manager, team, Tech TEC attendees, Sales and Admin', Panel: Team },
+  TEC: { permission: 'tec.edit', stage: 'Stage 7 · Sales', title: 'TEC', notifies: 'TEC attendees, Admin, Sales and the project team', Panel: Tec },
+  RESULT_AWAITED: { permission: 'final_prices.edit', stage: 'Stage 8 · Sales', title: 'Final prices', notifies: 'Admin, Sales and the project team', Panel: Result },
+  WON: { permission: 'orders.edit', stage: 'Stage 9 · Sales', title: 'Order received', notifies: 'Admin, the project manager and team', Panel: Order },
 };
 
 export function StagePanel({ tender, onDone }: PanelProps) {
@@ -308,7 +308,6 @@ function Team({ tender, onDone }: PanelProps) {
   const [pm, setPm] = useState('');
   const [members, setMembers] = useState<string[]>([]);
   const [tecIds, setTecIds] = useState<string[]>([]);
-  const techPeople = employees.filter((e) => e.role.name !== 'Sales');
   return (
     <>
       <div className="form">
@@ -321,7 +320,7 @@ function Team({ tender, onDone }: PanelProps) {
         </div>
         <TecInfo tender={tender} />
         <PeoplePicker label="Team members" options={employees.filter((e) => e.id !== pm)} value={members} onChange={setMembers} />
-        <PeoplePicker label="Who from Tech goes to the TEC" required options={techPeople} value={tecIds} onChange={setTecIds} />
+        <PeoplePicker label="Who from Tech goes to the TEC" required options={employees} value={tecIds} onChange={setTecIds} />
       </div>
       <Footer error={error} busy={busy} disabled={!pm || tecIds.length === 0} label="Save team and TEC attendees"
         onClick={() => submit('team', { projectManagerId: pm, memberIds: members, tecAttendeeIds: tecIds })} />
@@ -343,7 +342,6 @@ function TecInfo({ tender }: { tender: Tender }) {
 
 function Tec({ tender, onDone }: PanelProps) {
   const employees = useEmployees();
-  const salesPeople = employees.filter((e) => e.role.name !== 'Tech');
   const techGoing = tender.tecAttendees.filter((a) => a.side === 'TECH');
   const salesSaved = tender.tecAttendees.filter((a) => a.side === 'SALES');
 
@@ -371,7 +369,7 @@ function Tec({ tender, onDone }: PanelProps) {
 
       <h3 style={{ fontSize: 14.5, margin: '4px 0 10px' }}>1. Who from Sales goes</h3>
       <div className="form">
-        <PeoplePicker label="Sales attendees" required options={salesPeople} value={salesIds} onChange={setSalesIds} />
+        <PeoplePicker label="Sales attendees" required options={employees} value={salesIds} onChange={setSalesIds} />
       </div>
       {att.error && <div className="alert bad" role="alert" style={{ marginTop: 12 }}>Error: {att.error}</div>}
       <div className="row" style={{ marginTop: 12 }}>

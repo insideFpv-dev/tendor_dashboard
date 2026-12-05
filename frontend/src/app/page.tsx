@@ -57,7 +57,7 @@ export default function Dashboard() {
           <h1>{user ? `${greeting}, ${user.name.split(' ')[0]}` : 'Tenders'}</h1>
           <p>Every tender from bid upload to order{user ? `. Signed in as ${user.role}.` : '.'}</p>
         </div>
-        {can('tender.create') && (
+        {can('bid_upload.edit') && (
           <div className="row">
             <Link className="btn pri" href="/tenders/new"><IconPlus className="i" stroke={2} /> New tender</Link>
           </div>
@@ -103,7 +103,7 @@ export default function Dashboard() {
                 ? 'Upload a bid document and tech specification to start the first tender.'
                 : 'Try another status or search.'}
             </div>
-            {all.length === 0 && can('tender.create') && (
+            {all.length === 0 && can('bid_upload.edit') && (
               <Link className="btn pri" href="/tenders/new"><IconPlus className="i" stroke={2} /> New tender</Link>
             )}
           </div>

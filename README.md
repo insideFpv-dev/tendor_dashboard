@@ -8,8 +8,8 @@ tender-system/
 ├── backend/                    NestJS + Prisma (port 4010)
 │   ├── prisma/schema.prisma    all tables
 │   ├── prisma/seed.ts          permissions, Admin/Sales/Tech roles, first admin, settings
-│   ├── src/auth/               login (JWT), permissions list, permission guard
-│   ├── src/users/              users, employee list, custom roles (later)
+│   ├── src/auth/               login (JWT), module permissions (permissions.ts), permission guard
+│   ├── src/users/              users, employee list, roles & module permissions API
 │   ├── src/documents/          S3/R2 storage, GeM bid PDF reader (gem-parser.ts)
 │   ├── src/tenders/            the 8 stages
 │   │   ├── workflow.ts         which status each stage runs from/to, L1 ranking, Won/Lost rule
@@ -23,12 +23,37 @@ tender-system/
     ├── src/app/tenders/new/          Stage 1: upload 2 PDFs, review extracted fields
     ├── src/app/tenders/[id]/         tender page + current stage action
     ├── src/app/users/                  Admin: add users, change role, activate/deactivate
+    ├── src/app/roles/                  Admin: roles & module permissions (View / Edit per module)
     ├── src/app/harbor.css              Harbor theme stylesheet (unchanged)
     ├── src/app/globals.css             small additions (steps, alerts, dropdowns)
     ├── src/components/AppShell.tsx     Harbor sidebar + top bar (theme toggle, bell, account menu)
     ├── src/components/StagePanels.tsx  forms for stages 2–8
     └── src/components/NotificationBell.tsx  bell + live popup
 ```
+
+## Access: modules
+
+Access is set per **role**, module by module, on **Administration → Roles & permissions**.
+Each module has **View** (see that part of a tender) and **Edit** (do that stage's work). Edit always includes View.
+
+| Module | View | Edit |
+|---|---|---|
+| All tenders | every tender on the dashboard (otherwise only tenders at a stage they can edit, or that they are part of) | — |
+| 1 Bid upload | bid details, PDFs | upload bids, correct extracted fields |
+| 2 Tech review | Tech decisions | Yes / No / On hold |
+| 3 Bid preparation | 2IC, CO, pre-bid | fill them in |
+| 4 Quotation & TEC details | quoted price, TEC date and venue | enter them |
+| 5 Costing | BOM, cost price, margin | enter them |
+| 6 Team & Tech TEC attendees | project manager, team | choose them and Tech TEC attendees |
+| 7 TEC | TEC attendees, who qualified | Sales TEC attendees, TEC result |
+| 8 Final prices | prices, L1/L2/L3 | enter prices |
+| 9 Orders | order, delivery date | record the order |
+| Users & roles | users and roles | add users, change roles, create/edit roles |
+
+- Built-in roles: **Admin** (always everything, can't be changed), **Sales**, **Tech** (editable, not deletable).
+- Custom roles can be created, edited and deleted (when nobody is in them).
+- Notifications go to whoever can **edit the next module**, so custom roles are notified too.
+- Running `npx prisma db seed` again keeps changes made on the Roles page.
 
 ## Ports
 

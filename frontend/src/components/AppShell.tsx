@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  IconFilePlus, IconLayoutDashboard, IconLogout, IconMenu2, IconMoon, IconSun, IconUsers,
+  IconFilePlus, IconLayoutDashboard, IconLogout, IconMenu2, IconMoon, IconShieldLock, IconSun, IconUsers,
 } from '@tabler/icons-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -59,12 +59,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       title: 'Tenders',
       items: [
         { href: '/', label: 'Dashboard', icon: <IconLayoutDashboard className="i" stroke={1.8} />, show: true },
-        { href: '/tenders/new', label: 'New tender', icon: <IconFilePlus className="i" stroke={1.8} />, show: can('tender.create') },
+        { href: '/tenders/new', label: 'New tender', icon: <IconFilePlus className="i" stroke={1.8} />, show: can('bid_upload.edit') },
       ],
     },
     {
       title: 'Administration',
-      items: [{ href: '/users', label: 'Users', icon: <IconUsers className="i" stroke={1.8} />, show: can('users.manage') }],
+      items: [
+        { href: '/users', label: 'Users', icon: <IconUsers className="i" stroke={1.8} />, show: can('users.view') },
+        { href: '/roles', label: 'Roles & permissions', icon: <IconShieldLock className="i" stroke={1.8} />, show: can('users.view') },
+      ],
     },
   ];
   const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
