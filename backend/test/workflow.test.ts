@@ -154,3 +154,9 @@ test('bid documents: Sales uploads after Tech Yes until final prices; Tech can v
   assert.ok(rule.statuses.includes('BID_PREPARATION') && rule.statuses.includes('RESULT_AWAITED'));
   assert.ok(!rule.statuses.includes('PENDING_TECH_REVIEW' as never) && !rule.statuses.includes('WON' as never));
 });
+
+test('an unreadable or empty PDF gives empty fields, not an error', () => {
+  const { fields, missing } = parseGemBidText('');
+  assert.ok(Object.values(fields).every((v) => v === undefined));
+  assert.equal(missing.length, 12);
+});

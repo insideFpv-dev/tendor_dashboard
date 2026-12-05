@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DocumentType, Prisma, Tender, TenderStatus } from '@prisma/client';
 import { AuthUser } from '../auth/guards';
 import { P } from '../auth/permissions';
@@ -179,7 +179,14 @@ export class TendersService {
   async createFromUpload(user: AuthUser, bidDoc: Express.Multer.File, techSpec: Express.Multer.File) {
     if (!bidDoc || !techSpec) throw new BadRequestException('Both the bid document and tech specification are required');
 
+    const isPdf = (f: Express.Multer.File) => f.mimetype.includes('pdf') || f.originalname.toLowerCase().endsWith('.pdf');
+    if (!isPdf(bidDoc) || !isPdf(techSpec)) {
+      throw new BadRequestException('The bid document and tech specification must be PDF files');
+    }
     const { fields, missing, rawText } = await this.extraction.extract(bidDoc.buffer);
+    if (fields.bidNo && (await this.prisma.tender.findUnique({ where: { bidNo: fields.bidNo } }))) {
+      throw new ConflictException(`A tender with Bid No ${fields.bidNo} already exists`);
+    }
     const [bidKey, specKey] = await Promise.all([
       this.storage.upload(bidDoc, 'bids'),
       this.storage.upload(techSpec, 'tech-specs'),
@@ -206,6 +213,10 @@ export class TendersService {
 
   async updateDraft(id: string, user: AuthUser, dto: UpdateBidFieldsDto) {
     await this.load(id, user, STAGE_RULES.updateDraft.from);
+    if (dto.bidNo) {
+      const other = await this.prisma.tender.findUnique({ where: { bidNo: dto.bidNo } });
+      if (other && other.id !== id) throw new ConflictException(`A tender with Bid No ${dto.bidNo} already exists`);
+    }
     const tender = await this.prisma.tender.update({ where: { id }, data: dto });
     await this.log(id, user.id, 'FIELDS_UPDATED', dto);
     return tender;
