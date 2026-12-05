@@ -223,11 +223,12 @@ test('Admin sees everything; reassigned owner takes over', () => {
 // ── bid documents ──
 import { UPLOAD_RULES, canViewDocument } from '../src/documents/document-rules';
 
-test('bid documents: Sales uploads after Tech Yes until final prices; Tech can view', () => {
+test('bid documents: Sales uploads after Tech Yes until final prices; Tech cannot see them', () => {
   const rule = UPLOAD_RULES.BID_SUBMISSION!;
   assert.ok(DEFAULT_ROLES.Sales!.includes(rule.edit));
   assert.ok(!DEFAULT_ROLES.Tech!.includes(rule.edit));
-  assert.ok(canViewDocument('BID_SUBMISSION', DEFAULT_ROLES.Tech!));
+  assert.ok(!canViewDocument('BID_SUBMISSION', DEFAULT_ROLES.Tech!));
+  assert.ok(canViewDocument('BID_SUBMISSION', DEFAULT_ROLES.Sales!));
   assert.ok(rule.statuses.includes('BID_PREPARATION') && rule.statuses.includes('RESULT_AWAITED'));
   assert.ok(!rule.statuses.includes('PENDING_TECH_REVIEW' as never) && !rule.statuses.includes('WON' as never));
 });

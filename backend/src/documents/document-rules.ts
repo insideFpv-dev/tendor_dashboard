@@ -29,7 +29,8 @@ export const VIEW_PERMISSION: Record<DocumentType, string[]> = {
   BID_DOCUMENT: [P.bidUpload.view],
   // Tech reviews the tech spec, so Tech review View is enough for it (not for the bid PDF)
   TECH_SPEC: [P.bidUpload.view, P.techReview.view],
-  BID_SUBMISSION: [P.bidPrep.view],
+  // Bid documents Sales uploads after Tech's Yes: same access as the bid PDF, so not Tech
+  BID_SUBMISSION: [P.bidUpload.view],
   TEC_DOCUMENT: [P.tec.view],
   ORDER_DOCUMENT: [P.orders.view],
   OTHER: [P.bidUpload.view],
