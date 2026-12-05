@@ -1,19 +1,95 @@
-/* Tender dashboard theme on top of Tabler (@tabler/core).
-   Brand: Alizarin Crimson + Black + Porcelain.
-   Keep overrides to Tabler's own CSS variables so buttons, sidebar, active
-   states and sizes all stay exactly as Tabler designs them. */
-
+/* Brand colours on top of the Harbor theme (harbor.css).
+   Alizarin Crimson accent, black sidebar, Porcelain background. */
 :root {
-  --tblr-font-sans-serif: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --tblr-primary: #E32636;          /* Alizarin Crimson: buttons, links, active menu item (white text 4.6:1) */
-  --tblr-primary-fg: #FFFFFF;
-  --tblr-body-bg: #F5F6F7;          /* Porcelain page background */
-  --brand-crimson-text: #B81D2B;    /* small red text on light backgrounds (6:1) */
+  --accent: #E32636;           /* Alizarin Crimson (white text 4.6:1) */
+  --on-accent: #FFFFFF;
+  --c1: #E32636;
+  --sb-bg: #000000;            /* black sidebar */
+  --sb-text: #D1D5DB;
+}
+/* light mode only, so Harbor's dark theme keeps its own values */
+:root:not([data-theme=dark]) {
+  --bg: #F5F6F7;               /* Porcelain */
+  --surface: #FFFFFF;
+  --ink: #000000;              /* black headings */
+  --bad: #B81D2B;              /* small red text stays readable (6:1) */
 }
 
-.text-crimson { color: var(--brand-crimson-text) !important; }
+/* ── small additions Harbor doesn't ship, built from its variables ── */
 
-/* Dropdowns are opened by React, not Tabler's JS: just position them */
-.notif-menu { position: absolute; right: 0; top: calc(100% + 8px); width: 380px; z-index: 1050; }
-.notif-list { max-height: 420px; overflow-y: auto; }
-.user-menu { position: absolute; right: 0; top: calc(100% + 8px); min-width: 200px; z-index: 1050; }
+.btn:disabled { opacity: .55; cursor: not-allowed; filter: none; }
+.btn.sm { padding: 5px 10px; font-size: 12.5px; }
+.req::after { content: " *"; color: var(--bad); }
+
+.alert { padding: 10px 14px; border-radius: calc(var(--r) - 3px); font-size: 13.5px; font-weight: 500; }
+.alert.bad { color: var(--bad); background: var(--bad-bg); }
+.alert.good { color: var(--good); background: var(--good-bg); }
+.alert.info { color: var(--info); background: var(--info-bg); }
+.alert.warn { color: var(--warn); background: var(--warn-bg); }
+
+.field.bad input, .field.bad select, .field.bad textarea { border-color: var(--bad); }
+.field .err { color: var(--bad); font-size: 12px; font-weight: 600; }
+.field input[type=file] { padding: 6px; }
+.form + .row, .card > .row.end { margin-top: 20px; justify-content: flex-end; }
+
+.kpi .ic { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent-ink); }
+
+.spin { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent;
+  border-radius: 50%; display: inline-block; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.empty { text-align: center; padding: 36px 16px; color: var(--muted); }
+.empty h3 { margin: 10px 0 4px; font-size: 17px; }
+.empty .btn { margin-top: 14px; }
+
+/* Stage tracker */
+.steps { display: flex; list-style: none; margin: 0; padding: 0; counter-reset: s; overflow-x: auto; }
+.steps li { flex: 1; min-width: 96px; position: relative; text-align: center; padding-top: 36px;
+  font-size: 12.5px; color: var(--muted); }
+.steps li::before { counter-increment: s; content: counter(s); position: absolute; top: 0; left: 50%;
+  transform: translateX(-50%); width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface); border: 2px solid var(--line); font-weight: 700; font-size: 12px; z-index: 1; }
+.steps li::after { content: ""; position: absolute; top: 13px; left: -50%; width: 100%; height: 2px; background: var(--line); }
+.steps li:first-child::after { display: none; }
+.steps li.done::before { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.steps li.done::after, .steps li.cur::after { background: var(--accent); }
+.steps li.cur::before { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+.steps li.cur { color: var(--ink); font-weight: 600; }
+
+/* Stage action card */
+.card.action { border-top: 3px solid var(--accent); }
+.card.action .eyebrow { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); font-weight: 700; }
+
+/* Dropdowns (bell, account) and toast */
+.pos { position: relative; }
+.dd { position: absolute; right: 0; top: calc(100% + 8px); width: 360px; z-index: 30; padding: 0; overflow: hidden; }
+.dd .hd { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.dd .hd h3 { font-size: 14.5px; }
+.dd .bd { max-height: 420px; overflow-y: auto; }
+.dd .it { display: block; padding: 11px 16px; border-bottom: 1px solid var(--line); color: var(--text); }
+.dd .it:last-child { border-bottom: 0; }
+.dd .it:hover { background: var(--surface-2); }
+.dd .it.unread b { color: var(--ink); }
+.dd .it span { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.dd.menu { width: 220px; }
+.dd.menu button { width: 100%; text-align: left; border: 0; background: none; padding: 10px 16px; cursor: pointer; display: flex; gap: 8px; align-items: center; }
+.dd.menu button:hover { background: var(--surface-2); }
+.toast { position: fixed; right: 20px; bottom: 20px; z-index: 40; width: 340px; border-left: 4px solid var(--accent); }
+.toast .row { justify-content: space-between; }
+
+/* Sidebar footer and mobile scrim */
+.sb .foot b { display: block; color: var(--sb-ink); font-weight: 600; opacity: 1; }
+.sb .foot button { border: 0; background: none; color: inherit; padding: 0; cursor: pointer; text-decoration: underline; margin-top: 6px; }
+.scrim { position: fixed; inset: 0; z-index: 19; }
+.tb .who-name { font-size: 13px; line-height: 1.2; text-align: left; }
+.tb .who-name small { display: block; color: var(--muted); }
+button.av { border: 0; cursor: pointer; }
+
+/* Inputs inside table cells (BOM lines, bidders) */
+.cin { width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: calc(var(--r) - 3px); padding: 7px 10px; color: var(--text); }
+.cin:read-only { background: var(--surface-2); }
+.tw td:has(.cin) { padding-top: 7px; padding-bottom: 7px; }
+
+/* dark mode: lighter crimson for small accent text so it stays readable */
+[data-theme=dark] { --accent-ink: color-mix(in srgb, var(--accent) 65%, #fff); }

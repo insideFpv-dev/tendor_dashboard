@@ -1,6 +1,7 @@
 'use client';
 
-import { IconFileText, IconSend, IconUpload } from '@tabler/icons-react';
+import { IconSend, IconUpload } from '@tabler/icons-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api } from '@/lib/api';
@@ -69,103 +70,71 @@ export default function NewTender() {
 
   return (
     <>
-      <div className="page-header d-print-none">
-        <div className="container-xl">
-          <div className="page-pretitle">Stage 1 · Sales</div>
-          <h2 className="page-title">New tender</h2>
+      <div className="ph">
+        <div>
+          <div className="crumb"><Link href="/">Tenders</Link> / New</div>
+          <h1>New tender</h1>
+          <p>Stage 1 · Sales. Upload the bid, check what the system read, then send it to Tech.</p>
         </div>
       </div>
 
-      <div className="page-body">
-        <div className="container-xl">
-          <div className="row row-cards">
-            {error && (
-              <div className="col-12">
-                <div className="alert alert-danger" role="alert">Error: {error}</div>
-              </div>
-            )}
+      {error && <div className="alert bad" role="alert">Error: {error}</div>}
 
-            <div className="col-12">
-              <div className="card">
-                <div className="card-status-top bg-primary" />
-                <div className="card-header">
-                  <h3 className="card-title">1. Upload the bid</h3>
-                </div>
-                <div className="card-body">
-                  <div className="row g-3">
-                    <div className="col-md-6">
-                      <label className="form-label required" htmlFor="bidDoc">Bid document (PDF)</label>
-                      <input id="bidDoc" type="file" accept="application/pdf" className="form-control"
-                        disabled={!!tenderId} onChange={(e) => setBidDoc(e.target.files?.[0] ?? null)} />
-                      <small className="form-hint">The system reads the bid details from this file.</small>
-                    </div>
-                    <div className="col-md-6">
-                      <label className="form-label required" htmlFor="techSpec">Technical specification (PDF)</label>
-                      <input id="techSpec" type="file" accept="application/pdf" className="form-control"
-                        disabled={!!tenderId} onChange={(e) => setTechSpec(e.target.files?.[0] ?? null)} />
-                      <small className="form-hint">Sent to Tech for their review.</small>
-                    </div>
-                  </div>
-                </div>
-                {!tenderId && (
-                  <div className="card-footer text-end">
-                    <button className="btn btn-primary" disabled={!bidDoc || !techSpec || busy} onClick={upload}>
-                      {busy ? <span className="spinner-border spinner-border-sm me-2" /> : <IconUpload size={18} className="me-2" />}
-                      {busy ? 'Reading bid document…' : 'Upload and read'}
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {tenderId && (
-              <div className="col-12">
-                <div className="card">
-                  <div className="card-header">
-                    <div>
-                      <h3 className="card-title"><IconFileText size={20} className="me-2" />2. Check the details read from the bid</h3>
-                      <div className="card-subtitle">
-                        {missing.length
-                          ? `${missing.length} field${missing.length === 1 ? '' : 's'} could not be read and ${missing.length === 1 ? 'is' : 'are'} marked. Fill ${missing.length === 1 ? 'it' : 'them'} in and correct anything wrong.`
-                          : 'Every field was read. Correct anything wrong before sending.'}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="card-body">
-                    <div className="row g-3">
-                      {FIELDS.map((f) => {
-                        const invalid = missing.includes(f.key) && !values[f.key];
-                        return (
-                          <div key={f.key} className="col-md-6 col-lg-4">
-                            <label className={`form-label ${REQUIRED.includes(f.key) ? 'required' : ''}`} htmlFor={f.key}>{f.label}</label>
-                            <input
-                              id={f.key}
-                              className={`form-control ${invalid ? 'is-invalid' : ''}`}
-                              type={f.type}
-                              value={values[f.key] ?? ''}
-                              onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
-                            />
-                            {invalid && <div className="invalid-feedback">Not found in the PDF. Please fill this in.</div>}
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <div className="form-hint mt-3">
-                      Customer name and address come from the Beneficiary: text before the first comma is the name, the rest is the address.
-                    </div>
-                  </div>
-                  <div className="card-footer d-flex flex-wrap align-items-center gap-2">
-                    <span className="text-secondary">Notifies Tech (popup) and Admin.</span>
-                    <button className="btn btn-primary ms-auto" disabled={busy || !values.bidNo || !values.bidEndDate} onClick={sendToTech}>
-                      <IconSend size={18} className="me-2" /> Save and send to Tech
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
+      <div className="card">
+        <h2>1. Upload the bid</h2>
+        <div className="form">
+          <div className="field">
+            <label className="req" htmlFor="bidDoc">Bid document (PDF)</label>
+            <input id="bidDoc" type="file" accept="application/pdf" disabled={!!tenderId} onChange={(e) => setBidDoc(e.target.files?.[0] ?? null)} />
+            <span className="hint">The system reads the bid details from this file.</span>
+          </div>
+          <div className="field">
+            <label className="req" htmlFor="techSpec">Technical specification (PDF)</label>
+            <input id="techSpec" type="file" accept="application/pdf" disabled={!!tenderId} onChange={(e) => setTechSpec(e.target.files?.[0] ?? null)} />
+            <span className="hint">Sent to Tech for their review.</span>
           </div>
         </div>
+        {!tenderId && (
+          <div className="row end">
+            <button type="button" className="btn pri" disabled={!bidDoc || !techSpec || busy} onClick={upload}>
+              {busy ? <span className="spin" /> : <IconUpload className="i" stroke={1.8} />}
+              {busy ? 'Reading bid document…' : 'Upload and read'}
+            </button>
+          </div>
+        )}
       </div>
+
+      {tenderId && (
+        <div className="card">
+          <h2>
+            2. Check the details read from the bid
+            <small>
+              {missing.length ? `${missing.length} field${missing.length === 1 ? '' : 's'} could not be read` : 'Every field was read'}
+            </small>
+          </h2>
+          <div className="form">
+            {FIELDS.map((f) => {
+              const invalid = missing.includes(f.key) && !values[f.key];
+              return (
+                <div key={f.key} className={`field ${invalid ? 'bad' : ''}`}>
+                  <label className={REQUIRED.includes(f.key) ? 'req' : ''} htmlFor={f.key}>{f.label}</label>
+                  <input id={f.key} type={f.type} value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
+                  {invalid && <span className="err">Not found in the PDF. Please fill this in.</span>}
+                </div>
+              );
+            })}
+            <div className="field full">
+              <span className="hint">Customer name and address come from the Beneficiary: text before the first comma is the name, the rest is the address.</span>
+            </div>
+          </div>
+          <div className="row end" style={{ justifyContent: 'space-between' }}>
+            <span style={{ color: 'var(--muted)' }}>On send, notifies Tech (popup) and Admin.</span>
+            <button type="button" className="btn pri" disabled={busy || !values.bidNo || !values.bidEndDate} onClick={sendToTech}>
+              {busy ? <span className="spin" /> : <IconSend className="i" stroke={1.8} />} Save and send to Tech
+            </button>
+          </div>
+        </div>
+      )}
     </>
   );
 }

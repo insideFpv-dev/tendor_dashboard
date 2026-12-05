@@ -1,6 +1,6 @@
 'use client';
 
-import { IconCheck, IconUserPlus, IconUsers, IconX } from '@tabler/icons-react';
+import { IconCheck, IconUserPlus, IconX } from '@tabler/icons-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -9,7 +9,6 @@ import { initials, type Employee } from '@/lib/types';
 interface Role { id: string; name: string }
 
 const EMPTY = { name: '', email: '', phone: '', password: '', roleId: '' };
-const ROLE_BADGE: Record<string, string> = { Admin: 'bg-dark text-white', Sales: 'bg-blue-lt', Tech: 'bg-orange-lt' };
 
 /** Admin only: list users, add a user, change role, activate / deactivate. */
 export default function UsersPage() {
@@ -32,11 +31,7 @@ export default function UsersPage() {
   }, [can, load]);
 
   if (user && !can('users.manage')) {
-    return (
-      <div className="page-body"><div className="container-xl">
-        <div className="alert alert-warning" role="alert">Only Admin can manage users.</div>
-      </div></div>
-    );
+    return <div className="alert warn" role="alert">Only Admin can manage users.</div>;
   }
 
   async function addUser(e: React.FormEvent) {
@@ -72,145 +67,119 @@ export default function UsersPage() {
 
   return (
     <>
-      <div className="page-header d-print-none">
-        <div className="container-xl">
-          <div className="row g-2 align-items-center">
-            <div className="col">
-              <div className="page-pretitle">Administration</div>
-              <h2 className="page-title">Users</h2>
-              <div className="text-secondary mt-1">{users ? `${activeCount} active of ${list.length}` : 'Loading…'}</div>
-            </div>
-            <div className="col-auto ms-auto">
-              <button type="button" className="btn btn-primary" onClick={() => { setShowForm(!showForm); setNotice(''); }}>
-                {showForm ? <IconX size={20} className="me-2" /> : <IconUserPlus size={20} className="me-2" />}
-                {showForm ? 'Cancel' : 'Add user'}
-              </button>
-            </div>
-          </div>
+      <div className="ph">
+        <div>
+          <div className="crumb">Administration</div>
+          <h1>Users</h1>
+          <p>{users ? `${activeCount} active of ${list.length}. Add people and choose what they can do.` : 'Loading…'}</p>
+        </div>
+        <div className="row">
+          <button type="button" className={showForm ? 'btn' : 'btn pri'} onClick={() => { setShowForm(!showForm); setNotice(''); }}>
+            {showForm ? <IconX className="i" stroke={2} /> : <IconUserPlus className="i" stroke={1.8} />}
+            {showForm ? 'Cancel' : 'Add user'}
+          </button>
         </div>
       </div>
 
-      <div className="page-body">
-        <div className="container-xl">
-          <div className="row row-cards">
-            {error && <div className="col-12"><div className="alert alert-danger mb-0" role="alert">Error: {error}</div></div>}
-            {notice && (
-              <div className="col-12">
-                <div className="alert alert-success mb-0 d-flex align-items-center" role="status">
-                  <IconCheck size={20} className="me-2" /> {notice}
-                </div>
-              </div>
-            )}
+      {error && <div className="alert bad" role="alert">Error: {error}</div>}
+      {notice && <div className="alert good" role="status"><IconCheck className="i" stroke={2} style={{ verticalAlign: -4, marginRight: 6 }} />{notice}</div>}
 
-            {showForm && (
-              <div className="col-12">
-                <form className="card" onSubmit={addUser}>
-                  <div className="card-status-top bg-primary" />
-                  <div className="card-header"><h3 className="card-title">Add user</h3></div>
-                  <div className="card-body">
-                    <div className="row g-3">
-                      <div className="col-md-6 col-lg-4">
-                        <label className="form-label required" htmlFor="u-name">Full name</label>
-                        <input id="u-name" className="form-control" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-                      </div>
-                      <div className="col-md-6 col-lg-4">
-                        <label className="form-label required" htmlFor="u-email">Email</label>
-                        <input id="u-email" type="email" className="form-control" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-                      </div>
-                      <div className="col-md-6 col-lg-4">
-                        <label className="form-label" htmlFor="u-phone">Phone</label>
-                        <input id="u-phone" type="tel" className="form-control" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-                      </div>
-                      <div className="col-md-6 col-lg-4">
-                        <label className="form-label required" htmlFor="u-password">Password</label>
-                        <input id="u-password" type="password" className="form-control" required minLength={8} autoComplete="new-password"
-                          value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-                        <small className="form-hint">At least 8 characters. Share it with the person securely.</small>
-                      </div>
-                      <div className="col-md-6 col-lg-4">
-                        <label className="form-label required" htmlFor="u-role">Role</label>
-                        <select id="u-role" className="form-select" required value={form.roleId} onChange={(e) => setForm({ ...form, roleId: e.target.value })}>
-                          <option value="">Select a role…</option>
-                          {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="card-footer text-end">
-                    <button type="submit" className="btn btn-primary" disabled={busy}>
-                      {busy ? <span className="spinner-border spinner-border-sm me-2" /> : <IconUserPlus size={18} className="me-2" />}
-                      Add user
-                    </button>
-                  </div>
-                </form>
-              </div>
-            )}
-
-            <div className="col-12">
-              <div className="card">
-                <div className="card-header"><h3 className="card-title"><IconUsers size={20} className="me-2" />Everyone</h3></div>
-                <div className="table-responsive">
-                  <table className="table card-table table-vcenter">
-                    <thead>
-                      <tr><th>Name</th><th>Phone</th><th>Role</th><th>Status</th><th className="w-1" /></tr>
-                    </thead>
-                    <tbody>
-                      {!users && <tr><td colSpan={5} className="text-secondary">Loading users…</td></tr>}
-                      {list.map((u) => {
-                        const me = u.id === user?.id;
-                        const active = u.isActive !== false;
-                        return (
-                          <tr key={u.id} className={active ? '' : 'text-secondary'}>
-                            <td>
-                              <div className="d-flex align-items-center">
-                                <span className={`avatar avatar-sm me-2 ${active ? 'bg-primary-lt' : 'bg-secondary-lt'}`}>{initials(u.name)}</span>
-                                <div>
-                                  <div className="fw-bold">{u.name}{me && <span className="badge bg-secondary-lt ms-2">You</span>}</div>
-                                  <div className="text-secondary small">{u.email}</div>
-                                </div>
-                              </div>
-                            </td>
-                            <td>{u.phone || '—'}</td>
-                            <td style={{ minWidth: 160 }}>
-                              {me ? (
-                                <span className={`badge ${ROLE_BADGE[u.role.name] ?? 'bg-secondary-lt'}`}>{u.role.name}</span>
-                              ) : (
-                                <select
-                                  className="form-select form-select-sm"
-                                  aria-label={`Role for ${u.name}`}
-                                  value={u.role.id ?? ''}
-                                  onChange={(e) => {
-                                    const r = roles.find((x) => x.id === e.target.value);
-                                    update(u, { roleId: e.target.value }, `${u.name} is now ${r?.name ?? 'updated'}.`);
-                                  }}
-                                >
-                                  {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-                                </select>
-                              )}
-                            </td>
-                            <td>
-                              <span className={`badge ${active ? 'bg-green-lt' : 'bg-secondary-lt'}`}>{active ? 'Active' : 'Inactive'}</span>
-                            </td>
-                            <td>
-                              {!me && (
-                                <button
-                                  type="button"
-                                  className={`btn btn-sm ${active ? 'btn-outline-secondary' : 'btn-outline-primary'}`}
-                                  onClick={() => update(u, { isActive: !active }, `${u.name} was ${active ? 'deactivated and can no longer sign in' : 'activated'}.`)}
-                                >
-                                  {active ? 'Deactivate' : 'Activate'}
-                                </button>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+      {showForm && (
+        <form className="card" onSubmit={addUser}>
+          <h2>Add user</h2>
+          <div className="form">
+            <div className="field">
+              <label className="req" htmlFor="u-name">Full name</label>
+              <input id="u-name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            </div>
+            <div className="field">
+              <label className="req" htmlFor="u-email">Email</label>
+              <input id="u-email" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            </div>
+            <div className="field">
+              <label htmlFor="u-phone">Phone</label>
+              <input id="u-phone" type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            </div>
+            <div className="field">
+              <label className="req" htmlFor="u-role">Role</label>
+              <select id="u-role" required value={form.roleId} onChange={(e) => setForm({ ...form, roleId: e.target.value })}>
+                <option value="">Select a role…</option>
+                {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+              </select>
+            </div>
+            <div className="field">
+              <label className="req" htmlFor="u-password">Password</label>
+              <input id="u-password" type="password" required minLength={8} autoComplete="new-password"
+                value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+              <span className="hint">At least 8 characters. Share it with the person securely.</span>
             </div>
           </div>
+          <div className="row end">
+            <button type="submit" className="btn pri" disabled={busy}>
+              {busy ? <span className="spin" /> : <IconUserPlus className="i" stroke={1.8} />} Add user
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className="card">
+        <h2>Everyone <small>{list.length} people</small></h2>
+        <div className="tw">
+          <table>
+            <thead>
+              <tr><th>Name</th><th>Phone</th><th>Role</th><th>Status</th><th /></tr>
+            </thead>
+            <tbody>
+              {!users && <tr><td colSpan={5} style={{ color: 'var(--muted)' }}>Loading users…</td></tr>}
+              {list.map((u) => {
+                const me = u.id === user?.id;
+                const active = u.isActive !== false;
+                return (
+                  <tr key={u.id} style={active ? undefined : { color: 'var(--muted)' }}>
+                    <td>
+                      <div className="who">
+                        <span className="av">{initials(u.name)}</span>
+                        <div>
+                          <b style={{ color: 'var(--ink)' }}>{u.name}</b>
+                          {me && <span className="pill p-mute" style={{ marginLeft: 8 }}>You</span>}
+                          <div style={{ color: 'var(--muted)', fontSize: 12.5 }}>{u.email}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="mono">{u.phone || '—'}</td>
+                    <td>
+                      {me ? (
+                        <span className="pill p-info">{u.role.name}</span>
+                      ) : (
+                        <select
+                          aria-label={`Role for ${u.name}`}
+                          value={u.role.id ?? ''}
+                          onChange={(e) => {
+                            const r = roles.find((x) => x.id === e.target.value);
+                            update(u, { roleId: e.target.value }, `${u.name} is now ${r?.name ?? 'updated'}.`);
+                          }}
+                        >
+                          {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                        </select>
+                      )}
+                    </td>
+                    <td><span className={`pill ${active ? 'p-good' : 'p-mute'}`}>{active ? 'Active' : 'Inactive'}</span></td>
+                    <td style={{ textAlign: 'right' }}>
+                      {!me && (
+                        <button
+                          type="button"
+                          className="btn sm"
+                          onClick={() => update(u, { isActive: !active }, `${u.name} was ${active ? 'deactivated and can no longer sign in' : 'activated'}.`)}
+                        >
+                          {active ? 'Deactivate' : 'Activate'}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </div>
     </>

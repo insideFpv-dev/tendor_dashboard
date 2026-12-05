@@ -18,12 +18,14 @@ tender-system/
 │   ├── src/notifications/      in-app notifications + live popups (Socket.io)
 │   ├── src/reminders/          scheduled reminders (on-hold review, bid end, pre-bid, TEC, delivery)
 │   └── test/workflow.test.ts   tests for parsing, ranking, delivery date
-└── frontend/                   Next.js + Tabler UI (@tabler/core), port 3010
+└── frontend/                   Next.js + Harbor theme (MIT, see THIRD_PARTY_LICENSES.md), port 3010
     ├── src/app/page.tsx              dashboard with status tabs
     ├── src/app/tenders/new/          Stage 1: upload 2 PDFs, review extracted fields
     ├── src/app/tenders/[id]/         tender page + current stage action
     ├── src/app/users/                  Admin: add users, change role, activate/deactivate
-    ├── src/components/AppShell.tsx     black sidebar, top bar with bell and user menu
+    ├── src/app/harbor.css              Harbor theme stylesheet (unchanged)
+    ├── src/app/globals.css             brand colours + small additions (steps, alerts, dropdowns)
+    ├── src/components/AppShell.tsx     Harbor sidebar + top bar (theme toggle, bell, account menu)
     ├── src/components/StagePanels.tsx  forms for stages 2–8
     └── src/components/NotificationBell.tsx  bell + live popup
 ```

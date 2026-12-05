@@ -1,6 +1,6 @@
 'use client';
 
-import { IconBell, IconBellOff } from '@tabler/icons-react';
+import { IconBell, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
@@ -15,7 +15,7 @@ interface Notification {
   createdAt: string;
 }
 
-/** Bell in the top bar: Tabler dropdown card + toast popup for live notifications. */
+/** Harbor icon button with unread dot, a dropdown card, and a toast for live notifications. */
 export function NotificationBell() {
   const [items, setItems] = useState<Notification[]>([]);
   const [open, setOpen] = useState(false);
@@ -48,76 +48,54 @@ export function NotificationBell() {
 
   return (
     <>
-      <div className="nav-item position-relative">
+      <div className="pos">
         <button
           type="button"
-          className="nav-link px-0 border-0 bg-transparent position-relative"
-          onClick={() => setOpen(!open)}
-          aria-expanded={open}
+          className="ib"
           aria-label={`Notifications, ${unread} unread`}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
         >
-          <IconBell size={22} stroke={1.75} />
-          {unread > 0 && <span className="badge bg-primary text-primary-fg badge-notification badge-pill">{unread}</span>}
+          <IconBell className="i" stroke={1.8} />
+          {unread > 0 && <span className="dot" />}
         </button>
 
         {open && (
-          <div className="dropdown-menu dropdown-menu-arrow dropdown-menu-end dropdown-menu-card show notif-menu" data-bs-theme="light">
-            <div className="card">
-              <div className="card-header">
-                <h3 className="card-title">Notifications</h3>
-                {unread > 0 && <span className="badge bg-primary-lt ms-auto">{unread} unread</span>}
-              </div>
-              <div className="list-group list-group-flush list-group-hoverable notif-list">
-                {items.length === 0 && (
-                  <div className="list-group-item text-secondary d-flex align-items-center gap-2">
-                    <IconBellOff size={18} /> No notifications yet
-                  </div>
-                )}
-                {items.map((n) => (
-                  <div key={n.id} className="list-group-item">
-                    <div className="row align-items-center">
-                      <div className="col-auto">
-                        <span className={`status-dot d-block ${n.readAt ? 'bg-secondary' : 'status-dot-animated bg-primary'}`} />
-                      </div>
-                      <div className="col">
-                        <Link
-                          href={n.tenderId ? `/tenders/${n.tenderId}` : '#'}
-                          onClick={() => markRead(n)}
-                          className={`d-block text-body ${n.readAt ? '' : 'fw-bold'}`}
-                        >
-                          {n.message}
-                        </Link>
-                        <div className="text-secondary small mt-1">
-                          {n.readAt ? '' : 'Unread · '}
-                          {fmtDateTime(n.createdAt)}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+          <div className="card dd">
+            <div className="hd">
+              <h3>Notifications</h3>
+              {unread > 0 && <span className="pill p-info">{unread} unread</span>}
+            </div>
+            <div className="bd">
+              {items.length === 0 && <div className="it">No notifications yet</div>}
+              {items.map((n) => (
+                <Link
+                  key={n.id}
+                  href={n.tenderId ? `/tenders/${n.tenderId}` : '#'}
+                  onClick={() => markRead(n)}
+                  className={`it ${n.readAt ? '' : 'unread'}`}
+                >
+                  {n.readAt ? n.message : <b>{n.message}</b>}
+                  <span>{n.readAt ? '' : 'Unread · '}{fmtDateTime(n.createdAt)}</span>
+                </Link>
+              ))}
             </div>
           </div>
         )}
       </div>
 
       {toast && (
-        <div className="toast-container position-fixed bottom-0 end-0 p-3" style={{ zIndex: 1100 }} data-bs-theme="light">
-          <div className="toast show" role="status" aria-live="polite">
-            <div className="toast-header">
-              <IconBell size={18} className="me-2 text-primary" />
-              <strong className="me-auto">New notification</strong>
-              <button type="button" className="btn-close" aria-label="Close" onClick={() => setToast(null)} />
-            </div>
-            <div className="toast-body">
-              {toast.message}
-              {toast.tenderId && (
-                <div className="mt-2">
-                  <Link href={`/tenders/${toast.tenderId}`} className="btn btn-primary btn-sm">Open tender</Link>
-                </div>
-              )}
-            </div>
+        <div className="card toast" role="status" aria-live="polite">
+          <div className="row">
+            <b style={{ color: 'var(--ink)' }}>New notification</b>
+            <button type="button" className="btn ghost sm" aria-label="Close" onClick={() => setToast(null)}>
+              <IconX className="i" stroke={1.8} />
+            </button>
           </div>
+          <p style={{ margin: '6px 0 10px' }}>{toast.message}</p>
+          {toast.tenderId && (
+            <Link className="btn pri sm" href={`/tenders/${toast.tenderId}`}>Open tender</Link>
+          )}
         </div>
       )}
     </>
