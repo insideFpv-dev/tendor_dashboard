@@ -60,7 +60,7 @@ export const CLOSED: TenderStatus[] = ['NOT_BIDDING', 'DISQUALIFIED', 'LOST', 'O
 export const WAITING_ON_TECH: TenderStatus[] = ['PENDING_TECH_REVIEW', 'COSTING', 'TEAM_ASSIGNMENT'];
 
 /** The 8 stages, and which one each status sits at (for the step tracker). */
-export const STAGES = ['Upload', 'Tech review', 'Bid participation', 'Quotation', 'Cost price', 'Team', 'TEC', 'Result', 'Order'];
+export const STAGES = ['Upload', 'Tech review', 'Bid participation', 'Quotation', 'Cost price', 'TEC team', 'TEC', 'Result', 'Order'];
 /** Module whose View permission shows each stage's details (same order as STAGES). */
 export const STAGE_MODULE = ['bid_upload', 'tech_review', 'bid_prep', 'quotation', 'costing', 'team', 'tec', 'final_prices', 'orders'];
 export const STAGE_INDEX: Record<TenderStatus, number> = {
@@ -140,7 +140,6 @@ export interface Tender extends TenderRow {
   prebidOtherAttendees: string[]; // not employees, names only
   projectManager: { id: string; name: string } | null;
   teamMembers: { user: { id: string; name: string } }[];
-  teamOtherMembers: string[]; // not employees, names only
   tecOtherTech: string[]; // Tech-side TEC attendees who aren't employees
   documents: TenderDocument[];
   techDecisions: { decision: string; reason: string | null; reviewOn: string | null; createdAt: string; decidedBy: { name: string } }[];

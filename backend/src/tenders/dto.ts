@@ -109,10 +109,8 @@ export class CostingDto {
 // Stage 6 — Project team + which Tech employees go to the TEC
 export class TeamDto {
   @IsString() projectManagerId!: string;
-  @IsArray() memberIds!: string[];
   @IsArray() tecAttendeeIds!: string[]; // at least one TEC attendee in total (employees + others)
   // Names of people who aren't employees
-  @IsOptional() @IsArray() @IsString({ each: true }) @MaxLength(80, { each: true }) otherMembers?: string[];
   @IsOptional() @IsArray() @IsString({ each: true }) @MaxLength(80, { each: true }) otherTecAttendees?: string[];
 }
 

@@ -120,7 +120,6 @@ function Body({ t, step }: { t: Tender; step: number }) {
       return (
         <Facts rows={[
           ['Project manager', t.projectManager?.name],
-          ['Project team', [...t.teamMembers.map((m) => m.user.name), ...(t.teamOtherMembers ?? [])].join(', ') || '—'],
           ['TEC attendees from Tech', [...t.tecAttendees.filter((a) => a.side === 'TECH').map((a) => a.user.name), ...(t.tecOtherTech ?? [])].join(', ') || '—'],
         ]} />
       );

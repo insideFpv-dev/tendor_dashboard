@@ -17,7 +17,7 @@ const PANELS: Partial<Record<TenderStatus, { permission: string; step: number; t
   BID_PREPARATION: { permission: 'bid_prep.edit', step: 3, team: 'Sales', title: 'Bid Participation Details', Panel: BidPrep },
   QUOTATION: { permission: 'quotation.edit', step: 4, team: 'Sales', title: 'Quotation and TEC Schedule', Panel: Quotation },
   COSTING: { permission: 'costing.edit', step: 5, team: 'Tech', title: 'Cost Price and Bill of Materials', Panel: Costing },
-  TEAM_ASSIGNMENT: { permission: 'team.edit', step: 6, team: 'Tech', title: 'Project Team and TEC Nomination', Panel: Team },
+  TEAM_ASSIGNMENT: { permission: 'team.edit', step: 6, team: 'Tech', title: 'TEC Team Nomination', Panel: Team },
   TEC: { permission: 'tec.edit', step: 7, team: 'Sales', title: 'Technical Evaluation Committee (TEC)', Panel: Tec },
   RESULT_AWAITED: { permission: 'final_prices.edit', step: 8, team: 'Sales', title: 'Final Prices and Ranking', Panel: Result },
   WON: { permission: 'orders.edit', step: 9, team: 'Sales', title: 'Purchase Order Details', Panel: Order },
@@ -315,15 +315,8 @@ function Team({ tender, onDone }: PanelProps) {
   const employees = useEmployees();
   const tech = ofRole(employees, 'Tech');
   const [pm, setPm] = useState('');
-  const [members, setMembers] = useState<string[]>([]);
-  const [otherMembers, setOtherMembers] = useState<string[]>([]);
   const [tecIds, setTecIds] = useState<string[]>([]);
   const [otherTec, setOtherTec] = useState<string[]>([]);
-  // The TEC group is often the same people as the team: copy them in one click
-  const copyTeam = () => {
-    setTecIds([...new Set([...(pm ? [pm] : []), ...members])]);
-    setOtherTec(otherMembers);
-  };
   return (
     <>
       <div className="form">
@@ -333,31 +326,15 @@ function Team({ tender, onDone }: PanelProps) {
             <option value="">Select…</option>
             {tech.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select>
-          <span className="hint">Leads the project if the order is won.</span>
         </div>
         <TecInfo tender={tender} />
-        <PeoplePicker label="Project team" options={tech.filter((e) => e.id !== pm)} value={members} onChange={setMembers}
-          allowOthers others={otherMembers} onOthersChange={setOtherMembers}
-          placeholder="Type a name and press Enter, or pick from Tech" emptyText="Type a name and press Enter"
-          hint="People who will work on the project if the order is won." />
         <PeoplePicker label="TEC attendees from Tech" required options={tech} value={tecIds} onChange={setTecIds}
           allowOthers others={otherTec} onOthersChange={setOtherTec}
           placeholder="Type a name and press Enter, or pick from Tech" emptyText="Type a name and press Enter"
-          hint={
-            <>
-              People who will go to the TEC on {fmtDateTime(tender.tecDateTime)} for the presentation or demonstration.{' '}
-              {(pm || members.length > 0 || otherMembers.length > 0) && (
-                <button type="button" className="btn ghost sm" style={{ marginLeft: 4 }} onClick={copyTeam}>
-                  Same as the project team
-                </button>
-              )}
-            </>
-          } />
+          hint={`People who will go to the TEC on ${fmtDateTime(tender.tecDateTime)} for the presentation or demonstration.`} />
       </div>
-      <Footer error={error} busy={busy} disabled={!pm || tecIds.length + otherTec.length === 0} label="Save team and TEC attendees"
-        onClick={() => submit('team', {
-          projectManagerId: pm, memberIds: members, otherMembers, tecAttendeeIds: tecIds, otherTecAttendees: otherTec,
-        })} />
+      <Footer error={error} busy={busy} disabled={!pm || tecIds.length + otherTec.length === 0} label="Save TEC team"
+        onClick={() => submit('team', { projectManagerId: pm, tecAttendeeIds: tecIds, otherTecAttendees: otherTec })} />
     </>
   );
 }
