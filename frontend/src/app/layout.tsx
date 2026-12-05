@@ -10,8 +10,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         <AuthProvider>
-          <header className="flex items-center justify-between border-b bg-white px-8 py-4">
-            <Link href="/" className="text-xl font-bold">Tender Management</Link>
+          <header className="flex items-center justify-between bg-ink px-8 py-4 text-white">
+            <Link href="/" className="text-xl font-bold">Tender <span className="text-brand">Management</span></Link>
             <NotificationBell />
           </header>
           <main className="mx-auto max-w-7xl p-8">{children}</main>

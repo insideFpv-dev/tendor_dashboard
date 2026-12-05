@@ -37,7 +37,7 @@ export default function Dashboard() {
       </div>
 
       <table className="w-full overflow-hidden rounded-xl bg-white text-left">
-        <thead className="bg-[#14213D] text-white">
+        <thead className="bg-ink text-white">
           <tr>
             <th className="p-3">Bid No</th><th className="p-3">Customer</th><th className="p-3">Item category</th>
             <th className="p-3">Qty</th><th className="p-3">Bid end date</th><th className="p-3">Status</th>
@@ -65,7 +65,7 @@ function Tab(props: { active: boolean; onClick: () => void; children: React.Reac
   return (
     <button
       onClick={props.onClick}
-      className={`rounded-full px-4 py-1.5 text-sm font-semibold ${props.active ? 'bg-[#14213D] text-white' : 'bg-white border'}`}
+      className={`rounded-full px-4 py-1.5 text-sm font-semibold ${props.active ? 'bg-brand text-white' : 'bg-white border text-ink hover:border-ink'}`}
     >
       {props.children}
     </button>

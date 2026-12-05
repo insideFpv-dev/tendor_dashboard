@@ -45,11 +45,11 @@ export function NotificationBell() {
   return (
     <div className="relative">
       <button className="btn-secondary" onClick={() => setOpen(!open)}>
-        Notifications {unread > 0 && <span className="ml-1 rounded-full bg-orange-600 px-2 text-white">{unread}</span>}
+        Notifications {unread > 0 && <span className="ml-1 rounded-full bg-brand px-2 text-white">{unread}</span>}
       </button>
 
       {open && (
-        <div className="absolute right-0 z-10 mt-2 w-96 rounded-xl border bg-white shadow-lg">
+        <div className="absolute right-0 z-10 mt-2 w-96 rounded-xl border bg-white text-ink shadow-lg">
           {items.length === 0 && <p className="p-4 text-gray-600">No notifications</p>}
           {items.map((n) => (
             <Link
@@ -66,7 +66,7 @@ export function NotificationBell() {
       )}
 
       {toast && (
-        <div className="fixed bottom-6 right-6 z-20 max-w-sm rounded-xl border-l-8 border-orange-600 bg-white p-4 shadow-xl">
+        <div className="fixed bottom-6 right-6 z-20 max-w-sm rounded-xl border-l-8 border-brand bg-white text-ink p-4 shadow-xl">
           <p className="font-semibold">{toast.message}</p>
           {toast.tenderId && <Link href={`/tenders/${toast.tenderId}`} className="text-sm underline">Open tender</Link>}
         </div>
