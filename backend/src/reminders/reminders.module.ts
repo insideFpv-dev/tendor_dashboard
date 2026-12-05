@@ -1,4 +1,4 @@
-import { Injectable, Module } from '@nestjs/common';
+import { Injectable, Logger, Module } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { addDays } from '../common/dates';
 import { NotificationsModule, NotificationsService } from '../notifications/notifications.module';
@@ -6,10 +6,22 @@ import { PrismaService } from '../prisma/prisma.module';
 
 @Injectable()
 export class RemindersService {
+  private readonly logger = new Logger('Reminders');
   constructor(private prisma: PrismaService, private notifications: NotificationsService) {}
 
-  /** Creates one reminder per user, `daysBefore` days before `date` (0 = on the day). */
+  /**
+   * Creates one reminder per user, `daysBefore` days before `date` (0 = on the day).
+   * Called after a step is saved, so a failure is logged rather than failing the step.
+   */
   async schedule(opts: { tenderId: string; userIds: string[]; date: Date; daysBefore: number[]; message: string }) {
+    try {
+      await this.create(opts);
+    } catch (e) {
+      this.logger.error(`Could not schedule "${opts.message}": ${(e as Error).message}`, (e as Error).stack);
+    }
+  }
+
+  private async create(opts: { tenderId: string; userIds: string[]; date: Date; daysBefore: number[]; message: string }) {
     const rows = opts.userIds.flatMap((userId) =>
       opts.daysBefore
         .map((d) => addDays(opts.date, -d))

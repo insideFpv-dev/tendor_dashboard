@@ -63,6 +63,9 @@ export default function NewTender() {
       await api(`/tenders/${tenderId}/send-to-tech`, { method: 'POST' });
       router.push(`/tenders/${tenderId}`);
     } catch (e) {
+      // If it was sent after all (e.g. the reply was lost, or this is a second click), just open it
+      const sent = await api<{ status: string }>(`/tenders/${tenderId}`).then((t) => t.status !== 'DRAFT').catch(() => false);
+      if (sent) return router.push(`/tenders/${tenderId}`);
       setError((e as Error).message);
       setBusy(false);
     }
