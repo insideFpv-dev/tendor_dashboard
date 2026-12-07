@@ -28,10 +28,8 @@ export default function LoginPage() {
   return (
     <div className="auth">
       <div className="art">
-        {/* No logomark here: the red mark would disappear on the red panel (the full logo is on the right) */}
-        <div className="brand-lockup">
-          <span><b>INSIDE FPV</b><small>Tender Dashboard</small></span>
-        </div>
+        {/* No logo or name on the red panel: the full logo is on the right */}
+        <span />
         <div>
           <h2>Every bid, from GeM to payment.</h2>
           <p>Sales, Tech and Accounts work each step together, and everyone knows what’s next.</p>
