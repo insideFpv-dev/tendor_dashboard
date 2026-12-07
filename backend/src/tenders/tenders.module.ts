@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Delete, Get, HttpCode, Module, Param, ParseIntPipe, Patch, Post, Query,
+  Body, Controller, Delete, Get, HttpCode, Module, Param, Patch, Post, Query,
   UploadedFiles, UseGuards, UseInterceptors,
 } from '@nestjs/common';
 import { FileFieldsInterceptor, FilesInterceptor } from '@nestjs/platform-express';
@@ -28,10 +28,15 @@ export class TendersController {
   list(
     @CurrentUser() u: AuthUser,
     @Query('state') state?: TenderState,
-    @Query('step', new ParseIntPipe({ optional: true })) step?: number,
+    @Query('step') step?: string,
   ) {
+    // Both filters are optional; anything unknown is ignored rather than refused
     const states: string[] = ['OPEN', 'NO_BID', 'WON', 'LOST', 'CANCELLED'];
-    return this.tenders.list(u, { state: state && states.includes(state) ? state : undefined, step });
+    const n = Number(step);
+    return this.tenders.list(u, {
+      state: state && states.includes(state) ? state : undefined,
+      step: Number.isInteger(n) && n >= 1 && n <= 14 ? n : undefined,
+    });
   }
 
   @Get('counts')
