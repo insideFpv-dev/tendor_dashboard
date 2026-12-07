@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { api } from '@/lib/api';
 import { DocList } from '@/components/Documents';
 import { CostForm, ReviewForm, TecTechForm } from '@/components/StepForms';
 import { Kpi, useLoad } from '@/components/ui';
@@ -85,7 +87,22 @@ export default function TechDesk() {
 
 function Work({ id, task, canReview, canCost, canTec, onDone }: { id: string; task: Task; canReview: boolean; canCost: boolean; canTec: boolean; onDone: () => void }) {
   const { data: t, reload } = useLoad<Tender>(`/tenders/${id}`);
-  const done = () => { reload(); onDone(); };
+  const router = useRouter();
+  // After a decision, cost price or attendees are saved, open the tender to show the result
+  // (instead of leaving Tech on a queue that may now be empty). If it didn't go through, stay here.
+  const done = async () => {
+    const before = t;
+    const after = await api<Tender>(`/tenders/${id}`).catch(() => null);
+    const tech = (x: Tender | null) => x?.tecAttendees.filter((a) => a.side === 'TECH').length ?? 0;
+    const moved = !!after && !!before && (after.currentStep !== before.currentStep || after.state !== before.state || after.onHold !== before.onHold
+      || (task === 'tec' && tech(after) + (after.tecOtherTech?.length ?? 0) > tech(before) + (before.tecOtherTech?.length ?? 0)));
+    if (moved) {
+      router.push(`/tenders/${id}?tab=${task === 'tec' ? 'tec' : 'bid'}`);
+      return;
+    }
+    reload();
+    onDone();
+  };
   if (!t) return <div className="card"><span className="spin" /> Loading…</div>;
   const spec = t.documents.filter((d) => d.type === 'TECH_SPEC');
   const title = task === 'cost' ? 'Cost price' : task === 'tec' ? 'Tech TEC attendees' : 'Can we do it?';
