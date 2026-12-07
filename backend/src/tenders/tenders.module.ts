@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Delete, Get, Module, Param, Patch, Post, Query,
+  Body, Controller, Delete, Get, HttpCode, Module, Param, Patch, Post, Query,
   UploadedFile, UploadedFiles, UseGuards, UseInterceptors,
 } from '@nestjs/common';
 import { FileFieldsInterceptor, FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
@@ -11,7 +11,7 @@ import { DocumentsModule } from '../documents/documents.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { RemindersModule } from '../reminders/reminders.module';
 import {
-  BidPrepDto, CostingDto, OrderDto, QuotationDto, ResultDto,
+  BidPrepDto, CorrectDto, CostingDto, OrderDto, QuotationDto, ResultDto,
   SetOwnerDto, TeamDto, UploadDocumentsDto, TecAttendeesDto, TecResultDto, TechDecisionDto, UpdateBidFieldsDto,
 } from './dto';
 import { TendersService } from './tenders.service';
@@ -63,6 +63,13 @@ export class TendersController {
   @Delete(':id/documents/:docId')
   deleteDocument(@Param('id') id: string, @Param('docId') docId: string, @CurrentUser() u: AuthUser) {
     return this.tenders.deleteDocument(id, docId, u);
+  }
+
+  // Admin: correct a finished step, with a reason (kept in the audit log)
+  @Patch(':id/correct')
+  @HttpCode(204)
+  correct(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: CorrectDto) {
+    return this.tenders.correct(id, u, dto);
   }
 
   // Admin: reassign the owner

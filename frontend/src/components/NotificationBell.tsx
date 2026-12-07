@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import { api, apiUrl } from '@/lib/api';
+import { usePopover } from '@/lib/popover';
 import { fmtDateTime } from '@/lib/types';
 
 interface Notification {
@@ -18,7 +19,7 @@ interface Notification {
 /** Harbor icon button with unread dot, a dropdown card, and a toast for live notifications. */
 export function NotificationBell() {
   const [items, setItems] = useState<Notification[]>([]);
-  const [open, setOpen] = useState(false);
+  const { open, toggle: setOpen, ref } = usePopover('notifications');
   const [toast, setToast] = useState<Notification | null>(null);
 
   const load = useCallback(() => {
@@ -62,13 +63,13 @@ export function NotificationBell() {
 
   return (
     <>
-      <div className="pos">
+      <div className="pos" ref={ref}>
         <button
           type="button"
           className="ib"
           aria-label={`Notifications, ${unread} unread`}
           aria-expanded={open}
-          onClick={() => { if (!open) load(); setOpen(!open); }}
+          onClick={() => { if (!open) load(); setOpen(); }}
         >
           <IconBell className="i" stroke={1.8} />
           {unread > 0 && <span className="dot" />}

@@ -8,6 +8,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { api, PUBLIC_PATHS } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { usePopover } from '@/lib/popover';
 import { initials } from '@/lib/types';
 import { NotificationBell } from './NotificationBell';
 
@@ -18,7 +19,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { user, can } = useAuth();
   const [navOpen, setNavOpen] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const { open: menuOpen, toggle: setMenuOpen, ref: menuRef } = usePopover('account');
   const [dark, setDark] = useState(false);
 
   // light / dark theme, remembered per browser (Harbor's data-theme switch)
@@ -121,8 +122,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {dark ? <IconSun className="i" stroke={1.8} /> : <IconMoon className="i" stroke={1.8} />}
           </button>
           <NotificationBell />
-          <div className="pos">
-            <button type="button" className="av" aria-label="Account menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+          <div className="pos" ref={menuRef}>
+            <button type="button" className="av" aria-label="Account menu" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen()}>
               {user ? initials(user.name) : ''}
             </button>
             {menuOpen && (

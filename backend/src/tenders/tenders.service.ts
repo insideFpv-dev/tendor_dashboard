@@ -12,11 +12,12 @@ import { NotificationsService } from '../notifications/notifications.module';
 import { PrismaService } from '../prisma/prisma.module';
 import { RemindersService } from '../reminders/reminders.module';
 import {
-  BidPrepDto, CostingDto, OrderDto, QuotationDto, ResultDto,
+  BidPrepDto, CorrectDto, CostingDto, OrderDto, QuotationDto, ResultDto,
   TeamDto, TecAttendeesDto, TecResultDto, TechDecisionDto, UpdateBidFieldsDto,
 } from './dto';
 import { canSeeTender, visibilityWhere } from './visibility';
 import { dateGate, rankBidders, resultOutcome, STAGE_RULES } from './workflow';
+import { DATE_FIELDS, ORDER_FIELDS, planCorrection } from './corrections';
 
 @Injectable()
 export class TendersService {
@@ -68,6 +69,7 @@ export class TendersService {
         bidResults: { orderBy: { rank: 'asc' } },
         order: true,
         activityLogs: { orderBy: { createdAt: 'desc' }, take: 30 },
+        stepLogs: { orderBy: { at: 'desc' }, include: { byUser: { select: { name: true } } } },
       },
     });
     if (!tender) throw new NotFoundException();
@@ -86,6 +88,7 @@ export class TendersService {
     return {
       ...tender,
       rawExtractedText: undefined, // never needed in the browser
+      stepLogs: user.role === 'Admin' ? tender.stepLogs : [], // corrections (old and new values): Admin only
       // Without Bid upload View: only bid no, item category, quantity (and the tech spec below)
       ...(can(P.bidUpload.view) ? {} : {
         bidReleaseDate: null, bidEndDate: null, emdAmount: null, epbgPercent: null, epbgDuration: null,
@@ -598,6 +601,51 @@ export class TendersService {
     return t;
   }
 
+  // ──────────────── Admin: correct a finished step (audit A16) ────────────────
+
+  /** Changes values on a finished step, with a reason; every change is kept in TenderStepLog. */
+  async correct(id: string, user: AuthUser, dto: CorrectDto) {
+    if (user.role !== 'Admin') throw new ForbiddenException('Only Admin can correct a finished step');
+    const t = await this.prisma.tender.findUnique({ where: { id }, include: { order: true } });
+    if (!t) throw new NotFoundException();
+    const changes = Object.fromEntries(Object.entries(dto.changes ?? {}).filter(([, v]) => v !== undefined));
+    const current: Record<string, unknown> = { ...t, ...(t.order ? { orderNo: t.order.orderNo, orderDate: t.order.orderDate, durationMonths: t.order.durationMonths } : {}) };
+    let plan: ReturnType<typeof planCorrection>;
+    try {
+      plan = planCorrection(dto.step, t.status, changes, current);
+    } catch (msg) {
+      throw new BadRequestException(String(msg));
+    }
+    if (!plan.length) throw new BadRequestException('Nothing changed');
+    if (changes.bidNo && changes.bidNo !== t.bidNo && (await this.prisma.tender.findUnique({ where: { bidNo: changes.bidNo as string } }))) {
+      throw new ConflictException(`A tender with Bid No ${changes.bidNo} already exists`);
+    }
+
+    const asValue = (k: string, v: unknown) => (DATE_FIELDS.includes(k) && v ? new Date(v as string) : v);
+    const tenderData: Record<string, unknown> = {};
+    const orderData: Record<string, unknown> = {};
+    for (const { field, newValue } of plan) (ORDER_FIELDS.includes(field) ? orderData : tenderData)[field] = asValue(field, newValue);
+    if (Object.keys(orderData).length) {
+      if (!t.order) throw new BadRequestException('This tender has no order to correct');
+      const orderDate = (orderData.orderDate as Date | undefined) ?? t.order.orderDate;
+      const months = (orderData.durationMonths as number | undefined) ?? t.order.durationMonths;
+      orderData.deliveryDate = addMonths(orderDate, months); // keep the delivery date in step
+    }
+
+    await this.prisma.$transaction([
+      ...(Object.keys(tenderData).length ? [this.prisma.tender.update({ where: { id }, data: tenderData as Prisma.TenderUpdateInput })] : []),
+      ...(Object.keys(orderData).length ? [this.prisma.order.update({ where: { tenderId: id }, data: orderData as Prisma.OrderUpdateInput })] : []),
+      this.prisma.tenderStepLog.createMany({
+        data: plan.map((c) => ({
+          tenderId: id, step: dto.step, action: 'CORRECTED', field: c.field, reason: dto.reason.trim(), byUserId: user.id,
+          oldValue: jsonValue(c.oldValue instanceof Date ? c.oldValue.toISOString() : c.oldValue),
+          newValue: jsonValue(c.newValue),
+        })),
+      }),
+    ]);
+    await this.log(id, user.id, 'STEP_CORRECTED', { step: dto.step, fields: plan.map((c) => c.field), reason: dto.reason });
+  }
+
   /** Refuses a step whose date hasn't come yet (see dateGate). */
   private checkDate(step: 'tecResult' | 'result', t: { tecDateTime: Date | null; bidEndDate: Date | null }) {
     const blocked = dateGate(step, t, new Date(), { dateTime: fmtIst, date: fmtIstDate, startOfDay: startOfIstDay });
@@ -657,4 +705,11 @@ export class TendersService {
 /** The tender's owner (older tenders without one fall back to whoever uploaded them). */
 function ownerOf(t: { ownerId: string | null; createdById: string }): string {
   return t.ownerId ?? t.createdById;
+}
+
+/** A value for a nullable Json column: Prisma needs JsonNull rather than null. Decimals become strings. */
+function jsonValue(v: unknown): Prisma.InputJsonValue | typeof Prisma.JsonNull {
+  if (v == null) return Prisma.JsonNull;
+  if (typeof v === 'object' && v !== null && 'toFixed' in v) return String(v); // Prisma.Decimal
+  return v as Prisma.InputJsonValue;
 }

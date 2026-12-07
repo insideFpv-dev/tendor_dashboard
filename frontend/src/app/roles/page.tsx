@@ -2,6 +2,7 @@
 
 import { IconCheck, IconLock, IconPlus, IconShieldLock, IconTrash } from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { okToDiscard, useUnsavedPrompt } from '@/lib/unsaved';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
@@ -46,7 +47,7 @@ export default function RolesPage() {
       setModules(m);
       setRoles(r);
       const pick = r.find((x) => x.id === selectId) ?? r.find((x) => !x.locked) ?? r[0];
-      if (pick) choose(pick);
+      if (pick) applyRole(pick); // after loading or saving: no unsaved-changes question
     } catch (e) {
       setError((e as Error).message);
     }
@@ -57,6 +58,11 @@ export default function RolesPage() {
   }, [can, load]);
 
   function choose(r: Role) {
+    if (r.id !== selected && !okToDiscard(unsaved)) return;
+    applyRole(r);
+  }
+
+  function applyRole(r: Role) {
     setSelected(r.id);
     setName(r.name);
     setKeys(new Set(r.permissionKeys));
@@ -64,6 +70,7 @@ export default function RolesPage() {
   }
 
   function startNew() {
+    if (!okToDiscard(unsaved)) return;
     setSelected(NEW);
     setName('');
     setKeys(new Set());
@@ -84,6 +91,9 @@ export default function RolesPage() {
     const b = [...role.permissionKeys].sort().join(',');
     return a !== b || name.trim() !== role.name;
   }, [isNew, role, keys, name]);
+  // Something the user would lose: an edited role, or a new role with anything filled in
+  const unsaved = !locked && (isNew ? !!name.trim() || keys.size > 0 : dirty);
+  useUnsavedPrompt(unsaved);
 
   // Edit implies View; turning View off also turns Edit off
   function toggle(mod: string, action: 'view' | 'edit') {

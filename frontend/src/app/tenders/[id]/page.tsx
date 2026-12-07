@@ -98,7 +98,7 @@ export default function TenderPage() {
 
       {viewStep != null ? (
         <>
-          <StepSummary tender={t} step={viewStep} />
+          <StepSummary tender={t} step={viewStep} onChanged={reload} />
           {hasActionPanel(t.status) && (
             <div className="row" style={{ justifyContent: 'center' }}>
               <button type="button" className="btn" onClick={() => setViewStep(null)}>Back to the current step</button>

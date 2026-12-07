@@ -66,6 +66,7 @@ model User {
   updatedAt    DateTime @updatedAt
 
   passwordResets   PasswordReset[]
+  stepLogs         TenderStepLog[]    @relation("StepLogBy")
   tendersCreated   Tender[]           @relation("TenderCreatedBy")
   tendersOwned     Tender[]           @relation("TenderOwner")
   tendersManaged   Tender[]           @relation("TenderProjectManager")
@@ -178,6 +179,7 @@ model Tender {
   @@index([status])
   @@index([bidEndDate])
   @@index([ownerId])
+  stepLogs         TenderStepLog[]
 }
 
 model TenderDocument {
@@ -345,4 +347,22 @@ model PasswordReset {
   createdAt DateTime  @default(now())
 
   @@index([userId])
+}
+
+/// Audit log of steps on a tender, incl. Admin corrections (who, when, old → new, why)
+model TenderStepLog {
+  id       String   @id @default(cuid())
+  tenderId String
+  tender   Tender   @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  step     Int      // 0-based step in the tracker
+  action   String   // "CORRECTED"
+  field    String?
+  oldValue Json?
+  newValue Json?
+  reason   String?
+  byUserId String
+  byUser   User     @relation("StepLogBy", fields: [byUserId], references: [id])
+  at       DateTime @default(now())
+
+  @@index([tenderId, step])
 }

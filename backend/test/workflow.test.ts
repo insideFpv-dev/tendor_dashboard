@@ -255,6 +255,25 @@ test('login rules: cookie parsing, password rule, attempt limiter', async () => 
   assert.ok(a.ALLOWED_BEFORE_PASSWORD_SET.includes('/auth/change-password'));
 });
 
+test('Admin corrections: finished steps only, allowed fields only, real changes only', async () => {
+  const c = await import('../src/tenders/corrections');
+  const current = { quotedPrice: '50000', tecVenue: 'Mumbai', tecDateTime: new Date('2026-12-16T10:30:00Z') };
+  // Quotation (step 3) is finished once the tender is at cost price (step 4)
+  assert.deepEqual(
+    c.planCorrection(3, 'COSTING', { quotedPrice: 48000, tecVenue: 'Mumbai' }, current),
+    [{ field: 'quotedPrice', oldValue: '50000', newValue: 48000 }],
+  );
+  // Same date written differently is not a change
+  assert.deepEqual(c.planCorrection(3, 'COSTING', { tecDateTime: '2026-12-16T16:00:00+05:30' }, current), []);
+  assert.throws(() => c.planCorrection(3, 'QUOTATION', { quotedPrice: 1 }, current), /Only finished steps/);
+  assert.throws(() => c.planCorrection(3, 'COSTING', { costPrice: 1 }, current), /can’t be corrected/);
+  assert.throws(() => c.planCorrection(6, 'WON', {}, current), /nothing that can be corrected/);
+  // A closed tender: its last step counts as finished
+  assert.equal(c.isStepFinished(7, 'DISQUALIFIED'), true);
+  assert.equal(c.isStepFinished(9, 'WON'), false);
+  assert.equal(c.isStepFinished(9, 'ORDER_RECEIVED'), true);
+});
+
 test('ranking keeps TEC flags and ranks every competitor', () => {
   const ranked = rankBidders([
     { bidderName: 'Inside FPV', isOurCompany: true, qualified: true, attendedTec: true, finalPrice: 100000 },
