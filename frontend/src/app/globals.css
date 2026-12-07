@@ -463,3 +463,9 @@ body.sb-collapsed .sb { display: none; }
 /* "Saved" confirmation after a step */
 .saved-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 70; display: flex; align-items: center; gap: 8px;
   padding: 10px 18px; border-radius: 999px; background: var(--good); color: #fff; font-weight: 600; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
+
+/* Login: the left panel is black (brand ink) so the red logomark stands out (brief Part G) */
+.auth .art { background: var(--sb-bg); color: #FFFFFF; }
+.auth .art h2 { color: #FFFFFF; }
+.auth .art p { color: #E5E5E5; opacity: 1; }
+.auth .art h2::after { content: ""; display: block; width: 56px; height: 4px; margin-top: 18px; border-radius: 2px; background: var(--brand-red); }
