@@ -28,8 +28,8 @@ export default function LoginPage() {
   return (
     <div className="auth">
       <div className="art">
+        {/* No logomark here: the red mark would disappear on the red panel (the full logo is on the right) */}
         <div className="brand-lockup">
-          <img src="/brand/insidefpv-logomark.png" alt="" width={36} height={36} />
           <span><b>INSIDE FPV</b><small>Tender Dashboard</small></span>
         </div>
         <div>
