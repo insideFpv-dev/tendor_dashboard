@@ -1,0 +1,487 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma, Tender } from '@prisma/client';
+import { AuthUser } from '../auth/guards';
+import { P } from '../auth/permissions';
+import { addDays } from '../common/dates';
+import { fmtIst, fmtIstDate, startOfIstDay } from '../common/ist';
+import { NotificationsService } from '../notifications/notifications.module';
+import { PrismaService } from '../prisma/prisma.module';
+import { RemindersService } from '../reminders/reminders.module';
+import { nameKey } from '../migration/map-to-14-steps';
+import { canSeeTender } from '../tenders/visibility';
+import {
+  ApplyDto, CompetitorsDto, CostDto, FinalDto, PrebidDto, QualificationDto, ReasonDto, ReviewDto, TecSalesDto, TecTechDto,
+} from './flow.dto';
+import { Action, blockedReason, FlowFacts, rank, resultOf, STEPS, tecTeamComplete } from './steps';
+
+const FMT = { dateTime: fmtIst, date: fmtIstDate, startOfDay: startOfIstDay };
+const clean = (names: string[] = []) => [...new Set(names.map((n) => n.trim()).filter(Boolean))];
+
+type Loaded = Tender & {
+  tecAttendees: { userId: string; side: 'TECH' | 'SALES' }[];
+  prebidAttendees: { userId: string }[];
+  competitors: { competitorId: string; competitor: { isOurCompany: boolean } }[];
+};
+
+/**
+ * The 14-step flow, steps 1–10 (rebuild brief, Part B). Every action:
+ *   1. loads the tender (404 if the user may not see it)
+ *   2. checks the step rules (order and dates) → 409 with the reason
+ *   3. saves, records who did it in the step log, and notifies the next people.
+ * Steps 11–14 (orders) come in Phase 4.
+ */
+@Injectable()
+export class FlowService {
+  constructor(
+    private prisma: PrismaService,
+    private notifications: NotificationsService,
+    private reminders: RemindersService,
+  ) {}
+
+  // ──────────────── Step 1 · Sales: send the checked bid to Tech ────────────────
+
+  async submit(id: string, user: AuthUser) {
+    const t = await this.load(id, user, 'submit');
+    if (t.bidNo.startsWith('DRAFT-') || !t.bidEndDate) {
+      throw new BadRequestException('Bid No and Bid end date are required before sending to Tech');
+    }
+    const customerId = await this.linkCustomer(t);
+    await this.prisma.tender.update({ where: { id }, data: { currentStep: 2, status: 'PENDING_TECH_REVIEW', customerId } });
+    await this.done(id, 1, user);
+    await this.notifications.notify({
+      target: { roles: ['Admin'], permissions: [P.techReview.edit] }, actorId: user.id, tenderId: id,
+      type: 'TECH_REVIEW_REQUIRED',
+      message: `New bid ${t.bidNo} (${t.itemCategory ?? ''} × ${t.quantity ?? '-'}) needs Tech review. Closes ${fmtIst(t.bidEndDate)}`,
+    });
+    await this.reminders.schedule({
+      tenderId: id, userIds: [ownerOf(t)], date: t.bidEndDate,
+      daysBefore: await this.reminders.daysSetting('BID_END_REMINDER_DAYS', '3,1'),
+      message: `Bid ${t.bidNo} closes on ${fmtIst(t.bidEndDate)}`,
+    });
+  }
+
+  // ──────────────── Step 2 · Tech: can we do it? ────────────────
+
+  async review(id: string, user: AuthUser, dto: ReviewDto) {
+    const t = await this.load(id, user, 'review');
+    let reviewOn: Date | undefined;
+    if (dto.decision === 'ON_HOLD') {
+      const days = Number(await this.prisma.getSetting('ON_HOLD_DEFAULT_REMINDER_DAYS', '3'));
+      reviewOn = dto.reviewOn ? new Date(dto.reviewOn) : addDays(new Date(), days);
+      if (reviewOn < startOfIstDay(new Date())) throw new BadRequestException('The review date must be today or later');
+    }
+    const now = new Date();
+    await this.prisma.$transaction([
+      this.prisma.specRequirement.deleteMany({ where: { tenderId: id } }),
+      this.prisma.specRequirement.createMany({
+        data: dto.requirements.map((r, i) => ({
+          tenderId: id, position: i, text: r.text.trim(), result: r.result, note: r.note?.trim() || null,
+          decidedById: user.id, decidedAt: now,
+        })),
+      }),
+      this.prisma.techDecision.create({
+        data: { tenderId: id, decision: dto.decision, reason: dto.reason, reviewOn, decidedById: user.id },
+      }),
+      this.prisma.tender.update({
+        where: { id },
+        data: dto.decision === 'YES'
+          ? { currentStep: 3, onHold: false, status: 'COSTING' }
+          : dto.decision === 'NO'
+            ? { state: 'NO_BID', noBidReason: dto.reason, onHold: false, status: 'NOT_BIDDING' }
+            : { onHold: true, status: 'ON_HOLD' },
+      }),
+    ]);
+    await this.reminders.cancel(id, 'On-hold review');
+    const notMet = dto.requirements.filter((r) => r.result !== 'MET').length;
+
+    if (dto.decision === 'YES') {
+      await this.done(id, 2, user);
+      await this.notifications.notify({
+        target: { roles: ['Admin'], userIds: [ownerOf(t)], permissions: [P.costing.edit] }, actorId: user.id, tenderId: id,
+        type: 'TECH_ACCEPTED',
+        message: `Tech said Yes to ${t.bidNo}${notMet ? ` (${notMet} deviation${notMet === 1 ? '' : 's'})` : ''}. Next: cost price.`,
+      });
+    } else if (dto.decision === 'NO') {
+      await this.done(id, 2, user, 'NO_BID');
+      await this.notifications.notify({
+        target: { roles: ['Admin'], userIds: [ownerOf(t)] }, actorId: user.id, tenderId: id, email: true,
+        type: 'TECH_REJECTED', message: `${t.bidNo} closed as no-bid by Tech: ${dto.reason}`,
+      });
+    } else {
+      await this.notifications.notify({
+        target: { roles: ['Admin'], userIds: [ownerOf(t)] }, actorId: user.id, tenderId: id,
+        type: 'TECH_ON_HOLD', message: `${t.bidNo} is on hold until ${fmtIstDate(reviewOn)}: ${dto.reason}`,
+      });
+      await this.reminders.schedule({
+        tenderId: id, userIds: [user.id], date: reviewOn!, daysBefore: [0],
+        message: `On-hold review: decide on bid ${t.bidNo}`,
+      });
+    }
+  }
+
+  // ──────────────── Step 3 · Tech: cost price (and BOM) ────────────────
+
+  async cost(id: string, user: AuthUser, dto: CostDto) {
+    const t = await this.load(id, user, 'cost');
+    await this.prisma.$transaction([
+      this.prisma.bomItem.deleteMany({ where: { tenderId: id } }),
+      this.prisma.bomItem.createMany({ data: (dto.items ?? []).map((i) => ({ ...i, tenderId: id })) }),
+      this.prisma.tender.update({ where: { id }, data: { costPrice: dto.costPrice, currentStep: 4, status: 'QUOTATION' } }),
+    ]);
+    await this.done(id, 3, user);
+    // No figures to Sales (Part D): only that the step is done
+    await this.notifications.notify({
+      target: { roles: ['Admin'], userIds: [ownerOf(t)] }, actorId: user.id, tenderId: id,
+      type: 'COST_READY', message: `Tech has entered the cost price for ${t.bidNo}. Next: apply on GeM.`,
+    });
+  }
+
+  // ──────────────── Step 4 · Sales: apply on GeM ────────────────
+
+  async apply(id: string, user: AuthUser, dto: ApplyDto) {
+    const t = await this.load(id, user, 'apply');
+    const docs = await this.prisma.tenderDocument.count({ where: { tenderId: id, type: 'BID_SUBMISSION' } });
+    if (!docs) throw new BadRequestException('Upload the application documents first (technical bid, BOQ, EMD, certificates…)');
+    await this.prisma.tender.update({
+      where: { id }, data: { quotedPrice: dto.quotedPrice, appliedAt: new Date(), currentStep: 6, status: 'TEAM_ASSIGNMENT' },
+    });
+    await this.done(id, 4, user);
+    await this.notifications.notify({
+      target: { roles: ['Admin'], permissions: [P.tecTech.edit] }, actorId: user.id, tenderId: id,
+      type: 'APPLIED', message: `${t.bidNo} has been applied on GeM. Next: the TEC team.`,
+    });
+  }
+
+  // ──────────────── Step 5 · Sales: pre-bid (optional, any time before the bid closes) ────────────────
+
+  async prebid(id: string, user: AuthUser, dto: PrebidDto) {
+    const t = await this.load(id, user, 'prebid');
+    const attending = dto.kind === 'attending';
+    const ids = attending ? dto.attendeeIds ?? [] : [];
+    const others = attending ? clean(dto.otherAttendees) : [];
+    if (attending && ids.length + others.length === 0) throw new BadRequestException('Choose who will attend the pre-bid');
+    const when = dto.prebidDateTime ? new Date(dto.prebidDateTime) : null;
+    if (attending && (!when || !dto.prebidVenue?.trim())) throw new BadRequestException('Enter the pre-bid date, time and place');
+
+    await this.prisma.$transaction([
+      this.prisma.tender.update({
+        where: { id },
+        data: {
+          prebidHeld: dto.kind !== 'no_prebid',
+          prebidAttending: dto.kind === 'no_prebid' ? null : attending,
+          prebidSkipReason: dto.kind === 'not_attending' ? dto.reason : null,
+          prebidOtherAttendees: others,
+          ...(when ? { prebidDateTime: when, prebidVenue: dto.prebidVenue } : {}),
+        },
+      }),
+      this.prisma.prebidAttendee.deleteMany({ where: { tenderId: id } }),
+      this.prisma.prebidAttendee.createMany({ data: ids.map((userId) => ({ tenderId: id, userId })) }),
+      this.prisma.calendarEvent.deleteMany({ where: { tenderId: id, kind: 'PREBID' } }),
+      ...(when ? [this.prisma.calendarEvent.create({ data: { tenderId: id, kind: 'PREBID', start: when, location: dto.prebidVenue } })] : []),
+    ]);
+    await this.done(id, 5, user, dto.kind.toUpperCase());
+    if (attending && ids.length) {
+      await this.notifications.notify({
+        target: { roles: ['Admin'], userIds: ids }, actorId: user.id, tenderId: id, type: 'PREBID_ATTENDEE',
+        message: `You are attending the pre-bid for ${t.bidNo} on ${fmtIst(when)} at ${dto.prebidVenue}`,
+      });
+      await this.reminders.schedule({
+        tenderId: id, userIds: ids, date: when!, daysBefore: await this.reminders.daysSetting('PREBID_REMINDER_DAYS', '1'),
+        message: `Pre-bid meeting for ${t.bidNo} at ${dto.prebidVenue}`,
+      });
+    }
+  }
+
+  // ──────────────── Step 6 · TEC team: Sales half and Tech half ────────────────
+
+  async tecSales(id: string, user: AuthUser, dto: TecSalesDto) {
+    const t = await this.load(id, user, 'tecSales');
+    const tecDateTime = new Date(dto.tecDateTime);
+    if (tecDateTime <= new Date()) throw new BadRequestException('The TEC date and time must be in the future');
+    const others = clean(dto.otherSalesAttendees);
+    if (dto.salesAttendeeIds.length + others.length === 0) throw new BadRequestException('Choose who from Sales goes to the TEC');
+    await this.prisma.$transaction([
+      this.prisma.tender.update({
+        where: { id }, data: { tecDateTime, tecVenue: dto.tecVenue, projectManagerId: dto.projectManagerId, tecOtherSales: others },
+      }),
+      this.prisma.tecAttendee.deleteMany({ where: { tenderId: id, side: 'SALES' } }),
+      this.prisma.tecAttendee.createMany({
+        data: dto.salesAttendeeIds.map((userId) => ({ tenderId: id, userId, side: 'SALES' as const })), skipDuplicates: true,
+      }),
+    ]);
+    await this.syncTecEvent(id, tecDateTime, dto.tecVenue);
+    await this.notifications.notify({
+      target: { roles: ['Admin'], userIds: [dto.projectManagerId, ...dto.salesAttendeeIds], permissions: [P.tecTech.edit] },
+      actorId: user.id, tenderId: id, type: 'TEC_SET',
+      message: `TEC for ${t.bidNo}: ${fmtIst(tecDateTime)} at ${dto.tecVenue}.`,
+    });
+    await this.remindTec(t, tecDateTime, dto.tecVenue, dto.salesAttendeeIds);
+    await this.completeTecTeamIfReady(id, user);
+  }
+
+  async tecTech(id: string, user: AuthUser, dto: TecTechDto) {
+    const t = await this.load(id, user, 'tecTech');
+    const others = clean(dto.otherTechAttendees);
+    if (dto.techAttendeeIds.length + others.length === 0) throw new BadRequestException('Choose who from Tech goes to the TEC');
+    await this.prisma.$transaction([
+      this.prisma.tender.update({ where: { id }, data: { tecOtherTech: others } }),
+      this.prisma.tecAttendee.deleteMany({ where: { tenderId: id, side: 'TECH' } }),
+      this.prisma.tecAttendee.createMany({
+        data: dto.techAttendeeIds.map((userId) => ({ tenderId: id, userId, side: 'TECH' as const })), skipDuplicates: true,
+      }),
+    ]);
+    await this.notifications.notify({
+      target: { roles: ['Admin'], userIds: [ownerOf(t), ...dto.techAttendeeIds] }, actorId: user.id, tenderId: id,
+      type: 'TEC_TECH_ATTENDEES',
+      message: `Tech TEC attendees for ${t.bidNo}${t.tecDateTime ? ` (${fmtIst(t.tecDateTime)} at ${t.tecVenue})` : ''} updated.`,
+    });
+    if (t.tecDateTime) await this.remindTec(t, t.tecDateTime, t.tecVenue ?? '', dto.techAttendeeIds);
+    await this.completeTecTeamIfReady(id, user);
+  }
+
+  // ──────────────── Step 7 · Sales: competitors taking part ────────────────
+
+  async competitors(id: string, user: AuthUser, dto: CompetitorsDto) {
+    const t = await this.load(id, user, 'competitors');
+    const us = await this.ourRow();
+    const ids = new Set<string>();
+    for (const c of dto.competitors) {
+      if (c.competitorId) {
+        if (!(await this.prisma.competitor.findUnique({ where: { id: c.competitorId } }))) throw new BadRequestException('Unknown competitor');
+        ids.add(c.competitorId);
+        continue;
+      }
+      const key = nameKey(c.name!);
+      const existing = await this.prisma.competitor.findFirst({ where: { OR: [{ nameKey: key }, { aliases: { has: c.name!.trim() } }] } });
+      if (existing) { ids.add(existing.id); continue; }
+      if (!user.permissions.includes(P.competitors.edit)) {
+        throw new ForbiddenException(`"${c.name}" isn't in the Competitors list. Ask someone with Competitors Edit to add it.`);
+      }
+      const created = await this.prisma.competitor.create({ data: { name: c.name!.trim(), nameKey: key } });
+      ids.add(created.id);
+    }
+    ids.delete(us.id);
+    if (!ids.size) throw new BadRequestException('Enter at least one competitor taking part');
+
+    // Keep existing rows (and anything already recorded on them); add new; remove the ones taken off
+    await this.prisma.$transaction([
+      this.prisma.tenderCompetitor.deleteMany({ where: { tenderId: id, competitorId: { notIn: [...ids, us.id] } } }),
+      ...[...ids, us.id].map((competitorId) => this.prisma.tenderCompetitor.upsert({
+        where: { tenderId_competitorId: { tenderId: id, competitorId } },
+        update: {},
+        create: { tenderId: id, competitorId, attendedTec: true },
+      })),
+      ...(t.currentStep === 7 ? [this.prisma.tender.update({ where: { id }, data: { currentStep: 8, status: 'TEC_OUTCOME' } })] : []),
+    ]);
+    if (t.currentStep === 7) await this.done(id, 7, user);
+  }
+
+  // ──────────────── Step 8 · Sales: who qualified (on or after the TEC day) ────────────────
+
+  async qualification(id: string, user: AuthUser, dto: QualificationDto) {
+    const t = await this.load(id, user, 'qualification');
+    const us = await this.ourRow();
+    const rows = await this.prisma.tenderCompetitor.findMany({ where: { tenderId: id } });
+    const given = new Map(dto.bidders.map((b) => [b.competitorId, b.qualified]));
+    const missing = rows.filter((r) => r.competitorId !== us.id && !given.has(r.competitorId));
+    if (missing.length) throw new BadRequestException('Mark every competitor as qualified or not');
+
+    await this.prisma.$transaction([
+      ...rows.map((r) => this.prisma.tenderCompetitor.update({
+        where: { id: r.id }, data: { qualified: r.competitorId === us.id ? dto.weQualified : given.get(r.competitorId)! },
+      })),
+      this.prisma.tender.update({
+        where: { id },
+        data: dto.weQualified
+          ? { qualified: true, disqualifyReason: null, currentStep: 9, status: 'RESULT_AWAITED' }
+          : {
+              qualified: false, disqualifyReason: dto.disqualifyReason, state: 'LOST', status: 'DISQUALIFIED',
+              lostReason: `Disqualified at TEC: ${dto.disqualifyReason}`,
+            },
+      }),
+    ]);
+    await this.done(id, 8, user, dto.weQualified ? 'QUALIFIED' : 'DISQUALIFIED');
+    const team = await this.teamIds(id);
+    await this.notifications.notify({
+      target: { roles: ['Admin'], userIds: [ownerOf(t), ...team] }, actorId: user.id, tenderId: id, email: !dto.weQualified,
+      type: dto.weQualified ? 'TEC_QUALIFIED' : 'RESULT_DISQUALIFIED',
+      message: dto.weQualified
+        ? `${t.bidNo}: we qualified at the TEC. Next: final bidding.`
+        : `${t.bidNo}: not qualified at the TEC (${dto.disqualifyReason}). Closed as lost.`,
+    });
+  }
+
+  // ──────────────── Steps 9–10 · Sales: final prices → result (automatic) ────────────────
+
+  async final(id: string, user: AuthUser, dto: FinalDto) {
+    const t = await this.load(id, user, 'final');
+    const us = await this.ourRow();
+    const rows = await this.prisma.tenderCompetitor.findMany({ where: { tenderId: id }, include: { competitor: true } });
+    const price = new Map(dto.bidders.map((b) => [b.competitorId, b.finalPrice ?? null]));
+    if (price.get(us.id) == null) throw new BadRequestException('Enter our own final price');
+    const ranked = rank(rows.map((r) => ({ id: r.id, isUs: r.competitorId === us.id, name: r.competitor.name, finalPrice: price.get(r.competitorId) ?? null })));
+    const result = resultOf(ranked);
+    const l1 = ranked.find((r) => r.rank === 1 && !r.isUs);
+
+    await this.prisma.$transaction([
+      ...ranked.map((r) => this.prisma.tenderCompetitor.update({ where: { id: r.id }, data: { finalPrice: r.finalPrice, rank: r.rank } })),
+      this.prisma.tender.update({
+        where: { id },
+        data: result === 'WON'
+          ? { state: 'WON', currentStep: 11, status: 'WON' }
+          : { state: 'LOST', currentStep: 10, status: 'LOST', lostReason: l1 ? `L1 was ${l1.name} at ₹${l1.finalPrice!.toLocaleString('en-IN')}` : 'Another bidder was L1' },
+      }),
+    ]);
+    await this.done(id, 9, user);
+    await this.done(id, 10, user, result); // automatic, recorded at the same moment
+    await this.notifications.notify({
+      target: { roles: ['Admin'], userIds: [ownerOf(t), ...(await this.teamIds(id))] }, actorId: user.id, tenderId: id, email: true,
+      type: `RESULT_${result}`,
+      message: result === 'WON' ? `${t.bidNo}: Won (InsideFPV is L1). Next: the supply order.` : `${t.bidNo}: Lost.`,
+    });
+    return { result, ranked: ranked.map(({ name, rank: r, finalPrice, isUs }) => ({ name, rank: r, finalPrice, isUs })) };
+  }
+
+  // ──────────────── Close early ────────────────
+
+  /** Sales/Admin: not bidding (before applying on GeM), with a reason. */
+  async noBid(id: string, user: AuthUser, dto: ReasonDto) {
+    const t = await this.load(id, user, 'noBid');
+    await this.prisma.tender.update({ where: { id }, data: { state: 'NO_BID', noBidReason: dto.reason, onHold: false, status: 'NOT_BIDDING' } });
+    await this.done(id, t.currentStep, user, 'NO_BID');
+    await this.notifications.notify({
+      target: { roles: ['Admin'], userIds: [ownerOf(t)] }, actorId: user.id, tenderId: id,
+      type: 'NO_BID', message: `${t.bidNo} marked as no-bid: ${dto.reason}`,
+    });
+  }
+
+  /** The buyer cancelled the bid. */
+  async cancel(id: string, user: AuthUser, dto: ReasonDto) {
+    const t = await this.load(id, user, 'cancel');
+    await this.prisma.tender.update({ where: { id }, data: { state: 'CANCELLED', lostReason: `Cancelled: ${dto.reason}` } });
+    await this.prisma.calendarEvent.updateMany({ where: { tenderId: id }, data: { status: 'CANCELLED' } });
+    await this.done(id, t.currentStep, user, 'CANCELLED');
+    await this.notifications.notify({
+      target: { roles: ['Admin'], userIds: [ownerOf(t), ...(await this.teamIds(id))] }, actorId: user.id, tenderId: id,
+      type: 'CANCELLED', message: `${t.bidNo} was cancelled by the buyer: ${dto.reason}`,
+    });
+  }
+
+  // ───────────────────────── helpers ─────────────────────────
+
+  /** Loads a tender for an action: visible to the user, and the step rules allow it now. */
+  private async load(id: string, user: AuthUser, action: Action): Promise<Loaded> {
+    const t = await this.prisma.tender.findUnique({
+      where: { id },
+      include: {
+        tecAttendees: { select: { userId: true, side: true } },
+        prebidAttendees: { select: { userId: true } },
+        competitors: { select: { competitorId: true, competitor: { select: { isOurCompany: true } } } },
+      },
+    });
+    if (!t) throw new NotFoundException();
+    const actors = await this.prisma.activityLog.findMany({ where: { tenderId: id }, select: { userId: true }, distinct: ['userId'] });
+    const visible = canSeeTender({
+      currentStep: t.currentStep, state: t.state, ownerId: t.ownerId, createdById: t.createdById, projectManagerId: t.projectManagerId,
+      tecAttendeeIds: t.tecAttendees.map((a) => a.userId), prebidAttendeeIds: t.prebidAttendees.map((a) => a.userId),
+      actorIds: actors.map((a) => a.userId),
+    }, user);
+    if (!visible) throw new NotFoundException();
+    const blocked = blockedReason(action, factsOf(t), new Date(), FMT);
+    if (blocked) throw new ConflictException(blocked);
+    return t;
+  }
+
+  /** Step 6 is done once both halves and the date and place are in: move on to step 7. */
+  private async completeTecTeamIfReady(id: string, user: AuthUser) {
+    const t = await this.prisma.tender.findUniqueOrThrow({
+      where: { id },
+      include: {
+        tecAttendees: { select: { userId: true, side: true } }, prebidAttendees: { select: { userId: true } },
+        competitors: { select: { competitorId: true, competitor: { select: { isOurCompany: true } } } },
+      },
+    });
+    if (t.currentStep !== 6 || !tecTeamComplete(factsOf(t))) return;
+    await this.prisma.tender.update({ where: { id }, data: { currentStep: 7, status: 'TEC' } });
+    await this.done(id, 6, user);
+    await this.notifications.notify({
+      target: { roles: ['Admin'], userIds: [ownerOf(t)] }, actorId: user.id, tenderId: id,
+      type: 'TEC_TEAM_READY', message: `TEC team for ${t.bidNo} is complete. Next: enter the competitors taking part.`,
+    });
+  }
+
+  /** The TEC on the calendar (Google Calendar sync comes in Phase 5). */
+  private async syncTecEvent(id: string, start: Date, location: string) {
+    const existing = await this.prisma.calendarEvent.findFirst({ where: { tenderId: id, kind: 'TEC', status: 'SCHEDULED' } });
+    if (existing) await this.prisma.calendarEvent.update({ where: { id: existing.id }, data: { start, location } });
+    else await this.prisma.calendarEvent.create({ data: { tenderId: id, kind: 'TEC', start, location } });
+  }
+
+  private async remindTec(t: Tender, when: Date, venue: string, userIds: string[]) {
+    if (!userIds.length) return;
+    await this.reminders.schedule({
+      tenderId: t.id, userIds, date: when, daysBefore: await this.reminders.daysSetting('TEC_REMINDER_DAYS', '1'),
+      message: `TEC for ${t.bidNo} at ${venue}, ${fmtIst(when)}`,
+    });
+  }
+
+  /** Links the tender to a customer record by the beneficiary name (creates it the first time). */
+  private async linkCustomer(t: Tender): Promise<string | null> {
+    if (t.customerId) return t.customerId;
+    if (!t.customerName?.trim()) return null;
+    const key = nameKey(t.customerName);
+    const c = await this.prisma.customer.upsert({
+      where: { nameKey: key },
+      update: {},
+      create: { unitName: t.customerName.trim(), nameKey: key, address: t.customerAddress, organisation: t.organisation },
+    });
+    return c.id;
+  }
+
+  /** The InsideFPV row in the competitor list. */
+  private async ourRow() {
+    const found = await this.prisma.competitor.findFirst({ where: { isOurCompany: true } });
+    if (found) return found;
+    const name = await this.prisma.getSetting('OUR_COMPANY_NAME', 'Inside FPV');
+    return this.prisma.competitor.create({ data: { name, nameKey: nameKey(name), isOurCompany: true, type: 'OEM', class1: true } });
+  }
+
+  private async teamIds(tenderId: string): Promise<string[]> {
+    const t = await this.prisma.tender.findUnique({
+      where: { id: tenderId }, select: { projectManagerId: true, tecAttendees: { select: { userId: true } } },
+    });
+    return [t?.projectManagerId, ...(t?.tecAttendees.map((a) => a.userId) ?? [])].filter(Boolean) as string[];
+  }
+
+  /** "Who did each step and when" (shown on the tender page), plus the activity log. */
+  private async done(tenderId: string, step: number, user: AuthUser, outcome?: string) {
+    await this.prisma.tenderStepLog.create({
+      data: { tenderId, step, action: 'DONE', byUserId: user.id, newValue: outcome ?? Prisma.JsonNull },
+    });
+    await this.prisma.activityLog.create({
+      data: { tenderId, userId: user.id, action: 'STEP_DONE', details: { step, title: STEPS[step - 1]?.title, outcome } as Prisma.InputJsonValue },
+    });
+  }
+}
+
+/** The facts the step rules need, from a loaded tender. */
+export function factsOf(t: Tender & {
+  tecAttendees: { side: string }[];
+  competitors: { competitor: { isOurCompany: boolean } }[];
+}): FlowFacts {
+  return {
+    state: t.state, currentStep: t.currentStep, onHold: t.onHold, bidEndDate: t.bidEndDate,
+    tecDateTime: t.tecDateTime, tecVenue: t.tecVenue,
+    prebid: t.prebidHeld === false ? 'no_prebid' : t.prebidAttending === true ? 'attending' : t.prebidAttending === false ? 'not_attending' : 'none',
+    projectManagerId: t.projectManagerId,
+    salesAttendees: t.tecAttendees.filter((a) => a.side === 'SALES').length + t.tecOtherSales.length,
+    techAttendees: t.tecAttendees.filter((a) => a.side === 'TECH').length + t.tecOtherTech.length,
+    competitors: t.competitors.filter((c) => !c.competitor.isOurCompany).length,
+    qualified: t.qualified,
+  };
+}
+
+/** The tender's owner (older tenders without one fall back to whoever uploaded them). */
+export function ownerOf(t: { ownerId: string | null; createdById: string }): string {
+  return t.ownerId ?? t.createdById;
+}

@@ -1,87 +1,7 @@
-export type TenderStatus =
-  | 'DRAFT' | 'PENDING_TECH_REVIEW' | 'ON_HOLD' | 'NOT_BIDDING' | 'BID_PREPARATION'
-  | 'QUOTATION' | 'COSTING' | 'TEAM_ASSIGNMENT' | 'TEC' | 'TEC_OUTCOME' | 'RESULT_AWAITED'
-  | 'DISQUALIFIED' | 'WON' | 'LOST' | 'ORDER_RECEIVED';
+// Shapes the API returns. Fields a role may not see arrive as null or [] (the API removes them).
 
-export const STATUS_LABEL: Record<TenderStatus, string> = {
-  DRAFT: 'Draft',
-  PENDING_TECH_REVIEW: 'Pending tech review',
-  ON_HOLD: 'On hold',
-  NOT_BIDDING: 'Not bidding',
-  BID_PREPARATION: 'Bid participation',
-  QUOTATION: 'Quotation',
-  COSTING: 'Cost price',
-  TEAM_ASSIGNMENT: 'Team assignment',
-  TEC: 'TEC',
-  TEC_OUTCOME: 'TEC outcome',
-  RESULT_AWAITED: 'Final prices',
-  DISQUALIFIED: 'Disqualified at TEC',
-  WON: 'Won',
-  LOST: 'Lost',
-  ORDER_RECEIVED: 'Order received',
-};
-
-/** Harbor pill classes per status (the label always says the status too). */
-export const STATUS_BADGE: Record<TenderStatus, string> = {
-  DRAFT: 'pill p-mute',
-  PENDING_TECH_REVIEW: 'pill p-warn',
-  ON_HOLD: 'pill p-warn',
-  NOT_BIDDING: 'pill p-mute',
-  BID_PREPARATION: 'pill p-info',
-  QUOTATION: 'pill p-info',
-  COSTING: 'pill p-warn',
-  TEAM_ASSIGNMENT: 'pill p-warn',
-  TEC: 'pill p-info',
-  TEC_OUTCOME: 'pill p-info',
-  RESULT_AWAITED: 'pill p-info',
-  DISQUALIFIED: 'pill p-bad',
-  WON: 'pill p-good',
-  LOST: 'pill p-bad',
-  ORDER_RECEIVED: 'pill p-good',
-};
-
-/** Who has to act next. */
-export const NEXT_OWNER: Record<TenderStatus, string> = {
-  DRAFT: 'Sales',
-  PENDING_TECH_REVIEW: 'Tech',
-  ON_HOLD: 'Tech',
-  NOT_BIDDING: '—',
-  BID_PREPARATION: 'Sales',
-  QUOTATION: 'Sales',
-  COSTING: 'Tech',
-  TEAM_ASSIGNMENT: 'Tech',
-  TEC: 'Sales',
-  TEC_OUTCOME: 'Sales',
-  RESULT_AWAITED: 'Sales',
-  DISQUALIFIED: '—',
-  WON: 'Sales (order)',
-  LOST: '—',
-  ORDER_RECEIVED: '—',
-};
-
-/** Green for a won tender, red for one that ended without an order; otherwise the normal blue. */
-export const OUTCOME_TONE: Partial<Record<TenderStatus, 'won' | 'lost'>> = {
-  WON: 'won', ORDER_RECEIVED: 'won', LOST: 'lost', DISQUALIFIED: 'lost', NOT_BIDDING: 'lost',
-};
-
-export const CLOSED: TenderStatus[] = ['NOT_BIDDING', 'DISQUALIFIED', 'LOST', 'ORDER_RECEIVED'];
-export const WAITING_ON_TECH: TenderStatus[] = ['PENDING_TECH_REVIEW', 'COSTING', 'TEAM_ASSIGNMENT'];
-
-/** The 10 steps, and which one each status sits at (for the step tracker). */
-export const STAGES = ['Upload', 'Tech review', 'Bid participation', 'Quotation', 'Cost price', 'TEC team', 'TEC', 'TEC outcome', 'Final prices', 'Order'];
-/** Module whose View permission shows each stage's details (same order as STAGES). */
-export const STAGE_MODULE = ['bid_upload', 'tech_review', 'bid_prep', 'quotation', 'costing', 'team', 'tec', 'tec_outcome', 'final_prices', 'orders'];
-export const STAGE_INDEX: Record<TenderStatus, number> = {
-  DRAFT: 0, PENDING_TECH_REVIEW: 1, ON_HOLD: 1, NOT_BIDDING: 1, BID_PREPARATION: 2,
-  QUOTATION: 3, COSTING: 4, TEAM_ASSIGNMENT: 5, TEC: 6, TEC_OUTCOME: 7, DISQUALIFIED: 7,
-  RESULT_AWAITED: 8, WON: 8, LOST: 8, ORDER_RECEIVED: 9,
-};
-
-/** Dashboard filter order. */
-export const STATUS_TABS: TenderStatus[] = [
-  'PENDING_TECH_REVIEW', 'BID_PREPARATION', 'QUOTATION', 'COSTING', 'TEAM_ASSIGNMENT',
-  'TEC', 'TEC_OUTCOME', 'RESULT_AWAITED', 'WON', 'ORDER_RECEIVED', 'ON_HOLD', 'NOT_BIDDING', 'DISQUALIFIED', 'LOST',
-];
+export type TenderState = 'OPEN' | 'NO_BID' | 'WON' | 'LOST' | 'CANCELLED';
+export type StepStatus = 'done' | 'now' | 'optional' | 'locked' | 'skipped' | 'closed';
 
 export interface AuthUser {
   id: string;
@@ -101,15 +21,44 @@ export interface Employee {
   role: { id?: string; name: string };
 }
 
+export interface NextAction { step: number; who: string; text: string; blocked: string | null }
+
+/** One row of GET /tenders (Bids, Tech desk, Evaluation). */
 export interface TenderRow {
   id: string;
   bidNo: string;
   customerName: string | null;
+  organisation: string | null;
   itemCategory: string | null;
   quantity: number | null;
   bidEndDate: string | null;
-  status: TenderStatus;
-  owner?: { id: string; name: string } | null;
+  emdAmount: string | null;
+  reverseAuction: boolean | null;
+  appliedAt: string | null;
+  prebidDateTime: string | null;
+  prebidVenue: string | null;
+  prebidHeld: boolean | null;
+  prebidAttending: boolean | null;
+  currentStep: number;
+  state: TenderState;
+  onHold: boolean;
+  tecDateTime: string | null;
+  tecVenue: string | null;
+  qualified: boolean | null;
+  quotedPrice: string | null;
+  costPrice: string | null;
+  noBidReason: string | null;
+  lostReason: string | null;
+  createdAt: string;
+  owner: { id: string; name: string } | null;
+  tec: { pm: boolean; sales: number; tech: number };
+  competitorCount: number;
+  ourRank: number | null;
+  atStepSince: string;
+  daysLeft: number | null;
+  urgency: 'red' | 'amber' | 'none';
+  atRisk: boolean;
+  next: NextAction;
 }
 
 export interface TenderDocument {
@@ -126,51 +75,89 @@ export interface TenderDocument {
   duplicateOf?: string | null; // same file already uploaded on this tender (name of the earlier copy)
 }
 
-// Full tender as returned by GET /tenders/:id (Decimal fields arrive as strings)
-export interface Tender extends TenderRow {
+export interface StepRow {
+  n: number;
+  title: string;
+  who: string;
+  tab: 'bid' | 'tec' | 'final' | 'order';
+  status: StepStatus;
+  done: { by: string; at: string; outcome: unknown } | null;
+}
+
+export interface SpecRow { text: string; result: 'MET' | 'NOT_MET' | 'DEVIATION'; note: string | null }
+
+export interface BidderRow {
+  id: string;
+  competitorId: string;
+  isUs: boolean;
+  qualified: boolean | null;
+  finalPrice: string | null;
+  rank: number | null;
+  competitor: { id: string; name: string; isOurCompany: boolean; type: string };
+}
+
+export interface Contact { id: string; role: 'CO' | 'TWO_IC' | 'PROJECT_OFFICER' | 'OTHER'; name: string; phone: string | null; email: string | null }
+
+/** GET /tenders/:id */
+export interface Tender extends Omit<TenderRow, 'tec' | 'competitorCount' | 'ourRank' | 'atStepSince'> {
   ownerId: string | null;
   bidReleaseDate: string | null;
-  emdAmount: string | null;
+  bidOpeningAt: string | null;
+  offerValidityDays: number | null;
   epbgPercent: string | null;
   epbgDuration: number | null;
+  ministry: string | null;
+  department: string | null;
   customerAddress: string | null;
-  prebidDateTime: string | null;
-  prebidVenue: string | null;
-  quotedPrice: string | null;
-  costPrice: string | null;
-  tecDateTime: string | null;
-  tecVenue: string | null;
-  qualified: boolean | null;
+  customer: { id: string; unitName: string; organisation: string | null; contacts: Contact[] } | null;
   disqualifyReason: string | null;
-  tecAttendees: { side: 'TECH' | 'SALES'; user: { id: string; name: string } }[];
-  secondInChargeName: string | null;
-  secondInChargePhone: string | null;
-  coName: string | null;
-  coPhone: string | null;
-  prebidAttending: boolean | null;
   prebidSkipReason: string | null;
   prebidAttendees: { user: { id: string; name: string } }[];
-  prebidOtherAttendees: string[]; // not employees, names only
+  prebidOtherAttendees: string[];
   projectManager: { id: string; name: string } | null;
-  teamMembers: { user: { id: string; name: string } }[];
-  tecOtherTech: string[]; // Tech-side TEC attendees who aren't employees
-  tecOtherSales: string[]; // Sales-side TEC attendees who aren't employees
+  tecAttendees: { side: 'TECH' | 'SALES'; user: { id: string; name: string } }[];
+  tecOtherTech: string[];
+  tecOtherSales: string[];
   documents: TenderDocument[];
-  techDecisions: { decision: string; reason: string | null; reviewOn: string | null; createdAt: string; decidedBy: { name: string } }[];
+  techDecisions: { decision: 'YES' | 'NO' | 'ON_HOLD'; reason: string | null; reviewOn: string | null; createdAt: string; decidedBy: { name: string } }[];
+  specRequirements: SpecRow[];
   bomItems: { description: string; make: string | null; quantity: number; unitCost: string | null }[];
-  bidResults: { bidderName: string; isOurCompany: boolean; qualified: boolean; attendedTec: boolean; finalPrice: string | null; rank: number | null }[];
-  order: { orderNo?: string | null; orderDate: string; durationMonths: number; deliveryDate: string } | null;
+  competitors: BidderRow[];
+  steps: StepRow[];
   /** Admin corrections on finished steps (sent to Admin only) */
   stepLogs?: { id: string; step: number; field: string | null; oldValue: unknown; newValue: unknown; reason: string | null; at: string; byUser: { name: string } }[];
 }
+
+// ── labels ──
+
+export const STATE_LABEL: Record<TenderState, string> = {
+  OPEN: 'Open', NO_BID: 'No-bid', WON: 'Won', LOST: 'Lost', CANCELLED: 'Cancelled',
+};
+export const STATE_PILL: Record<TenderState, string> = {
+  OPEN: 'pill p-info', NO_BID: 'pill p-mute', WON: 'pill p-good', LOST: 'pill p-bad', CANCELLED: 'pill p-mute',
+};
+export const STEP_TITLES = [
+  '', 'Upload bid and tech spec', 'Can we do it?', 'Cost price', 'Apply on GeM', 'Pre-bid', 'TEC team', 'Competitors taking part',
+  'Who qualified at TEC', 'Final bidding', 'Result', 'Supply order', 'Delivery', 'ATP', 'Payment received',
+];
+export const SPEC_LABEL: Record<SpecRow['result'], string> = { MET: 'Met', NOT_MET: 'Not met', DEVIATION: 'Deviation' };
+export const CONTACT_ROLE: Record<Contact['role'], string> = {
+  CO: 'Commanding Officer', TWO_IC: '2IC', PROJECT_OFFICER: 'Project officer', OTHER: 'Other',
+};
 
 // ── formatting helpers ──
 /** Indian format: ₹23,45,67,890; negatives as −₹22,000 */
 export const inr = (v: string | number | null | undefined) =>
   v == null || v === '' ? '—' : `${Number(v) < 0 ? '−' : ''}₹${Math.abs(Number(v)).toLocaleString('en-IN')}`;
 // One date format everywhere, always in IST: "18 Dec 2026" / "18 Dec 2026, 2:00 pm IST"
-export { fmtDate, fmtDateTime } from './ist';
-export const daysUntil = (v: string | null | undefined) =>
-  v ? Math.ceil((new Date(v).getTime() - Date.now()) / 86_400_000) : null;
+export { fmtDate, fmtDateTime, fmtShort } from './ist';
 export const initials = (name: string) =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');
+/** "Today", "1 day", "3 days" since a moment */
+export const waited = (since: string | null | undefined) => {
+  if (!since) return '—';
+  const d = Math.floor((Date.now() - new Date(since).getTime()) / 86_400_000);
+  return d <= 0 ? 'Today' : `${d} day${d === 1 ? '' : 's'}`;
+};
+export const daysLeftLabel = (d: number | null) =>
+  d == null ? '' : d < 0 ? 'Closed' : d === 0 ? 'Closes today' : `${d}d left`;

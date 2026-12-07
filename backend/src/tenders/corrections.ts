@@ -1,35 +1,25 @@
-import type { TenderStatus } from '@prisma/client';
-
 /**
- * Admin "Correct" on a finished step (audit A16): which fields each step lets Admin
- * change, and when a step counts as finished. Lists (attendees, BOM lines, bidders) are
- * not corrected here; only single values.
+ * Admin "Correct" on a finished step (audit A16): which fields each step lets Admin change,
+ * and when a step counts as finished. Steps are numbered 1–14 (rebuild brief, Part B).
+ * Lists (attendees, BOM lines, bidders) are corrected by Admin on the step's own form while
+ * it is open; here only single values.
  */
 
-/** Step number (0-based, as in the tracker) of each status. Same as STAGE_INDEX in the frontend. */
-export const STEP_OF_STATUS: Record<TenderStatus, number> = {
-  DRAFT: 0, PENDING_TECH_REVIEW: 1, ON_HOLD: 1, NOT_BIDDING: 1, BID_PREPARATION: 2, QUOTATION: 3, COSTING: 4,
-  TEAM_ASSIGNMENT: 5, TEC: 6, TEC_OUTCOME: 7, DISQUALIFIED: 7, RESULT_AWAITED: 8, WON: 8, LOST: 8, ORDER_RECEIVED: 9,
-};
-const CLOSED: TenderStatus[] = ['NOT_BIDDING', 'DISQUALIFIED', 'LOST', 'ORDER_RECEIVED'];
-
-/** Fields Admin may correct, per step. Order fields live on the Order record. */
 export const CORRECTABLE: Record<number, string[]> = {
-  0: ['bidNo', 'bidReleaseDate', 'bidEndDate', 'quantity', 'itemCategory', 'emdAmount', 'epbgPercent', 'epbgDuration',
-      'customerName', 'customerAddress', 'prebidDateTime', 'prebidVenue'],
-  2: ['secondInChargeName', 'secondInChargePhone', 'coName', 'coPhone', 'prebidSkipReason'],
-  3: ['quotedPrice', 'tecDateTime', 'tecVenue'],
-  4: ['costPrice'],
-  7: ['disqualifyReason'],
-  9: ['orderNo', 'orderDate', 'durationMonths'],
+  1: ['bidNo', 'bidReleaseDate', 'bidEndDate', 'bidOpeningAt', 'quantity', 'itemCategory', 'emdAmount', 'epbgPercent',
+      'epbgDuration', 'customerName', 'customerAddress', 'prebidDateTime', 'prebidVenue', 'offerValidityDays'],
+  3: ['costPrice'],
+  4: ['quotedPrice'],
+  5: ['prebidDateTime', 'prebidVenue', 'prebidSkipReason'],
+  6: ['tecDateTime', 'tecVenue'],
+  8: ['disqualifyReason'],
 };
-export const ORDER_FIELDS = ['orderNo', 'orderDate', 'durationMonths'];
-export const DATE_FIELDS = ['bidReleaseDate', 'bidEndDate', 'prebidDateTime', 'tecDateTime', 'orderDate'];
+export const DATE_FIELDS = ['bidReleaseDate', 'bidEndDate', 'bidOpeningAt', 'prebidDateTime', 'tecDateTime'];
 
-/** A step is finished when the tender has moved past it, or the tender closed at it. */
-export function isStepFinished(step: number, status: TenderStatus): boolean {
-  const at = STEP_OF_STATUS[status];
-  return step < at || (step === at && CLOSED.includes(status));
+/** A step is finished when the tender has moved past it, or the tender closed at it. Pre-bid: once recorded. */
+export function isStepFinished(step: number, t: { currentStep: number; state: string; prebidRecorded?: boolean }): boolean {
+  if (step === 5) return !!t.prebidRecorded;
+  return step < t.currentStep || (step === t.currentStep && t.state !== 'OPEN' && !(t.state === 'WON' && step >= 11));
 }
 
 /**
@@ -38,12 +28,12 @@ export function isStepFinished(step: number, status: TenderStatus): boolean {
  */
 export function planCorrection(
   step: number,
-  status: TenderStatus,
+  t: { currentStep: number; state: string; prebidRecorded?: boolean },
   changes: Record<string, unknown>,
   current: Record<string, unknown>,
 ): { field: string; oldValue: unknown; newValue: unknown }[] {
   if (!CORRECTABLE[step]) throw 'This step has nothing that can be corrected here.';
-  if (!isStepFinished(step, status)) throw 'Only finished steps can be corrected. Use the step’s own form instead.';
+  if (!isStepFinished(step, t)) throw 'Only finished steps can be corrected. Use the step’s own form instead.';
   const unknown = Object.keys(changes).filter((k) => !CORRECTABLE[step]!.includes(k));
   if (unknown.length) throw `These can’t be corrected on this step: ${unknown.join(', ')}`;
   const norm = (k: string, v: unknown) =>

@@ -6,6 +6,7 @@ import { DocumentsModule } from './documents/documents.module';
 import { MailModule } from './mail/mail.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { RecordsModule } from './records/records.module';
 import { RemindersModule } from './reminders/reminders.module';
 import { TendersModule } from './tenders/tenders.module';
 import { UsersModule } from './users/users.module';
@@ -22,6 +23,7 @@ import { UsersModule } from './users/users.module';
     NotificationsModule,
     RemindersModule,
     TendersModule,
+    RecordsModule,
   ],
 })
 export class AppModule {}

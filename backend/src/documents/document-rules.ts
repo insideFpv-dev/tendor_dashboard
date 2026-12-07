@@ -1,4 +1,4 @@
-import type { DocumentType, TenderStatus } from '@prisma/client';
+import type { DocumentType } from '@prisma/client';
 import { P } from '../auth/permissions';
 
 /** Document types people upload during the flow, and the choices shown in the "Type" dropdown. */
@@ -12,27 +12,22 @@ export const BID_DOCUMENT_TITLES = [
   'Undertakings / declarations',
 ];
 
-export const UPLOAD_RULES: Partial<Record<DocumentType, { edit: string; statuses: TenderStatus[]; folder: string }>> = {
-  // after Tech says Yes, until the final prices are recorded
-  BID_SUBMISSION: {
-    edit: P.bidPrep.edit,
-    statuses: ['BID_PREPARATION', 'QUOTATION', 'COSTING', 'TEAM_ASSIGNMENT', 'TEC', 'TEC_OUTCOME', 'RESULT_AWAITED'],
-    folder: 'bid-submission',
-  },
-  // at and after the TEC (minutes, letters, competitor sheets…)
-  TEC_DOCUMENT: { edit: P.tec.edit, statuses: ['TEC', 'TEC_OUTCOME', 'RESULT_AWAITED'], folder: 'tec' },
+/** Who may upload / remove each kind of document, and at which steps (14-step flow). */
+export const UPLOAD_RULES: Partial<Record<DocumentType, { edit: string; steps: number[]; folder: string }>> = {
+  // Step 4: application documents (technical bid, BOQ, EMD, certificates…); more can follow until final bidding
+  BID_SUBMISSION: { edit: P.apply.edit, steps: [4, 5, 6, 7, 8, 9], folder: 'bid-submission' },
+  // At and after the TEC (minutes, letters, competitor sheets…)
+  TEC_DOCUMENT: { edit: P.tecTeam.edit, steps: [6, 7, 8, 9], folder: 'tec' },
 };
 
-/** Which module's View is needed to see / download each document type. */
-/** Who can see (preview / download) each kind of document: any one of these permissions. */
+/** Who can see (preview / download) each kind of document: any one of these permissions (Part D). */
 export const VIEW_PERMISSION: Record<DocumentType, string[]> = {
   BID_DOCUMENT: [P.bidUpload.view],
-  // Tech reviews the tech spec, so Tech review View is enough for it (not for the bid PDF)
+  // Tech reviews the tech spec, so step 2 View is enough for it (never the bid PDF)
   TECH_SPEC: [P.bidUpload.view, P.techReview.view],
-  // Bid documents Sales uploads after Tech's Yes: same access as the bid PDF, so not Tech
-  BID_SUBMISSION: [P.bidUpload.view],
-  TEC_DOCUMENT: [P.tec.view],
-  ORDER_DOCUMENT: [P.orders.view, P.supplyOrders.view],
+  BID_SUBMISSION: [P.apply.view],
+  TEC_DOCUMENT: [P.tecTeam.view, P.tecOutcome.view],
+  ORDER_DOCUMENT: [P.supplyOrders.view],
   OTHER: [P.bidUpload.view],
   DELIVERY_CHALLAN: [P.delivery.view],
   ACCEPTANCE_LETTER: [P.delivery.view],

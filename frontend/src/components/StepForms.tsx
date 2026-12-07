@@ -1,0 +1,426 @@
+'use client';
+
+import { IconPlus, IconTrash, IconX } from '@tabler/icons-react';
+import { useEffect, useMemo, useState } from 'react';
+import { api } from '@/lib/api';
+import { fromIstInput, toIstInput } from '@/lib/ist';
+import { amountError, futureError, placeError } from '@/lib/rules';
+import { fmtDateTime, inr, SPEC_LABEL, type SpecRow, type Tender } from '@/lib/types';
+import { DocList, DocUploader } from './Documents';
+import { Margin } from './Margin';
+import { PeoplePicker } from './PeoplePicker';
+import { Choice, Field, Footer, ofRole, useEmployees, useStep } from './ui';
+
+type Props = { tender: Tender; onDone: () => void };
+
+// ───────────── Step 2 · Tech: can we do it? ─────────────
+
+const blankRow = (): SpecRow => ({ text: '', result: 'MET', note: '' });
+
+export function ReviewForm({ tender, onDone }: Props) {
+  const { submit, error, busy } = useStep(tender.id, onDone);
+  const [rows, setRows] = useState<SpecRow[]>(
+    tender.specRequirements.length ? tender.specRequirements.map((r) => ({ ...r, note: r.note ?? '' })) : [blankRow(), blankRow(), blankRow()],
+  );
+  const [decision, setDecision] = useState<'YES' | 'NO' | 'ON_HOLD' | null>(null);
+  const [reason, setReason] = useState('');
+  const [reviewOn, setReviewOn] = useState('');
+  const filled = rows.filter((r) => r.text.trim());
+  const notMet = filled.filter((r) => r.result !== 'MET').length;
+  const set = (i: number, patch: Partial<SpecRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+
+  return (
+    <>
+      <div className="alert info" style={{ marginBottom: 14 }}>
+        Tech sees the spec and these details only. The bid PDF, customer, EMD and prices stay with Sales.
+      </div>
+      <h3 className="sub">Spec requirements</h3>
+      <p className="hint" style={{ margin: '0 0 8px' }}>One line per requirement from the tech spec, and whether we meet it.</p>
+      <div className="tw" style={{ margin: '0 -20px 12px' }}>
+        <table>
+          <thead><tr><th>Requirement</th><th style={{ width: 150 }}>We</th><th>Note <span className="hint">(optional)</span></th><th style={{ width: 48 }} /></tr></thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i}>
+                <td><input className="cin" aria-label={`Requirement ${i + 1}`} placeholder="e.g. Flight time ≥ 30 min" value={r.text} maxLength={500} onChange={(e) => set(i, { text: e.target.value })} /></td>
+                <td>
+                  <select className="cin" aria-label={`Result ${i + 1}`} value={r.result} onChange={(e) => set(i, { result: e.target.value as SpecRow['result'] })}>
+                    {Object.entries(SPEC_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                </td>
+                <td><input className="cin" aria-label={`Note ${i + 1}`} value={r.note ?? ''} maxLength={500} onChange={(e) => set(i, { note: e.target.value })} /></td>
+                <td>
+                  <button type="button" className="btn ghost sm" aria-label={`Remove requirement ${i + 1}`} disabled={rows.length === 1}
+                    onClick={() => setRows(rows.filter((_, j) => j !== i))}><IconTrash className="i" stroke={1.8} /></button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <button type="button" className="btn sm" onClick={() => setRows([...rows, blankRow()])}><IconPlus className="i" stroke={2} /> Add requirement</button>
+
+      <div className="form" style={{ marginTop: 18 }}>
+        <div className="field full">
+          <Choice label="Can we do it?" value={decision} onChange={setDecision}
+            options={[{ value: 'YES', label: 'Yes, we can' }, { value: 'NO', label: 'No' }, { value: 'ON_HOLD', label: 'On hold' }]} />
+          <span className="hint">
+            {decision === 'NO' ? 'Closes the bid as no-bid.' : decision === 'ON_HOLD' ? 'Parks the bid until the review date; you get a reminder that day.'
+              : `Yes moves it to cost price.${notMet ? ` ${notMet} requirement${notMet === 1 ? ' is' : 's are'} not fully met.` : ''}`}
+          </span>
+        </div>
+        {decision && decision !== 'YES' && <Field label="Reason" required full textarea value={reason} onChange={setReason} maxLength={1000} />}
+        {decision === 'ON_HOLD' && <Field label="Review on" type="date" value={reviewOn} onChange={setReviewOn} hint="Leave empty for 3 days from today." />}
+      </div>
+      <Footer error={error} busy={busy} label="Save decision"
+        disabled={!decision || !filled.length || (decision !== 'YES' && reason.trim().length < 3)}
+        onClick={() => submit('review', {
+          requirements: filled.map((r) => ({ text: r.text.trim(), result: r.result, note: r.note?.trim() || undefined })),
+          decision, reason: decision === 'YES' ? undefined : reason.trim(), reviewOn: fromIstInput(reviewOn),
+        })} />
+    </>
+  );
+}
+
+// ───────────── Step 3 · Tech: cost price and BOM ─────────────
+
+export function CostForm({ tender, onDone }: Props) {
+  const { submit, error, busy } = useStep(tender.id, onDone);
+  const [items, setItems] = useState(
+    tender.bomItems.length
+      ? tender.bomItems.map((b) => ({ description: b.description, make: b.make ?? '', quantity: String(b.quantity) }))
+      : [{ description: '', make: '', quantity: '1' }],
+  );
+  const [costPrice, setCostPrice] = useState(tender.costPrice ?? '');
+  const update = (i: number, k: string, v: string) => setItems(items.map((it, j) => (j === i ? { ...it, [k]: v } : it)));
+  const lines = items.filter((i) => i.description.trim());
+
+  return (
+    <>
+      <h3 className="sub">Bill of materials <span className="hint">(optional)</span></h3>
+      <div className="tw" style={{ margin: '0 -20px 12px' }}>
+        <table>
+          <thead><tr><th>Item description</th><th>Manufacturer / brand</th><th style={{ width: 120 }}>Quantity</th><th style={{ width: 48 }} /></tr></thead>
+          <tbody>
+            {items.map((it, i) => (
+              <tr key={i}>
+                <td><input className="cin" aria-label={`Item ${i + 1}`} placeholder="e.g. Brushless motor 2207" value={it.description} maxLength={300} onChange={(e) => update(i, 'description', e.target.value)} /></td>
+                <td><input className="cin" aria-label={`Manufacturer ${i + 1}`} placeholder="e.g. T-Motor" value={it.make} maxLength={120} onChange={(e) => update(i, 'make', e.target.value)} /></td>
+                <td><input className="cin" aria-label={`Quantity ${i + 1}`} type="number" min={1} value={it.quantity} onChange={(e) => update(i, 'quantity', e.target.value)} /></td>
+                <td>
+                  <button type="button" className="btn ghost sm" aria-label={`Remove line ${i + 1}`} disabled={items.length === 1}
+                    onClick={() => setItems(items.filter((_, j) => j !== i))}><IconTrash className="i" stroke={1.8} /></button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <button type="button" className="btn sm" onClick={() => setItems([...items, { description: '', make: '', quantity: '1' }])}><IconPlus className="i" stroke={2} /> Add line</button>
+      <div className="form" style={{ marginTop: 18 }}>
+        <Field label="Cost price (₹)" required type="number" inputMode="numeric" min={1} value={costPrice} onChange={setCostPrice}
+          error={amountError(costPrice)} hint="Total cost to supply the full quantity. Sales does not see this." />
+      </div>
+      <Footer error={error} busy={busy} label="Save cost price"
+        disabled={!costPrice || !!amountError(costPrice) || lines.some((i) => !(Number(i.quantity) >= 1))}
+        onClick={() => submit('cost', {
+          costPrice: Number(costPrice),
+          items: lines.map((i) => ({ description: i.description.trim(), make: i.make.trim() || undefined, quantity: Number(i.quantity) })),
+        })} />
+    </>
+  );
+}
+
+// ───────────── Step 4 · Sales: apply on GeM ─────────────
+
+export function ApplyForm({ tender, onDone }: Props) {
+  const { submit, error, busy } = useStep(tender.id, onDone);
+  const [price, setPrice] = useState(tender.quotedPrice ?? '');
+  const docs = tender.documents.filter((d) => d.type === 'BID_SUBMISSION');
+  return (
+    <>
+      <h3 className="sub">Application documents</h3>
+      <p className="hint" style={{ margin: '0 0 8px' }}>Technical bid, BOQ, EMD, OEM authorisation, certificates… More can be added until final bidding.</p>
+      <DocList tender={tender} docs={docs} canRemove onChanged={onDone} empty="No documents uploaded yet" />
+      <div style={{ marginTop: 10 }}><DocUploader tender={tender} type="BID_SUBMISSION" onDone={onDone} /></div>
+      <div className="form" style={{ marginTop: 18 }}>
+        <div className="field">
+          <Field label="Quoted price (₹)" required type="number" inputMode="numeric" min={1} value={price} onChange={setPrice} error={amountError(price)}
+            hint={tender.quantity && Number(price) > 0 ? `${inr(Math.round(Number(price) / tender.quantity))} per unit` : 'The total price entered on GeM.'} />
+          <Margin price={price} cost={tender.costPrice} />
+        </div>
+      </div>
+      <Footer error={error} busy={busy} label="Mark as applied on GeM" note={!docs.length ? 'Upload at least one document first.' : undefined}
+        disabled={!docs.length || !price || !!amountError(price)}
+        onClick={() => submit('apply', { quotedPrice: Number(price) })} />
+    </>
+  );
+}
+
+// ───────────── Step 5 · Sales: pre-bid (optional) ─────────────
+
+export function PrebidForm({ tender, onDone }: Props) {
+  const { submit, error, busy } = useStep(tender.id, onDone);
+  const employees = useEmployees();
+  const initialKind = tender.prebidHeld === false ? 'no_prebid' : tender.prebidAttending === true ? 'attending' : tender.prebidAttending === false ? 'not_attending' : null;
+  const [kind, setKind] = useState<'attending' | 'not_attending' | 'no_prebid' | null>(initialKind);
+  const [when, setWhen] = useState(toIstInput(tender.prebidDateTime, 'datetime-local'));
+  const [venue, setVenue] = useState(tender.prebidVenue ?? '');
+  const [reason, setReason] = useState(tender.prebidSkipReason ?? '');
+  const [ids, setIds] = useState<string[]>(tender.prebidAttendees.map((a) => a.user.id));
+  const [others, setOthers] = useState<string[]>(tender.prebidOtherAttendees ?? []);
+  const needsPlace = kind === 'attending';
+  const ok = kind === 'no_prebid' || (kind === 'not_attending' && reason.trim().length >= 3)
+    || (kind === 'attending' && !!when && !!venue.trim() && !placeError(venue) && ids.length + others.length > 0);
+
+  return (
+    <>
+      <div className="form">
+        <div className="field full">
+          <Choice label="Pre-bid meeting" value={kind} onChange={setKind}
+            options={[{ value: 'attending', label: 'We are attending' }, { value: 'not_attending', label: 'Not attending' }, { value: 'no_prebid', label: 'No pre-bid for this bid' }]} />
+        </div>
+        {kind && kind !== 'no_prebid' && (
+          <>
+            <Field label="Date and time" required={needsPlace} type="datetime-local" value={when} onChange={setWhen} />
+            <Field label="Place" required={needsPlace} value={venue} onChange={setVenue} error={placeError(venue)} maxLength={200} />
+          </>
+        )}
+        {kind === 'attending' && (
+          <PeoplePicker label="Who will attend" required options={ofRole(employees, 'Sales')} value={ids} onChange={setIds}
+            allowOthers others={others} onOthersChange={setOthers}
+            placeholder="Type a name and press Enter, or pick from Sales" emptyText="Type a name and press Enter"
+            hint="People with a login get the date and place and a reminder the day before." />
+        )}
+        {kind === 'not_attending' && <Field label="Reason for not attending" required full value={reason} onChange={setReason} maxLength={1000} />}
+      </div>
+      <Footer error={error} busy={busy} label={initialKind ? 'Update pre-bid' : 'Save pre-bid'} disabled={!ok}
+        onClick={() => submit('prebid', {
+          kind,
+          prebidDateTime: kind !== 'no_prebid' ? fromIstInput(when) : undefined,
+          prebidVenue: kind !== 'no_prebid' && venue.trim() ? venue.trim() : undefined,
+          reason: kind === 'not_attending' ? reason.trim() : undefined,
+          attendeeIds: kind === 'attending' ? ids : [],
+          otherAttendees: kind === 'attending' ? others : [],
+        })} />
+    </>
+  );
+}
+
+// ───────────── Step 6 · TEC team: Sales half ─────────────
+
+export function TecSalesForm({ tender, onDone }: Props) {
+  const { submit, error, busy } = useStep(tender.id, onDone);
+  const employees = useEmployees();
+  const [when, setWhen] = useState(toIstInput(tender.tecDateTime, 'datetime-local'));
+  const [venue, setVenue] = useState(tender.tecVenue ?? '');
+  const [pm, setPm] = useState(tender.projectManager?.id ?? '');
+  const [ids, setIds] = useState<string[]>(tender.tecAttendees.filter((a) => a.side === 'SALES').map((a) => a.user.id));
+  const [others, setOthers] = useState<string[]>(tender.tecOtherSales ?? []);
+  const pmChoices = [...ofRole(employees, 'Tech'), ...ofRole(employees, 'Sales')];
+  const saved = !!tender.tecDateTime && !!tender.projectManager;
+
+  return (
+    <>
+      <div className="form">
+        <Field label="TEC date and time" required type="datetime-local" value={when} onChange={setWhen} error={futureError(fromIstInput(when))} />
+        <Field label="TEC place" required value={venue} onChange={setVenue} error={placeError(venue)} maxLength={200} />
+        <div className="field">
+          <label className="req" htmlFor="pm">Project manager</label>
+          <select id="pm" value={pm} onChange={(e) => setPm(e.target.value)}>
+            <option value="">Choose…</option>
+            {['Tech', 'Sales'].map((role) => (
+              <optgroup key={role} label={role}>
+                {pmChoices.filter((e) => e.role.name === role).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+        <PeoplePicker label="Attending from Sales" required options={ofRole(employees, 'Sales')} value={ids} onChange={setIds}
+          allowOthers others={others} onOthersChange={setOthers}
+          placeholder="Type a name and press Enter, or pick from Sales" emptyText="Type a name and press Enter" />
+      </div>
+      <Footer error={error} busy={busy} label={saved ? 'Update TEC details' : 'Save TEC details'}
+        note="Tech picks its own attendees. The step is done when both are in."
+        disabled={!when || !venue.trim() || !pm || ids.length + others.length === 0 || !!futureError(fromIstInput(when)) || !!placeError(venue)}
+        onClick={() => submit('tec-sales', { tecDateTime: fromIstInput(when), tecVenue: venue.trim(), projectManagerId: pm, salesAttendeeIds: ids, otherSalesAttendees: others })} />
+    </>
+  );
+}
+
+// ───────────── Step 6 · TEC team: Tech half ─────────────
+
+export function TecTechForm({ tender, onDone }: Props) {
+  const { submit, error, busy } = useStep(tender.id, onDone);
+  const employees = useEmployees();
+  const [ids, setIds] = useState<string[]>(tender.tecAttendees.filter((a) => a.side === 'TECH').map((a) => a.user.id));
+  const [others, setOthers] = useState<string[]>(tender.tecOtherTech ?? []);
+  return (
+    <>
+      <dl className="facts" style={{ marginBottom: 14 }}>
+        <div><dt>TEC date and time</dt><dd>{fmtDateTime(tender.tecDateTime)}</dd></div>
+        <div><dt>TEC place</dt><dd>{tender.tecVenue ?? 'Not set yet by Sales'}</dd></div>
+      </dl>
+      <div className="form">
+        <PeoplePicker label="Attending from Tech" required options={ofRole(employees, 'Tech')} value={ids} onChange={setIds}
+          allowOthers others={others} onOthersChange={setOthers}
+          placeholder="Type a name and press Enter, or pick from Tech" emptyText="Type a name and press Enter"
+          hint="For the presentation or demonstration. People with a login get a reminder the day before." />
+      </div>
+      <Footer error={error} busy={busy} label="Save Tech attendees" disabled={ids.length + others.length === 0}
+        onClick={() => submit('tec-tech', { techAttendeeIds: ids, otherTechAttendees: others })} />
+    </>
+  );
+}
+
+// ───────────── Step 7 · Sales: competitors taking part ─────────────
+
+interface CompetitorOption { id: string; name: string; aliases: string[] }
+
+export function CompetitorsForm({ tender, onDone }: Props) {
+  const { submit, error, busy } = useStep(tender.id, onDone);
+  const [all, setAll] = useState<CompetitorOption[]>([]);
+  const [picked, setPicked] = useState<{ competitorId?: string; name: string }[]>(
+    tender.competitors.filter((c) => !c.isUs).map((c) => ({ competitorId: c.competitorId, name: c.competitor.name })),
+  );
+  const [q, setQ] = useState('');
+  useEffect(() => {
+    api<CompetitorOption[]>('/competitors').then(setAll).catch(() => {});
+  }, []);
+  const term = q.trim().toLowerCase();
+  const matches = useMemo(() => all
+    .filter((c) => !picked.some((p) => p.competitorId === c.id))
+    .filter((c) => !term || c.name.toLowerCase().includes(term) || c.aliases.some((a) => a.toLowerCase().includes(term)))
+    .slice(0, 8), [all, picked, term]);
+  const exact = all.find((c) => c.name.toLowerCase() === term || c.aliases.some((a) => a.toLowerCase() === term));
+
+  function add(c?: CompetitorOption) {
+    if (c) setPicked([...picked, { competitorId: c.id, name: c.name }]);
+    else if (q.trim() && !picked.some((p) => p.name.toLowerCase() === term)) setPicked([...picked, { name: q.trim() }]);
+    setQ('');
+  }
+
+  return (
+    <>
+      <div className="field">
+        <label className="req" htmlFor="comp-q">Competitors at the TEC</label>
+        <div className="pp-box">
+          {picked.map((p, i) => (
+            <span key={i} className={`pp-chip ${p.competitorId ? '' : 'other'}`}>
+              {p.name}{!p.competitorId && <small>new</small>}
+              <button type="button" aria-label={`Remove ${p.name}`} onClick={() => setPicked(picked.filter((_, j) => j !== i))}><IconX size={14} /></button>
+            </span>
+          ))}
+          <span className="pp-in">
+            <input id="comp-q" value={q} placeholder="Type a name or alias" onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(exact ?? matches[0]); } }} />
+          </span>
+        </div>
+        {term && (
+          <ul className="pp-list" style={{ position: 'static', marginTop: 4 }}>
+            {matches.map((c) => (
+              <li key={c.id} className="pp-opt" onMouseDown={(e) => { e.preventDefault(); add(c); }}>
+                {c.name}{c.aliases.length > 0 && <span className="hint"> · also {c.aliases.join(', ')}</span>}
+              </li>
+            ))}
+            {!exact && <li className="pp-opt add" onMouseDown={(e) => { e.preventDefault(); add(); }}><IconPlus size={14} /> Add “{q.trim()}” as a new competitor</li>}
+          </ul>
+        )}
+        <span className="hint">Picked from the Competitors list, so the same company isn’t entered twice. Inside FPV is added automatically.</span>
+      </div>
+      <Footer error={error} busy={busy} label="Save competitors" disabled={!picked.length}
+        onClick={() => submit('competitors', { competitors: picked.map((p) => (p.competitorId ? { competitorId: p.competitorId } : { name: p.name })) })} />
+    </>
+  );
+}
+
+// ───────────── Step 8 · Sales: who qualified ─────────────
+
+export function QualificationForm({ tender, onDone }: Props) {
+  const { submit, error, busy } = useStep(tender.id, onDone);
+  const others = tender.competitors.filter((c) => !c.isUs);
+  const [we, setWe] = useState<'YES' | 'NO' | null>(null);
+  const [reason, setReason] = useState('');
+  const [q, setQ] = useState<Record<string, boolean | undefined>>(Object.fromEntries(others.map((c) => [c.competitorId, c.qualified ?? undefined])));
+  const allMarked = others.every((c) => q[c.competitorId] !== undefined);
+  return (
+    <>
+      <div className="form">
+        <Choice label="Was Inside FPV qualified?" value={we} onChange={setWe} options={[{ value: 'YES', label: 'Yes' }, { value: 'NO', label: 'No' }]} />
+        {we === 'NO' && <Field label="Reason" required value={reason} onChange={setReason} maxLength={1000} hint="Closes the bid as lost." />}
+      </div>
+      <h3 className="sub" style={{ marginTop: 16 }}>Competitors</h3>
+      <div className="tw" style={{ margin: '0 -20px 8px' }}>
+        <table>
+          <thead><tr><th>Competitor</th><th style={{ width: 260 }}>Technical result</th></tr></thead>
+          <tbody>
+            {others.map((c) => (
+              <tr key={c.competitorId}>
+                <td className="t">{c.competitor.name}</td>
+                <td>
+                  <div className="chips" role="group" aria-label={`Did ${c.competitor.name} qualify?`}>
+                    <button type="button" className="chip" aria-pressed={q[c.competitorId] === true} onClick={() => setQ({ ...q, [c.competitorId]: true })}>Qualified</button>
+                    <button type="button" className="chip" aria-pressed={q[c.competitorId] === false} onClick={() => setQ({ ...q, [c.competitorId]: false })}>Not qualified</button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Footer error={error} busy={busy} label="Save TEC result" disabled={!we || !allMarked || (we === 'NO' && reason.trim().length < 3)}
+        onClick={() => submit('qualification', {
+          weQualified: we === 'YES', disqualifyReason: we === 'NO' ? reason.trim() : undefined,
+          bidders: others.map((c) => ({ competitorId: c.competitorId, qualified: q[c.competitorId]! })),
+        })} />
+    </>
+  );
+}
+
+// ───────────── Step 9 · Sales: final prices → L1, L2, L3 ─────────────
+
+export function FinalForm({ tender, onDone }: Props) {
+  const { submit, error, busy } = useStep(tender.id, onDone);
+  const rows = tender.competitors.filter((c) => c.isUs || c.qualified !== false);
+  const [price, setPrice] = useState<Record<string, string>>(
+    Object.fromEntries(rows.map((c) => [c.competitorId, c.finalPrice ?? (c.isUs ? tender.quotedPrice ?? '' : '')])),
+  );
+  const priced = rows.map((c) => ({ id: c.competitorId, p: Number(price[c.competitorId]) })).filter((x) => x.p > 0).sort((a, b) => a.p - b.p);
+  const rank: Record<string, number> = {};
+  priced.forEach((x, i) => (rank[x.id] = i > 0 && x.p === priced[i - 1]!.p ? rank[priced[i - 1]!.id]! : i + 1));
+  const us = rows.find((c) => c.isUs);
+  const outcome = us && rank[us.competitorId] ? (rank[us.competitorId] === 1 ? 'Won' : 'Lost') : null;
+  const bad = rows.some((c) => price[c.competitorId] && amountError(price[c.competitorId]!));
+
+  return (
+    <>
+      <p className="hint" style={{ marginTop: 0 }}>Enter each qualified bidder’s final price. The lowest is L1. Leave a price empty if it isn’t known.</p>
+      <div className="tw" style={{ margin: '0 -20px 12px' }}>
+        <table>
+          <thead><tr><th style={{ width: 70 }}>Rank</th><th>Bidder</th><th style={{ width: 240 }}>Final price (₹)</th></tr></thead>
+          <tbody>
+            {[...rows].sort((a, b) => (rank[a.competitorId] ?? 99) - (rank[b.competitorId] ?? 99)).map((c) => (
+              <tr key={c.competitorId}>
+                <td className="t">{rank[c.competitorId] ? `L${rank[c.competitorId]}` : '—'}</td>
+                <td className={c.isUs ? 't' : ''}>{c.competitor.name}{c.isUs && <span className="pill p-info" style={{ marginLeft: 8 }}>Us</span>}</td>
+                <td>
+                  <input className="cin" type="number" min={1} inputMode="numeric" aria-label={`Final price, ${c.competitor.name}`} value={price[c.competitorId] ?? ''}
+                    onChange={(e) => setPrice({ ...price, [c.competitorId]: e.target.value })} />
+                  {c.isUs && <Margin price={price[c.competitorId]} cost={tender.costPrice} />}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {outcome && (
+        <div className={`alert ${outcome === 'Won' ? 'good' : 'bad'}`} role="status">
+          <b>Result: {outcome}.</b> {outcome === 'Won' ? 'Inside FPV is L1. Next: the supply order.' : 'Another bidder is L1. The bid closes as lost.'}
+        </div>
+      )}
+      <Footer error={error} busy={busy} label="Save final prices" disabled={!us || !price[us.competitorId] || bad}
+        onClick={() => submit('final', { bidders: rows.map((c) => ({ competitorId: c.competitorId, finalPrice: price[c.competitorId] ? Number(price[c.competitorId]) : undefined })) })} />
+    </>
+  );
+}
+

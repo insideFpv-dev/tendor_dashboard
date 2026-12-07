@@ -1,0 +1,176 @@
+'use client';
+
+import { IconCheck } from '@tabler/icons-react';
+import { useCallback, useEffect, useState } from 'react';
+import { api } from '@/lib/api';
+import type { Employee } from '@/lib/types';
+
+/** Active employees, for the people pickers. */
+export function useEmployees() {
+  const [list, setList] = useState<Employee[]>([]);
+  useEffect(() => {
+    api<Employee[]>('/employees').then((l) => setList(l.filter((e) => e.isActive !== false))).catch(() => {});
+  }, []);
+  return list;
+}
+
+/** Only people with this role, e.g. Tech staff for the Tech TEC attendees (Admin isn't listed). */
+export const ofRole = (list: Employee[], role: string) => list.filter((e) => e.role.name === role);
+
+/** Loads something from the API, with reload. */
+export function useLoad<T>(path: string | null) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState('');
+  const reload = useCallback(() => {
+    if (!path) return;
+    api<T>(path).then((d) => { setData(d); setError(''); }).catch((e) => setError((e as Error).message));
+  }, [path]);
+  useEffect(reload, [reload]);
+  return { data, error, reload };
+}
+
+/** POST a step and reload, keeping the error to show. */
+export function useStep(tenderId: string, onDone: () => void) {
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(path: string, body?: unknown) {
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/tenders/${tenderId}/${path}`, { method: 'POST', body });
+      onDone();
+    } catch (e) {
+      setError((e as Error).message);
+      onDone(); // reload anyway: if it did go through (a second click, a lost reply) the page moves on
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { submit, error, busy };
+}
+
+export function Footer(props: { error: string; busy: boolean; disabled?: boolean; label: string; onClick: () => void; note?: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <>
+      {props.error && <div className="alert bad" role="alert" style={{ marginTop: 16 }}>{props.error}</div>}
+      <div className="row end" style={{ justifyContent: props.note || props.children ? 'space-between' : 'flex-end' }}>
+        {props.note ? <span className="hint">{props.note}</span> : <span />}
+        <div className="row">
+          {props.children}
+          <button type="button" className="btn pri" disabled={props.busy || props.disabled} onClick={props.onClick}>
+            {props.busy ? <span className="spin" /> : <IconCheck className="i" stroke={2} />} {props.label}
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Harbor chips used as a single choice. */
+export function Choice<T extends string>(props: { label: string; value: T | null; options: { value: T; label: string }[]; onChange: (v: T) => void; required?: boolean }) {
+  return (
+    <div className="field">
+      <label className={props.required === false ? '' : 'req'}>{props.label}</label>
+      <div className="chips" role="group" aria-label={props.label}>
+        {props.options.map((o) => (
+          <button key={o.value} type="button" className="chip" aria-pressed={props.value === o.value} onClick={() => props.onChange(o.value)}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function Field(props: {
+  label: string; value: string; onChange: (v: string) => void; type?: string; required?: boolean; hint?: React.ReactNode; full?: boolean;
+  error?: string; inputMode?: 'numeric' | 'tel' | 'decimal' | 'text'; min?: number; max?: number; maxLength?: number; placeholder?: string;
+  textarea?: boolean;
+}) {
+  const id = `f-${props.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  return (
+    <div className={`field ${props.full ? 'full' : ''} ${props.error ? 'bad' : ''}`}>
+      <label className={props.required ? 'req' : ''} htmlFor={id}>{props.label}</label>
+      {props.textarea ? (
+        <textarea id={id} rows={3} value={props.value} onChange={(e) => props.onChange(e.target.value)} placeholder={props.placeholder}
+          maxLength={props.maxLength} aria-invalid={props.error ? true : undefined} />
+      ) : (
+        <input id={id} type={props.type ?? 'text'} value={props.value} onChange={(e) => props.onChange(e.target.value)}
+          inputMode={props.inputMode} min={props.min} max={props.max} maxLength={props.maxLength} placeholder={props.placeholder}
+          aria-invalid={props.error ? true : undefined} aria-describedby={props.error ? `${id}-err` : undefined} />
+      )}
+      {props.error ? <span className="err" id={`${id}-err`}>{props.error}</span> : props.hint && <span className="hint">{props.hint}</span>}
+    </div>
+  );
+}
+
+export function Fact({ t, v }: { t: string; v: React.ReactNode }) {
+  return (
+    <div>
+      <dt>{t}</dt>
+      <dd>{v === '' || v == null ? '—' : v}</dd>
+    </div>
+  );
+}
+
+export function Kpi(props: { label: string; value: React.ReactNode; note?: React.ReactNode; tone?: 'bad' }) {
+  return (
+    <div className={`card kpi ${props.tone === 'bad' ? 'kpi-bad' : ''}`}>
+      <div className="l">{props.label}</div>
+      <div className="v">{props.value}</div>
+      {props.note && <div className="d">{props.note}</div>}
+    </div>
+  );
+}
+
+/** A centred dialog (Esc or the backdrop closes it). */
+export function Dialog(props: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && props.onClose();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [props]);
+  return (
+    <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
+      <div className={`card dialog ${props.wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={props.title}>
+        <h2>{props.title}<button type="button" className="btn ghost sm" onClick={props.onClose} aria-label="Close">✕</button></h2>
+        {props.children}
+      </div>
+    </div>
+  );
+}
+
+/** A reason (no-bid, cancel…) asked in a dialog, then posted. */
+export function ReasonDialog(props: {
+  title: string; intro: string; label: string; action: string; danger?: boolean;
+  onSubmit: (reason: string) => Promise<void>; onClose: () => void;
+}) {
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function go() {
+    setBusy(true);
+    setError('');
+    try {
+      await props.onSubmit(reason.trim());
+      props.onClose();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog title={props.title} onClose={props.onClose}>
+      <p style={{ marginTop: 0, color: 'var(--muted)' }}>{props.intro}</p>
+      <Field label={props.label} required textarea value={reason} onChange={setReason} maxLength={1000} />
+      {error && <div className="alert bad" role="alert" style={{ marginTop: 12 }}>{error}</div>}
+      <div className="row end">
+        <button type="button" className="btn" onClick={props.onClose}>Cancel</button>
+        <button type="button" className={`btn ${props.danger ? 'danger' : 'pri'}`} disabled={busy || reason.trim().length < 3} onClick={go}>
+          {busy && <span className="spin" />} {props.action}
+        </button>
+      </div>
+    </Dialog>
+  );
+}
