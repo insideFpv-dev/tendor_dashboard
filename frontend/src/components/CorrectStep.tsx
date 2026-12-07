@@ -13,36 +13,29 @@ interface FieldDef { key: string; label: string; kind: Kind }
 
 /** What Admin can correct on each finished step (same list as backend/src/tenders/corrections.ts). */
 const FIELDS: Record<number, FieldDef[]> = {
-  0: [
+  1: [
     { key: 'bidNo', label: 'Bid No', kind: 'text' }, { key: 'bidReleaseDate', label: 'Bid release date', kind: 'date' },
-    { key: 'bidEndDate', label: 'Bid end date and time', kind: 'datetime-local' }, { key: 'quantity', label: 'Quantity', kind: 'number' },
-    { key: 'itemCategory', label: 'Item category', kind: 'text' }, { key: 'emdAmount', label: 'EMD amount (₹)', kind: 'money' },
-    { key: 'epbgPercent', label: 'ePBG %', kind: 'number' }, { key: 'epbgDuration', label: 'ePBG duration (months)', kind: 'number' },
+    { key: 'bidEndDate', label: 'Bid end date and time', kind: 'datetime-local' }, { key: 'bidOpeningAt', label: 'Bid opening date and time', kind: 'datetime-local' },
+    { key: 'quantity', label: 'Quantity', kind: 'number' }, { key: 'itemCategory', label: 'Item category', kind: 'text' },
+    { key: 'emdAmount', label: 'EMD amount (₹)', kind: 'money' }, { key: 'epbgPercent', label: 'ePBG %', kind: 'number' },
+    { key: 'epbgDuration', label: 'ePBG duration (months)', kind: 'number' }, { key: 'offerValidityDays', label: 'Offer validity (days)', kind: 'number' },
     { key: 'customerName', label: 'Customer name', kind: 'text' }, { key: 'customerAddress', label: 'Customer address', kind: 'text' },
     { key: 'prebidDateTime', label: 'Pre-bid date and time', kind: 'datetime-local' }, { key: 'prebidVenue', label: 'Pre-bid venue', kind: 'place' },
   ],
-  2: [
-    { key: 'secondInChargeName', label: '2IC name', kind: 'name' }, { key: 'secondInChargePhone', label: '2IC phone', kind: 'tel' },
-    { key: 'coName', label: 'CO name', kind: 'name' }, { key: 'coPhone', label: 'CO phone', kind: 'tel' },
-    { key: 'prebidSkipReason', label: 'Reason for not attending the pre-bid', kind: 'text' },
+  3: [{ key: 'costPrice', label: 'Cost price (₹)', kind: 'money' }],
+  4: [{ key: 'quotedPrice', label: 'Quoted price (₹)', kind: 'money' }],
+  5: [
+    { key: 'prebidDateTime', label: 'Pre-bid date and time', kind: 'datetime-local' }, { key: 'prebidVenue', label: 'Pre-bid venue', kind: 'place' },
+    { key: 'prebidSkipReason', label: 'Reason for not attending', kind: 'text' },
   ],
-  3: [
-    { key: 'quotedPrice', label: 'Quoted price (₹)', kind: 'money' }, { key: 'tecDateTime', label: 'TEC date and time', kind: 'datetime-local' },
-    { key: 'tecVenue', label: 'TEC venue', kind: 'place' },
-  ],
-  4: [{ key: 'costPrice', label: 'Cost price (₹)', kind: 'money' }],
-  7: [{ key: 'disqualifyReason', label: 'Reason for disqualification', kind: 'text' }],
-  9: [
-    { key: 'orderNo', label: 'Order no', kind: 'text' }, { key: 'orderDate', label: 'Order date', kind: 'date' },
-    { key: 'durationMonths', label: 'Duration (months)', kind: 'number' },
-  ],
+  6: [{ key: 'tecDateTime', label: 'TEC date and time', kind: 'datetime-local' }, { key: 'tecVenue', label: 'TEC place', kind: 'place' }],
+  8: [{ key: 'disqualifyReason', label: 'Reason we were not qualified', kind: 'text' }],
 };
 const LABEL = Object.fromEntries(Object.values(FIELDS).flat().map((f) => [f.key, f]));
 
 export const canCorrectStep = (step: number) => !!FIELDS[step];
 
-const currentValue = (t: Tender, key: string): unknown =>
-  ['orderNo', 'orderDate', 'durationMonths'].includes(key) ? (t.order as Record<string, unknown> | null)?.[key] : (t as unknown as Record<string, unknown>)[key];
+const currentValue = (t: Tender, key: string): unknown => (t as unknown as Record<string, unknown>)[key];
 
 const toInput = (f: FieldDef, v: unknown) =>
   v == null ? '' : f.kind === 'date' || f.kind === 'datetime-local' ? toIstInput(String(v), f.kind) : String(v);

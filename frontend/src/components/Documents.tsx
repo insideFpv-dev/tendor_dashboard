@@ -3,7 +3,7 @@
 import { IconDownload, IconExternalLink, IconEye, IconFileTypePdf, IconPaperclip, IconTrash, IconUpload, IconX } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
-import { fmtDateTime, type Tender, type TenderDocument } from '@/lib/types';
+import { fmtDateTime, type TenderDocument } from '@/lib/types';
 
 export const DOC_LABEL: Record<TenderDocument['type'], string> = {
   BID_DOCUMENT: 'Bid document',
@@ -82,7 +82,7 @@ async function downloadDoc(tenderId: string, docId: string) {
 }
 
 /** List of documents with Open (and Remove when allowed). */
-export function DocList(props: { tender: Tender; docs: TenderDocument[]; canRemove?: boolean; onChanged?: () => void; empty?: string }) {
+export function DocList(props: { tender: { id: string }; docs: TenderDocument[]; canRemove?: boolean; onChanged?: () => void; empty?: string }) {
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
 
@@ -153,7 +153,7 @@ export function DocList(props: { tender: Tender; docs: TenderDocument[]; canRemo
 }
 
 /** Pick several files, give each a type/title, upload them in one go. */
-export function DocUploader(props: { tender: Tender; type: 'BID_SUBMISSION' | 'TEC_DOCUMENT'; onDone: () => void }) {
+export function DocUploader(props: { tender: { id: string }; type: 'BID_SUBMISSION' | 'TEC_DOCUMENT'; onDone: () => void }) {
   const [items, setItems] = useState<{ file: File; title: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

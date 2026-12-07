@@ -1,7 +1,8 @@
 'use client';
 
 import {
-  IconFilePlus, IconLayoutDashboard, IconLogout, IconMenu2, IconMoon, IconShieldLock, IconSun, IconUsers, IconKey,
+  IconBuilding, IconKey, IconLayoutKanban, IconListCheck, IconLogout, IconMenu2, IconMoon, IconShieldLock, IconSun, IconSwords,
+  IconTool, IconUsers,
 } from '@tabler/icons-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -57,23 +58,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     window.location.href = '/login';
   }
 
+  // Menu (brief Part C): only what the user's role can view
   const sections = [
     {
-      title: 'Tenders',
+      title: 'Bid flow',
       items: [
-        { href: '/', label: 'Dashboard', icon: <IconLayoutDashboard className="i" stroke={1.8} />, show: true },
-        { href: '/tenders/new', label: 'New tender', icon: <IconFilePlus className="i" stroke={1.8} />, show: can('bid_upload.edit') },
+        { href: '/bids', label: 'Bids', icon: <IconLayoutKanban className="i" stroke={1.8} />, show: can('bid_upload.view') },
+        { href: '/tech-desk', label: 'Tech desk', icon: <IconTool className="i" stroke={1.8} />, show: can('tech_review.view') || can('costing.view') || can('tec_tech.edit') },
+        { href: '/evaluation', label: 'Evaluation', icon: <IconListCheck className="i" stroke={1.8} />, show: can('apply.view') || can('tec_team.view') || can('final_prices.view') },
       ],
     },
     {
-      title: 'Administration',
+      title: 'Records',
+      items: [
+        { href: '/customers', label: 'Customers', icon: <IconBuilding className="i" stroke={1.8} />, show: can('customers.view') },
+        { href: '/competitors', label: 'Competitors', icon: <IconSwords className="i" stroke={1.8} />, show: can('competitors.view') },
+      ],
+    },
+    {
+      title: 'Admin',
       items: [
         { href: '/users', label: 'Users', icon: <IconUsers className="i" stroke={1.8} />, show: can('users.view') },
         { href: '/roles', label: 'Roles & permissions', icon: <IconShieldLock className="i" stroke={1.8} />, show: can('users.view') },
       ],
     },
   ];
-  const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
+  const isActive = (href: string) => path.startsWith(href) || (href === '/bids' && path.startsWith('/tenders/new'));
 
   return (
     <div className="app">

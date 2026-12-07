@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import { ALL_PERMISSIONS, DEFAULT_ROLES, MODULES } from '../src/auth/permissions';
+import { ALL_PERMISSIONS, DEFAULT_ROLES, LEGACY_KEYS, MODULES } from '../src/auth/permissions';
 
 const prisma = new PrismaClient();
 
@@ -10,6 +10,37 @@ async function main() {
   for (const key of ALL_PERMISSIONS) {
     await prisma.permission.upsert({ where: { key }, update: { description: labels[key] }, create: { key, description: labels[key] } });
   }
+
+  // 1b. One-time (Phase 3, rebuild brief Part D): the modules now follow the 14 steps.
+  //     Custom roles keep their access under the new names (e.g. "quotation" → "4 · Apply on GeM");
+  //     the built-in Sales, Tech and Accounts roles are reset to the Part D defaults.
+  //     Must run before the old permission names are removed below.
+  const partD = 'MIGRATION_PART_D_MODULES';
+  if (!(await prisma.setting.findUnique({ where: { key: partD } }))) {
+    const roles = await prisma.role.findMany({ include: { permissions: { include: { permission: true } } } });
+    for (const role of roles) {
+      if (role.name === 'Admin') continue; // gets everything below
+      let keys: string[];
+      if (DEFAULT_ROLES[role.name]) {
+        keys = DEFAULT_ROLES[role.name]!;
+      } else {
+        const old = role.permissions.map((rp) => rp.permission.key);
+        keys = old.flatMap((k) => {
+          const [mod, action] = k.split('.');
+          return LEGACY_KEYS[mod!] ? LEGACY_KEYS[mod!]!.map((m) => `${m}.${action}`) : [k];
+        }).filter((k) => ALL_PERMISSIONS.includes(k));
+      }
+      const perms = await prisma.permission.findMany({ where: { key: { in: keys } } });
+      await prisma.rolePermission.deleteMany({ where: { roleId: role.id } });
+      await prisma.rolePermission.createMany({ data: perms.map((p) => ({ roleId: role.id, permissionId: p.id })) });
+    }
+    await prisma.setting.create({ data: { key: partD, value: new Date().toISOString() } });
+    // The earlier one-time role changes below are part of these defaults now: never run them after this
+    for (const key of ['MIGRATION_TECH_BID_DETAILS_HIDDEN', 'MIGRATION_TEC_OUTCOME_MODULE', 'MIGRATION_SALES_NO_COST_VIEW', 'MIGRATION_PHASE2_MODULES']) {
+      await prisma.setting.upsert({ where: { key }, update: {}, create: { key, value: 'superseded by Part D' } });
+    }
+  }
+
   await prisma.permission.deleteMany({ where: { key: { notIn: ALL_PERMISSIONS } } }); // role links cascade
 
   // 2. System roles. Admin always gets everything. Sales/Tech get their defaults only when they

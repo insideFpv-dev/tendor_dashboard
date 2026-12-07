@@ -2,22 +2,24 @@
 
 import { IconSend, IconUpload } from '@tabler/icons-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { fromIstInput, toIstInput } from '@/lib/ist';
 import { amountError, bidNoError, placeError, rangeError } from '@/lib/rules';
 
-// Stage 1 · Sales: upload two PDFs → review extracted fields → send to Tech
+// Step 1 · Sales: upload two PDFs → check the extracted fields → send to Tech
 const FIELDS: { key: string; label: string; type: 'text' | 'number' | 'date' | 'datetime-local' }[] = [
   { key: 'bidNo', label: 'Bid No', type: 'text' },
   { key: 'bidReleaseDate', label: 'Bid release date', type: 'date' },
   { key: 'bidEndDate', label: 'Bid end date and time', type: 'datetime-local' },
+  { key: 'bidOpeningAt', label: 'Bid opening date and time', type: 'datetime-local' },
   { key: 'quantity', label: 'Quantity', type: 'number' },
   { key: 'itemCategory', label: 'Item category', type: 'text' },
   { key: 'emdAmount', label: 'EMD amount (₹)', type: 'number' },
   { key: 'epbgPercent', label: 'ePBG %', type: 'number' },
   { key: 'epbgDuration', label: 'ePBG duration (months)', type: 'number' },
+  { key: 'offerValidityDays', label: 'Offer validity (days)', type: 'number' },
   { key: 'customerName', label: 'Customer name', type: 'text' },
   { key: 'customerAddress', label: 'Customer address', type: 'text' },
   { key: 'prebidDateTime', label: 'Pre-bid date and time', type: 'datetime-local' },
@@ -32,13 +34,19 @@ const CHECK: Record<string, (v: string) => string> = {
   emdAmount: (v) => amountError(v, { min: 0 }),
   epbgPercent: (v) => rangeError(v, 0, 100, '%'),
   epbgDuration: (v) => rangeError(v, 0, 120, ' months'),
+  offerValidityDays: (v) => rangeError(v, 1, 1000, ' days'),
   prebidVenue: placeError,
 };
 
 type Values = Record<string, string>;
 
-export default function NewTender() {
+export default function NewTenderPage() {
+  return <Suspense><NewTender /></Suspense>;
+}
+
+function NewTender() {
   const router = useRouter();
+  const draftId = useSearchParams().get('id'); // continue checking a bid uploaded earlier
   const [bidDoc, setBidDoc] = useState<File | null>(null);
   const [techSpec, setTechSpec] = useState<File | null>(null);
   const [tenderId, setTenderId] = useState<string | null>(null);
@@ -46,6 +54,18 @@ export default function NewTender() {
   const [missing, setMissing] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!draftId) return;
+    api<Record<string, unknown> & { currentStep: number }>(`/tenders/${draftId}`)
+      .then((t) => {
+        if (t.currentStep !== 1) return router.replace(`/tenders/${draftId}`);
+        setTenderId(draftId);
+        setValues(toFormValues(t));
+        setMissing(FIELDS.map((f) => f.key).filter((k) => t[k] == null || String(t[k]).startsWith('DRAFT-')));
+      })
+      .catch((e) => setError((e as Error).message));
+  }, [draftId, router]);
 
   async function upload() {
     if (!bidDoc || !techSpec) return;
@@ -72,11 +92,11 @@ export default function NewTender() {
     setError('');
     try {
       await api(`/tenders/${tenderId}`, { method: 'PATCH', body: fromFormValues(values) });
-      await api(`/tenders/${tenderId}/send-to-tech`, { method: 'POST' });
+      await api(`/tenders/${tenderId}/submit`, { method: 'POST' });
       router.push(`/tenders/${tenderId}`);
     } catch (e) {
       // If it was sent after all (e.g. the reply was lost, or this is a second click), just open it
-      const sent = await api<{ status: string }>(`/tenders/${tenderId}`).then((t) => t.status !== 'DRAFT').catch(() => false);
+      const sent = await api<{ currentStep: number }>(`/tenders/${tenderId}`).then((t) => t.currentStep > 1).catch(() => false);
       if (sent) return router.push(`/tenders/${tenderId}`);
       setError((e as Error).message);
       setBusy(false);
@@ -87,9 +107,9 @@ export default function NewTender() {
     <>
       <div className="ph">
         <div>
-          <div className="crumb"><Link href="/">Tenders</Link> / New</div>
-          <h1>New tender</h1>
-          <p>Stage 1 · Sales. Upload the bid, check what the system read, then send it to Tech.</p>
+          <div className="crumb"><Link href="/bids">Bids</Link> / Upload a bid</div>
+          <h1>Upload a bid</h1>
+          <p>Step 1 · Sales. Upload the bid, check what the system read, then send it to Tech.</p>
         </div>
       </div>
 
@@ -145,7 +165,7 @@ export default function NewTender() {
             </div>
           </div>
           <div className="row end" style={{ justifyContent: 'space-between' }}>
-            <span style={{ color: 'var(--muted)' }}>On send, notifies Tech (popup) and Admin.</span>
+            <span style={{ color: 'var(--muted)' }}>Tech is notified and sees the tech spec, item, quantity and closing date only.</span>
             <button type="button" className="btn pri" disabled={busy || !values.bidNo || !values.bidEndDate || FIELDS.some((f) => CHECK[f.key]?.(values[f.key] ?? ''))} onClick={sendToTech}>
               {busy ? <span className="spin" /> : <IconSend className="i" stroke={1.8} />} Save and send to Tech
             </button>

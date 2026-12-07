@@ -52,3 +52,12 @@ export function addMonthsIst(iso: string, months: number): string {
   s.setUTCDate(Math.min(day, new Date(Date.UTC(s.getUTCFullYear(), s.getUTCMonth() + 1, 0)).getUTCDate()));
   return new Date(s.getTime() - IST_OFFSET_MS).toISOString();
 }
+
+/** "14 Dec, 2:00 pm" — compact, for cards and tables (still IST). Date only when there is no time. */
+export function fmtShort(v: string | Date | null | undefined, withTime = true): string {
+  if (!v) return '—';
+  const p = parts(v);
+  if (!withTime) return `${p.d} ${MONTHS[p.m]}`;
+  const h12 = p.h % 12 === 0 ? 12 : p.h % 12;
+  return `${p.d} ${MONTHS[p.m]}, ${h12}:${pad(p.min)} ${p.h < 12 ? 'am' : 'pm'}`;
+}

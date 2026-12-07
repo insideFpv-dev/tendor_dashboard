@@ -235,3 +235,91 @@ button.av { border: 0; cursor: pointer; }
 .correct-box textarea { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
 .corrections { margin-top: 16px; }
 .corrections li span { white-space: normal; }
+
+/* ───────── Phase 3: Bids, Tech desk, Evaluation, tabbed tender page, Customers, Competitors ───────── */
+.muted { color: var(--muted); }
+.ink { color: var(--ink); font-weight: 600; }
+.accent { color: var(--accent-ink) !important; }
+.sub-line { display: block; color: var(--muted); font-size: 12px; font-weight: 400; margin-top: 1px; }
+.sub-line.red { color: var(--bad); font-weight: 600; }
+.sub-line.amber { color: var(--warn); font-weight: 600; }
+td.wrap { white-space: normal; }
+tbody tr.sel, tbody tr.now { background: var(--accent-soft); }
+tbody tr.now td.t { color: var(--ink); }
+tbody tr.us td { font-weight: 600; }
+h3.sub { font-size: 14px; margin: 0 0 8px; }
+.eyebrow { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.field textarea { width: 100%; font: inherit; }
+.btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+.chips a.chip { display: inline-block; }
+
+/* KPI cards: a red one for things needing attention */
+.kpi .d { color: var(--muted); font-weight: 500; }
+.card.kpi-bad { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 35%, transparent), var(--card-shadow); }
+.card.kpi-bad .l { color: var(--bad); font-weight: 600; }
+.kpi .v.sm { font-size: 22px; }
+
+/* Small status tags (cards, tables) */
+.tag { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 5px; font-size: 11.5px; font-weight: 600; background: var(--mute-bg); color: var(--mute); white-space: nowrap; }
+.tag.good { background: var(--good-bg); color: var(--good); }
+.tag.warn { background: var(--warn-bg); color: var(--warn); }
+.tag.bad { background: var(--bad-bg); color: var(--bad); }
+.tag.bad-solid { background: var(--bad); color: #fff; }
+
+/* Board / list switch */
+.seg { display: inline-flex; background: var(--surface-2); border-radius: calc(var(--r) - 2px); padding: 3px; gap: 2px; }
+.seg button { border: 0; background: none; padding: 6px 14px; border-radius: calc(var(--r) - 4px); cursor: pointer; font-weight: 600; color: var(--muted); }
+.seg button[aria-pressed=true] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+
+/* Bids board */
+.col h3 .count { background: var(--surface); border-radius: 999px; padding: 0 8px; font-size: 12px; color: var(--muted); }
+.col-sub { font-size: 12px; color: var(--muted); margin-top: -8px; }
+.kc.bidcard { text-align: left; cursor: pointer; font: inherit; color: var(--text); width: 100%; border: 1px solid var(--line); }
+.kc.bidcard:hover { border-color: var(--accent); }
+.kc.bidcard.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.kc.bidcard.risk { border-color: var(--bad); }
+.kc.bidcard b { font-size: 14.5px; }
+.kc .left { font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: 5px; background: var(--mute-bg); color: var(--mute); }
+.kc .left.red { background: var(--bad-bg); color: var(--bad); }
+.kc .left.amber { background: var(--warn-bg); color: var(--warn); }
+.kc .tags { display: flex; gap: 5px; flex-wrap: wrap; }
+.kc .meta.foot { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 2px; align-items: center; }
+.av.sm { width: 24px; height: 24px; font-size: 10px; }
+
+/* Panel under the board */
+.card.bidpanel { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 24px; border: 1px solid color-mix(in srgb, var(--bad) 25%, transparent); }
+.progress { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.progress li { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.progress .dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: none; }
+.progress li.done { color: var(--text); }
+.progress li.done .dot { background: var(--good); border-color: var(--good); color: #fff; }
+.progress li.now { color: var(--ink); font-weight: 600; }
+.progress li.now .dot { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+@media (max-width: 1100px) { .card.bidpanel { grid-template-columns: 1fr; } }
+
+/* Tech desk: queue + work panel */
+.g-desk { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; }
+@media (max-width: 1100px) { .g-desk { grid-template-columns: 1fr; } }
+
+/* Tender page */
+.step-tag { display: inline-flex; padding: 6px 12px; border-radius: 8px; background: var(--surface-2); font-weight: 600; font-size: 13px; color: var(--ink); }
+.step-tag.won { background: var(--good-bg); color: var(--good); }
+.step-tag.lost { background: var(--bad-bg); color: var(--bad); }
+.tabs.big { margin: 0; overflow-x: auto; }
+.tabs.big button { display: flex; flex-direction: column; align-items: flex-start; padding: 10px 16px; white-space: nowrap; }
+.tabs.big button small { font-weight: 400; font-size: 11.5px; color: var(--muted); }
+.steps-table td { vertical-align: top; }
+.card.stepcard { border-top: 3px solid var(--line); }
+.card.stepcard.now { border-top-color: var(--accent); }
+.card.stepcard.done { border-top-color: var(--good); }
+.card.stepcard.closed { border-top-color: var(--bad); }
+.stepcard-h { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 14px; }
+.stepcard-h .eyebrow { color: var(--accent-ink); }
+.subcard { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+.mini-steps { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 8px; }
+.mini-steps .pill { margin-left: 6px; }
+
+/* Dialogs (add customer, reason…) */
+.card.dialog { width: min(560px, 100%); max-height: 90vh; overflow-y: auto; }
+.card.dialog.wide { width: min(820px, 100%); }
+.card.dialog .row.end { margin-top: 18px; justify-content: flex-end; }

@@ -1,19 +1,20 @@
 import {
-  Body, Controller, Delete, Get, HttpCode, Module, Param, Patch, Post, Query,
-  UploadedFile, UploadedFiles, UseGuards, UseInterceptors,
+  Body, Controller, Delete, Get, HttpCode, Module, Param, ParseIntPipe, Patch, Post, Query,
+  UploadedFiles, UseGuards, UseInterceptors,
 } from '@nestjs/common';
-import { FileFieldsInterceptor, FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
+import { FileFieldsInterceptor, FilesInterceptor } from '@nestjs/platform-express';
+import { TenderState } from '@prisma/client';
 import { MAX_FILES_PER_UPLOAD } from '../documents/document-rules';
-import { TenderStatus } from '@prisma/client';
 import { AuthUser, CurrentUser, JwtAuthGuard, PermissionsGuard, RequirePermissions } from '../auth/guards';
 import { P } from '../auth/permissions';
 import { DocumentsModule } from '../documents/documents.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { RemindersModule } from '../reminders/reminders.module';
 import {
-  BidPrepDto, CorrectDto, CostingDto, OrderDto, QuotationDto, ResultDto,
-  SetOwnerDto, TeamDto, UploadDocumentsDto, TecAttendeesDto, TecResultDto, TechDecisionDto, UpdateBidFieldsDto,
-} from './dto';
+  ApplyDto, CompetitorsDto, CostDto, FinalDto, PrebidDto, QualificationDto, ReasonDto, ReviewDto, TecSalesDto, TecTechDto,
+} from '../flow/flow.dto';
+import { FlowService } from '../flow/flow.service';
+import { CorrectDto, SetOwnerDto, UploadDocumentsDto, UpdateBidFieldsDto } from './dto';
 import { TendersService } from './tenders.service';
 
 const PDF_LIMIT = { limits: { fileSize: 25 * 1024 * 1024 } };
@@ -21,17 +22,21 @@ const PDF_LIMIT = { limits: { fileSize: 25 * 1024 * 1024 } };
 @Controller('tenders')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class TendersController {
-  constructor(private tenders: TendersService) {}
+  constructor(private tenders: TendersService, private flow: FlowService) {}
 
   @Get()
-  list(@CurrentUser() u: AuthUser, @Query('status') status?: TenderStatus) {
-    return this.tenders.list(u, status);
+  list(
+    @CurrentUser() u: AuthUser,
+    @Query('state') state?: TenderState,
+    @Query('step', new ParseIntPipe({ optional: true })) step?: number,
+  ) {
+    const states: string[] = ['OPEN', 'NO_BID', 'WON', 'LOST', 'CANCELLED'];
+    return this.tenders.list(u, { state: state && states.includes(state) ? state : undefined, step });
   }
 
   @Get('counts')
-  @RequirePermissions(P.tenders.view)
-  counts() {
-    return this.tenders.counts();
+  counts(@CurrentUser() u: AuthUser) {
+    return this.tenders.counts(u);
   }
 
   @Get(':id')
@@ -39,7 +44,7 @@ export class TendersController {
     return this.tenders.get(id, u);
   }
 
-  // Documents: several at once (bid documents after Tech Yes, TEC documents at the TEC).
+  // Documents: several at once (application documents from step 4, TEC documents from step 6).
   // Permission is checked per document type in the service.
   @Post(':id/documents')
   @UseInterceptors(FilesInterceptor('files', MAX_FILES_PER_UPLOAD, PDF_LIMIT))
@@ -79,7 +84,7 @@ export class TendersController {
     return this.tenders.setOwner(id, u, dto.ownerId);
   }
 
-  // Stage 1
+  // Step 1: upload the bid PDF and tech spec
   @Post()
   @RequirePermissions(P.bidUpload.edit)
   @UseInterceptors(FileFieldsInterceptor([{ name: 'bidDocument', maxCount: 1 }, { name: 'techSpec', maxCount: 1 }], PDF_LIMIT))
@@ -96,85 +101,95 @@ export class TendersController {
     return this.tenders.updateDraft(id, u, dto);
   }
 
-  @Post(':id/send-to-tech')
+  // ───── The 14 steps (1–10 here; 11–14 in Phase 4). Order and dates are checked in FlowService. ─────
+
+  @Post(':id/submit')
+  @HttpCode(204)
   @RequirePermissions(P.bidUpload.edit)
-  sendToTech(@Param('id') id: string, @CurrentUser() u: AuthUser) {
-    return this.tenders.sendToTech(id, u);
+  submit(@Param('id') id: string, @CurrentUser() u: AuthUser) {
+    return this.flow.submit(id, u);
   }
 
-  // Stage 2
-  @Post(':id/tech-decision')
+  @Post(':id/review')
+  @HttpCode(204)
   @RequirePermissions(P.techReview.edit)
-  techDecision(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: TechDecisionDto) {
-    return this.tenders.techDecision(id, u, dto);
+  review(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: ReviewDto) {
+    return this.flow.review(id, u, dto);
   }
 
-  // Stage 3
-  @Post(':id/bid-prep')
-  @RequirePermissions(P.bidPrep.edit)
-  bidPrep(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: BidPrepDto) {
-    return this.tenders.bidPrep(id, u, dto);
-  }
-
-  // Stage 4
-  @Post(':id/quotation')
-  @RequirePermissions(P.quotation.edit)
-  quotation(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: QuotationDto) {
-    return this.tenders.quotation(id, u, dto);
-  }
-
-  // Stage 5
-  @Post(':id/costing')
+  @Post(':id/cost')
+  @HttpCode(204)
   @RequirePermissions(P.costing.edit)
-  costing(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: CostingDto) {
-    return this.tenders.costing(id, u, dto);
+  cost(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: CostDto) {
+    return this.flow.cost(id, u, dto);
   }
 
-  // Stage 6
-  @Post(':id/team')
-  @RequirePermissions(P.team.edit)
-  team(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: TeamDto) {
-    return this.tenders.team(id, u, dto);
+  @Post(':id/apply')
+  @HttpCode(204)
+  @RequirePermissions(P.apply.edit)
+  apply(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: ApplyDto) {
+    return this.flow.apply(id, u, dto);
   }
 
-  // Stage 7a: Sales TEC attendees (can be saved again while the tender is at TEC)
-  @Post(':id/tec-attendees')
-  @RequirePermissions(P.tec.edit)
-  tecAttendees(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: TecAttendeesDto) {
-    return this.tenders.tecAttendees(id, u, dto);
+  @Post(':id/prebid')
+  @HttpCode(204)
+  @RequirePermissions(P.prebid.edit)
+  prebid(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: PrebidDto) {
+    return this.flow.prebid(id, u, dto);
   }
 
-  // Stage 7b: TEC result (who qualified)
-  @Post(':id/tec-result')
+  @Post(':id/tec-sales')
+  @HttpCode(204)
+  @RequirePermissions(P.tecTeam.edit)
+  tecSales(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: TecSalesDto) {
+    return this.flow.tecSales(id, u, dto);
+  }
+
+  @Post(':id/tec-tech')
+  @HttpCode(204)
+  @RequirePermissions(P.tecTech.edit)
+  tecTech(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: TecTechDto) {
+    return this.flow.tecTech(id, u, dto);
+  }
+
+  @Post(':id/competitors')
+  @HttpCode(204)
+  @RequirePermissions(P.tecCompetitors.edit)
+  competitors(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: CompetitorsDto) {
+    return this.flow.competitors(id, u, dto);
+  }
+
+  @Post(':id/qualification')
+  @HttpCode(204)
   @RequirePermissions(P.tecOutcome.edit)
-  tecResult(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: TecResultDto) {
-    return this.tenders.tecResult(id, u, dto);
+  qualification(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: QualificationDto) {
+    return this.flow.qualification(id, u, dto);
   }
 
-  // Stage 8: final prices
-  @Post(':id/result')
+  @Post(':id/final')
   @RequirePermissions(P.finalPrices.edit)
-  result(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: ResultDto) {
-    return this.tenders.result(id, u, dto);
+  final(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: FinalDto) {
+    return this.flow.final(id, u, dto);
   }
 
-  // Stage 9
-  @Post(':id/order')
-  @RequirePermissions(P.orders.edit)
-  @UseInterceptors(FileInterceptor('orderDocument', PDF_LIMIT))
-  order(
-    @Param('id') id: string,
-    @CurrentUser() u: AuthUser,
-    @Body() dto: OrderDto,
-    @UploadedFile() file: Express.Multer.File,
-  ) {
-    return this.tenders.order(id, u, dto, file);
+  @Post(':id/no-bid')
+  @HttpCode(204)
+  @RequirePermissions(P.bidUpload.edit)
+  noBid(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: ReasonDto) {
+    return this.flow.noBid(id, u, dto);
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(204)
+  @RequirePermissions(P.bidUpload.edit)
+  cancel(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: ReasonDto) {
+    return this.flow.cancel(id, u, dto);
   }
 }
 
 @Module({
   imports: [DocumentsModule, NotificationsModule, RemindersModule],
   controllers: [TendersController],
-  providers: [TendersService],
+  providers: [TendersService, FlowService],
 })
 export class TendersModule {}

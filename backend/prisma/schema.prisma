@@ -197,6 +197,7 @@ model Tender {
   secondInChargePhone String?
   coName              String?
   coPhone             String?
+  prebidHeld          Boolean?  // step 5: false = this bid has no pre-bid meeting
   prebidAttending     Boolean?
   prebidSkipReason    String?
   prebidOtherAttendees String[] @default([]) // pre-bid attendees who aren't employees (names only)

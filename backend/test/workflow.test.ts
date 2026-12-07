@@ -8,7 +8,6 @@ import { fmtIst, fmtIstDate } from '../src/common/ist';
 import * as webIst from '../../frontend/src/lib/ist';
 import { parseGemBid, parseGemBidText, splitBeneficiary } from '../src/documents/gem-parser';
 import { layoutText } from '../src/documents/pdf-layout';
-import { rankBidders, resultOutcome } from '../src/tenders/workflow';
 
 test('beneficiary: text before first comma is customer name', () => {
   assert.deepEqual(splitBeneficiary('Indian Army, 12 Corps HQ, Jodhpur, Rajasthan'), {
@@ -22,27 +21,6 @@ test('delivery date = order date + duration in months', () => {
   // IST midnight 5 Dec 2026 + 3 months = IST midnight 5 Mar 2027, on any server time zone
   assert.equal(addMonths(new Date('2026-12-05T00:00:00+05:30'), 3).toISOString(), new Date('2027-03-05T00:00:00+05:30').toISOString());
   assert.equal(addMonths(new Date('2027-01-31T00:00:00+05:30'), 1).toISOString(), new Date('2027-02-28T00:00:00+05:30').toISOString());
-});
-
-test('L1 is our company → WON', () => {
-  const ranked = rankBidders([
-    { bidderName: 'Competitor A', finalPrice: 120000 },
-    { bidderName: 'Inside FPV', isOurCompany: true, finalPrice: 100000 },
-    { bidderName: 'Competitor B', finalPrice: 110000 },
-  ]);
-  assert.deepEqual(ranked.map((b) => [b.bidderName, b.rank]), [
-    ['Inside FPV', 1], ['Competitor B', 2], ['Competitor A', 3],
-  ]);
-  assert.equal(resultOutcome(true, ranked), 'WON');
-});
-
-test('someone else is L1 → LOST; not qualified → DISQUALIFIED', () => {
-  const ranked = rankBidders([
-    { bidderName: 'Competitor A', finalPrice: 90000 },
-    { bidderName: 'Inside FPV', isOurCompany: true, finalPrice: 100000 },
-  ]);
-  assert.equal(resultOutcome(true, ranked), 'LOST');
-  assert.equal(resultOutcome(false, ranked), 'DISQUALIFIED');
 });
 
 test('parses a GeM-style bid text', () => {
@@ -176,31 +154,7 @@ test('IST: a bid closing 18-12-2026 14:00 is stored once as UTC and shown as 2:0
   assert.equal(webIst.fmtDate(webIst.addMonthsIst(release, 3)), '27 Feb 2027');
 });
 
-test('Sales cannot see cost price, BOM or margin by default', () => {
-  assert.ok(!DEFAULT_ROLES.Sales!.includes('costing.view'));
-  assert.ok(DEFAULT_ROLES.Tech!.includes('costing.view'));
-});
 
-test('date gates: TEC outcome from the TEC day, final prices after the bid closes', async () => {
-  const { dateGate } = await import('../src/tenders/workflow');
-  const { startOfIstDay } = await import('../src/common/ist');
-  const fmt = { dateTime: fmtIst, date: fmtIstDate, startOfDay: startOfIstDay };
-  const t = { tecDateTime: new Date('2026-12-16T15:53:00+05:30'), bidEndDate: new Date('2026-12-18T14:00:00+05:30') };
-
-  // The audit case: marked Won on 5 Dec though the TEC is 16 Dec and the bid closes 18 Dec
-  const dec5 = new Date('2026-12-05T12:00:00+05:30');
-  assert.equal(dateGate('tecResult', t, dec5, fmt), 'The TEC outcome can be recorded from 16 Dec 2026, the day of the TEC.');
-  assert.equal(dateGate('result', t, dec5, fmt), 'Final prices can be entered after the bid closes on 18 Dec 2026, 2:00 pm IST.');
-
-  // On the TEC day (morning, before the meeting time) the outcome may be recorded
-  assert.equal(dateGate('tecResult', t, new Date('2026-12-16T00:05:00+05:30'), fmt), null);
-  assert.notEqual(dateGate('tecResult', t, new Date('2026-12-15T23:55:00+05:30'), fmt), null);
-  // Final prices: one minute before / after the close
-  assert.notEqual(dateGate('result', t, new Date('2026-12-18T13:59:00+05:30'), fmt), null);
-  assert.equal(dateGate('result', t, new Date('2026-12-18T14:01:00+05:30'), fmt), null);
-  // No TEC date at all
-  assert.match(dateGate('tecResult', { tecDateTime: null, bidEndDate: null }, dec5, fmt)!, /not set/);
-});
 
 test('input rules: Indian phones, names, places, bid numbers', async () => {
   const r = await import('../src/common/input-rules');
@@ -265,22 +219,21 @@ test('login rules: cookie parsing, password rule, attempt limiter', async () => 
 test('Admin corrections: finished steps only, allowed fields only, real changes only', async () => {
   const c = await import('../src/tenders/corrections');
   const current = { quotedPrice: '50000', tecVenue: 'Mumbai', tecDateTime: new Date('2026-12-16T10:30:00Z') };
-  // Quotation (step 3) is finished once the tender is at cost price (step 4)
+  // Apply on GeM (step 4) is finished once the tender is past it
   assert.deepEqual(
-    c.planCorrection(3, 'COSTING', { quotedPrice: 48000, tecVenue: 'Mumbai' }, current),
+    c.planCorrection(4, { currentStep: 6, state: 'OPEN' }, { quotedPrice: 48000 }, current),
     [{ field: 'quotedPrice', oldValue: '50000', newValue: 48000 }],
   );
   // Same date written differently is not a change
-  assert.deepEqual(c.planCorrection(3, 'COSTING', { tecDateTime: '2026-12-16T16:00:00+05:30' }, current), []);
-  assert.throws(() => c.planCorrection(3, 'QUOTATION', { quotedPrice: 1 }, current), /Only finished steps/);
-  assert.throws(() => c.planCorrection(3, 'COSTING', { costPrice: 1 }, current), /can’t be corrected/);
-  assert.throws(() => c.planCorrection(6, 'WON', {}, current), /nothing that can be corrected/);
-  // A closed tender: its last step counts as finished
-  assert.equal(c.isStepFinished(7, 'DISQUALIFIED'), true);
-  assert.equal(c.isStepFinished(9, 'WON'), false);
-  assert.equal(c.isStepFinished(9, 'ORDER_RECEIVED'), true);
+  assert.deepEqual(c.planCorrection(6, { currentStep: 8, state: 'OPEN' }, { tecDateTime: '2026-12-16T16:00:00+05:30' }, current), []);
+  assert.throws(() => c.planCorrection(4, { currentStep: 4, state: 'OPEN' }, { quotedPrice: 1 }, current), /Only finished steps/);
+  assert.throws(() => c.planCorrection(4, { currentStep: 6, state: 'OPEN' }, { costPrice: 1 }, current), /can’t be corrected/);
+  assert.throws(() => c.planCorrection(7, { currentStep: 9, state: 'OPEN' }, {}, current), /nothing that can be corrected/);
+  // A closed tender: its last step counts as finished; pre-bid once recorded
+  assert.equal(c.isStepFinished(8, { currentStep: 8, state: 'LOST' }), true);
+  assert.equal(c.isStepFinished(11, { currentStep: 11, state: 'WON' }), false);
+  assert.equal(c.isStepFinished(5, { currentStep: 6, state: 'OPEN', prebidRecorded: true }), true);
 });
-
 test('Phase 2 mapping: every old status lands on the approved new step', async () => {
   const { mapTender, STEP_FOR_STATUS, nameKey, daysBetween } = await import('../src/migration/map-to-14-steps');
   const base = { quotedPrice: null, disqualifyReason: null, techDecisions: [], bidResults: [] };
@@ -337,20 +290,69 @@ test('calculated values: deliver-by, dispatch-by, days left, margin, at risk', a
   assert.deepEqual([c.urgency(2), c.urgency(6), c.urgency(12)], ['red', 'amber', 'none']);
 });
 
-test('ranking keeps TEC flags and ranks every competitor', () => {
-  const ranked = rankBidders([
-    { bidderName: 'Inside FPV', isOurCompany: true, qualified: true, attendedTec: true, finalPrice: 100000 },
-    { bidderName: 'Competitor A', qualified: false, attendedTec: true, finalPrice: 95000 },
-    { bidderName: 'Competitor B', qualified: true, attendedTec: true, finalPrice: 110000 },
-  ]);
-  assert.deepEqual(ranked.map((b) => [b.bidderName, b.rank, b.qualified, b.attendedTec]), [
-    ['Competitor A', 1, false, true], ['Inside FPV', 2, true, true], ['Competitor B', 3, true, true],
-  ]);
-  assert.equal(resultOutcome(true, ranked), 'LOST');
+test('14-step flow: steps unlock in order and on their dates (Part B, audit A2)', async () => {
+  const f = await import('../src/flow/steps');
+  const { startOfIstDay } = await import('../src/common/ist');
+  const fmt = { dateTime: fmtIst, date: fmtIstDate, startOfDay: startOfIstDay };
+  const base = {
+    state: 'OPEN' as const, currentStep: 1, onHold: false, prebid: 'none' as const,
+    bidEndDate: new Date('2026-12-18T14:00:00+05:30'), tecDateTime: new Date('2026-12-16T11:00:00+05:30'), tecVenue: 'Dehradun',
+    projectManagerId: null, salesAttendees: 0, techAttendees: 0, competitors: 0, qualified: null,
+  };
+  const dec5 = new Date('2026-12-05T12:00:00+05:30');
+  const at = (currentStep: number, over = {}) => ({ ...base, currentStep, ...over });
+
+  // In order
+  assert.equal(f.blockedReason('submit', at(1), dec5, fmt), null);
+  assert.match(f.blockedReason('cost', at(2), dec5, fmt)!, /unlocks after step 2/);
+  assert.match(f.blockedReason('review', at(3), dec5, fmt)!, /already done/);
+  assert.equal(f.blockedReason('apply', at(4), dec5, fmt), null);
+  // Pre-bid: optional, any time before the bid closes
+  assert.equal(f.blockedReason('prebid', at(2), dec5, fmt), null);
+  assert.match(f.blockedReason('prebid', at(6), new Date('2026-12-18T15:00:00+05:30'), fmt)!, /bid closed/);
+  // TEC team: both halves from step 6; competitors from 7
+  assert.match(f.blockedReason('tecSales', at(4), dec5, fmt)!, /unlocks once the bid is applied/);
+  assert.equal(f.blockedReason('tecTech', at(6), dec5, fmt), null);
+  assert.match(f.blockedReason('competitors', at(6), dec5, fmt)!, /TEC team is complete/);
+  // The audit case: who qualified before the TEC day, final prices before the bid closes
+  assert.match(f.blockedReason('qualification', at(8), dec5, fmt)!, /from 16 Dec 2026/);
+  assert.equal(f.blockedReason('qualification', at(8), new Date('2026-12-16T09:00:00+05:30'), fmt), null);
+  assert.match(f.blockedReason('final', at(9), new Date('2026-12-17T10:00:00+05:30'), fmt)!, /after the bid closes on 18 Dec 2026, 2:00 pm IST/);
+  assert.equal(f.blockedReason('final', at(9), new Date('2026-12-18T14:05:00+05:30'), fmt), null);
+  // Applying after the bid closed is refused
+  assert.match(f.blockedReason('apply', at(4), new Date('2026-12-19T10:00:00+05:30'), fmt)!, /closed/);
+  // Closed tenders refuse everything
+  assert.match(f.blockedReason('apply', at(4, { state: 'NO_BID' }), dec5, fmt)!, /no-bid/);
+  // No-bid only before applying
+  assert.equal(f.blockedReason('noBid', at(3), dec5, fmt), null);
+  assert.notEqual(f.blockedReason('noBid', at(6), dec5, fmt), null);
+
+  // Step 6 is complete only with date, place, PM and both sides
+  assert.equal(f.tecTeamComplete(at(6, { projectManagerId: 'u1', salesAttendees: 1, techAttendees: 0 })), false);
+  assert.equal(f.tecTeamComplete(at(6, { projectManagerId: 'u1', salesAttendees: 1, techAttendees: 1 })), true);
+
+  // Overview statuses
+  const st = (n: number, over: object) => f.stepStatus(n, { ...base, ...over } as never);
+  assert.deepEqual([1, 6, 7, 8].map((n) => st(n, { currentStep: 7 })), ['done', 'done', 'now', 'locked']);
+  assert.equal(st(5, { currentStep: 7 }), 'optional');
+  assert.equal(st(5, { currentStep: 7, prebid: 'attending' }), 'done');
+  assert.deepEqual([1, 2, 3].map((n) => st(n, { currentStep: 2, state: 'NO_BID' })), ['done', 'closed', 'skipped']);
+  assert.deepEqual([10, 11, 12].map((n) => st(n, { currentStep: 11, state: 'WON' })), ['done', 'now', 'locked']);
 });
 
-// ── module permissions ──
-import { ALL_PERMISSIONS, DEFAULT_ROLES, MODULES, STATUS_MODULE } from '../src/auth/permissions';
+test('step 10: result is automatic from L1', async () => {
+  const f = await import('../src/flow/steps');
+  const ranked = f.rank([
+    { name: 'Raphe', isUs: false, finalPrice: 46000 },
+    { name: 'Inside FPV', isUs: true, finalPrice: 48500 },
+    { name: 'Garuda', isUs: false, finalPrice: null },
+  ]);
+  assert.deepEqual(ranked.map((r) => [r.name, r.rank]), [['Raphe', 1], ['Inside FPV', 2], ['Garuda', null]]);
+  assert.equal(f.resultOf(ranked), 'LOST');
+  assert.equal(f.resultOf(f.rank([{ isUs: true, finalPrice: 100 }, { isUs: false, finalPrice: 100 }])), 'WON'); // tie at L1
+});
+
+import { ALL_PERMISSIONS, DEFAULT_ROLES, LEGACY_KEYS, MODULES, P, STEP_MODULES } from '../src/auth/permissions';
 
 test('default roles only use real module permissions, and every edit comes with view', () => {
   for (const [role, keys] of Object.entries(DEFAULT_ROLES)) {
@@ -364,28 +366,12 @@ test('default roles only use real module permissions, and every edit comes with 
   assert.ok(!DEFAULT_ROLES.Tech!.includes('tenders.own_only') && !DEFAULT_ROLES.Tech!.includes('tenders.view'));
 });
 
-test('every stage that needs work maps to a module that has edit', () => {
-  for (const [status, mod] of Object.entries(STATUS_MODULE)) {
-    const m = MODULES.find((x) => x.key === mod);
-    assert.ok(m?.edit, `${status} → ${mod} has no edit`);
-  }
-});
-
-test('Sales and Tech split the stages as agreed', () => {
-  const edits = (r: string) => DEFAULT_ROLES[r]!.filter((k) => k.endsWith('.edit')).map((k) => k.split('.')[0]).sort();
-  assert.deepEqual(edits('Sales'), ['atp', 'bid_prep', 'bid_upload', 'competitors', 'customers', 'delivery', 'final_prices', 'orders', 'quotation', 'supply_orders', 'tec', 'tec_outcome']);
-  assert.deepEqual(edits('Tech'), ['atp', 'costing', 'team', 'tech_review']);
-  // Accounts (new): records the payment, sees orders; no bid steps, no cost
-  assert.deepEqual(edits('Accounts'), ['payment']);
-  assert.ok(!DEFAULT_ROLES.Accounts!.some((k) => k.startsWith('costing') || k.startsWith('bid_upload')));
-});
-
 // ── tender visibility ──
 import { canSeeTender, scopeOf } from '../src/tenders/visibility';
 
 const tender = (over: Partial<Parameters<typeof canSeeTender>[0]> = {}) => ({
-  status: 'QUOTATION', ownerId: 'salesA', createdById: 'salesA', projectManagerId: null,
-  teamUserIds: [], tecAttendeeIds: [], prebidAttendeeIds: [], actorIds: [], ...over,
+  currentStep: 4, state: 'OPEN', ownerId: 'salesA', createdById: 'salesA', projectManagerId: null,
+  tecAttendeeIds: [], prebidAttendeeIds: [], actorIds: [], ...over,
 });
 const salesPerms = DEFAULT_ROLES.Sales!;
 const techPerms = DEFAULT_ROLES.Tech!;
@@ -401,16 +387,6 @@ test('Sales B sees it when added to the TEC or pre-bid', () => {
   assert.equal(canSeeTender(tender({ prebidAttendeeIds: ['salesB'] }), { id: 'salesB', permissions: salesPerms }), true);
 });
 
-test('Tech sees any tender waiting for Tech review, but not others unless involved', () => {
-  assert.equal(scopeOf(techPerms), 'STAGE');
-  assert.equal(canSeeTender(tender({ status: 'PENDING_TECH_REVIEW' }), { id: 'tech1', permissions: techPerms }), true);
-  assert.equal(canSeeTender(tender({ status: 'QUOTATION' }), { id: 'tech1', permissions: techPerms }), false);
-  assert.equal(canSeeTender(tender({ status: 'QUOTATION', teamUserIds: ['tech1'] }), { id: 'tech1', permissions: techPerms }), true);
-  // The Tech who said Yes still sees it after it moves on to Sales
-  assert.equal(canSeeTender(tender({ status: 'BID_PREPARATION', actorIds: ['tech1'] }), { id: 'tech1', permissions: techPerms }), true);
-  assert.equal(canSeeTender(tender({ status: 'BID_PREPARATION', actorIds: ['tech1'] }), { id: 'tech2', permissions: techPerms }), false);
-});
-
 test('Admin sees everything; reassigned owner takes over', () => {
   assert.equal(canSeeTender(tender(), { id: 'admin', permissions: DEFAULT_ROLES.Admin! }), true);
   const moved = tender({ ownerId: 'salesB' });
@@ -418,40 +394,113 @@ test('Admin sees everything; reassigned owner takes over', () => {
   assert.equal(canSeeTender(moved, { id: 'salesA', permissions: salesPerms }), false);
 });
 
+test('Part D: who edits which step', () => {
+  const edits = (r: string) => DEFAULT_ROLES[r]!.filter((k) => k.endsWith('.edit')).map((k) => k.split('.')[0]).sort();
+  const stepsOf = (r: string) => Object.entries(STEP_MODULES)
+    .filter(([, mods]) => mods.some((m) => DEFAULT_ROLES[r]!.includes(`${m}.edit`))).map(([n]) => Number(n));
+  assert.deepEqual(stepsOf('Sales'), [1, 4, 5, 6, 7, 8, 9, 11, 12, 13]);
+  assert.deepEqual(stepsOf('Tech'), [2, 3, 6, 13]);
+  assert.deepEqual(stepsOf('Accounts'), [14]);
+  assert.ok(edits('Sales').includes('customers') && edits('Sales').includes('competitors'));
+  // Step 6 split: Sales the PM, date and Sales attendees; Tech only its attendees
+  assert.ok(DEFAULT_ROLES.Sales!.includes('tec_team.edit') && !DEFAULT_ROLES.Sales!.includes('tec_tech.edit'));
+  assert.ok(DEFAULT_ROLES.Tech!.includes('tec_tech.edit') && !DEFAULT_ROLES.Tech!.includes('tec_team.edit'));
+});
+
+test('Part D: what Tech and Sales can see', () => {
+  const tech = DEFAULT_ROLES.Tech!;
+  // Tech: only the tech spec (+ bid no, item, qty, closing date): never bid details, quoted, final prices
+  for (const k of ['bid_upload.view', 'apply.view', 'final_prices.view', 'tec_team.view', 'customers.view', 'prebid.view']) {
+    assert.ok(!tech.includes(k), `Tech must not have ${k}`);
+  }
+  // Sales: everything except cost
+  assert.ok(!DEFAULT_ROLES.Sales!.includes('costing.view'));
+  assert.ok(DEFAULT_ROLES.Sales!.includes('tech_review.view') && DEFAULT_ROLES.Sales!.includes('tec_tech.view'));
+  // Old module keys all have a new home (custom roles are carried over)
+  for (const news of Object.values(LEGACY_KEYS)) for (const k of news) assert.ok(MODULES.some((m) => m.key === k), k);
+});
+
+test('Tech sees tenders at its steps (2, 3, 6, 13) but not others unless involved', () => {
+  const techPerms = DEFAULT_ROLES.Tech!;
+  assert.equal(scopeOf(techPerms), 'STAGE');
+  const see = (over: object, id = 'tech1') => canSeeTender(tender(over as never), { id, permissions: techPerms });
+  assert.deepEqual([2, 3, 4, 6, 9].map((n) => see({ currentStep: n })), [true, true, false, true, false]);
+  assert.equal(see({ currentStep: 2, state: 'NO_BID' }), false); // closed: only if involved
+  assert.equal(see({ currentStep: 9, actorIds: ['tech1'] }), true); // did a step on it
+  assert.equal(see({ currentStep: 13, state: 'WON' }), true); // ATP
+});
+
+test('Part D through the API: Tech gets no bid PDF details, EMD, contacts or prices; Sales no cost', async () => {
+  const { redactTender } = await import('../src/flow/redact');
+  const full = {
+    bidNo: 'GEM/2026/B/8247394', itemCategory: 'FPV Drone', quantity: 1000, bidEndDate: new Date('2026-12-18T08:30:00Z'),
+    emdAmount: '2700000', customerName: '3 NAGA Regt', customerAddress: 'Dehradun', coPhone: '9876543210',
+    customer: { unitName: '3 NAGA Regt', contacts: [{ name: 'Col X', phone: '9876543210' }] },
+    quotedPrice: '50000', costPrice: '40000', bomItems: [{ description: 'Motor' }],
+    tecDateTime: new Date('2026-12-16T05:30:00Z'), tecVenue: 'Dehradun', projectManagerId: 'pm',
+    tecAttendees: [{ side: 'SALES', userId: 's1' }, { side: 'TECH', userId: 't1' }],
+    competitors: [{ name: 'Raphe', qualified: true, finalPrice: '46000', rank: 1 }],
+    lostReason: 'L1 was Raphe at ₹46,000', rawExtractedText: 'secret',
+  };
+  const tech = redactTender(full, DEFAULT_ROLES.Tech!, 't1');
+  // Tech keeps: bid no, item, quantity, closing date/time, its cost, the TEC date/place and Tech attendees
+  assert.deepEqual([tech.bidNo, tech.itemCategory, tech.quantity, tech.bidEndDate], [full.bidNo, full.itemCategory, 1000, full.bidEndDate]);
+  assert.equal(tech.costPrice, '40000');
+  assert.equal(tech.tecVenue, 'Dehradun');
+  assert.deepEqual(tech.tecAttendees, [{ side: 'TECH', userId: 't1' }]);
+  // …and nothing else
+  for (const k of ['emdAmount', 'customerName', 'customerAddress', 'coPhone', 'customer', 'quotedPrice', 'projectManagerId']) {
+    assert.equal((tech as Record<string, unknown>)[k], null, `Tech got ${k}`);
+  }
+  assert.deepEqual(tech.competitors, []);
+  assert.equal(tech.lostReason, 'Lost');
+  assert.equal(tech.rawExtractedText, undefined);
+
+  const sales = redactTender(full, DEFAULT_ROLES.Sales!, 's1');
+  assert.equal(sales.costPrice, null);
+  assert.deepEqual(sales.bomItems, []);
+  assert.equal(sales.quotedPrice, '50000');
+  assert.equal(sales.customer?.contacts.length, 1);
+  assert.equal((sales.competitors as { finalPrice: string }[])[0]!.finalPrice, '46000');
+
+  const admin = redactTender(full, DEFAULT_ROLES.Admin!, 'a');
+  assert.equal(admin.costPrice, '40000');
+  assert.equal(admin.emdAmount, '2700000');
+});
+
 // ── bid documents ──
 import { UPLOAD_RULES, canViewDocument } from '../src/documents/document-rules';
 
-test('bid documents: Sales uploads after Tech Yes until final prices; Tech cannot see them', () => {
-  const rule = UPLOAD_RULES.BID_SUBMISSION!;
-  assert.ok(DEFAULT_ROLES.Sales!.includes(rule.edit));
-  assert.ok(!DEFAULT_ROLES.Tech!.includes(rule.edit));
-  assert.ok(!canViewDocument('BID_SUBMISSION', DEFAULT_ROLES.Tech!));
-  assert.ok(canViewDocument('BID_SUBMISSION', DEFAULT_ROLES.Sales!));
-  assert.ok(rule.statuses.includes('BID_PREPARATION') && rule.statuses.includes('RESULT_AWAITED'));
-  assert.ok(!rule.statuses.includes('PENDING_TECH_REVIEW' as never) && !rule.statuses.includes('WON' as never));
-});
-
-test('Tech sees the tech spec PDF but not the bid PDF or full bid details', () => {
+test('documents: Tech sees the tech spec but not the bid PDF or application documents', () => {
   const tech = DEFAULT_ROLES.Tech!;
   assert.ok(!tech.includes('bid_upload.view'));
+  assert.equal(canViewDocument('BID_SUBMISSION', tech), false);
+  assert.equal(canViewDocument('BID_SUBMISSION', DEFAULT_ROLES.Sales!), true);
+  assert.deepEqual(UPLOAD_RULES.BID_SUBMISSION!.steps, [4, 5, 6, 7, 8, 9]);
   assert.equal(canViewDocument('TECH_SPEC', tech), true);
   assert.equal(canViewDocument('BID_DOCUMENT', tech), false);
   assert.equal(canViewDocument('BID_DOCUMENT', DEFAULT_ROLES.Sales!), true);
   assert.equal(canViewDocument('TECH_SPEC', DEFAULT_ROLES.Sales!), true);
 });
 
-test('TEC outcome is its own step after the TEC, with its own module', async () => {
-  const { STAGE_RULES } = await import('../src/tenders/workflow');
-  const { STATUS_MODULE } = await import('../src/auth/permissions');
-  assert.equal(STAGE_RULES.tecAttendees.to, 'TEC_OUTCOME');
-  assert.deepEqual([...STAGE_RULES.tecResult.from], ['TEC_OUTCOME']);
-  assert.equal(STATUS_MODULE.TEC_OUTCOME, 'tec_outcome');
-  assert.ok(DEFAULT_ROLES.Sales!.includes('tec_outcome.edit'));
-  assert.ok(DEFAULT_ROLES.Tech!.includes('tec_outcome.view') && !DEFAULT_ROLES.Tech!.includes('tec_outcome.edit'));
-});
-
 test('an unreadable or empty PDF gives empty fields, not an error', () => {
   const { fields, missing } = parseGemBidText('');
   assert.ok(Object.values(fields).every((v) => v === undefined));
   assert.equal(missing.length, 12);
+});
+
+test('Customers and Competitors: bids, wins, L1 count, price gap to us', async () => {
+  const { customerStats, competitorStats } = await import('../src/records/stats');
+  assert.deepEqual(
+    customerStats([{ state: 'WON', currentStep: 11 }, { state: 'LOST', currentStep: 10 }, { state: 'OPEN', currentStep: 3 }, { state: 'WON', currentStep: 14 }]),
+    { bids: 4, open: 1, won: 2, lost: 1, winRate: 67 },
+  );
+  assert.equal(customerStats([{ state: 'OPEN', currentStep: 1 }]).winRate, null);
+  const s = competitorStats([
+    { them: { qualified: true, finalPrice: 110, rank: 2 }, us: { qualified: true, finalPrice: 100, rank: 1 } }, // +10%
+    { them: { qualified: true, finalPrice: 95, rank: 1 }, us: { qualified: true, finalPrice: 100, rank: 2 } }, // -5%
+    { them: { qualified: false, finalPrice: null, rank: null }, us: { qualified: true, finalPrice: 100, rank: 1 } },
+    { them: { qualified: null, finalPrice: null, rank: null }, us: null }, // only met at the TEC so far
+  ]);
+  assert.deepEqual(s, { met: 4, qualified: 2, l1: 1, avgGapPct: 2.5, beatUs: 1, weBeat: 1 });
 });
