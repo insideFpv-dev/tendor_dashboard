@@ -123,6 +123,7 @@ export function DocList(props: { tender: Tender; docs: TenderDocument[]; canRemo
             </span>
             <div className="grow">
               <b>{d.title ?? DOC_LABEL[d.type]}</b>
+              {d.duplicateOf && <span className="pill p-warn" style={{ marginLeft: 8 }}>Same file as {d.duplicateOf}</span>}
               <span>
                 {d.fileName}{d.size ? ` · ${kb(d.size)}` : ''}{d.uploadedBy ? ` · ${d.uploadedBy.name}` : ''} · {fmtDateTime(d.uploadedAt)}
               </span>

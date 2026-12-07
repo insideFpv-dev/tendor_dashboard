@@ -86,7 +86,9 @@ export const STATUS_TABS: TenderStatus[] = [
 export interface AuthUser {
   id: string;
   name: string;
+  email?: string;
   role: string;
+  mustChangePassword?: boolean;
   permissions: string[];
 }
 
@@ -119,6 +121,7 @@ export interface TenderDocument {
   size: number | null;
   uploadedAt: string;
   uploadedBy?: { name: string };
+  duplicateOf?: string | null; // same file already uploaded on this tender (name of the earlier copy)
 }
 
 // Full tender as returned by GET /tenders/:id (Decimal fields arrive as strings)

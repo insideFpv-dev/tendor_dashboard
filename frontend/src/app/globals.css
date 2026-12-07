@@ -186,3 +186,16 @@ button.av { border: 0; cursor: pointer; }
 .margin.down { color: var(--bad); }
 .card.action.locked { border-top-color: var(--line); }
 .card.action.locked .eyebrow { color: var(--muted); }
+.dd.menu .menu-link { display: flex; gap: 8px; align-items: center; padding: 10px 16px; color: var(--text); }
+.dd.menu .menu-link:hover { background: var(--surface-2); }
+/* Password pages: one centred card, no side panel */
+.auth.single { grid-template-columns: 1fr; background: var(--bg); }
+.auth.single .box { max-width: 420px; background: var(--surface); padding: 32px; border-radius: var(--r); box-shadow: var(--card-shadow); }
+
+/* Fonts served by this app (next/font in layout.tsx), not Google */
+:root {
+  --f-head: var(--font-sora), system-ui, sans-serif;
+  --f-body: var(--font-sora), system-ui, sans-serif;
+  --f-num: var(--font-sora), system-ui, sans-serif;
+  --f-mono: var(--font-roboto-mono), ui-monospace, monospace;
+}

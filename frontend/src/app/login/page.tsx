@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 
@@ -15,9 +16,9 @@ export default function LoginPage() {
     setBusy(true);
     setError('');
     try {
-      const { accessToken } = await api<{ accessToken: string }>('/auth/login', { body: { email, password } });
-      localStorage.setItem('token', accessToken);
-      window.location.href = '/';
+      // The server sets an httpOnly session cookie; nothing is stored in the browser by this page
+      const { mustChangePassword } = await api<{ mustChangePassword: boolean }>('/auth/login', { body: { email, password } });
+      window.location.href = mustChangePassword ? '/set-password' : '/';
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -55,7 +56,9 @@ export default function LoginPage() {
           <button className="btn pri" type="submit" style={{ justifyContent: 'center' }} disabled={busy}>
             {busy && <span className="spin" />} {busy ? 'Signing in…' : 'Sign in'}
           </button>
-          <p style={{ color: 'var(--muted)', margin: 0 }}>Accounts are created by your admin.</p>
+          <p style={{ color: 'var(--muted)', margin: 0 }}>
+            <Link href="/forgot-password">Forgot your password?</Link> · Accounts are created by your admin.
+          </p>
         </form>
       </div>
     </div>

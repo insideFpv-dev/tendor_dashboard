@@ -58,11 +58,14 @@ model User {
   phone        String?
   passwordHash String
   isActive     Boolean  @default(true)
+  mustChangePassword Boolean @default(false) // set for users an admin creates or resets; cleared when they choose their own
+  tokenVersion Int      @default(0) // bump to sign the user out everywhere (logout, password change)
   roleId       String
   role         Role     @relation(fields: [roleId], references: [id])
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  passwordResets   PasswordReset[]
   tendersCreated   Tender[]           @relation("TenderCreatedBy")
   tendersOwned     Tender[]           @relation("TenderOwner")
   tendersManaged   Tender[]           @relation("TenderProjectManager")
@@ -187,11 +190,13 @@ model TenderDocument {
   size         Int?         // bytes
   fileName     String
   fileUrl      String       // S3 / R2 key or URL
+  sha256       String?      // file fingerprint, to flag the same file uploaded twice on one tender
   uploadedById String
   uploadedBy   User         @relation(fields: [uploadedById], references: [id])
   uploadedAt   DateTime     @default(now())
 
   @@index([tenderId, type])
+  @@index([tenderId, sha256])
 }
 
 // Stage 2 — every decision kept as history (On Hold → Yes later, etc.)
@@ -327,4 +332,17 @@ model ActivityLog {
 model Setting {
   key   String @id
   value String
+}
+
+/// One-time password-reset link (only a hash of the token is stored)
+model PasswordReset {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
 }

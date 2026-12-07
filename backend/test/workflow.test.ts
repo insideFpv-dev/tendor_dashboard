@@ -220,6 +220,41 @@ test('form checks match the API rules', async () => {
   assert.notEqual(f.amountError('0'), '');
 });
 
+test('uploads: real PDFs only where a PDF is required; the same file twice is flagged', async () => {
+  const fc = await import('../src/documents/file-checks');
+  const pdf = Buffer.from('%PDF-1.4\n...');
+  const docx = Buffer.from([0x50, 0x4b, 0x03, 0x04, 1, 2, 3]);
+  const exeRenamed = Buffer.from('MZ\x90\x00 not a pdf');
+  assert.equal(fc.isPdf(pdf), true);
+  assert.equal(fc.isPdf(docx), false);
+  assert.equal(fc.contentMatches('application/pdf', exeRenamed), false);
+  assert.equal(fc.contentMatches('application/vnd.openxmlformats-officedocument.wordprocessingml.document', docx), true);
+  assert.equal(fc.contentMatches('image/png', pdf), false);
+
+  const h = fc.sha256(pdf);
+  const marked = fc.markDuplicates([
+    { fileName: 'b.pdf', title: 'Technical bid', sha256: h, uploadedAt: new Date('2026-12-07T10:00:00Z') },
+    { fileName: 'a.pdf', title: null, sha256: h, uploadedAt: new Date('2026-12-07T09:00:00Z') },
+    { fileName: 'c.pdf', title: null, sha256: fc.sha256(docx), uploadedAt: new Date('2026-12-07T11:00:00Z') },
+  ]);
+  assert.deepEqual(marked.map((d) => [d.fileName, d.duplicateOf]), [['a.pdf', null], ['b.pdf', 'a.pdf'], ['c.pdf', null]]);
+});
+
+test('login rules: cookie parsing, password rule, attempt limiter', async () => {
+  const a = await import('../src/auth/auth-rules');
+  assert.deepEqual(a.parseCookies('theme=dark; tender_session=abc.def.ghi'), { theme: 'dark', tender_session: 'abc.def.ghi' });
+  assert.deepEqual(a.parseCookies(undefined), {});
+  assert.notEqual(a.passwordProblem('short1'), '');
+  assert.notEqual(a.passwordProblem('onlyletterslong'), '');
+  assert.notEqual(a.passwordProblem('raghav2026xyz', 'raghav@insidefpv.com'), '');
+  assert.notEqual(a.passwordProblem('1234567890'), '');
+  assert.equal(a.passwordProblem('Drone-Tender-42'), '');
+  const lim = new a.AttemptLimiter(3, 1000);
+  assert.deepEqual([1, 2, 3, 4].map(() => lim.hit('x', 0)), [true, true, true, false]);
+  assert.equal(lim.hit('x', 2000), true); // window passed
+  assert.ok(a.ALLOWED_BEFORE_PASSWORD_SET.includes('/auth/change-password'));
+});
+
 test('ranking keeps TEC flags and ranks every competitor', () => {
   const ranked = rankBidders([
     { bidderName: 'Inside FPV', isOurCompany: true, qualified: true, attendedTec: true, finalPrice: 100000 },
