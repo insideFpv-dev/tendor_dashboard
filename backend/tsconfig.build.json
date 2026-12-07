@@ -1,6 +1,11 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": { "rootDir": "./src" },
+  "compilerOptions": {
+    "rootDir": "./src",
+    // Off for builds: with it on, a leftover .tsbuildinfo makes the compiler think nothing
+    // changed after dist/ was emptied, and it writes no files at all.
+    "incremental": false
+  },
   "include": ["src/**/*.ts"],
   "exclude": ["node_modules", "dist", "test", "prisma", "scripts"]
 }
