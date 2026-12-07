@@ -2,7 +2,7 @@
 
 import {
   IconBuilding, IconCalendar, IconChartBar, IconChecklist, IconFiles, IconKey, IconLayoutKanban, IconListCheck, IconLogout, IconMenu2,
-  IconMoon, IconSettings, IconShieldLock, IconSun, IconSwords, IconTool, IconTruckDelivery, IconUsers,
+  IconMoon, IconSettings, IconShieldLock, IconSun, IconSwords, IconTool, IconTruckDelivery, IconUsers, IconX,
 } from '@tabler/icons-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -14,6 +14,8 @@ import { initials } from '@/lib/types';
 import { NotificationBell } from './NotificationBell';
 
 const THEME_KEY = 'theme-tender';
+const SIDEBAR_KEY = 'sidebar-tender';
+const MOBILE = '(max-width: 860px)';
 
 /** Harbor layout: .app grid → black sidebar (.sb) + main column (.tb top bar, .ct content). */
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -40,10 +42,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   }, [dark]);
 
-  // mobile menu: Harbor slides the sidebar in when body has .nav-open
+  // Sidebar: on a phone it slides in over the page (.nav-open); on a laptop it can be hidden
+  // for more room (.sb-collapsed), remembered per browser.
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobile, setMobile] = useState(false);
   useEffect(() => {
-    document.body.classList.toggle('nav-open', navOpen);
-  }, [navOpen]);
+    try { setCollapsed(localStorage.getItem(SIDEBAR_KEY) === 'hidden'); } catch {}
+    const mq = window.matchMedia(MOBILE);
+    const update = () => setMobile(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+  useEffect(() => {
+    document.body.classList.toggle('nav-open', mobile && navOpen);
+    document.body.classList.toggle('sb-collapsed', !mobile && collapsed);
+  }, [navOpen, collapsed, mobile]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setNavOpen(false);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+  const sidebarShown = mobile ? navOpen : !collapsed;
+  function setSidebar(show: boolean) {
+    if (mobile) return setNavOpen(show);
+    setCollapsed(!show);
+    try { localStorage.setItem(SIDEBAR_KEY, show ? 'shown' : 'hidden'); } catch {}
+  }
   useEffect(() => {
     setNavOpen(false);
     setMenuOpen(false);
@@ -105,13 +130,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="app">
-      <aside className="sb" aria-label="Main navigation">
-        <Link className="brand" href="/" aria-label="insideFPV Tender Dashboard, My work">
-          <img src="/brand/insidefpv-logomark.png" alt="" width={34} height={34} />
-          <span>
-            INSIDE FPV<small>Tender Dashboard</small>
-          </span>
-        </Link>
+      <aside className="sb" id="sidebar" aria-label="Main navigation" aria-hidden={!sidebarShown || undefined}>
+        <div className="sb-head">
+          <Link className="brand" href="/" aria-label="insideFPV Tender Dashboard, My work">
+            <img src="/brand/insidefpv-logomark.png" alt="" width={34} height={34} />
+            <span>
+              INSIDE FPV<small>Tender Dashboard</small>
+            </span>
+          </Link>
+          <button type="button" className="sb-close" aria-label="Close menu" onClick={() => setSidebar(false)}>
+            <IconX className="i" stroke={2} />
+          </button>
+        </div>
         <nav className="nav">
           {sections.map((sec) => {
             const items = sec.items.filter((i) => i.show);
@@ -146,8 +176,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="main">
         <header className="tb">
-          <button type="button" className="ib burger" aria-label="Open menu" aria-expanded={navOpen} onClick={() => setNavOpen(!navOpen)}>
-            <IconMenu2 className="i" stroke={1.8} />
+          <button type="button" className="ib burger" aria-label={sidebarShown ? 'Close menu' : 'Open menu'} aria-expanded={sidebarShown}
+            aria-controls="sidebar" onClick={() => setSidebar(!sidebarShown)}>
+            {sidebarShown ? <IconX className="i" stroke={1.8} /> : <IconMenu2 className="i" stroke={1.8} />}
           </button>
           <span className="sp" />
           <button type="button" className="ib" aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} onClick={toggleTheme}>

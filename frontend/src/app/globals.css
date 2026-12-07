@@ -446,3 +446,16 @@ h3.sub { font-size: 14px; margin: 0 0 8px; }
   .btn, .ib, .chip, .nav a, .tabs button, .seg button, select, .field input, .field textarea { min-height: 44px; }
   .btn.sm { min-height: 44px; }
 }
+
+/* Sidebar open / close: the ☰ / ✕ button in the top bar works on every screen size */
+.tb .burger { display: grid; }
+.sb-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sb-close { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--sb-text); cursor: pointer; flex: none; }
+.sb-close:hover { background: var(--sb-hover); color: var(--sb-ink); }
+body.sb-collapsed .app { grid-template-columns: 1fr; }
+body.sb-collapsed .sb { display: none; }
+@media (max-width: 860px) {
+  body.sb-collapsed .sb { display: flex; } /* phones always use the slide-in menu */
+  .scrim { background: rgba(0, 0, 0, .35); }
+}
+@media (pointer: coarse) { .sb-close { width: 44px; height: 44px; } }
