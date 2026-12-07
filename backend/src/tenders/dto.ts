@@ -9,26 +9,34 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Matches,
+  Max,
   MaxLength,
   Min,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { GEM_BID_NO } from '../common/input-rules';
+import { IsIndianPhone, PersonName, PlaceText, RequiredText } from '../common/validation';
+
+// Upper limits that no real tender reaches; they catch typing mistakes (an extra zero row etc.)
+const MAX_QTY = 1_000_000;
+const MAX_RUPEES = 10_000_000_000_000; // ₹10 lakh crore
 
 // Stage 1 — Sales corrects extracted fields before sending to Tech
 export class UpdateBidFieldsDto {
-  @IsOptional() @IsString() bidNo?: string;
+  @IsOptional() @Matches(GEM_BID_NO, { message: 'bidNo must look like GEM/2026/B/1234567' }) bidNo?: string;
   @IsOptional() @IsDateString() bidReleaseDate?: string;
   @IsOptional() @IsDateString() bidEndDate?: string;
-  @IsOptional() @IsInt() quantity?: number;
-  @IsOptional() @IsString() itemCategory?: string;
-  @IsOptional() @IsNumber() emdAmount?: number;
-  @IsOptional() @IsNumber() epbgPercent?: number;
-  @IsOptional() @IsInt() epbgDuration?: number;
-  @IsOptional() @IsString() customerName?: string;
-  @IsOptional() @IsString() customerAddress?: string;
+  @IsOptional() @IsInt() @Min(1) @Max(MAX_QTY) quantity?: number;
+  @IsOptional() @RequiredText(200) itemCategory?: string;
+  @IsOptional() @IsNumber() @Min(0) @Max(MAX_RUPEES) emdAmount?: number;
+  @IsOptional() @IsNumber() @Min(0) @Max(100) epbgPercent?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(120) epbgDuration?: number;
+  @IsOptional() @RequiredText(200) customerName?: string;
+  @IsOptional() @RequiredText(500) customerAddress?: string;
   @IsOptional() @IsDateString() prebidDateTime?: string;
-  @IsOptional() @IsString() prebidVenue?: string;
+  @IsOptional() @PlaceText() prebidVenue?: string;
 }
 
 // Documents — multipart form: type, titles (JSON array, one per file, same order), files[]
@@ -56,7 +64,7 @@ export class TechDecisionDto {
   @IsIn(['YES', 'NO', 'ON_HOLD']) decision!: 'YES' | 'NO' | 'ON_HOLD';
 
   @ValidateIf((o) => o.decision !== 'YES')
-  @IsString()
+  @RequiredText(1000)
   reason?: string;
 
   // On hold: review date (defaults to +3 days if omitted)
@@ -65,14 +73,14 @@ export class TechDecisionDto {
 
 // Stage 3 — Bid participation
 export class BidPrepDto {
-  @IsString() secondInChargeName!: string;
-  @IsString() secondInChargePhone!: string;
-  @IsString() coName!: string;
-  @IsString() coPhone!: string;
+  @PersonName() secondInChargeName!: string;
+  @IsIndianPhone() secondInChargePhone!: string;
+  @PersonName() coName!: string;
+  @IsIndianPhone() coPhone!: string;
   @IsBoolean() prebidAttending!: boolean;
 
   @ValidateIf((o) => o.prebidAttending === false)
-  @IsString()
+  @RequiredText(1000)
   prebidSkipReason?: string;
 
   // Employees attending; at least one person in total (employees + others) when attending
@@ -86,24 +94,24 @@ export class BidPrepDto {
 
 // Stage 4 — Quotation (incl. TEC date/time and venue)
 export class QuotationDto {
-  @IsNumber() @Min(0) quotedPrice!: number;
+  @IsNumber() @Min(1) @Max(MAX_RUPEES) quotedPrice!: number;
   @IsDateString() tecDateTime!: string;
-  @IsString() tecVenue!: string;
+  @PlaceText() tecVenue!: string;
 }
 
 // Stage 5 — Cost price
 export class BomItemDto {
-  @IsString() description!: string;
-  @IsOptional() @IsString() make?: string;
-  @IsInt() @Min(1) quantity!: number;
-  @IsOptional() @IsNumber() @Min(0) unitCost?: number;
+  @RequiredText(300) description!: string;
+  @IsOptional() @IsString() @MaxLength(120) make?: string;
+  @IsInt() @Min(1) @Max(MAX_QTY) quantity!: number;
+  @IsOptional() @IsNumber() @Min(0) @Max(MAX_RUPEES) unitCost?: number;
 }
 export class CostingDto {
   @IsArray() @ArrayMinSize(1) @ValidateNested({ each: true }) @Type(() => BomItemDto)
   items!: BomItemDto[];
 
   // Entered by Tech — NOT calculated from the BOM
-  @IsNumber() @Min(0) costPrice!: number;
+  @IsNumber() @Min(1) @Max(MAX_RUPEES) costPrice!: number;
 }
 
 // Stage 6 — Project team + which Tech employees go to the TEC
@@ -122,14 +130,14 @@ export class TecAttendeesDto {
 
 // Stage 7b — TEC result
 export class TecCompetitorDto {
-  @IsString() bidderName!: string;
+  @RequiredText(150) bidderName!: string;
   @IsBoolean() qualified!: boolean;
 }
 export class TecResultDto {
   @IsBoolean() weQualified!: boolean;
 
   @ValidateIf((o) => o.weQualified === false)
-  @IsString()
+  @RequiredText(1000)
   disqualifyReason?: string;
 
   // every competitor present at the TEC, each qualified or not
@@ -139,10 +147,10 @@ export class TecResultDto {
 
 // Stage 8 — Result: final price for every competitor
 export class BidderDto {
-  @IsString() bidderName!: string;
+  @RequiredText(150) bidderName!: string;
   @IsOptional() @IsBoolean() isOurCompany?: boolean;
   @IsOptional() @IsBoolean() qualified?: boolean;
-  @IsOptional() @IsNumber() finalPrice?: number;
+  @IsOptional() @IsNumber() @Min(1) @Max(MAX_RUPEES) finalPrice?: number;
 }
 export class ResultDto {
   // every competitor (from the TEC list, plus any added) + our own row (added automatically if missing)
@@ -152,7 +160,7 @@ export class ResultDto {
 
 // Stage 8 — Order (order PDF comes as multipart file "orderDocument")
 export class OrderDto {
-  @IsOptional() @IsString() orderNo?: string;
+  @IsOptional() @IsString() @MaxLength(100) orderNo?: string;
   @IsDateString() orderDate!: string;
-  @Type(() => Number) @IsInt() @Min(1) durationMonths!: number;
+  @Type(() => Number) @IsInt() @Min(1) @Max(120) durationMonths!: number;
 }

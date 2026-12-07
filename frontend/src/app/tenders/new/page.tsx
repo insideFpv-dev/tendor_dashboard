@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { fromIstInput, toIstInput } from '@/lib/ist';
+import { amountError, bidNoError, placeError, rangeError } from '@/lib/rules';
 
 // Stage 1 · Sales: upload two PDFs → review extracted fields → send to Tech
 const FIELDS: { key: string; label: string; type: 'text' | 'number' | 'date' | 'datetime-local' }[] = [
@@ -23,6 +24,16 @@ const FIELDS: { key: string; label: string; type: 'text' | 'number' | 'date' | '
   { key: 'prebidVenue', label: 'Pre-bid venue', type: 'text' },
 ];
 const REQUIRED = ['bidNo', 'bidEndDate'];
+
+/** Same checks as the API; '' means fine. */
+const CHECK: Record<string, (v: string) => string> = {
+  bidNo: bidNoError,
+  quantity: (v) => rangeError(v, 1, 1_000_000),
+  emdAmount: (v) => amountError(v, { min: 0 }),
+  epbgPercent: (v) => rangeError(v, 0, 100, '%'),
+  epbgDuration: (v) => rangeError(v, 0, 120, ' months'),
+  prebidVenue: placeError,
+};
 
 type Values = Record<string, string>;
 
@@ -118,12 +129,14 @@ export default function NewTender() {
           </h2>
           <div className="form">
             {FIELDS.map((f) => {
-              const invalid = missing.includes(f.key) && !values[f.key];
+              const empty = missing.includes(f.key) && !values[f.key];
+              const wrong = CHECK[f.key]?.(values[f.key] ?? '') ?? '';
               return (
-                <div key={f.key} className={`field ${invalid ? 'bad' : ''}`}>
+                <div key={f.key} className={`field ${empty || wrong ? 'bad' : ''}`}>
                   <label className={REQUIRED.includes(f.key) ? 'req' : ''} htmlFor={f.key}>{f.label}</label>
-                  <input id={f.key} type={f.type} value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
-                  {invalid && <span className="err">Not found in the PDF. Please fill this in.</span>}
+                  <input id={f.key} type={f.type} value={values[f.key] ?? ''} aria-invalid={empty || wrong ? true : undefined}
+                    onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
+                  {wrong ? <span className="err">{wrong}</span> : empty && <span className="err">Not found in the PDF. Please fill this in.</span>}
                 </div>
               );
             })}
@@ -133,7 +146,7 @@ export default function NewTender() {
           </div>
           <div className="row end" style={{ justifyContent: 'space-between' }}>
             <span style={{ color: 'var(--muted)' }}>On send, notifies Tech (popup) and Admin.</span>
-            <button type="button" className="btn pri" disabled={busy || !values.bidNo || !values.bidEndDate} onClick={sendToTech}>
+            <button type="button" className="btn pri" disabled={busy || !values.bidNo || !values.bidEndDate || FIELDS.some((f) => CHECK[f.key]?.(values[f.key] ?? ''))} onClick={sendToTech}>
               {busy ? <span className="spin" /> : <IconSend className="i" stroke={1.8} />} Save and send to Tech
             </button>
           </div>

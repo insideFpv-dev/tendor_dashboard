@@ -70,3 +70,26 @@ export function resultOutcome(qualified: boolean, ranked: RankedBidder[]): Tende
   if (!qualified) return 'DISQUALIFIED';
   return ranked.some((b) => b.isOurCompany && b.rank === 1) ? 'WON' : 'LOST';
 }
+
+/**
+ * Date rules on top of the step order (audit item A2): a step with a date can't be done
+ * before that date. Returns the reason it's blocked, or null if it may go ahead.
+ * Checked by the API, so nobody can skip it from the browser.
+ */
+export function dateGate(
+  step: 'tecResult' | 'result',
+  t: { tecDateTime: Date | null; bidEndDate: Date | null },
+  now: Date,
+  fmt: { dateTime: (d: Date) => string; date: (d: Date) => string; startOfDay: (d: Date) => Date },
+): string | null {
+  if (step === 'tecResult') {
+    if (!t.tecDateTime) return 'The TEC date is not set yet, so the TEC outcome cannot be recorded.';
+    if (now < fmt.startOfDay(t.tecDateTime)) {
+      return `The TEC outcome can be recorded from ${fmt.date(t.tecDateTime)}, the day of the TEC.`;
+    }
+  }
+  if (step === 'result' && t.bidEndDate && now < t.bidEndDate) {
+    return `Final prices can be entered after the bid closes on ${fmt.dateTime(t.bidEndDate)}.`;
+  }
+  return null;
+}
