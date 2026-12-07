@@ -29,7 +29,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // My work badge: tasks waiting on this user (refreshed when the page changes)
   useEffect(() => {
-    if (!user || PUBLIC_PATHS.includes(path)) return;
+    // Not on the sign-in / password pages, and not before a new user has set their own password
+    if (!user || user.mustChangePassword || PUBLIC_PATHS.includes(path) || path === '/set-password') return;
     api<{ tasks: { locked: boolean }[] }>('/me/work').then((w) => setWorkCount(w.tasks.filter((t) => !t.locked).length)).catch(() => {});
   }, [user, path]);
 

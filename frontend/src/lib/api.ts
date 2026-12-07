@@ -35,7 +35,8 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     const message = Array.isArray(err.message) ? err.message.join(', ') : err.message ?? 'Request failed';
-    if (res.status === 403 && message === 'Set your own password first' && typeof window !== 'undefined') {
+    // Go to the password page once; never reload it from itself (that loops and flickers)
+    if (res.status === 403 && message === 'Set your own password first' && typeof window !== 'undefined' && window.location.pathname !== '/set-password') {
       window.location.href = '/set-password';
     }
     throw new Error(message);
