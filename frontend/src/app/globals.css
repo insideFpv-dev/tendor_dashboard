@@ -178,3 +178,11 @@ button.av { border: 0; cursor: pointer; }
 .dd.notif .it.unread::before { content: ""; position: absolute; left: 14px; top: 21px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .dd.notif .it.empty { padding: 28px 18px; text-align: center; color: var(--muted); font-size: 14px; }
 .toast p { font-size: 14.5px; line-height: 1.45; }
+
+/* Margin next to a price: shown only to roles that may see cost */
+.margin { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 600; }
+.margin.up { color: var(--good); }
+.margin.flat { color: var(--warn); }
+.margin.down { color: var(--bad); }
+.card.action.locked { border-top-color: var(--line); }
+.card.action.locked .eyebrow { color: var(--muted); }

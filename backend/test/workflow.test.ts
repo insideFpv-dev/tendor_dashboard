@@ -169,6 +169,57 @@ test('IST: a bid closing 18-12-2026 14:00 is stored once as UTC and shown as 2:0
   assert.equal(webIst.fmtDate(webIst.addMonthsIst(release, 3)), '27 Feb 2027');
 });
 
+test('Sales cannot see cost price, BOM or margin by default', () => {
+  assert.ok(!DEFAULT_ROLES.Sales!.includes('costing.view'));
+  assert.ok(DEFAULT_ROLES.Tech!.includes('costing.view'));
+});
+
+test('date gates: TEC outcome from the TEC day, final prices after the bid closes', async () => {
+  const { dateGate } = await import('../src/tenders/workflow');
+  const { startOfIstDay } = await import('../src/common/ist');
+  const fmt = { dateTime: fmtIst, date: fmtIstDate, startOfDay: startOfIstDay };
+  const t = { tecDateTime: new Date('2026-12-16T15:53:00+05:30'), bidEndDate: new Date('2026-12-18T14:00:00+05:30') };
+
+  // The audit case: marked Won on 5 Dec though the TEC is 16 Dec and the bid closes 18 Dec
+  const dec5 = new Date('2026-12-05T12:00:00+05:30');
+  assert.equal(dateGate('tecResult', t, dec5, fmt), 'The TEC outcome can be recorded from 16 Dec 2026, the day of the TEC.');
+  assert.equal(dateGate('result', t, dec5, fmt), 'Final prices can be entered after the bid closes on 18 Dec 2026, 2:00 pm IST.');
+
+  // On the TEC day (morning, before the meeting time) the outcome may be recorded
+  assert.equal(dateGate('tecResult', t, new Date('2026-12-16T00:05:00+05:30'), fmt), null);
+  assert.notEqual(dateGate('tecResult', t, new Date('2026-12-15T23:55:00+05:30'), fmt), null);
+  // Final prices: one minute before / after the close
+  assert.notEqual(dateGate('result', t, new Date('2026-12-18T13:59:00+05:30'), fmt), null);
+  assert.equal(dateGate('result', t, new Date('2026-12-18T14:01:00+05:30'), fmt), null);
+  // No TEC date at all
+  assert.match(dateGate('tecResult', { tecDateTime: null, bidEndDate: null }, dec5, fmt)!, /not set/);
+});
+
+test('input rules: Indian phones, names, places, bid numbers', async () => {
+  const r = await import('../src/common/input-rules');
+  const phone = (v: string) => r.INDIAN_PHONE.test(String(r.normalisePhone(v)));
+  for (const ok of ['9876543210', '+91 98765 43210', '098765-43210', '919876543210']) assert.ok(phone(ok), ok);
+  for (const bad of ['demo', 'no', '12345', '5876543210', '98765432101']) assert.ok(!phone(bad), bad);
+  assert.ok(r.PERSON_NAME.test('Maj. R. K. Singh'));
+  assert.ok(!r.PERSON_NAME.test('9876543210'));
+  assert.ok(r.PLACE.test('3 NAGA Regt, Dehradun'));
+  assert.ok(!r.PLACE.test('9996320678')); // a phone number typed into a venue
+  assert.ok(r.GEM_BID_NO.test('GEM/2026/B/8247394'));
+  assert.ok(!r.GEM_BID_NO.test('DRAFT-1796465812787'));
+});
+
+test('form checks match the API rules', async () => {
+  const f = await import('../../frontend/src/lib/rules');
+  assert.equal(f.phoneError('+91 98765 43210'), '');
+  assert.notEqual(f.phoneError('demo'), '');
+  assert.notEqual(f.placeError('9996320678'), '');
+  assert.equal(f.placeError('Mumbai'), '');
+  assert.notEqual(f.bidNoError('DRAFT-1796465812787'), '');
+  assert.equal(f.rangeError('5', 0, 100), '');
+  assert.notEqual(f.rangeError('150', 0, 100), '');
+  assert.notEqual(f.amountError('0'), '');
+});
+
 test('ranking keeps TEC flags and ranks every competitor', () => {
   const ranked = rankBidders([
     { bidderName: 'Inside FPV', isOurCompany: true, qualified: true, attendedTec: true, finalPrice: 100000 },

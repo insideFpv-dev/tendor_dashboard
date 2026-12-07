@@ -4,8 +4,10 @@ import { IconCheck, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { DocList, DocUploader } from './Documents';
+import { Margin } from './Margin';
 import { PeoplePicker } from './PeoplePicker';
-import { addMonthsIst, fmtDate, fromIstInput } from '@/lib/ist';
+import { addMonthsIst, fmtDate, fromIstInput, toIstInput } from '@/lib/ist';
+import { amountError, futureError, nameError, phoneError, placeError, rangeError } from '@/lib/rules';
 import { useAuth } from '@/lib/auth';
 import { fmtDateTime, inr, STAGES, type Employee, type Tender, type TenderStatus } from '@/lib/types';
 
@@ -36,6 +38,16 @@ export function StagePanel({ tender, onDone }: PanelProps) {
       </div>
     );
   }
+  const locked = lockedUntil(tender);
+  if (locked) {
+    return (
+      <div className="card action locked">
+        <div className="eyebrow">Step {cfg.step} of {STAGES.length} · Locked</div>
+        <h2 style={{ marginTop: 4 }}>{cfg.title}</h2>
+        <p style={{ margin: 0 }}>{locked}</p>
+      </div>
+    );
+  }
   return (
     <div className={`card action${tender.status === 'WON' ? ' won' : ''}`}>
       <div className="eyebrow">Step {cfg.step} of {STAGES.length} · Action required</div>
@@ -43,6 +55,23 @@ export function StagePanel({ tender, onDone }: PanelProps) {
       <cfg.Panel tender={tender} onDone={onDone} />
     </div>
   );
+}
+
+/**
+ * Steps that can't be done before a date (the API refuses them too, see dateGate in the backend):
+ * the TEC outcome from the TEC day, final prices after the bid closes.
+ */
+function lockedUntil(t: Tender): string | null {
+  const now = new Date();
+  if (t.status === 'TEC_OUTCOME') {
+    if (!t.tecDateTime) return 'The TEC date is not set yet.';
+    const tecDay = fromIstInput(toIstInput(t.tecDateTime, 'date'))!; // midnight IST on the TEC day
+    if (now < new Date(tecDay)) return `Opens on ${fmtDate(t.tecDateTime)}, the day of the TEC. Record whether we qualified after the meeting.`;
+  }
+  if (t.status === 'RESULT_AWAITED' && t.bidEndDate && now < new Date(t.bidEndDate)) {
+    return `Opens after the bid closes on ${fmtDateTime(t.bidEndDate)}, when the final prices are known.`;
+  }
+  return null;
 }
 
 /** Only people with this role, e.g. Tech staff for the Tech TEC attendees (Admin isn't listed). */
@@ -112,13 +141,19 @@ function Choice<T extends string>(props: { label: string; value: T | null; optio
   );
 }
 
-function Field(props: { label: string; value: string; onChange: (v: string) => void; type?: string; required?: boolean; hint?: string; full?: boolean }) {
+function Field(props: {
+  label: string; value: string; onChange: (v: string) => void; type?: string; required?: boolean; hint?: string; full?: boolean;
+  error?: string; // shown under the field once it has a value; blocks saving (see Footer disabled)
+  inputMode?: 'numeric' | 'tel' | 'decimal' | 'text'; min?: number; max?: number; maxLength?: number; placeholder?: string;
+}) {
   const id = props.label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   return (
-    <div className={`field ${props.full ? 'full' : ''}`}>
+    <div className={`field ${props.full ? 'full' : ''} ${props.error ? 'bad' : ''}`}>
       <label className={props.required ? 'req' : ''} htmlFor={id}>{props.label}</label>
-      <input id={id} type={props.type ?? 'text'} value={props.value} onChange={(e) => props.onChange(e.target.value)} />
-      {props.hint && <span className="hint">{props.hint}</span>}
+      <input id={id} type={props.type ?? 'text'} value={props.value} onChange={(e) => props.onChange(e.target.value)}
+        inputMode={props.inputMode} min={props.min} max={props.max} maxLength={props.maxLength} placeholder={props.placeholder}
+        aria-invalid={props.error ? true : undefined} aria-describedby={props.error ? `${id}-err` : undefined} />
+      {props.error ? <span className="err" id={`${id}-err`}>{props.error}</span> : props.hint && <span className="hint">{props.hint}</span>}
     </div>
   );
 }
@@ -182,10 +217,13 @@ function BidPrep({ tender, onDone }: PanelProps) {
   return (
     <>
       <div className="form">
-        <Field label="2IC name" required value={f.secondInChargeName} onChange={(v) => setF({ ...f, secondInChargeName: v })} />
-        <Field label="2IC phone" required type="tel" value={f.secondInChargePhone} onChange={(v) => setF({ ...f, secondInChargePhone: v })} />
-        <Field label="CO name" required value={f.coName} onChange={(v) => setF({ ...f, coName: v })} />
-        <Field label="CO phone" required type="tel" value={f.coPhone} onChange={(v) => setF({ ...f, coPhone: v })} />
+        <Field label="2IC name" required value={f.secondInChargeName} error={nameError(f.secondInChargeName)} maxLength={80}
+          onChange={(v) => setF({ ...f, secondInChargeName: v })} />
+        <Field label="2IC phone" required type="tel" inputMode="tel" placeholder="98765 43210" error={phoneError(f.secondInChargePhone)}
+          maxLength={16} onChange={(v) => setF({ ...f, secondInChargePhone: v })} value={f.secondInChargePhone} />
+        <Field label="CO name" required value={f.coName} error={nameError(f.coName)} maxLength={80} onChange={(v) => setF({ ...f, coName: v })} />
+        <Field label="CO phone" required type="tel" inputMode="tel" placeholder="98765 43210" error={phoneError(f.coPhone)}
+          maxLength={16} onChange={(v) => setF({ ...f, coPhone: v })} value={f.coPhone} />
         <div className="field full">
           <Choice label="Attending the pre-bid meeting?" value={attending} onChange={setAttending}
             options={[{ value: 'YES', label: 'Yes' }, { value: 'NO', label: 'No' }]} />
@@ -196,7 +234,7 @@ function BidPrep({ tender, onDone }: PanelProps) {
             placeholder="Type a name and press Enter, or pick from Sales"
             emptyText="Type a name and press Enter" />
         )}
-        {attending === 'NO' && <Field label="Why not?" required full value={skipReason} onChange={setSkipReason} />}
+        {attending === 'NO' && <Field label="Reason for not attending" required full value={skipReason} onChange={setSkipReason} />}
       </div>
 
       <h3 style={{ fontSize: 14.5, margin: '24px 0 10px', paddingTop: 18, borderTop: '1px solid var(--line)' }}>
@@ -209,7 +247,11 @@ function BidPrep({ tender, onDone }: PanelProps) {
       <Footer
         error={error}
         busy={busy}
-        disabled={!attending || (attending === 'NO' && !skipReason) || (attending === 'YES' && attendeeIds.length + otherAttendees.length === 0)}
+        disabled={
+          !attending || (attending === 'NO' && !skipReason.trim()) || (attending === 'YES' && attendeeIds.length + otherAttendees.length === 0) ||
+          !f.secondInChargeName.trim() || !f.coName.trim() || !f.secondInChargePhone.trim() || !f.coPhone.trim() ||
+          !!(nameError(f.secondInChargeName) || nameError(f.coName) || phoneError(f.secondInChargePhone) || phoneError(f.coPhone))
+        }
         label="Save and continue to quotation"
         onClick={() =>
           submit('bid-prep', {
@@ -235,12 +277,12 @@ function Quotation({ tender, onDone }: PanelProps) {
   return (
     <>
       <div className="form">
-        <Field label="Quoted price (₹)" required type="number" value={price} onChange={setPrice} />
-        <Field label="TEC date and time" required type="datetime-local" value={tec} onChange={setTec} />
-        <Field label="TEC venue" required full value={venue} onChange={setVenue} hint="Where the technical evaluation will happen." />
-        <div className="field full"><span className="hint">Tech enters the BOM and cost price next; you’ll then see the margin.</span></div>
+        <Field label="Quoted price (₹)" required type="number" inputMode="numeric" min={1} value={price} onChange={setPrice} error={amountError(price)} />
+        <Field label="TEC date and time" required type="datetime-local" value={tec} onChange={setTec} error={futureError(iso(tec))} />
+        <Field label="TEC venue" required full value={venue} onChange={setVenue} error={placeError(venue)} hint="Where the technical evaluation will happen." />
       </div>
-      <Footer error={error} busy={busy} disabled={!price || !tec || !venue.trim()} label="Save and send to Tech for cost price"
+      <Footer error={error} busy={busy} label="Save and send to Tech for cost price"
+        disabled={!price || !tec || !venue.trim() || !!(amountError(price) || futureError(iso(tec)) || placeError(venue))}
         onClick={() => submit('quotation', { quotedPrice: Number(price), tecDateTime: iso(tec), tecVenue: venue.trim() })} />
     </>
   );
@@ -283,11 +325,12 @@ function Costing({ tender, onDone }: PanelProps) {
         <IconPlus className="i" stroke={2} /> Add BOM line
       </button>
       <div className="form" style={{ marginTop: 18 }}>
-        <Field label="Cost price (₹)" required type="number" value={costPrice} onChange={setCostPrice} hint="Entered by Tech." />
+        <Field label="Cost price (₹)" required type="number" inputMode="numeric" min={1} value={costPrice} onChange={setCostPrice}
+          error={amountError(costPrice)} hint="Entered by Tech." />
         <dl className="facts" style={{ alignSelf: 'end' }}>
           <div><dt>Quoted price (Sales)</dt><dd>{inr(quoted)}</dd></div>
           <div>
-            <dt>Margin Sales will see</dt>
+            <dt>Margin (not shown to Sales)</dt>
             <dd className={margin != null ? (margin < 0 ? 'down' : 'up') : ''}>
               {margin == null ? '—' : `${inr(margin)}${quoted ? ` (${((margin / quoted) * 100).toFixed(1)}%)` : ''}${margin < 0 ? ', below cost' : ''}`}
             </dd>
@@ -297,7 +340,7 @@ function Costing({ tender, onDone }: PanelProps) {
       <Footer
         error={error}
         busy={busy}
-        disabled={!costPrice || items.some((i) => !i.description)}
+        disabled={!costPrice || !!amountError(costPrice) || items.some((i) => !i.description.trim() || !(Number(i.quantity) >= 1))}
         label="Save BOM and cost price"
         onClick={() =>
           submit('costing', {
@@ -513,7 +556,11 @@ function Result({ tender, onDone }: PanelProps) {
                     ? <span className={`pill ${b.qualified ? 'p-good' : 'p-mute'}`}>{b.qualified ? 'Qualified' : 'Not qualified'}</span>
                     : <span className="hint">Added now</span>}
                 </td>
-                <td><input className="cin" aria-label={`Final price ${i + 1}`} type="number" value={b.finalPrice} onChange={(e) => update(i, 'finalPrice', e.target.value)} /></td>
+                <td>
+                  <input className="cin" aria-label={`Final price ${i + 1}`} type="number" inputMode="numeric" min={1} value={b.finalPrice}
+                    aria-invalid={amountError(String(b.finalPrice)) ? true : undefined} onChange={(e) => update(i, 'finalPrice', e.target.value)} />
+                  {b.isOurCompany && <Margin price={b.finalPrice} cost={tender.costPrice} />}
+                </td>
                 <td>
                   {!b.isOurCompany && !b.fromTec && (
                     <button type="button" className="btn ghost sm" aria-label={`Remove bidder ${i + 1}`} onClick={() => setBidders(bidders.filter((_, j) => j !== i))}>
@@ -537,7 +584,7 @@ function Result({ tender, onDone }: PanelProps) {
       <Footer
         error={error}
         busy={busy}
-        disabled={!bidders.find((b) => b.isOurCompany)?.finalPrice}
+        disabled={!bidders.find((b) => b.isOurCompany)?.finalPrice || bidders.some((b) => b.finalPrice !== '' && !!amountError(String(b.finalPrice)))}
         label="Save final prices"
         onClick={() =>
           submit('result', {
@@ -591,13 +638,14 @@ function Order({ tender, onDone }: PanelProps) {
         </div>
         <Field label="Order no" value={orderNo} onChange={setOrderNo} />
         <Field label="Order date" required type="date" value={orderDate} onChange={setOrderDate} />
-        <Field label="Duration (months)" required type="number" value={months} onChange={setMonths} />
+        <Field label="Duration (months)" required type="number" inputMode="numeric" min={1} max={120} value={months} onChange={setMonths}
+          error={rangeError(months, 1, 120, ' months')} />
         <div className="card kpi" style={{ background: 'var(--accent-soft)', boxShadow: 'none' }}>
           <div className="l">Delivery date (order date + duration)</div>
           <div className="v">{preview}</div>
         </div>
       </div>
-      <Footer error={error} busy={busy} disabled={!file || !orderDate || !months} label="Save order" onClick={save} />
+      <Footer error={error} busy={busy} disabled={!file || !orderDate || !months || !!rangeError(months, 1, 120)} label="Save order" onClick={save} />
     </>
   );
 }

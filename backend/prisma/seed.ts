@@ -58,6 +58,15 @@ async function main() {
     await prisma.setting.create({ data: { key: once2, value: new Date().toISOString() } });
   }
 
+  // 2d. One-time change (Dec 2026, audit A4): Sales must not see cost price, BOM or margin.
+  const once3 = 'MIGRATION_SALES_NO_COST_VIEW';
+  if (!(await prisma.setting.findUnique({ where: { key: once3 } }))) {
+    await prisma.rolePermission.deleteMany({
+      where: { role: { name: 'Sales' }, permission: { key: { in: ['costing.view', 'costing.edit'] } } },
+    });
+    await prisma.setting.create({ data: { key: once3, value: new Date().toISOString() } });
+  }
+
   // 3. Every tender needs an owner: older tenders get their uploader
   await prisma.$executeRaw`UPDATE "Tender" SET "ownerId" = "createdById" WHERE "ownerId" IS NULL`;
 

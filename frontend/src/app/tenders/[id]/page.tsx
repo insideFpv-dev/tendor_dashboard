@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { DocList, DocUploader } from '@/components/Documents';
+import { Margin } from '@/components/Margin';
 import { hasActionPanel, StagePanel } from '@/components/StagePanels';
 import { StepSummary } from '@/components/StepSummary';
 import { api } from '@/lib/api';
@@ -53,8 +54,7 @@ export default function TenderPage() {
   const stage = STAGE_INDEX[t.status];
   const fullBid = can('bid_upload.view'); // without it: bid no, item category, quantity and the tech spec only
   const finished = t.status === 'ORDER_RECEIVED';
-  const margin = t.quotedPrice && t.costPrice ? Number(t.quotedPrice) - Number(t.costPrice) : null;
-  const marginPct = margin != null && Number(t.quotedPrice) ? (margin / Number(t.quotedPrice)) * 100 : null;
+  const ourFinal = t.bidResults.find((b) => b.isOurCompany)?.finalPrice ?? null;
   const tabs = [
     { id: 'decisions' as const, label: `Tech decisions (${t.techDecisions.length})` },
     { id: 'result' as const, label: `Competitors and result (${t.bidResults.length})` },
@@ -186,16 +186,9 @@ export default function TenderPage() {
           <div className="card">
             <h2>Pricing</h2>
             <dl className="facts">
-              <Fact t="Quoted price" v={inr(t.quotedPrice)} />
-              <Fact t="Cost price (from Tech)" v={inr(t.costPrice)} />
-              <Fact
-                t="Margin"
-                v={margin == null ? '—' : (
-                  <span className={margin < 0 ? 'down' : 'up'}>
-                    {inr(margin)} ({marginPct!.toFixed(1)}%){margin < 0 ? ', below cost' : ''}
-                  </span>
-                )}
-              />
+              <Fact t="Quoted price" v={<>{inr(t.quotedPrice)}<Margin price={t.quotedPrice} cost={t.costPrice} /></>} />
+              {ourFinal && <Fact t="Our final price" v={<>{inr(ourFinal)}<Margin price={ourFinal} cost={t.costPrice} /></>} />}
+              {can('costing.view') && <Fact t="Cost price (from Tech)" v={inr(t.costPrice)} />}
               {t.order && <Fact t="Delivery date" v={fmtDate(t.order.deliveryDate)} />}
             </dl>
           </div>

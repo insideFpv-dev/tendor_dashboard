@@ -15,7 +15,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'tech_review', label: '2 · Tech review', view: 'Tech decisions and the tech spec PDF', edit: 'Decide Yes / No / On hold' },
   { key: 'bid_prep', label: '3 · Bid participation', view: '2IC, CO and pre-bid', edit: 'Fill in 2IC, CO and pre-bid; upload bid documents' },
   { key: 'quotation', label: '4 · Quotation & TEC details', view: 'Quoted price, TEC date and venue', edit: 'Enter quoted price, TEC date and venue' },
-  { key: 'costing', label: '5 · Cost price', view: 'Cost price, BOM and margin', edit: 'Enter the cost price and BOM' },
+  { key: 'costing', label: '5 · Cost price', view: 'Cost price, BOM and margin (Sales should not have this)', edit: 'Enter the cost price and BOM' },
   { key: 'team', label: '6 · TEC team (Tech)', view: 'Project manager and Tech TEC attendees', edit: 'Choose the project manager and who from Tech goes to the TEC' },
   { key: 'tec', label: '7 · TEC', view: 'TEC attendees and TEC documents', edit: 'Choose Sales TEC attendees and upload TEC documents' },
   { key: 'tec_outcome', label: '8 · TEC outcome', view: 'Whether we qualified and which competitors qualified', edit: 'Record the TEC outcome' },
@@ -82,7 +82,8 @@ export const DEFAULT_ROLES: Record<string, string[]> = {
   Admin: ALL_PERMISSIONS.filter((k) => k !== VISIBILITY.ownOnly), // sees all tenders
   Sales: [
     VISIBILITY.ownOnly, // only their own tenders
-    ...view('tech_review', 'costing', 'team'),
+    // No Cost price View: Sales never sees cost price, BOM or margin (audit A4)
+    ...view('tech_review', 'team'),
     ...both('bid_upload', 'bid_prep', 'quotation', 'tec', 'tec_outcome', 'final_prices', 'orders'),
   ],
   Tech: [ // no visibility key = their own + any tender waiting at a Tech stage

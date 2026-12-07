@@ -1,6 +1,7 @@
 'use client';
 
 import { DocList } from './Documents';
+import { Margin } from './Margin';
 import { useAuth } from '@/lib/auth';
 import { fmtDate, fmtDateTime, inr, STAGE_MODULE, STAGES, type Tender } from '@/lib/types';
 
@@ -83,7 +84,7 @@ function Body({ t, step }: { t: Tender; step: number }) {
     case 3:
       return (
         <Facts rows={[
-          ['Quoted price', inr(t.quotedPrice)],
+          ['Quoted price', <span key="q">{inr(t.quotedPrice)}<Margin price={t.quotedPrice} cost={t.costPrice} /></span>],
           ['TEC date and time', fmtDateTime(t.tecDateTime)],
           ['TEC venue', t.tecVenue],
         ]} />
@@ -154,7 +155,7 @@ function Body({ t, step }: { t: Tender; step: number }) {
                 <tr key={i}>
                   <td className="t">{b.rank ? `L${b.rank}` : '—'}</td>
                   <td className={b.isOurCompany ? 't' : ''}>{b.bidderName}{b.isOurCompany && <span className="pill p-info" style={{ marginLeft: 8 }}>Us</span>}</td>
-                  <td className="num">{inr(b.finalPrice)}</td>
+                  <td className="num">{inr(b.finalPrice)}{b.isOurCompany && <Margin price={b.finalPrice} cost={t.costPrice} />}</td>
                 </tr>
               ))}
             </tbody>

@@ -3,7 +3,7 @@ import { DocumentType, Prisma, Tender, TenderStatus } from '@prisma/client';
 import { AuthUser } from '../auth/guards';
 import { P } from '../auth/permissions';
 import { addDays, addMonths } from '../common/dates';
-import { fmtIst, fmtIstDate } from '../common/ist';
+import { fmtIst, fmtIstDate, startOfIstDay } from '../common/ist';
 import { ALLOWED_MIME, MAX_FILE_BYTES, UPLOAD_RULES, canViewDocument } from '../documents/document-rules';
 import { ExtractionService } from '../documents/extraction.service';
 import { StorageService } from '../documents/documents.module';
@@ -15,7 +15,7 @@ import {
   TeamDto, TecAttendeesDto, TecResultDto, TechDecisionDto, UpdateBidFieldsDto,
 } from './dto';
 import { canSeeTender, visibilityWhere } from './visibility';
-import { rankBidders, resultOutcome, STAGE_RULES } from './workflow';
+import { dateGate, rankBidders, resultOutcome, STAGE_RULES } from './workflow';
 
 @Injectable()
 export class TendersService {
@@ -262,6 +262,7 @@ export class TendersService {
     if (dto.decision === 'ON_HOLD') {
       const days = Number(await this.prisma.getSetting('ON_HOLD_DEFAULT_REMINDER_DAYS', '3'));
       reviewOn = dto.reviewOn ? new Date(dto.reviewOn) : addDays(new Date(), days);
+      if (reviewOn < startOfIstDay(new Date())) throw new BadRequestException('The review date must be today or later');
     }
     await this.prisma.techDecision.create({
       data: { tenderId: id, decision: dto.decision, reason: dto.reason, reviewOn, decidedById: user.id },
@@ -338,6 +339,7 @@ export class TendersService {
   async quotation(id: string, user: AuthUser, dto: QuotationDto) {
     const t = await this.load(id, user, STAGE_RULES.quotation.from);
     const tecDateTime = new Date(dto.tecDateTime);
+    if (tecDateTime <= new Date()) throw new BadRequestException('The TEC date and time must be in the future');
     await this.prisma.tender.update({ where: { id }, data: { quotedPrice: dto.quotedPrice, tecDateTime, tecVenue: dto.tecVenue } });
     await this.setStatus(t, STAGE_RULES.quotation.to, user);
 
@@ -365,14 +367,23 @@ export class TendersService {
     ]);
     await this.setStatus(t, STAGE_RULES.costing.to, user);
 
+    // Cost figures only to people who may see cost (Admin); Sales only hears that it's done
     const quoted = Number(t.quotedPrice ?? 0);
     const margin = quoted - costPrice;
     const marginPct = quoted ? ((margin / quoted) * 100).toFixed(1) : '-';
     await this.notifications.notify({
-      target: { roles: ['Admin'], userIds: [ownerOf(t)] }, actorId: user.id, tenderId: id,
+      target: { permissions: [P.costing.view] }, actorId: user.id, tenderId: id,
       type: 'COST_READY',
-      message: `Cost price ready for ${t.bidNo}: ₹${costPrice.toLocaleString('en-IN')} (margin ${marginPct}%)`,
+      message: `Cost price for ${t.bidNo}: ₹${costPrice.toLocaleString('en-IN')}, margin ₹${margin.toLocaleString('en-IN')} (${marginPct}%)`,
     });
+    const owner = await this.prisma.user.findUnique({ where: { id: ownerOf(t) }, include: { role: { include: { permissions: { include: { permission: true } } } } } });
+    const ownerSeesCost = owner?.role.permissions.some((rp) => rp.permission.key === P.costing.view);
+    if (owner && !ownerSeesCost) {
+      await this.notifications.notify({
+        target: { userIds: [owner.id] }, actorId: user.id, tenderId: id,
+        type: 'COST_READY', message: `Tech has entered the cost price for ${t.bidNo}. Next: Tech picks the TEC team.`,
+      });
+    }
   }
 
   // ──────────────── Stage 6 · Tech: project team + Tech TEC attendees ────────────────
@@ -432,6 +443,7 @@ export class TendersService {
 
   async tecResult(id: string, user: AuthUser, dto: TecResultDto) {
     const t = await this.load(id, user, STAGE_RULES.tecResult.from);
+    this.checkDate('tecResult', t);
     const ourName = await this.prisma.getSetting('OUR_COMPANY_NAME', 'Inside FPV');
     const rows = [
       { tenderId: id, bidderName: ourName, isOurCompany: true, attendedTec: true, qualified: dto.weQualified },
@@ -466,6 +478,7 @@ export class TendersService {
 
   async result(id: string, user: AuthUser, dto: ResultDto) {
     const t = await this.load(id, user, STAGE_RULES.result.from);
+    this.checkDate('result', t);
     const ourName = await this.prisma.getSetting('OUR_COMPANY_NAME', 'Inside FPV');
 
     // keep what the TEC recorded (qualified, attended) for bidders that were already listed
@@ -570,6 +583,12 @@ export class TendersService {
     }, user);
     if (!visible) throw new NotFoundException();
     return t;
+  }
+
+  /** Refuses a step whose date hasn't come yet (see dateGate). */
+  private checkDate(step: 'tecResult' | 'result', t: { tecDateTime: Date | null; bidEndDate: Date | null }) {
+    const blocked = dateGate(step, t, new Date(), { dateTime: fmtIst, date: fmtIstDate, startOfDay: startOfIstDay });
+    if (blocked) throw new ConflictException(blocked);
   }
 
   /** Everyone who has done a step on the tender, so it stays visible to them afterwards. */
