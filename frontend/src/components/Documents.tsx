@@ -82,7 +82,11 @@ async function downloadDoc(tenderId: string, docId: string) {
 }
 
 /** List of documents with Open (and Remove when allowed). */
-export function DocList(props: { tender: { id: string }; docs: TenderDocument[]; canRemove?: boolean; onChanged?: () => void; empty?: string }) {
+export function DocList(props: {
+  tender: { id: string }; docs: TenderDocument[]; canRemove?: boolean; onChanged?: () => void; empty?: string;
+  /** Removes through another route (order documents); allows removing any type shown */
+  onRemove?: (d: TenderDocument) => Promise<void>;
+}) {
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
 
@@ -90,7 +94,8 @@ export function DocList(props: { tender: { id: string }; docs: TenderDocument[];
     setBusyId(d.id);
     setError('');
     try {
-      await api(`/tenders/${props.tender.id}/documents/${d.id}`, { method: 'DELETE' });
+      if (props.onRemove) await props.onRemove(d);
+      else await api(`/tenders/${props.tender.id}/documents/${d.id}`, { method: 'DELETE' });
       props.onChanged?.();
     } catch (e) {
       setError((e as Error).message);
@@ -140,7 +145,7 @@ export function DocList(props: { tender: { id: string }; docs: TenderDocument[];
             <button type="button" className="btn ghost sm" disabled={busyId === d.id} onClick={() => run(d, 'download')} aria-label={`Download ${d.title ?? d.fileName}`}>
               <IconDownload className="i" stroke={1.8} />
             </button>
-            {props.canRemove && (d.type === 'BID_SUBMISSION' || d.type === 'TEC_DOCUMENT') && (
+            {props.canRemove && (props.onRemove || d.type === 'BID_SUBMISSION' || d.type === 'TEC_DOCUMENT') && (
               <button type="button" className="btn ghost sm" disabled={busyId === d.id} onClick={() => remove(d)} aria-label={`Remove ${d.title ?? d.fileName}`}>
                 {busyId === d.id ? <span className="spin" /> : <IconTrash className="i" stroke={1.8} />}
               </button>
@@ -153,7 +158,13 @@ export function DocList(props: { tender: { id: string }; docs: TenderDocument[];
 }
 
 /** Pick several files, give each a type/title, upload them in one go. */
-export function DocUploader(props: { tender: { id: string }; type: 'BID_SUBMISSION' | 'TEC_DOCUMENT'; onDone: () => void }) {
+export function DocUploader(props: {
+  tender: { id: string }; type: TenderDocument['type']; onDone: () => void;
+  /** Upload somewhere else (order documents: /orders/:id/documents) */
+  endpoint?: string;
+  /** Short label for the drop box, e.g. "Attach the delivery challan" */
+  label?: string;
+}) {
   const [items, setItems] = useState<{ file: File; title: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -175,7 +186,7 @@ export function DocUploader(props: { tender: { id: string }; type: 'BID_SUBMISSI
       fd.append('type', props.type);
       fd.append('titlesJson', JSON.stringify(items.map((i) => i.title)));
       items.forEach((i) => fd.append('files', i.file));
-      await api(`/tenders/${props.tender.id}/documents`, { body: fd });
+      await api(props.endpoint ?? `/tenders/${props.tender.id}/documents`, { body: fd });
       setItems([]);
       props.onDone();
     } catch (e) {
@@ -191,7 +202,7 @@ export function DocUploader(props: { tender: { id: string }; type: 'BID_SUBMISSI
     <div className="uploader">
       <label className="drop">
         <IconUpload className="i" stroke={1.8} />
-        <span><b>Choose files</b> or drop them here · PDF, Word, Excel, JPG, PNG, ZIP · up to 25 MB each, 20 at a time</span>
+        <span><b>{props.label ?? 'Choose files'}</b> or drop them here · PDF, Word, Excel, JPG, PNG, ZIP · up to 25 MB each</span>
         <input type="file" multiple accept={ACCEPT} onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
       </label>
 

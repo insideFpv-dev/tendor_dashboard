@@ -504,3 +504,101 @@ test('Customers and Competitors: bids, wins, L1 count, price gap to us', async (
   ]);
   assert.deepEqual(s, { met: 4, qualified: 2, l1: 1, avgGapPct: 2.5, beatUs: 1, weBeat: 1 });
 });
+
+test('orders: transit days, deliver-by / dispatch-by, delivery and ATP checks', async () => {
+  const r = await import('../src/orders/order-rules');
+  const { deliverBy, dispatchBy } = await import('../src/common/calc');
+  const table = [{ key: 'dehradun', days: 4 }, { key: 'uttarakhand', days: 5 }, { key: 'jammu', days: 6 }];
+  assert.equal(r.transitDaysFor(table, ' Dehradun ', 'Uttarakhand'), 4); // the city wins
+  assert.equal(r.transitDaysFor(table, 'Haldwani', 'uttarakhand'), 5); // else the state
+  assert.equal(r.transitDaysFor(table, 'Pune', 'Maharashtra'), null);
+  // Order 1 Dec 2026 (IST), 90 days → deliver by 1 Mar 2027; Dehradun 4 days → dispatch by 25 Feb 2027
+  const by = deliverBy(new Date('2026-12-01T00:00:00+05:30'), 90);
+  assert.equal(fmtIstDate(by), '1 Mar 2027');
+  assert.equal(fmtIstDate(dispatchBy(by, 4)!), '25 Feb 2027');
+  assert.equal(dispatchBy(by, null), null);
+
+  const d = { challan: true, acceptanceLetter: true, trainingSheet: false, lines: [{ orderedQty: 10, deliveredQty: 10 }, { orderedQty: 2, deliveredQty: null }] };
+  assert.deepEqual(r.deliveryMissing(d), ['training attendance sheet', 'delivered quantities']);
+  assert.deepEqual(r.deliveryMissing({ ...d, trainingSheet: true, lines: [{ orderedQty: 2, deliveredQty: 2 }] }), []);
+  assert.deepEqual(r.deliveryMissing({ ...d, trainingSheet: true, lines: [] }), ['the deliverables list']);
+
+  const a = { at: new Date(), location: 'Dehradun', dronesTested: 10, dronesPassed: 10, certificate: false };
+  assert.deepEqual(r.atpMissing(a), ['drone acceptance certificate']);
+  assert.deepEqual(r.atpMissing({ ...a, certificate: true }), []);
+  assert.equal(r.atpCountsError(5, 6), 'Drones passed can’t be more than drones tested');
+  assert.equal(r.orderNext('COMPLETED', {}).who, 'Accounts');
+});
+
+test('ERPNext: BOM items become deliverables grouped by section; calendar invite is signed and in IST', async () => {
+  const { bomLines } = await import('../src/integrations/erpnext');
+  const lines = bomLines([
+    { item_code: 'D1', item_name: 'FPV drone 7"', qty: 10, custom_section: 'drone' },
+    { item_code: 'B1', item_name: 'Battery 6S', qty: 20, custom_section: 'DRONE' },
+    { item_code: 'B1', item_name: 'Battery 6S', qty: 5, custom_section: 'DRONE' },
+    { item_code: 'R1', item_name: 'Radio controller', qty: 10.0, custom_section: 'Controller' },
+    { item_code: 'X', qty: 1 },
+  ], 'custom_section');
+  assert.deepEqual(lines, [
+    { section: 'DRONE', item: 'FPV drone 7"', orderedQty: 10 },
+    { section: 'DRONE', item: 'Battery 6S', orderedQty: 25 },
+    { section: 'CONTROLLER', item: 'Radio controller', orderedQty: 10 },
+    { section: 'OTHER', item: 'X', orderedQty: 1 },
+  ]);
+
+  const { generateKeyPairSync, createVerify } = await import('node:crypto');
+  const { signedAssertion, eventBody } = await import('../src/integrations/google-calendar');
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const jwt = signedAssertion({ email: 'svc@x.iam.gserviceaccount.com', key: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString() }, 'bids@insidefpv.com', 1000);
+  const [h, c, sig] = jwt.split('.');
+  assert.ok(createVerify('RSA-SHA256').update(`${h}.${c}`).verify(publicKey, Buffer.from(sig!, 'base64url')));
+  const claims = JSON.parse(Buffer.from(c!, 'base64url').toString());
+  assert.equal(claims.sub, 'bids@insidefpv.com');
+  assert.equal(claims.exp, 4600);
+  const body = eventBody({ summary: 'TEC', description: '', location: 'Dehradun', start: new Date('2026-12-18T14:00:00+05:30'), end: new Date('2026-12-18T16:00:00+05:30'), attendees: ['Trials@insidefpv.com', 'trials@insidefpv.com', ''] });
+  assert.equal(body.start.timeZone, 'Asia/Kolkata');
+  assert.equal(body.start.dateTime, '2026-12-18T08:30:00.000Z'); // 2:00 pm IST
+  assert.deepEqual(body.attendees, [{ email: 'trials@insidefpv.com' }]);
+});
+
+test('settings are checked before saving', async () => {
+  const { settingError } = await import('../src/integrations/integrations.module').catch(() => ({ settingError: null as never }));
+  if (!settingError) return; // needs Nest installed
+  assert.equal(settingError('days', '3,1'), null);
+  assert.notEqual(settingError('days', 'three'), null);
+  assert.notEqual(settingError('email', 'bids'), null);
+  assert.equal(settingError('url', ''), null);
+});
+
+test('My work: tasks by role and step, due dates, waiting on others', async () => {
+  const w = await import('../src/work/work-rules');
+  const now = new Date('2026-12-10T10:00:00+05:30');
+  const base = {
+    id: 't1', bidNo: 'GEM/2026/B/1', customerName: '3 NAGA Regt', itemCategory: 'FPV drone', quantity: 10, state: 'OPEN', currentStep: 2,
+    onHold: false, ownerId: 'sales1', createdById: 'sales1', bidEndDate: new Date('2026-12-18T14:00:00+05:30'), bidOpeningAt: null,
+    prebidDateTime: null, prebidVenue: null, prebidRecorded: false, tecDateTime: null, tecVenue: null, tecSalesDone: false, tecTechDone: false,
+    reviewOn: null, atStepSince: now, order: null,
+  };
+  const tech = ['tech_review.edit', 'costing.edit', 'tec_tech.edit', 'atp.edit'];
+  const sales = ['bid_upload.edit', 'apply.edit', 'prebid.edit', 'tec_team.edit', 'tec_competitors.edit', 'tec_outcome.edit', 'final_prices.edit', 'supply_orders.edit', 'delivery.edit', 'atp.edit'];
+  assert.equal(w.tasksFor(base, tech, now)[0]!.text, 'Can we do it?');
+  assert.equal(w.tasksFor(base, sales, now).length, 0);
+  assert.equal(w.waitingOnOthers(base, 'sales1', sales), true); // Sales owns it, Tech has to act
+  // Step 6: both halves pending → Sales and Tech each get theirs
+  const s6 = { ...base, currentStep: 6, tecDateTime: new Date('2026-12-16T11:00:00+05:30') };
+  assert.equal(w.tasksFor(s6, sales, now)[0]!.step, 6);
+  assert.equal(w.tasksFor({ ...s6, tecSalesDone: true }, sales, now).length, 0);
+  assert.equal(w.tasksFor(s6, tech, now)[0]!.text, 'Pick who from Tech goes to the TEC');
+  // Pre-bid ahead and not recorded: an optional task for Sales
+  assert.equal(w.tasksFor({ ...base, prebidDateTime: new Date('2026-12-12T11:00:00+05:30') }, sales, now)[0]!.step, 5);
+  // Orders: delivery due by dispatch-by; payment for Accounts
+  const order = { id: 'o1', orderNo: 'SO-1', stage: 'DELIVERY', deliverBy: new Date('2027-03-01'), dispatchBy: new Date('2027-02-25'), atpAt: null, atpLocation: null };
+  const won = { ...base, state: 'WON', currentStep: 12, order };
+  assert.equal(w.tasksFor(won, sales, now)[0]!.dueLabel, 'Dispatch by');
+  assert.equal(w.tasksFor({ ...won, currentStep: 14, order: { ...order, stage: 'COMPLETED' } }, ['payment.edit'], now)[0]!.step, 14);
+  // Coming up within 14 days
+  assert.deepEqual(w.upcoming(s6, now).map((u) => u.kind), ['Bid closes', 'TEC']);
+  // Reasons
+  assert.equal(w.reasonGroup({ state: 'LOST', noBidReason: null, lostReason: 'L1 was X', qualified: true, techSaidNo: false }), 'Lost on price');
+  assert.equal(w.reasonGroup({ state: 'NO_BID', noBidReason: 'x', lostReason: null, qualified: null, techSaidNo: true }), 'No-bid: Tech said no');
+});

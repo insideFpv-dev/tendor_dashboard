@@ -1,8 +1,8 @@
 'use client';
 
 import {
-  IconBuilding, IconKey, IconLayoutKanban, IconListCheck, IconLogout, IconMenu2, IconMoon, IconShieldLock, IconSun, IconSwords,
-  IconTool, IconUsers,
+  IconBuilding, IconCalendar, IconChartBar, IconChecklist, IconFiles, IconKey, IconLayoutKanban, IconListCheck, IconLogout, IconMenu2,
+  IconMoon, IconSettings, IconShieldLock, IconSun, IconSwords, IconTool, IconTruckDelivery, IconUsers,
 } from '@tabler/icons-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -22,6 +22,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [navOpen, setNavOpen] = useState(false);
   const { open: menuOpen, toggle: setMenuOpen, ref: menuRef } = usePopover('account');
   const [dark, setDark] = useState(false);
+  const [workCount, setWorkCount] = useState(0);
+
+  // My work badge: tasks waiting on this user (refreshed when the page changes)
+  useEffect(() => {
+    if (!user || PUBLIC_PATHS.includes(path)) return;
+    api<{ tasks: { locked: boolean }[] }>('/me/work').then((w) => setWorkCount(w.tasks.filter((t) => !t.locked).length)).catch(() => {});
+  }, [user, path]);
 
   // light / dark theme, remembered per browser (Harbor's data-theme switch)
   useEffect(() => {
@@ -58,14 +65,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     window.location.href = '/login';
   }
 
-  // Menu (brief Part C): only what the user's role can view
+  // Menu (brief Part C), in this order; only what the user's role can view
   const sections = [
+    {
+      title: '',
+      items: [
+        { href: '/', label: 'My work', icon: <IconChecklist className="i" stroke={1.8} />, show: true, badge: workCount },
+      ],
+    },
     {
       title: 'Bid flow',
       items: [
         { href: '/bids', label: 'Bids', icon: <IconLayoutKanban className="i" stroke={1.8} />, show: can('bid_upload.view') },
         { href: '/tech-desk', label: 'Tech desk', icon: <IconTool className="i" stroke={1.8} />, show: can('tech_review.view') || can('costing.view') || can('tec_tech.edit') },
         { href: '/evaluation', label: 'Evaluation', icon: <IconListCheck className="i" stroke={1.8} />, show: can('apply.view') || can('tec_team.view') || can('final_prices.view') },
+        { href: '/orders', label: 'Supply orders', icon: <IconTruckDelivery className="i" stroke={1.8} />, show: ['supply_orders.view', 'delivery.view', 'atp.view', 'payment.view'].some(can) },
       ],
     },
     {
@@ -73,6 +87,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       items: [
         { href: '/customers', label: 'Customers', icon: <IconBuilding className="i" stroke={1.8} />, show: can('customers.view') },
         { href: '/competitors', label: 'Competitors', icon: <IconSwords className="i" stroke={1.8} />, show: can('competitors.view') },
+        { href: '/calendar', label: 'Calendar', icon: <IconCalendar className="i" stroke={1.8} />, show: true },
+        { href: '/documents', label: 'Documents', icon: <IconFiles className="i" stroke={1.8} />, show: can('documents.view') },
+        { href: '/reports', label: 'Reports', icon: <IconChartBar className="i" stroke={1.8} />, show: can('reports.view') },
       ],
     },
     {
@@ -80,18 +97,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       items: [
         { href: '/users', label: 'Users', icon: <IconUsers className="i" stroke={1.8} />, show: can('users.view') },
         { href: '/roles', label: 'Roles & permissions', icon: <IconShieldLock className="i" stroke={1.8} />, show: can('users.view') },
+        { href: '/settings', label: 'Settings', icon: <IconSettings className="i" stroke={1.8} />, show: can('users.view') },
       ],
     },
   ];
-  const isActive = (href: string) => path.startsWith(href) || (href === '/bids' && path.startsWith('/tenders/new'));
+  const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWith(href) || (href === '/bids' && path.startsWith('/tenders/new')));
 
   return (
     <div className="app">
       <aside className="sb" aria-label="Main navigation">
-        <Link className="brand" href="/">
-          <span className="mk">T</span>
+        <Link className="brand" href="/" aria-label="insideFPV Tender Dashboard, My work">
+          <img src="/brand/insidefpv-logomark.png" alt="" width={34} height={34} />
           <span>
-            Tender Dashboard<small>Inside FPV</small>
+            INSIDE FPV<small>Tender Dashboard</small>
           </span>
         </Link>
         <nav className="nav">
@@ -100,11 +118,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             if (!items.length) return null;
             return (
               <div key={sec.title} className="nav">
-                <div className="lbl">{sec.title}</div>
+                {sec.title && <div className="lbl">{sec.title}</div>}
                 {items.map((i) => (
                   <Link key={i.href} href={i.href} aria-current={isActive(i.href) ? 'page' : undefined}>
                     {i.icon}
                     <span>{i.label}</span>
+                    {'badge' in i && !!i.badge && <span className="nbadge" aria-label={`${i.badge} tasks`}>{i.badge}</span>}
                   </Link>
                 ))}
               </div>

@@ -1,5 +1,5 @@
-/* Harbor theme colours are used exactly as shipped in harbor.css (blue accent, navy sidebar).
-   This file only adds the few pieces Harbor doesn't ship, built from its variables. */
+/* Layout comes from Harbor (harbor.css, unchanged). Colours are the insideFPV brand tokens
+   (rebuild brief, Part G), set once in the "Brand theme" block at the end of this file. */
 
 /* ── small additions Harbor doesn't ship, built from its variables ── */
 
@@ -323,3 +323,126 @@ h3.sub { font-size: 14px; margin: 0 0 8px; }
 .card.dialog { width: min(560px, 100%); max-height: 90vh; overflow-y: auto; }
 .card.dialog.wide { width: min(820px, 100%); }
 .card.dialog .row.end { margin-top: 18px; justify-content: flex-end; }
+
+
+/* ───────── Phase 4–6: orders, calendar, my work, reports ───────── */
+.stagebar { list-style: none; margin: 0; padding: 14px 18px; display: flex; gap: 6px; background: var(--surface); border-radius: var(--r); box-shadow: var(--card-shadow); overflow-x: auto; }
+.stagebar li { flex: 1; min-width: 130px; display: flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 600; font-size: 13px; position: relative; }
+.stagebar li:not(:last-child)::after { content: ""; flex: 1; height: 2px; background: var(--line); margin: 0 6px; }
+.stagebar .dot { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font-size: 11px; flex: none; }
+.stagebar li.done { color: var(--text); }
+.stagebar li.done .dot { background: var(--good); border-color: var(--good); color: #fff; }
+.stagebar li.done::after { background: var(--good); }
+.stagebar li.now { color: var(--ink); }
+.stagebar li.now .dot { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.checklist { display: grid; gap: 12px; }
+.check { border: 1px solid var(--line); border-radius: calc(var(--r) - 2px); padding: 12px 14px; display: grid; gap: 10px; }
+.check.ok { border-color: color-mix(in srgb, var(--good) 40%, var(--line)); }
+.check-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.check-h b { color: var(--ink); margin-right: auto; }
+.check .tick { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; flex: none; }
+.check.ok .tick { background: var(--good); border-color: var(--good); color: #fff; }
+.calc { padding: 8px 0; font-weight: 600; color: var(--ink); }
+.cin.short { border-color: var(--warn); }
+.howto { margin: 8px 0 0; padding-left: 20px; color: var(--text); display: grid; gap: 6px; }
+.howto code, .hint code { font-family: var(--f-mono); font-size: 12px; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+.nav a { position: relative; }
+.nbadge { margin-left: auto; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--brand-red, var(--accent)); color: #fff; font-size: 11.5px; font-weight: 700; display: grid; place-items: center; }
+
+/* My work */
+.list.tasks li { align-items: flex-start; }
+.due { width: 118px; flex: none; display: flex; flex-direction: column; }
+.due b { font-size: 13px; color: var(--ink); }
+.due small { color: var(--muted); font-size: 11.5px; }
+.due.red b { color: var(--bad); }
+.due.amber b { color: var(--warn); }
+.amber-text { display: block; color: var(--warn); font-size: 12px; font-weight: 600; }
+.datechip { width: 44px; flex: none; text-align: center; border-radius: 8px; background: var(--surface-2); padding: 4px 0; line-height: 1.1; }
+.datechip b { display: block; font-size: 16px; color: var(--ink); }
+.datechip small { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+
+/* Calendar */
+.cal div.today { background: var(--accent-soft); }
+.cal div.today .n { color: var(--accent-ink); }
+.cal.week div:not(.hd) { min-height: 260px; }
+.cal .ev { font-size: 11.5px; }
+.cal .ev .t { font-weight: 700; }
+.cal .ev .g { color: var(--good); }
+.ev.bad { background: var(--bad-bg); color: var(--bad); }
+.ev.warn { background: var(--warn-bg); color: var(--warn); }
+.ev.good { background: var(--good-bg); color: var(--good); }
+.legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--accent-soft); }
+.legend .sw.b { background: var(--info-bg); } .legend .sw.c { background: var(--warn-bg); }
+.legend .sw.bad { background: var(--bad); } .legend .sw.warn { background: var(--warn); } .legend .sw.good { background: var(--good); }
+.legend .sw.b1 { background: var(--ink); } .legend .sw.b2 { background: var(--brand-red, var(--accent)); }
+@media (max-width: 860px) { .cal div:not(.hd) { min-height: 70px; } .cal .ev { white-space: normal; } }
+
+/* Reports */
+.bars { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; height: 220px; align-items: end; }
+.barcol { display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; }
+.barpair { flex: 1; width: 100%; display: flex; gap: 3px; align-items: flex-end; justify-content: center; }
+.barpair i { position: relative; width: 40%; max-width: 18px; min-height: 2px; border-radius: 4px 4px 0 0; }
+.barpair i span { position: absolute; top: -17px; left: 50%; transform: translateX(-50%); font-size: 11px; font-style: normal; color: var(--muted); }
+.barpair .b1 { background: var(--ink); }
+.barpair .b2 { background: var(--brand-red, var(--accent)); }
+.barcol small { color: var(--muted); font-size: 11.5px; }
+.hbar { margin-bottom: 12px; }
+.hbar .bar { margin-top: 5px; }
+.bar i.bad { background: var(--bad); }
+
+/* Brand lockups (login, password pages) */
+.brand-lockup { display: flex; align-items: center; gap: 10px; }
+.brand-lockup b { display: block; font-family: var(--f-head); font-size: 17px; letter-spacing: .02em; color: #fff; }
+.brand-lockup small { display: block; font-size: 12px; opacity: .75; }
+.auth-logo { width: 180px; height: auto; margin-bottom: 8px; }
+.brand img { width: 34px; height: 34px; flex: none; }
+.brand { letter-spacing: .02em; font-size: 16.5px; }
+
+/* ═════════ Brand theme: insideFPV (rebuild brief, Part G). The only place colours are set. ═════════ */
+:root {
+  --brand-red: #ED1C24;        /* logo, selected tab underline, accents, borders */
+  --brand-red-dark: #C8161D;   /* primary buttons and the active menu item (white text 5.9:1), links */
+  --brand-red-tint: #FDECEC;   /* selected row, selected card ring */
+
+  --accent: var(--brand-red-dark);
+  --on-accent: #FFFFFF;
+  --accent-soft: var(--brand-red-tint);
+  --accent-ink: var(--brand-red-dark);
+
+  --bg: #F5F5F5; --surface: #FFFFFF; --surface-2: #F5F5F5;
+  --ink: #111111; --text: #111111; --muted: #5C5C5C; --line: #E5E5E5;
+  --card-line: #E5E5E5; --card-shadow: none;
+
+  --sb-bg: #111111; --sb-text: #E5E5E5; --sb-ink: #FFFFFF; --sb-hover: rgba(255, 255, 255, .08);
+  --sb-active: var(--brand-red-dark); --sb-active-text: #FFFFFF;
+
+  --good: #145C38; --good-bg: #E5F5EC;   /* done, delivered, paid */
+  --warn: #92400E; --warn-bg: #FEF3C7;   /* due soon, waiting */
+  --bad: #B42318;  --bad-bg: #FDECEA;    /* overdue, at risk, blocked (always with a word) */
+  --info: #111111; --info-bg: #F0F0F0;   /* neutral: in progress, now */
+  --mute: #52525B; --mute-bg: #F4F4F5;   /* locked, not yet */
+}
+[data-theme=dark] {
+  --accent: #F0444A; --accent-soft: rgba(237, 28, 36, .16); --accent-ink: #FF8A8E;
+  --bg: #0E0E0E; --surface: #181818; --surface-2: #222222; --ink: #F5F5F5; --text: #E5E5E5; --muted: #A3A3A3; --line: #2E2E2E; --card-line: #2E2E2E;
+  --sb-bg: #000000; --info: #F5F5F5; --info-bg: rgba(255, 255, 255, .1);
+}
+/* Selected tab: brand red underline; links in brand red dark */
+.tabs button[aria-selected=true] { color: var(--ink); border-color: var(--brand-red); }
+.crumb a, td a.t:hover, .list .grow a:hover b, dd a { color: var(--accent-ink); }
+.chip[aria-pressed=true] { border-color: var(--brand-red); color: var(--ink); background: var(--brand-red-tint); }
+[data-theme=dark] .chip[aria-pressed=true] { background: var(--accent-soft); }
+/* Danger states use the deeper red with a label, never a button look */
+.btn.danger { background: var(--bad); border-color: var(--bad); }
+.kc.bidcard.on { box-shadow: 0 0 0 2px var(--brand-red-tint); border-color: var(--brand-red); }
+.card.bidpanel { border-color: var(--brand-red); }
+.card.kpi-bad { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand-red) 45%, transparent); }
+.card.stepcard.now { border-top-color: var(--brand-red); }
+/* Cards: flat with a border (brand) instead of Harbor's shadow */
+.card { border: 1px solid var(--card-line); }
+.brand .mk { background: var(--brand-red); }
+/* Touch targets: at least 44 px on touch screens */
+@media (pointer: coarse) {
+  .btn, .ib, .chip, .nav a, .tabs button, .seg button, select, .field input, .field textarea { min-height: 44px; }
+  .btn.sm { min-height: 44px; }
+}
