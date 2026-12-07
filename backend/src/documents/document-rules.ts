@@ -32,8 +32,12 @@ export const VIEW_PERMISSION: Record<DocumentType, string[]> = {
   // Bid documents Sales uploads after Tech's Yes: same access as the bid PDF, so not Tech
   BID_SUBMISSION: [P.bidUpload.view],
   TEC_DOCUMENT: [P.tec.view],
-  ORDER_DOCUMENT: [P.orders.view],
+  ORDER_DOCUMENT: [P.orders.view, P.supplyOrders.view],
   OTHER: [P.bidUpload.view],
+  DELIVERY_CHALLAN: [P.delivery.view],
+  ACCEPTANCE_LETTER: [P.delivery.view],
+  TRAINING_SHEET: [P.delivery.view],
+  ATP_CERTIFICATE: [P.atp.view],
 };
 
 export const canViewDocument = (type: DocumentType, permissions: string[]) =>
@@ -52,3 +56,14 @@ export const ALLOWED_MIME = [
 ];
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 export const MAX_FILES_PER_UPLOAD = 20;
+
+/** Which stage a document belongs to (Documents tab and library filter by this). */
+export function stageOf(type: DocumentType): 'BID' | 'TEC' | 'ORDER' | 'DELIVERY' | 'ATP' {
+  switch (type) {
+    case 'TEC_DOCUMENT': return 'TEC';
+    case 'ORDER_DOCUMENT': return 'ORDER';
+    case 'DELIVERY_CHALLAN': case 'ACCEPTANCE_LETTER': case 'TRAINING_SHEET': return 'DELIVERY';
+    case 'ATP_CERTIFICATE': return 'ATP';
+    default: return 'BID';
+  }
+}

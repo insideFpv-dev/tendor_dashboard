@@ -20,7 +20,27 @@ export interface ExtractedBid {
   customerAddress?: string;
   prebidDateTime?: Date;
   prebidVenue?: string;
+  // More from the bid (rebuild brief Part E). Optional: not listed as "missing" when absent.
+  bidOpeningAt?: Date;
+  offerValidityDays?: number;
+  ministry?: string;
+  department?: string;
+  organisation?: string;
+  reverseAuction?: boolean;
+  raRule?: string;
+  bidType?: string;
+  pastPerformancePct?: number;
+  experienceYears?: number;
+  miiClass1Required?: boolean;
+  mseRelaxation?: boolean;
+  startupRelaxation?: boolean;
 }
+
+/** Read when present; a bid without them isn't "missing" anything. */
+const EXTRA_FIELDS: (keyof ExtractedBid)[] = [
+  'bidOpeningAt', 'offerValidityDays', 'ministry', 'department', 'organisation', 'reverseAuction', 'raRule',
+  'bidType', 'pastPerformancePct', 'experienceYears', 'miiClass1Required', 'mseRelaxation', 'startupRelaxation',
+];
 
 export interface ExtractionResult {
   fields: ExtractedBid;
@@ -52,10 +72,39 @@ export function parseGemBidText(text: string): ExtractionResult {
     epbgDuration: toNumber(match(t, /Duration of ePBG(?:\s+required)?[^\d]{0,60}(\d+)/i)),
     ...preBid(t),
     ...splitBeneficiary(beneficiary(t)),
+    ...extras(t),
   };
+  for (const k of EXTRA_FIELDS) if (fields[k] === undefined || fields[k] === '') delete fields[k];
 
   const missing = ALL_FIELDS.filter((k) => fields[k] === undefined || fields[k] === '');
   return { fields, missing, rawText: t };
+}
+
+/** The rest of the line after an English label, without garbled Hindi or stray symbols. */
+function sameLine(t: string, label: RegExp): string | undefined {
+  const m = new RegExp(label.source + String.raw`\s*([^\n]*)`, 'i').exec(t);
+  const v = m?.[1]?.replace(DEVANAGARI, '').replace(/^[\s/:\-.]+/, '').trim();
+  return v && !/^\*+$/.test(v) ? v : undefined;
+}
+const yesNo = (v: string | undefined) => (v === undefined ? undefined : /^yes/i.test(v) ? true : /^no/i.test(v) ? false : undefined);
+
+/** Ministry, RA, bid type, experience, MII/MSE/startup… (rebuild brief Part E) */
+function extras(t: string): Partial<ExtractedBid> {
+  return {
+    bidOpeningAt: toDate(match(t, new RegExp(`Bid Opening\\s*Date\\/Time[^\\d]{0,40}${DATE_TIME}`, 'i'))),
+    offerValidityDays: toNumber(match(t, /Bid Offer\s*Validity[^\d]{0,40}(\d+)\s*\(Days\)/i)),
+    ministry: sameLine(t, /Ministry\/State Name/),
+    department: sameLine(t, /Department Name/),
+    organisation: sameLine(t, /Organisation Name/),
+    reverseAuction: yesNo(sameLine(t, /Bid to RA enabled/)),
+    raRule: sameLine(t, /RA Qualification Rule/),
+    bidType: sameLine(t, /Type of Bid/),
+    pastPerformancePct: toNumber(match(t, /Past Performance\s*(\d+)\s*%/i)),
+    experienceYears: toNumber(match(t, /Years of Past Experience Required[\s\S]{0,80}?(\d+)\s*Year/i)),
+    miiClass1Required: yesNo(match(t, /participation only from Class 1\s*\/\s*Class 2[\s\S]{0,400}?\n(Yes|No)\b/i)),
+    mseRelaxation: yesNo(match(t, /MSE\s*Relaxation for Years Of Experience\s*(Yes|No)/i)),
+    startupRelaxation: yesNo(match(t, /Startup\s*Relaxation for Years Of Experience\s*(Yes|No)/i)),
+  };
 }
 
 /**
@@ -69,7 +118,7 @@ export function parseGemBid(storedText: string, readingOrderText?: string): Extr
   if (!readingOrderText) return stored;
   const reading = parseGemBidText(readingOrderText).fields;
   const fields: ExtractedBid = { ...stored.fields };
-  for (const k of ALL_FIELDS) {
+  for (const k of [...ALL_FIELDS, ...EXTRA_FIELDS]) {
     const v = reading[k];
     if (v !== undefined && v !== '') (fields as Record<string, unknown>)[k] = v;
   }

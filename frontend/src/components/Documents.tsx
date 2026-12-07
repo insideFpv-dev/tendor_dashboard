@@ -12,6 +12,10 @@ export const DOC_LABEL: Record<TenderDocument['type'], string> = {
   TEC_DOCUMENT: 'TEC document',
   ORDER_DOCUMENT: 'Order document',
   OTHER: 'Other',
+  DELIVERY_CHALLAN: 'Delivery challan',
+  ACCEPTANCE_LETTER: 'Acceptance letter',
+  TRAINING_SHEET: 'Training attendance sheet',
+  ATP_CERTIFICATE: 'Drone acceptance certificate',
 };
 
 // Same choices as the backend (document-rules.ts)
