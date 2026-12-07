@@ -5,6 +5,7 @@ import { P } from '../auth/permissions';
 import { addDays, addMonths } from '../common/dates';
 import { fmtIst, fmtIstDate, startOfIstDay } from '../common/ist';
 import { ALLOWED_MIME, MAX_FILE_BYTES, UPLOAD_RULES, canViewDocument } from '../documents/document-rules';
+import { contentMatches, isPdf, markDuplicates, sha256 } from '../documents/file-checks';
 import { ExtractionService } from '../documents/extraction.service';
 import { StorageService } from '../documents/documents.module';
 import { NotificationsService } from '../notifications/notifications.module';
@@ -107,7 +108,9 @@ export class TendersService {
           ? tender.bidResults
           : tender.bidResults.map((b) => ({ ...b, finalPrice: null, rank: null })),
       ...(can(P.orders.view) ? {} : { order: null }),
-      documents: tender.documents.filter((d) => canViewDocument(d.type, user.permissions)).map(({ fileUrl: _key, ...d }) => d),
+      documents: markDuplicates(tender.documents)
+        .filter((d) => canViewDocument(d.type, user.permissions))
+        .map(({ fileUrl: _key, sha256: _hash, ...d }) => d),
       ...(can(P.users.view) || can(P.tenders.view) ? {} : { activityLogs: [] }),
     };
   }
@@ -141,6 +144,9 @@ export class TendersService {
     for (const f of files) {
       if (!ALLOWED_MIME.includes(f.mimetype)) throw new BadRequestException(`${f.originalname}: use PDF, Word, Excel, JPG, PNG or ZIP`);
       if (f.size > MAX_FILE_BYTES) throw new BadRequestException(`${f.originalname} is larger than 25 MB`);
+      if (!contentMatches(f.mimetype, f.buffer)) {
+        throw new BadRequestException(`${f.originalname} doesn't match its file type. Save it again as a real PDF, Word, Excel, JPG, PNG or ZIP file.`);
+      }
     }
 
     const saved: { id: string; title: string | null; fileName: string }[] = [];
@@ -148,7 +154,7 @@ export class TendersService {
       const key = await this.storage.upload(f, `${rule.folder}/${id}`);
       saved.push(await this.prisma.tenderDocument.create({
         data: {
-          tenderId: id, type, fileName: f.originalname, fileUrl: key, mimeType: f.mimetype, size: f.size,
+          tenderId: id, type, fileName: f.originalname, fileUrl: key, mimeType: f.mimetype, size: f.size, sha256: sha256(f.buffer),
           title: titles[i]?.trim() || null, uploadedById: user.id,
         },
         select: { id: true, title: true, fileName: true },
@@ -190,10 +196,11 @@ export class TendersService {
   async createFromUpload(user: AuthUser, bidDoc: Express.Multer.File, techSpec: Express.Multer.File) {
     if (!bidDoc || !techSpec) throw new BadRequestException('Both the bid document and tech specification are required');
 
-    const isPdf = (f: Express.Multer.File) => f.mimetype.includes('pdf') || f.originalname.toLowerCase().endsWith('.pdf');
-    if (!isPdf(bidDoc) || !isPdf(techSpec)) {
-      throw new BadRequestException('The bid document and tech specification must be PDF files');
-    }
+    // Checked by content, not just the name: a renamed Word file or picture is refused
+    if (!isPdf(bidDoc.buffer)) throw new BadRequestException(`${bidDoc.originalname} is not a PDF. The bid document must be the PDF from GeM.`);
+    if (!isPdf(techSpec.buffer)) throw new BadRequestException(`${techSpec.originalname} is not a PDF. The tech specification must be a PDF.`);
+    const [bidHash, specHash] = [sha256(bidDoc.buffer), sha256(techSpec.buffer)];
+    if (bidHash === specHash) throw new BadRequestException('The same file was chosen for the bid document and the tech specification.');
     const { fields, missing, rawText } = await this.extraction.extract(bidDoc.buffer);
     if (fields.bidNo && (await this.prisma.tender.findUnique({ where: { bidNo: fields.bidNo } }))) {
       throw new ConflictException(`A tender with Bid No ${fields.bidNo} already exists`);
@@ -212,8 +219,10 @@ export class TendersService {
         ownerId: user.id,
         documents: {
           create: [
-            { type: 'BID_DOCUMENT', fileName: bidDoc.originalname, fileUrl: bidKey, uploadedById: user.id },
-            { type: 'TECH_SPEC', fileName: techSpec.originalname, fileUrl: specKey, uploadedById: user.id },
+            { type: 'BID_DOCUMENT', fileName: bidDoc.originalname, fileUrl: bidKey, uploadedById: user.id,
+              mimeType: 'application/pdf', size: bidDoc.size, sha256: bidHash },
+            { type: 'TECH_SPEC', fileName: techSpec.originalname, fileUrl: specKey, uploadedById: user.id,
+              mimeType: 'application/pdf', size: techSpec.size, sha256: specHash },
           ],
         },
       },
@@ -520,6 +529,7 @@ export class TendersService {
   async order(id: string, user: AuthUser, dto: OrderDto, orderDoc?: Express.Multer.File) {
     const t = await this.load(id, user, STAGE_RULES.order.from);
     if (!orderDoc) throw new BadRequestException('The formal order document is required');
+    if (!isPdf(orderDoc.buffer)) throw new BadRequestException(`${orderDoc.originalname} is not a PDF. Attach the order as a PDF.`);
 
     const orderDate = new Date(dto.orderDate);
     const deliveryDate = addMonths(orderDate, dto.durationMonths);
@@ -530,7 +540,10 @@ export class TendersService {
         data: { tenderId: id, orderNo: dto.orderNo, orderDate, durationMonths: dto.durationMonths, deliveryDate },
       }),
       this.prisma.tenderDocument.create({
-        data: { tenderId: id, type: 'ORDER_DOCUMENT', fileName: orderDoc.originalname, fileUrl: key, uploadedById: user.id },
+        data: {
+          tenderId: id, type: 'ORDER_DOCUMENT', fileName: orderDoc.originalname, fileUrl: key, uploadedById: user.id,
+          mimeType: 'application/pdf', size: orderDoc.size, sha256: sha256(orderDoc.buffer),
+        },
       }),
     ]);
     await this.setStatus(t, STAGE_RULES.order.to, user);

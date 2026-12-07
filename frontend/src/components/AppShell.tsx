@@ -1,11 +1,12 @@
 'use client';
 
 import {
-  IconFilePlus, IconLayoutDashboard, IconLogout, IconMenu2, IconMoon, IconShieldLock, IconSun, IconUsers,
+  IconFilePlus, IconLayoutDashboard, IconLogout, IconMenu2, IconMoon, IconShieldLock, IconSun, IconUsers, IconKey,
 } from '@tabler/icons-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { api, PUBLIC_PATHS } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { initials } from '@/lib/types';
 import { NotificationBell } from './NotificationBell';
@@ -39,7 +40,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setMenuOpen(false);
   }, [path]);
 
-  if (path === '/login') return <>{children}</>;
+  // Sign-in and password pages have no menu
+  if (PUBLIC_PATHS.includes(path) || path === '/set-password') return <>{children}</>;
 
   function toggleTheme() {
     const next = !dark;
@@ -49,8 +51,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     } catch {}
   }
 
-  function logout() {
-    localStorage.removeItem('token');
+  async function logout() {
+    await api('/auth/logout', { method: 'POST' }).catch(() => {}); // clears the session cookie, signs out everywhere
     window.location.href = '/login';
   }
 
@@ -131,6 +133,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <small>{user?.role}</small>
                   </div>
                 </div>
+                <Link href="/set-password" className="menu-link" onClick={() => setMenuOpen(false)}>
+                  <IconKey className="i" stroke={1.8} /> Change password
+                </Link>
                 <button type="button" onClick={logout}>
                   <IconLogout className="i" stroke={1.8} /> Sign out
                 </button>

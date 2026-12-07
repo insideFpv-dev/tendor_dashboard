@@ -7,19 +7,22 @@ import {
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import { AuthUser, CurrentUser, JwtAuthGuard } from '../auth/guards';
+import { parseCookies, SESSION_COOKIE } from '../auth/auth-rules';
+import { MailService } from '../mail/mail.module';
 import { allowedOrigins } from '../common/origins';
 import { PrismaService } from '../prisma/prisma.module';
 
 /** Pushes live popups. Each user joins a room named after their user id. */
-@WebSocketGateway({ cors: { origin: allowedOrigins() } })
+@WebSocketGateway({ cors: { origin: allowedOrigins(), credentials: true } })
 export class NotificationsGateway implements OnGatewayConnection {
   @WebSocketServer() server!: Server;
   constructor(private jwt: JwtService) {}
 
   async handleConnection(client: Socket) {
     try {
-      const token = client.handshake.auth?.token as string;
-      const { sub } = await this.jwt.verifyAsync(token, { secret: process.env.JWT_SECRET });
+      // Same httpOnly session cookie as the API (sent by the browser with the connection)
+      const token = parseCookies(client.handshake.headers.cookie)[SESSION_COOKIE];
+      const { sub } = await this.jwt.verifyAsync(token ?? '', { secret: process.env.JWT_SECRET });
       client.join(sub);
     } catch {
       client.disconnect();
@@ -54,7 +57,7 @@ export interface NotifyOptions {
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger('Notifications');
-  constructor(private prisma: PrismaService, private gateway: NotificationsGateway) {}
+  constructor(private prisma: PrismaService, private gateway: NotificationsGateway, private mail: MailService) {}
 
   /**
    * Sends after the step is saved. If sending fails, the step still counts: the error is
@@ -97,8 +100,10 @@ export class NotificationsService {
         this.logger.warn(`Live popup failed: ${(e as Error).message}`);
       }
     }
-    if (opts.email) {
-      // TODO: send email (Resend / SES) to the same users
+    if (opts.email && ids.size) {
+      // Key outcomes also go by email (through MailService; only logged if SMTP isn't set up)
+      const users = await this.prisma.user.findMany({ where: { id: { in: [...ids] }, isActive: true }, select: { email: true } });
+      for (const u of users) await this.mail.send(u.email, `Tender Dashboard: ${opts.message.slice(0, 80)}`, `${opts.message}\n`);
     }
   }
 

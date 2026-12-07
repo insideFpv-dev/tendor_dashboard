@@ -1,7 +1,9 @@
 import {
-  BadRequestException, Body, Controller, Delete, Get, Injectable, Module, NotFoundException,
-  Param, Patch, Post, UseGuards,
+  BadRequestException, Body, Controller, Delete, Get, HttpCode, Injectable, Module, NotFoundException,
+  Param, Patch, Post, Req, UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
+import { AuthModule, AuthService } from '../auth/auth.module';
 import * as bcrypt from 'bcrypt';
 import { IsArray, IsBoolean, IsEmail, IsOptional, IsString, MinLength } from 'class-validator';
 import { AuthUser, CurrentUser, JwtAuthGuard, PermissionsGuard, RequirePermissions } from '../auth/guards';
@@ -14,6 +16,10 @@ class CreateUserDto {
   @IsOptional() @IsString() phone?: string;
   @IsString() @MinLength(8) password!: string;
   @IsString() roleId!: string;
+}
+
+class TempPasswordDto {
+  @IsString() @MinLength(8) password!: string;
 }
 
 class UpdateUserDto {
@@ -45,6 +51,12 @@ function normalise(keys: string[]): string[] {
 export class UsersService {
   constructor(private prisma: PrismaService) {}
 
+  async findActive(id: string) {
+    const u = await this.prisma.user.findFirst({ where: { id, isActive: true }, select: { id: true, email: true, name: true } });
+    if (!u) throw new NotFoundException();
+    return u;
+  }
+
   list() {
     return this.prisma.user.findMany({
       select: { id: true, name: true, email: true, phone: true, isActive: true, role: { select: { id: true, name: true } } },
@@ -55,8 +67,17 @@ export class UsersService {
   async create(dto: CreateUserDto) {
     const { password, ...rest } = dto;
     return this.prisma.user.create({
-      data: { ...rest, passwordHash: await bcrypt.hash(password, 10) },
+      // A password the admin chose: the user must set their own at first sign-in (audit A11)
+      data: { ...rest, email: rest.email.toLowerCase().trim(), passwordHash: await bcrypt.hash(password, 12), mustChangePassword: true },
       select: { id: true, name: true, email: true },
+    });
+  }
+
+  /** Admin sets a temporary password: the user is signed out and must choose their own at next sign-in. */
+  async setTempPassword(id: string, dto: TempPasswordDto) {
+    await this.prisma.user.update({
+      where: { id },
+      data: { passwordHash: await bcrypt.hash(dto.password, 12), mustChangePassword: true, tokenVersion: { increment: 1 } },
     });
   }
 
@@ -64,7 +85,9 @@ export class UsersService {
     if (actor?.id === id && (dto.isActive === false || dto.roleId)) {
       throw new BadRequestException('You cannot deactivate yourself or change your own role');
     }
-    return this.prisma.user.update({ where: { id }, data: dto, select: { id: true, isActive: true, roleId: true } });
+    // Deactivating signs the user out everywhere at once
+    const data = dto.isActive === false ? { ...dto, tokenVersion: { increment: 1 } } : dto;
+    return this.prisma.user.update({ where: { id }, data, select: { id: true, isActive: true, roleId: true } });
   }
 
   // ── Roles & module permissions ──
@@ -129,7 +152,7 @@ export class UsersService {
 @Controller()
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class UsersController {
-  constructor(private users: UsersService) {}
+  constructor(private users: UsersService, private auth: AuthService) {}
 
   // Any logged-in user: needed for the employee dropdowns (pre-bid attendees, team, TEC)
   @Get('employees')
@@ -147,6 +170,21 @@ export class UsersController {
   @RequirePermissions(P.users.edit)
   update(@Param('id') id: string, @Body() dto: UpdateUserDto, @CurrentUser() actor: AuthUser) {
     return this.users.update(id, dto, actor);
+  }
+
+  @Post('users/:id/temp-password')
+  @RequirePermissions(P.users.edit)
+  @HttpCode(204)
+  tempPassword(@Param('id') id: string, @Body() dto: TempPasswordDto) {
+    return this.users.setTempPassword(id, dto);
+  }
+
+  /** Emails the user a one-time link to choose a new password (needs SMTP set up). */
+  @Post('users/:id/send-reset')
+  @RequirePermissions(P.users.edit)
+  async sendReset(@Param('id') id: string, @Req() req: Request) {
+    const user = await this.users.findActive(id);
+    return this.auth.sendResetLink(user, req.headers.origin);
   }
 
   /** The module list the Roles page shows (labels and what View / Edit allow). */
@@ -181,5 +219,5 @@ export class UsersController {
   }
 }
 
-@Module({ controllers: [UsersController], providers: [UsersService] })
+@Module({ imports: [AuthModule], controllers: [UsersController], providers: [UsersService] })
 export class UsersModule {}

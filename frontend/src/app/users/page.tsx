@@ -62,6 +62,23 @@ export default function UsersPage() {
     }
   }
 
+  /** Email a one-time link (if email is set up), or set a temporary password they must change. */
+  async function resetPassword(u: Employee) {
+    setError('');
+    try {
+      const r = await api<{ sent: boolean }>(`/users/${u.id}/send-reset`, { method: 'POST' });
+      if (r.sent) return setNotice(`A password reset link was emailed to ${u.name}.`);
+      const temp = window.prompt(
+        `Email isn't set up yet, so no link could be sent.\n\nType a temporary password for ${u.name} (at least 8 characters). Give it to them in person; they'll choose their own at sign-in.`,
+      );
+      if (!temp) return;
+      await api(`/users/${u.id}/temp-password`, { body: { password: temp } });
+      setNotice(`${u.name} has a temporary password and must choose their own at next sign-in.`);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
   const canEdit = can('users.edit');
   const list = users ?? [];
   const activeCount = list.filter((u) => u.isActive !== false).length;
@@ -109,9 +126,10 @@ export default function UsersPage() {
               </select>
             </div>
             <div className="field">
-              <label className="req" htmlFor="u-password">Password</label>
+              <label className="req" htmlFor="u-password">Temporary password</label>
               <input id="u-password" type="password" required minLength={8} autoComplete="new-password"
                 value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+              <span className="hint">They choose their own password the first time they sign in.</span>
               <span className="hint">At least 8 characters. Share it with the person securely.</span>
             </div>
           </div>
@@ -166,6 +184,11 @@ export default function UsersPage() {
                     </td>
                     <td><span className={`pill ${active ? 'p-good' : 'p-mute'}`}>{active ? 'Active' : 'Inactive'}</span></td>
                     <td style={{ textAlign: 'right' }}>
+                      {!me && canEdit && active && (
+                        <button type="button" className="btn ghost sm" style={{ marginRight: 6 }} onClick={() => resetPassword(u)}>
+                          Reset password
+                        </button>
+                      )}
                       {!me && canEdit && (
                         <button
                           type="button"

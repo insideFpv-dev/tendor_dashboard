@@ -4,7 +4,7 @@ import { IconBell, IconChecks, IconTrash, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
-import { api, API_URL, getToken } from '@/lib/api';
+import { api, apiUrl } from '@/lib/api';
 import { fmtDateTime } from '@/lib/types';
 
 interface Notification {
@@ -26,11 +26,9 @@ export function NotificationBell() {
   }, []);
 
   useEffect(() => {
-    const token = getToken();
-    if (!token) return;
     load();
 
-    const socket = io(API_URL, { auth: { token } });
+    const socket = io(apiUrl(), { withCredentials: true }); // signed in by the httpOnly session cookie
     socket.on('notification', (n: Notification) => {
       setItems((prev) => [n, ...prev]);
       setToast(n);
