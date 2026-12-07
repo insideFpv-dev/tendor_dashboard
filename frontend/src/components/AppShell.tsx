@@ -119,13 +119,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             return (
               <div key={sec.title} className="nav">
                 {sec.title && <div className="lbl">{sec.title}</div>}
-                {items.map((i) => (
+                {items.map((i) => {
+                  const badge = 'badge' in i ? Number(i.badge) : 0; // only "My work" has one
+                  return (
                   <Link key={i.href} href={i.href} aria-current={isActive(i.href) ? 'page' : undefined}>
                     {i.icon}
                     <span>{i.label}</span>
-                    {'badge' in i && !!i.badge && <span className="nbadge" aria-label={`${i.badge} tasks`}>{i.badge}</span>}
+                    {badge > 0 && <span className="nbadge" aria-label={`${badge} tasks`}>{badge}</span>}
                   </Link>
-                ))}
+                  );
+                })}
               </div>
             );
           })}
