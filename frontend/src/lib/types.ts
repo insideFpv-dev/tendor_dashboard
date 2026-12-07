@@ -160,10 +160,8 @@ export interface Tender extends TenderRow {
 // ── formatting helpers ──
 export const inr = (v: string | number | null | undefined) =>
   v == null || v === '' ? '—' : `₹${Number(v).toLocaleString('en-IN')}`;
-export const fmtDate = (v: string | null | undefined) =>
-  v ? new Date(v).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
-export const fmtDateTime = (v: string | null | undefined) =>
-  v ? new Date(v).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+// One date format everywhere, always in IST: "18 Dec 2026" / "18 Dec 2026, 2:00 pm IST"
+export { fmtDate, fmtDateTime } from './ist';
 export const daysUntil = (v: string | null | undefined) =>
   v ? Math.ceil((new Date(v).getTime() - Date.now()) / 86_400_000) : null;
 export const initials = (name: string) =>

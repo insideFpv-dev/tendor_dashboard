@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { DocList, DocUploader } from './Documents';
 import { PeoplePicker } from './PeoplePicker';
+import { addMonthsIst, fmtDate, fromIstInput } from '@/lib/ist';
 import { useAuth } from '@/lib/auth';
 import { fmtDateTime, inr, STAGES, type Employee, type Tender, type TenderStatus } from '@/lib/types';
 
@@ -80,7 +81,7 @@ function useSubmit(tender: Tender, onDone: () => void) {
   return { submit, error, busy };
 }
 
-const iso = (v: string) => (v ? new Date(v).toISOString() : undefined);
+const iso = fromIstInput; // form values are typed in IST
 
 function Footer(props: { error: string; busy: boolean; disabled?: boolean; label: string; onClick: () => void }) {
   return (
@@ -560,9 +561,7 @@ function Order({ tender, onDone }: PanelProps) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const preview = orderDate && Number(months) > 0
-    ? addMonths(new Date(orderDate), Number(months)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-    : '—';
+  const preview = orderDate && Number(months) > 0 ? fmtDate(addMonthsIst(fromIstInput(orderDate)!, Number(months))) : '—';
 
   async function save() {
     if (!file) return;
@@ -571,7 +570,7 @@ function Order({ tender, onDone }: PanelProps) {
     const fd = new FormData();
     fd.append('orderDocument', file);
     fd.append('orderNo', orderNo);
-    fd.append('orderDate', new Date(orderDate).toISOString());
+    fd.append('orderDate', fromIstInput(orderDate)!);
     fd.append('durationMonths', months);
     try {
       await api(`/tenders/${tender.id}/order`, { body: fd });
@@ -603,12 +602,3 @@ function Order({ tender, onDone }: PanelProps) {
   );
 }
 
-// Same rule as the backend: clamp to month end (31 Jan + 1 month = 28 Feb)
-function addMonths(date: Date, months: number) {
-  const d = new Date(date);
-  const day = d.getDate();
-  d.setDate(1);
-  d.setMonth(d.getMonth() + months);
-  d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
-  return d;
-}
