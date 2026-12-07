@@ -33,9 +33,71 @@ enum DocumentType {
   BID_DOCUMENT
   TECH_SPEC
   BID_SUBMISSION  // uploaded by Sales after Tech says Yes (technical bid, BOQ, EMD, certificates…)
+  DELIVERY_CHALLAN    // step 12
+  ACCEPTANCE_LETTER   // step 12 (client's letter, from the Canva format)
+  TRAINING_SHEET      // step 12
+  ATP_CERTIFICATE     // step 13: drone acceptance certificate
   TEC_DOCUMENT    // uploaded by Sales after the TEC (minutes, letters, competitor sheets…)
   ORDER_DOCUMENT
   OTHER
+}
+
+// ───────────── 14-step flow (rebuild brief, Part B / E) ─────────────
+
+/// Where a tender stands overall. The step it's on is Tender.currentStep (1–14).
+enum TenderState {
+  OPEN
+  NO_BID     // Tech said No at step 2
+  WON        // InsideFPV is L1 at step 10
+  LOST       // someone else is L1, or we were disqualified at the TEC
+  CANCELLED  // buyer cancelled the bid
+}
+
+enum SpecResult {
+  MET
+  NOT_MET
+  DEVIATION
+}
+
+enum ContactRole {
+  CO
+  TWO_IC          // 2IC
+  PROJECT_OFFICER
+  OTHER
+}
+
+enum CompetitorType {
+  OEM
+  TRADER
+  UNKNOWN
+}
+
+enum CalendarKind {
+  PREBID
+  TEC
+  ATP
+}
+
+enum CalendarStatus {
+  SCHEDULED
+  CANCELLED
+}
+
+/// Stages of a supply order (steps 11–14)
+enum OrderStage {
+  SUPPLY_ORDER
+  DELIVERY
+  ATP
+  COMPLETED
+  PAYMENT_RECEIVED
+}
+
+enum DocumentStage {
+  BID
+  TEC
+  ORDER
+  DELIVERY
+  ATP
 }
 
 enum TecSide {
@@ -66,6 +128,9 @@ model User {
   updatedAt    DateTime @updatedAt
 
   passwordResets   PasswordReset[]
+  specDecisions    SpecRequirement[]  @relation("SpecDecidedBy")
+  supplyOrders     SupplyOrder[]      @relation("SupplyOrderCreatedBy")
+  payments         Payment[]          @relation("PaymentRecordedBy")
   stepLogs         TenderStepLog[]    @relation("StepLogBy")
   tendersCreated   Tender[]           @relation("TenderCreatedBy")
   tendersOwned     Tender[]           @relation("TenderOwner")
@@ -154,6 +219,31 @@ model Tender {
   qualified           Boolean?
   disqualifyReason    String?
 
+  // ── 14-step flow (rebuild brief, Part E) ──
+  currentStep Int         @default(1) // 1–14, see docs/rebuild-brief.md Part B
+  state       TenderState @default(OPEN)
+  onHold      Boolean     @default(false) // step 2 put on hold by Tech
+  noBidReason String?
+  lostReason  String?     // e.g. "Disqualified at TEC: …" or "L1 was …"
+  appliedAt   DateTime?   // step 4 done: applied on GeM with documents + quoted price
+  customerId  String?
+  customer    Customer?   @relation(fields: [customerId], references: [id])
+
+  // More from the bid PDF
+  bidOpeningAt       DateTime?
+  offerValidityDays  Int?
+  ministry           String?
+  department         String?
+  organisation       String?
+  reverseAuction     Boolean?
+  raRule             String?   // e.g. "H1-Highest Priced Bid Elimination"
+  bidType            String?   // e.g. "Two Packet Bid"
+  pastPerformancePct Int?
+  experienceYears    Int?
+  miiClass1Required  Boolean?  // only Class 1 / Class 2 local suppliers may bid
+  mseRelaxation      Boolean?  // MSE relaxation for years of experience
+  startupRelaxation  Boolean?  // startup relaxation for years of experience
+
   createdById String
   createdBy   User     @relation("TenderCreatedBy", fields: [createdById], references: [id])
 
@@ -176,10 +266,16 @@ model Tender {
   notifications   Notification[]
   activityLogs    ActivityLog[]
 
+  stepLogs         TenderStepLog[]
+  specRequirements SpecRequirement[]
+  competitors      TenderCompetitor[]
+  calendarEvents   CalendarEvent[]
+  supplyOrder      SupplyOrder?
+
   @@index([status])
+  @@index([state, currentStep])
   @@index([bidEndDate])
   @@index([ownerId])
-  stepLogs         TenderStepLog[]
 }
 
 model TenderDocument {
@@ -193,12 +289,16 @@ model TenderDocument {
   fileName     String
   fileUrl      String       // S3 / R2 key or URL
   sha256       String?      // file fingerprint, to flag the same file uploaded twice on one tender
+  stage        DocumentStage @default(BID)
+  supplyOrderId String?
+  supplyOrder  SupplyOrder?  @relation(fields: [supplyOrderId], references: [id])
   uploadedById String
   uploadedBy   User         @relation(fields: [uploadedById], references: [id])
   uploadedAt   DateTime     @default(now())
 
   @@index([tenderId, type])
   @@index([tenderId, sha256])
+  @@index([tenderId, stage])
 }
 
 // Stage 2 — every decision kept as history (On Hold → Yes later, etc.)
@@ -365,4 +465,188 @@ model TenderStepLog {
   at       DateTime @default(now())
 
   @@index([tenderId, step])
+}
+
+// ───────────── Rebuild brief Part E: new records ─────────────
+
+/// One requirement from the tech spec, checked by Tech at step 2
+model SpecRequirement {
+  id          String      @id @default(cuid())
+  tenderId    String
+  tender      Tender      @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  position    Int         @default(0)
+  text        String
+  result      SpecResult?
+  note        String?
+  decidedById String?
+  decidedBy   User?       @relation("SpecDecidedBy", fields: [decidedById], references: [id])
+  decidedAt   DateTime?
+
+  @@index([tenderId, position])
+}
+
+/// A buyer unit, e.g. "3 NAGA Regt". Filled into new tenders automatically.
+model Customer {
+  id           String    @id @default(cuid())
+  unitName     String
+  nameKey      String    @unique // lower-case, spaces squeezed: finds "3 Naga Regt" and "3 NAGA Regt" as one
+  organisation String?   // e.g. Indian Army
+  address      String?
+  city         String?
+  state        String?
+  pincode      String?
+  contacts     Contact[]
+  tenders      Tender[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Contact {
+  id         String      @id @default(cuid())
+  customerId String
+  customer   Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  role       ContactRole
+  name       String
+  phone      String?     // 10 digits
+  email      String?
+  createdAt  DateTime    @default(now())
+
+  @@index([customerId])
+}
+
+/// One master list of competitors; aliases catch spellings like "raphe" / "Raphe mPhibr".
+model Competitor {
+  id            String           @id @default(cuid())
+  name          String
+  nameKey       String           @unique
+  aliases       String[]         @default([])
+  type          CompetitorType   @default(UNKNOWN)
+  class1        Boolean?         // Class 1 local supplier
+  isOurCompany  Boolean          @default(false) // the InsideFPV row
+  tenders       TenderCompetitor[]
+  createdAt     DateTime         @default(now())
+}
+
+/// A bidder on a tender (InsideFPV is a row too): at the TEC, qualified, final price, rank
+model TenderCompetitor {
+  id           String     @id @default(cuid())
+  tenderId     String
+  tender       Tender     @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  competitorId String
+  competitor   Competitor @relation(fields: [competitorId], references: [id])
+  attendedTec  Boolean    @default(true)
+  qualified    Boolean?
+  finalPrice   Decimal?   @db.Decimal(14, 2)
+  rank         Int?       // 1 = L1
+
+  @@unique([tenderId, competitorId])
+}
+
+/// A pre-bid, TEC or ATP on the calendar; googleEventId once it's in Google Calendar (Part F)
+model CalendarEvent {
+  id            String         @id @default(cuid())
+  kind          CalendarKind
+  tenderId      String?
+  tender        Tender?        @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  supplyOrderId String?
+  supplyOrder   SupplyOrder?   @relation(fields: [supplyOrderId], references: [id], onDelete: Cascade)
+  start         DateTime
+  end           DateTime?
+  location      String?
+  status        CalendarStatus @default(SCHEDULED)
+  googleEventId String?
+  syncedAt      DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([start])
+}
+
+/// Steps 11–14. One per won tender.
+model SupplyOrder {
+  id            String     @id @default(cuid())
+  tenderId      String     @unique
+  tender        Tender     @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  orderNo       String?
+  orderDate     DateTime
+  daysToDeliver Int
+  deliverBy     DateTime   // orderDate + daysToDeliver
+  deliveryCity  String?
+  deliveryState String?
+  transitDays   Int?       // from the TransitTime table, at the time it was set
+  dispatchBy    DateTime?  // deliverBy − transitDays
+  erpBomName    String?    // Deliverables BOM in ERPNext (Part F)
+  stage         OrderStage @default(SUPPLY_ORDER)
+  createdById   String
+  createdBy     User       @relation("SupplyOrderCreatedBy", fields: [createdById], references: [id])
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  delivery       Delivery?
+  atp            Atp?
+  payment        Payment?
+  documents      TenderDocument[]
+  calendarEvents CalendarEvent[]
+
+  @@index([stage])
+}
+
+model Delivery {
+  id                    String         @id @default(cuid())
+  supplyOrderId         String         @unique
+  supplyOrder           SupplyOrder    @relation(fields: [supplyOrderId], references: [id], onDelete: Cascade)
+  doneAt                DateTime?
+  challanDocId          String?
+  acceptanceLetterDocId String?
+  trainingSheetDocId    String?
+  lines                 DeliveryLine[]
+}
+
+/// Total deliverables: one line per BOM item, grouped by Section (DRONE, CONTROLLER, GOGGLE…)
+model DeliveryLine {
+  id           String   @id @default(cuid())
+  deliveryId   String
+  delivery     Delivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  section      String
+  item         String
+  orderedQty   Int
+  deliveredQty Int?
+
+  @@index([deliveryId])
+}
+
+/// Step 13: acceptance test at the client
+model Atp {
+  id               String      @id @default(cuid())
+  supplyOrderId    String      @unique
+  supplyOrder      SupplyOrder @relation(fields: [supplyOrderId], references: [id], onDelete: Cascade)
+  at               DateTime?
+  location         String?
+  techTeam         String[]    @default([])
+  salesTeam        String[]    @default([])
+  dronesTested     Int?
+  dronesPassed     Int?
+  certificateDocId String?
+  completedAt      DateTime?
+}
+
+/// Step 14, recorded by Accounts
+model Payment {
+  id            String      @id @default(cuid())
+  supplyOrderId String      @unique
+  supplyOrder   SupplyOrder @relation(fields: [supplyOrderId], references: [id], onDelete: Cascade)
+  receivedOn    DateTime
+  amount        Decimal     @db.Decimal(14, 2)
+  bankRef       String      // UTR
+  recordedById  String
+  recordedBy    User        @relation("PaymentRecordedBy", fields: [recordedById], references: [id])
+  createdAt     DateTime    @default(now())
+}
+
+/// Settings: days from Surat to a city or state (entered by the team; starts empty)
+model TransitTime {
+  id    String @id @default(cuid())
+  place String // city or state name
+  key   String @unique // lower-case place
+  days  Int
 }

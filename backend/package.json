@@ -9,7 +9,8 @@
     "start:prod": "node dist/main",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "ts-node prisma/seed.ts",
-    "reset:tenders": "ts-node scripts/reset-tenders.ts"
+    "reset:tenders": "ts-node scripts/reset-tenders.ts",
+    "migrate:14-steps": "ts-node scripts/migrate-to-14-steps.ts"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"

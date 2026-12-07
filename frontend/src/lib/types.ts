@@ -114,7 +114,9 @@ export interface TenderRow {
 
 export interface TenderDocument {
   id: string;
-  type: 'BID_DOCUMENT' | 'TECH_SPEC' | 'BID_SUBMISSION' | 'TEC_DOCUMENT' | 'ORDER_DOCUMENT' | 'OTHER';
+  type: 'BID_DOCUMENT' | 'TECH_SPEC' | 'BID_SUBMISSION' | 'TEC_DOCUMENT' | 'ORDER_DOCUMENT' | 'OTHER'
+    | 'DELIVERY_CHALLAN' | 'ACCEPTANCE_LETTER' | 'TRAINING_SHEET' | 'ATP_CERTIFICATE';
+  stage?: 'BID' | 'TEC' | 'ORDER' | 'DELIVERY' | 'ATP';
   title: string | null;
   fileName: string;
   mimeType: string | null;

@@ -93,6 +93,13 @@ test('parses a real GeM bid (GEM/2026/B/8247394, garbled Hindi, values on later 
     '3 NAGA Regt, 116 Inf Bde Birpur Cant, Dehradun, Proj Offr Contact Number-9996320678',
   );
   assert.deepEqual(missing, []);
+  // Phase 2: more from the bid
+  assert.equal(fields.bidOpeningAt?.toISOString(), '2026-12-19T08:30:00.000Z'); // 19-12-2026 14:00 IST
+  assert.equal(fields.offerValidityDays, 180);
+  assert.deepEqual([fields.ministry, fields.department, fields.organisation], ['Ministry Of Defence', 'Department Of Military Affairs', 'Indian Army']);
+  assert.deepEqual([fields.reverseAuction, fields.raRule, fields.bidType], [true, 'H1-Highest Priced Bid Elimination', 'Two Packet Bid']);
+  assert.deepEqual([fields.pastPerformancePct, fields.experienceYears], [30, 3]);
+  assert.deepEqual([fields.miiClass1Required, fields.mseRelaxation, fields.startupRelaxation], [true, true, true]);
 });
 
 const fixture = (name: string) => readFileSync(join(__dirname, 'fixtures', name), 'utf8');
@@ -274,6 +281,62 @@ test('Admin corrections: finished steps only, allowed fields only, real changes 
   assert.equal(c.isStepFinished(9, 'ORDER_RECEIVED'), true);
 });
 
+test('Phase 2 mapping: every old status lands on the approved new step', async () => {
+  const { mapTender, STEP_FOR_STATUS, nameKey, daysBetween } = await import('../src/migration/map-to-14-steps');
+  const base = { quotedPrice: null, disqualifyReason: null, techDecisions: [], bidResults: [] };
+  const step = (status: keyof typeof STEP_FOR_STATUS) => { const m = mapTender({ ...base, status }); return [m.currentStep, m.state]; };
+  assert.deepEqual(step('DRAFT'), [1, 'OPEN']);
+  assert.deepEqual(step('PENDING_TECH_REVIEW'), [2, 'OPEN']);
+  assert.deepEqual(step('BID_PREPARATION'), [3, 'OPEN']);
+  assert.deepEqual(step('QUOTATION'), [3, 'OPEN']);
+  assert.deepEqual(step('COSTING'), [3, 'OPEN']);
+  assert.deepEqual(step('TEAM_ASSIGNMENT'), [6, 'OPEN']);
+  assert.deepEqual(step('TEC'), [6, 'OPEN']);
+  assert.deepEqual(step('TEC_OUTCOME'), [7, 'OPEN']);
+  assert.deepEqual(step('RESULT_AWAITED'), [9, 'OPEN']);
+  assert.deepEqual(step('WON'), [11, 'WON']);
+  assert.deepEqual(step('LOST'), [10, 'LOST']);
+  assert.deepEqual(step('ORDER_RECEIVED'), [12, 'WON']);
+  assert.equal(mapTender({ ...base, status: 'ON_HOLD' }).onHold, true);
+
+  const noBid = mapTender({ ...base, status: 'NOT_BIDDING', techDecisions: [
+    { decision: 'ON_HOLD', reason: 'query to buyer', createdAt: new Date('2026-12-01') },
+    { decision: 'NO', reason: 'Spec needs thermal camera we don’t make', createdAt: new Date('2026-12-02') },
+  ] });
+  assert.deepEqual([noBid.state, noBid.noBidReason], ['NO_BID', 'Spec needs thermal camera we don’t make']);
+  assert.equal(mapTender({ ...base, status: 'DISQUALIFIED', disqualifyReason: 'Flight time short' }).lostReason, 'Disqualified at TEC: Flight time short');
+  assert.equal(mapTender({ ...base, status: 'LOST', bidResults: [
+    { bidderName: 'Raphe', isOurCompany: false, rank: 1, finalPrice: '46000' },
+    { bidderName: 'Inside FPV', isOurCompany: true, rank: 2, finalPrice: '48500' },
+  ] }).lostReason, 'L1 was Raphe at ₹46,000');
+  assert.equal(mapTender({ ...base, status: 'TEAM_ASSIGNMENT' }).applied, true);
+  assert.equal(mapTender({ ...base, status: 'COSTING' }).applied, false);
+
+  assert.equal(nameKey('3  NAGA Regt.'), nameKey('3 naga regt'));
+  assert.equal(nameKey('raphe'), nameKey('Raphe'));
+  assert.equal(daysBetween(new Date('2026-12-05T00:00:00+05:30'), new Date('2027-03-05T00:00:00+05:30')), 90);
+});
+
+test('calculated values: deliver-by, dispatch-by, days left, margin, at risk', async () => {
+  const c = await import('../src/common/calc');
+  const order = new Date('2026-11-15T00:00:00+05:30');
+  const by = c.deliverBy(order, 30);
+  assert.equal(fmtIstDate(by), '15 Dec 2026');
+  assert.equal(fmtIstDate(c.dispatchBy(by, 4)!), '11 Dec 2026'); // Surat → e.g. Dehradun, 4 days
+  assert.equal(c.dispatchBy(by, null), null);
+  const now = new Date('2026-12-07T23:30:00+05:30');
+  assert.equal(c.daysLeft(new Date('2026-12-18T14:00:00+05:30'), now), 11);
+  assert.equal(c.daysLeft(new Date('2026-12-08T09:00:00+05:30'), now), 1); // tomorrow, even if < 24 h away
+  assert.equal(c.daysLeft(new Date('2026-12-06T09:00:00+05:30'), now), -1);
+  assert.deepEqual(c.margin('234567890', '234567878'), { amount: 12, pct: 0 }); // the audit case: ₹12, 0.0%
+  assert.deepEqual(c.margin(50000, 40000), { amount: 10000, pct: 20 });
+  const open = { state: 'OPEN', currentStep: 3, bidEndDate: new Date('2026-12-14T14:00:00+05:30') };
+  assert.equal(c.isAtRisk(open, now), true); // 7 days, cost price not done
+  assert.equal(c.isAtRisk({ ...open, currentStep: 6 }, now), false); // already applied
+  assert.equal(c.isAtRisk({ ...open, bidEndDate: new Date('2026-12-30T14:00:00+05:30') }, now), false);
+  assert.deepEqual([c.urgency(2), c.urgency(6), c.urgency(12)], ['red', 'amber', 'none']);
+});
+
 test('ranking keeps TEC flags and ranks every competitor', () => {
   const ranked = rankBidders([
     { bidderName: 'Inside FPV', isOurCompany: true, qualified: true, attendedTec: true, finalPrice: 100000 },
@@ -310,8 +373,11 @@ test('every stage that needs work maps to a module that has edit', () => {
 
 test('Sales and Tech split the stages as agreed', () => {
   const edits = (r: string) => DEFAULT_ROLES[r]!.filter((k) => k.endsWith('.edit')).map((k) => k.split('.')[0]).sort();
-  assert.deepEqual(edits('Sales'), ['bid_prep', 'bid_upload', 'final_prices', 'orders', 'quotation', 'tec', 'tec_outcome']);
-  assert.deepEqual(edits('Tech'), ['costing', 'team', 'tech_review']);
+  assert.deepEqual(edits('Sales'), ['atp', 'bid_prep', 'bid_upload', 'competitors', 'customers', 'delivery', 'final_prices', 'orders', 'quotation', 'supply_orders', 'tec', 'tec_outcome']);
+  assert.deepEqual(edits('Tech'), ['atp', 'costing', 'team', 'tech_review']);
+  // Accounts (new): records the payment, sees orders; no bid steps, no cost
+  assert.deepEqual(edits('Accounts'), ['payment']);
+  assert.ok(!DEFAULT_ROLES.Accounts!.some((k) => k.startsWith('costing') || k.startsWith('bid_upload')));
 });
 
 // ── tender visibility ──

@@ -4,7 +4,7 @@ import { AuthUser } from '../auth/guards';
 import { P } from '../auth/permissions';
 import { addDays, addMonths } from '../common/dates';
 import { fmtIst, fmtIstDate, startOfIstDay } from '../common/ist';
-import { ALLOWED_MIME, MAX_FILE_BYTES, UPLOAD_RULES, canViewDocument } from '../documents/document-rules';
+import { ALLOWED_MIME, MAX_FILE_BYTES, UPLOAD_RULES, canViewDocument, stageOf } from '../documents/document-rules';
 import { contentMatches, isPdf, markDuplicates, sha256 } from '../documents/file-checks';
 import { ExtractionService } from '../documents/extraction.service';
 import { StorageService } from '../documents/documents.module';
@@ -18,6 +18,7 @@ import {
 import { canSeeTender, visibilityWhere } from './visibility';
 import { dateGate, rankBidders, resultOutcome, STAGE_RULES } from './workflow';
 import { DATE_FIELDS, ORDER_FIELDS, planCorrection } from './corrections';
+import { mapTender } from '../migration/map-to-14-steps';
 
 @Injectable()
 export class TendersService {
@@ -157,7 +158,7 @@ export class TendersService {
       const key = await this.storage.upload(f, `${rule.folder}/${id}`);
       saved.push(await this.prisma.tenderDocument.create({
         data: {
-          tenderId: id, type, fileName: f.originalname, fileUrl: key, mimeType: f.mimetype, size: f.size, sha256: sha256(f.buffer),
+          tenderId: id, type, stage: stageOf(type), fileName: f.originalname, fileUrl: key, mimeType: f.mimetype, size: f.size, sha256: sha256(f.buffer),
           title: titles[i]?.trim() || null, uploadedById: user.id,
         },
         select: { id: true, title: true, fileName: true },
@@ -544,7 +545,7 @@ export class TendersService {
       }),
       this.prisma.tenderDocument.create({
         data: {
-          tenderId: id, type: 'ORDER_DOCUMENT', fileName: orderDoc.originalname, fileUrl: key, uploadedById: user.id,
+          tenderId: id, type: 'ORDER_DOCUMENT', stage: 'ORDER', fileName: orderDoc.originalname, fileUrl: key, uploadedById: user.id,
           mimeType: 'application/pdf', size: orderDoc.size, sha256: sha256(orderDoc.buffer),
         },
       }),
@@ -662,7 +663,31 @@ export class TendersService {
 
   private async setStatus(t: Tender, to: TenderStatus, user: AuthUser) {
     await this.prisma.tender.update({ where: { id: t.id }, data: { status: to } });
+    await this.syncStep(t.id);
     await this.log(t.id, user.id, 'STATUS_CHANGED', { from: t.status, to });
+  }
+
+  /**
+   * Keeps the 14-step fields (currentStep, state, reasons) in line with the status while the
+   * old screens are still in use. Phase 3 moves the screens onto the 14 steps directly.
+   */
+  private async syncStep(id: string) {
+    const t = await this.prisma.tender.findUniqueOrThrow({
+      where: { id },
+      select: {
+        status: true, quotedPrice: true, disqualifyReason: true, appliedAt: true,
+        techDecisions: { select: { decision: true, reason: true, createdAt: true } },
+        bidResults: { select: { bidderName: true, isOurCompany: true, rank: true, finalPrice: true } },
+      },
+    });
+    const m = mapTender(t);
+    await this.prisma.tender.update({
+      where: { id },
+      data: {
+        currentStep: m.currentStep, state: m.state, onHold: m.onHold, noBidReason: m.noBidReason, lostReason: m.lostReason,
+        ...(m.applied && !t.appliedAt ? { appliedAt: new Date() } : {}),
+      },
+    });
   }
 
   /** Tells TEC attendees where and when to go, and reminds them the day before. */

@@ -21,6 +21,13 @@ export const MODULES: ModuleDef[] = [
   { key: 'tec_outcome', label: '8 · TEC outcome', view: 'Whether we qualified and which competitors qualified', edit: 'Record the TEC outcome' },
   { key: 'final_prices', label: '9 · Final prices', view: 'Final prices and L1/L2/L3', edit: 'Enter final prices' },
   { key: 'orders', label: '10 · Orders', view: 'Order and delivery date', edit: 'Record the order' },
+  // Steps 11–14 and records (rebuild brief, Phase 2). The step modules above are renamed in Phase 3.
+  { key: 'supply_orders', label: 'Supply orders', view: 'Supply orders and their stage', edit: 'Enter the supply order (order no., date, days to deliver, location, final BOM)' },
+  { key: 'delivery', label: 'Delivery', view: 'Delivery documents and quantities', edit: 'Attach challan, acceptance letter, training sheet; enter delivered quantities' },
+  { key: 'atp', label: 'ATP', view: 'Acceptance test details', edit: 'Enter the ATP and attach the drone acceptance certificate' },
+  { key: 'payment', label: 'Payment received', view: 'Payment date, amount and bank reference', edit: 'Record the payment received (Accounts)' },
+  { key: 'customers', label: 'Customers', view: 'Customer units and their contacts', edit: 'Add and edit customers and contacts' },
+  { key: 'competitors', label: 'Competitors', view: 'Competitor list and history', edit: 'Add and edit competitors and their other spellings' },
   { key: 'users', label: 'Users & roles', view: 'See users and roles', edit: 'Add users, change roles, create and edit roles' },
 ];
 
@@ -56,6 +63,12 @@ export const P = {
   tecOutcome: { view: 'tec_outcome.view', edit: 'tec_outcome.edit' },
   finalPrices: { view: 'final_prices.view', edit: 'final_prices.edit' },
   orders: { view: 'orders.view', edit: 'orders.edit' },
+  supplyOrders: { view: 'supply_orders.view', edit: 'supply_orders.edit' },
+  delivery: { view: 'delivery.view', edit: 'delivery.edit' },
+  atp: { view: 'atp.view', edit: 'atp.edit' },
+  payment: { view: 'payment.view', edit: 'payment.edit' },
+  customers: { view: 'customers.view', edit: 'customers.edit' },
+  competitors: { view: 'competitors.view', edit: 'competitors.edit' },
   users: { view: 'users.view', edit: 'users.edit' },
 } as const;
 
@@ -85,10 +98,20 @@ export const DEFAULT_ROLES: Record<string, string[]> = {
     // No Cost price View: Sales never sees cost price, BOM or margin (audit A4)
     ...view('tech_review', 'team'),
     ...both('bid_upload', 'bid_prep', 'quotation', 'tec', 'tec_outcome', 'final_prices', 'orders'),
+    ...both('supply_orders', 'delivery', 'atp', 'customers', 'competitors'),
+    ...view('payment'),
   ],
   Tech: [ // no visibility key = their own + any tender waiting at a Tech stage
     // No Bid upload View: Tech sees only bid no, item category, quantity and the tech spec
     ...view('bid_prep', 'quotation', 'tec', 'tec_outcome', 'final_prices', 'orders'),
     ...both('tech_review', 'costing', 'team'),
+    ...view('supply_orders', 'delivery'),
+    ...both('atp'), // Tech + Sales do the ATP at the client
+  ],
+  // New (rebuild brief): records the payment received; sees supply orders and payments
+  Accounts: [
+    VISIBILITY.all,
+    ...view('supply_orders', 'delivery', 'atp'),
+    ...both('payment'),
   ],
 };

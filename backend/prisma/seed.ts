@@ -67,6 +67,37 @@ async function main() {
     await prisma.setting.create({ data: { key: once3, value: new Date().toISOString() } });
   }
 
+  // 2e. One-time change (Phase 2): give existing Sales and Tech the new modules
+  //     (supply orders, delivery, ATP, payment, customers, competitors) as in the defaults.
+  const once4 = 'MIGRATION_PHASE2_MODULES';
+  if (!(await prisma.setting.findUnique({ where: { key: once4 } }))) {
+    const NEW = ['supply_orders', 'delivery', 'atp', 'payment', 'customers', 'competitors'];
+    for (const roleName of ['Sales', 'Tech']) {
+      const role = await prisma.role.findUnique({ where: { name: roleName } });
+      if (!role) continue;
+      const keys = DEFAULT_ROLES[roleName]!.filter((k) => NEW.includes(k.split('.')[0]!));
+      const perms = await prisma.permission.findMany({ where: { key: { in: keys } } });
+      await prisma.rolePermission.createMany({ data: perms.map((p) => ({ roleId: role.id, permissionId: p.id })), skipDuplicates: true });
+    }
+    await prisma.setting.create({ data: { key: once4, value: new Date().toISOString() } });
+  }
+
+  // 2f. Settings for the integrations (Part F); values can be changed later in the database / settings page
+  for (const [key, value] of [
+    ['CALENDAR_SENDER', 'bids@insidefpv.com'],
+    ['CALENDAR_GROUP', 'trials@insidefpv.com'],
+    ['CANVA_ACCEPTANCE_TEMPLATE_URL', ''],
+  ]) {
+    await prisma.setting.upsert({ where: { key: key! }, update: {}, create: { key: key!, value: value! } });
+  }
+  // The InsideFPV row in the competitor list (it takes part in every TEC and price comparison)
+  const ourName = (await prisma.setting.findUnique({ where: { key: 'OUR_COMPANY_NAME' } }))?.value ?? 'Inside FPV';
+  await prisma.competitor.upsert({
+    where: { nameKey: ourName.toLowerCase().replace(/\s+/g, ' ').trim() },
+    update: { isOurCompany: true },
+    create: { name: ourName, nameKey: ourName.toLowerCase().replace(/\s+/g, ' ').trim(), isOurCompany: true, type: 'OEM', class1: true },
+  });
+
   // 3. Every tender needs an owner: older tenders get their uploader
   await prisma.$executeRaw`UPDATE "Tender" SET "ownerId" = "createdById" WHERE "ownerId" IS NULL`;
 
