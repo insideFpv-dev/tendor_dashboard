@@ -29,6 +29,18 @@ export function useLoad<T>(path: string | null) {
   return { data, error, reload };
 }
 
+/** Messages for the "Saved" toast after each step. */
+const SAVED: Record<string, string> = {
+  review: 'Decision saved', cost: 'Cost price saved', apply: 'Marked as applied on GeM', prebid: 'Pre-bid saved',
+  'tec-sales': 'TEC details saved', 'tec-tech': 'Tech attendees saved', competitors: 'Competitors saved',
+  qualification: 'TEC result saved', final: 'Final prices saved',
+};
+
+/** Shows the "Saved" toast and closes any open "Change" form (see SavedToast and Editable). */
+export function announceSaved(message: string) {
+  window.dispatchEvent(new CustomEvent('step-saved', { detail: message }));
+}
+
 /** POST a step and reload, keeping the error to show. */
 export function useStep(tenderId: string, onDone: () => void) {
   const [error, setError] = useState('');
@@ -38,6 +50,7 @@ export function useStep(tenderId: string, onDone: () => void) {
     setError('');
     try {
       await api(`/tenders/${tenderId}/${path}`, { method: 'POST', body });
+      announceSaved(SAVED[path] ?? 'Saved');
       onDone();
     } catch (e) {
       setError((e as Error).message);
@@ -173,4 +186,21 @@ export function ReasonDialog(props: {
       </div>
     </Dialog>
   );
+}
+
+/** A small "Saved" message at the bottom of the screen after a step is saved (closes after 3 s). */
+export function SavedToast() {
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const on = (e: Event) => {
+      setMsg((e as CustomEvent<string>).detail);
+      clearTimeout(t);
+      t = setTimeout(() => setMsg(null), 3000);
+    };
+    window.addEventListener('step-saved', on);
+    return () => { window.removeEventListener('step-saved', on); clearTimeout(t); };
+  }, []);
+  if (!msg) return null;
+  return <div className="saved-toast" role="status" aria-live="polite"><IconCheck className="i" stroke={2.5} /> {msg}</div>;
 }

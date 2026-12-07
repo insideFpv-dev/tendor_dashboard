@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { LinesEditor } from '@/components/AddOrder';
 import { DocList, DocUploader } from '@/components/Documents';
 import { PeoplePicker } from '@/components/PeoplePicker';
-import { Dialog, Fact, Field, Footer, ofRole, useEmployees, useLoad } from '@/components/ui';
+import { announceSaved, Dialog, Fact, Field, Footer, ofRole, useEmployees, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useIntegrations, transitFor } from '@/lib/integrations';
@@ -108,7 +108,7 @@ function ConfirmOrder({ o, reload }: { o: Order; reload: () => void }) {
   async function go() {
     setBusy(true);
     setError('');
-    try { await api(`/orders/${o.id}/confirm`, { method: 'POST' }); reload(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    try { await api(`/orders/${o.id}/confirm`, { method: 'POST' }); announceSaved('Supply order confirmed'); reload(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
     <>
@@ -133,10 +133,10 @@ function DeliverySection({ o, reload, removeDoc, canva, erpOn }: { o: Order; rel
   const dirty = JSON.stringify(lines.map((l) => [l.section, l.item, l.orderedQty, l.deliveredQty])) !== JSON.stringify((o.delivery?.lines ?? []).map((l) => [l.section, l.item, l.orderedQty, l.deliveredQty]));
   const totals = lines.reduce((s, l) => ({ ordered: s.ordered + l.orderedQty, delivered: s.delivered + (l.deliveredQty ?? 0) }), { ordered: 0, delivered: 0 });
 
-  async function run(fn: () => Promise<unknown>) {
+  async function run(fn: () => Promise<unknown>, msg = 'Saved') {
     setBusy(true);
     setError('');
-    try { await fn(); reload(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    try { await fn(); announceSaved(msg); reload(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   const checklist: { type: TenderDocument['type']; label: string; extra?: React.ReactNode }[] = [
     { type: 'DELIVERY_CHALLAN', label: 'Delivery challan' },
@@ -175,7 +175,7 @@ function DeliverySection({ o, reload, removeDoc, canva, erpOn }: { o: Order; rel
             {erpOn && can('supply_orders.edit') && <button type="button" className="btn sm" onClick={() => setBom(true)}>Fill from an ERPNext BOM</button>}
             <button type="button" className="btn sm" disabled={!lines.length} onClick={() => setLines(lines.map((l) => ({ ...l, deliveredQty: l.orderedQty })))}>All delivered as ordered</button>
             <button type="button" className="btn pri sm" disabled={busy || !dirty || lines.some((l) => !l.section.trim() || !l.item.trim())}
-              onClick={() => run(() => api(`/orders/${o.id}/lines`, { method: 'PUT', body: { lines } }))}>{busy && <span className="spin" />} Save quantities</button>
+              onClick={() => run(() => api(`/orders/${o.id}/lines`, { method: 'PUT', body: { lines } }), 'Quantities saved')}>{busy && <span className="spin" />} Save quantities</button>
           </div>
         </>
       ) : lines.length ? (
@@ -191,7 +191,7 @@ function DeliverySection({ o, reload, removeDoc, canva, erpOn }: { o: Order; rel
       {o.stage === 'DELIVERY' && can('delivery.edit') && (
         <div className="row end" style={{ justifyContent: 'space-between' }}>
           <span className="hint">{o.deliveryMissing.length ? `Still needed: ${o.deliveryMissing.join(', ')}${dirty ? ' (save the quantities first)' : ''}.` : dirty ? 'Save the quantities first.' : 'Everything is in.'}</span>
-          <button type="button" className="btn pri" disabled={busy || dirty || o.deliveryMissing.length > 0} onClick={() => run(() => api(`/orders/${o.id}/delivery-done`, { method: 'POST' }))}>
+          <button type="button" className="btn pri" disabled={busy || dirty || o.deliveryMissing.length > 0} onClick={() => run(() => api(`/orders/${o.id}/delivery-done`, { method: 'POST' }), 'Delivery marked done')}>
             <IconCheck className="i" stroke={2} /> Mark delivery done
           </button>
         </div>
@@ -277,6 +277,7 @@ function AtpSection({ o, reload, removeDoc, google }: { o: Order; reload: () => 
           dronesTested: tested === '' ? undefined : Number(tested), dronesPassed: passed === '' ? undefined : Number(passed),
         },
       });
+      announceSaved('ATP saved');
       reload();
     } catch (e) {
       setError((e as Error).message);
@@ -348,7 +349,7 @@ function PaymentSection({ o, reload }: { o: Order; reload: () => void }) {
   async function save() {
     setBusy(true);
     setError('');
-    try { await api(`/orders/${o.id}/payment`, { body: { receivedOn: fromIstInput(on), amount: Number(amount), bankRef: ref.trim() } }); reload(); }
+    try { await api(`/orders/${o.id}/payment`, { body: { receivedOn: fromIstInput(on), amount: Number(amount), bankRef: ref.trim() } }); announceSaved('Payment recorded'); reload(); }
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
@@ -393,6 +394,7 @@ function EditOrder({ o, transit, onClose, onSaved }: { o: Order; transit: (city:
     setError('');
     try {
       await api(`/orders/${o.id}`, { method: 'PATCH', body: { orderNo: f.orderNo.trim(), orderDate: date, daysToDeliver: Number(f.days), deliveryCity: f.city.trim() || undefined, deliveryState: f.state.trim() || undefined } });
+      announceSaved('Order details saved');
       onSaved();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }

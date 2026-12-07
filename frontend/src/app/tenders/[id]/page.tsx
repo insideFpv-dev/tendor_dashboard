@@ -291,6 +291,12 @@ function StepCard(props: { t: Tender; n: number; reload: () => void; children: R
 /** Shows the form when it's this user's turn; otherwise what was entered. "Change" reopens an editable form. */
 function Editable(props: { canEdit: boolean; form: React.ReactNode; summary: React.ReactNode; hasValue: boolean; changeLabel?: string }) {
   const [editing, setEditing] = useState(false);
+  // Close the "Change" form once it's saved (the summary above shows the new values)
+  useEffect(() => {
+    const close = () => setEditing(false);
+    window.addEventListener('step-saved', close);
+    return () => window.removeEventListener('step-saved', close);
+  }, []);
   if (props.canEdit && (!props.hasValue || editing)) {
     return (
       <>
