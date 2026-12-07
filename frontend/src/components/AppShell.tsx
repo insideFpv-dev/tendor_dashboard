@@ -176,10 +176,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="main">
         <header className="tb">
-          <button type="button" className="ib burger" aria-label={sidebarShown ? 'Close menu' : 'Open menu'} aria-expanded={sidebarShown}
-            aria-controls="sidebar" onClick={() => setSidebar(!sidebarShown)}>
-            {sidebarShown ? <IconX className="i" stroke={1.8} /> : <IconMenu2 className="i" stroke={1.8} />}
-          </button>
+          {/* ☰ only while the sidebar is closed; the sidebar has its own ✕ */}
+          {!sidebarShown && (
+            <button type="button" className="ib burger" aria-label="Open menu" aria-expanded={false} aria-controls="sidebar" onClick={() => setSidebar(true)}>
+              <IconMenu2 className="i" stroke={1.8} />
+            </button>
+          )}
           <span className="sp" />
           <button type="button" className="ib" aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} onClick={toggleTheme}>
             {dark ? <IconSun className="i" stroke={1.8} /> : <IconMoon className="i" stroke={1.8} />}
