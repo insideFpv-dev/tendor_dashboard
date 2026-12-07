@@ -28,18 +28,19 @@ export default function LoginPage() {
   return (
     <div className="auth">
       <div className="art">
-        <div className="brand" style={{ color: 'inherit', padding: 0 }}>
-          <span className="mk" style={{ background: 'var(--on-accent)', color: 'var(--accent)' }}>T</span>
-          Tender Dashboard
+        <div className="brand-lockup">
+          <img src="/brand/insidefpv-logomark.png" alt="" width={36} height={36} />
+          <span><b>INSIDE FPV</b><small>Tender Dashboard</small></span>
         </div>
         <div>
-          <h2>Every tender, from bid to order.</h2>
-          <p>Sales and Tech work each stage together, and everyone is notified as the tender moves on.</p>
+          <h2>Every bid, from GeM to payment.</h2>
+          <p>Sales, Tech and Accounts work each step together, and everyone knows what’s next.</p>
         </div>
-        <small style={{ opacity: 0.85 }}>Inside FPV</small>
+        <small style={{ opacity: 0.7 }}>insideFPV</small>
       </div>
       <div className="fm">
         <form className="box" onSubmit={submit}>
+          <img className="auth-logo" src="/brand/insidefpv-logo.png" alt="insideFPV" width={180} height={53} />
           <h1 style={{ fontSize: 26 }}>Welcome back</h1>
           <p style={{ color: 'var(--muted)', margin: 0 }}>Sign in to your account.</p>
           {error && <div className="alert bad" role="alert">Error: {error}</div>}

@@ -1,0 +1,287 @@
+import { BadRequestException, Controller, ForbiddenException, Get, Injectable, Module, Query, UseGuards } from '@nestjs/common';
+import { DocumentType, Prisma } from '@prisma/client';
+import { AuthUser, CurrentUser, JwtAuthGuard, PermissionsGuard, RequirePermissions } from '../auth/guards';
+import { P } from '../auth/permissions';
+import { daysLeft, margin } from '../common/calc';
+import { startOfIstDay } from '../common/ist';
+import { canViewDocument } from '../documents/document-rules';
+import { markDuplicates } from '../documents/file-checks';
+import { CalendarSyncService } from '../integrations/integrations.module';
+import { PrismaService } from '../prisma/prisma.module';
+import { visibilityWhere } from '../tenders/visibility';
+import { byDue, reasonGroup, tasksFor, upcoming, waitingOnOthers, type WorkTender } from './work-rules';
+
+const DAY = 86_400_000;
+const STEP_TITLES = ['', 'Upload', 'Can we do it?', 'Cost price', 'Apply on GeM', 'Pre-bid', 'TEC team', 'Competitors', 'Who qualified',
+  'Final bidding', 'Result', 'Supply order', 'Delivery', 'ATP', 'Payment', 'Paid'];
+
+@Injectable()
+export class WorkService {
+  constructor(private prisma: PrismaService, private calendar: CalendarSyncService) {}
+
+  /** Tenders the user can see, shaped for the work rules. */
+  private async tenders(user: AuthUser, where: Prisma.TenderWhereInput = {}): Promise<WorkTender[]> {
+    const rows = await this.prisma.tender.findMany({
+      where: { AND: [where, visibilityWhere(user)] },
+      select: {
+        id: true, bidNo: true, customerName: true, itemCategory: true, quantity: true, state: true, currentStep: true, onHold: true,
+        ownerId: true, createdById: true, bidEndDate: true, bidOpeningAt: true, prebidDateTime: true, prebidVenue: true,
+        prebidHeld: true, prebidAttending: true, tecDateTime: true, tecVenue: true, projectManagerId: true, tecOtherSales: true, tecOtherTech: true,
+        createdAt: true,
+        tecAttendees: { select: { side: true } },
+        techDecisions: { orderBy: { createdAt: 'desc' }, take: 1, select: { decision: true, reviewOn: true } },
+        stepLogs: { where: { action: 'DONE' }, orderBy: { at: 'desc' }, take: 1, select: { at: true } },
+        supplyOrder: { select: { id: true, orderNo: true, stage: true, deliverBy: true, dispatchBy: true, atp: { select: { at: true, location: true } } } },
+      },
+    });
+    const bid = user.permissions.includes(P.bidUpload.view);
+    return rows.map((t) => ({
+      id: t.id, bidNo: t.bidNo, customerName: bid ? t.customerName : null, itemCategory: t.itemCategory, quantity: t.quantity,
+      state: t.state, currentStep: t.currentStep, onHold: t.onHold, ownerId: t.ownerId, createdById: t.createdById,
+      bidEndDate: t.bidEndDate, bidOpeningAt: t.bidOpeningAt, prebidDateTime: t.prebidDateTime, prebidVenue: t.prebidVenue,
+      prebidRecorded: t.prebidHeld != null || t.prebidAttending != null,
+      tecDateTime: t.tecDateTime, tecVenue: t.tecVenue,
+      tecSalesDone: !!t.tecDateTime && !!t.projectManagerId && (t.tecAttendees.some((a) => a.side === 'SALES') || t.tecOtherSales.length > 0),
+      tecTechDone: t.tecAttendees.some((a) => a.side === 'TECH') || t.tecOtherTech.length > 0,
+      reviewOn: t.techDecisions[0]?.decision === 'ON_HOLD' ? t.techDecisions[0].reviewOn : null,
+      atStepSince: t.stepLogs[0]?.at ?? t.createdAt,
+      order: t.supplyOrder ? {
+        id: t.supplyOrder.id, orderNo: t.supplyOrder.orderNo, stage: t.supplyOrder.stage, deliverBy: t.supplyOrder.deliverBy,
+        dispatchBy: t.supplyOrder.dispatchBy, atpAt: t.supplyOrder.atp?.at ?? null, atpLocation: t.supplyOrder.atp?.location ?? null,
+      } : null,
+    }));
+  }
+
+  // ───── My work ─────
+
+  async myWork(user: AuthUser) {
+    const now = new Date();
+    const all = await this.tenders(user, { OR: [{ state: 'OPEN' }, { state: 'WON', currentStep: { lte: 14 } }] });
+    const tasks = all.flatMap((t) => tasksFor(t, user.permissions, now)).sort(byDue)
+      // "locked": can't be done yet (who qualified opens on the TEC day, final prices after the bid closes)
+      .map((x) => ({ ...x, daysLeft: daysLeft(x.due, now), locked: !!x.opensOn && now < (x.step === 8 ? startOfIstDay(x.opensOn) : x.opensOn) }));
+    const waiting = all.filter((t) => waitingOnOthers(t, user.id, user.permissions)).map((t) => ({
+      tenderId: t.id, bidNo: t.bidNo, title: t.customerName ?? t.itemCategory ?? t.bidNo, step: t.currentStep,
+      stepTitle: STEP_TITLES[Math.min(t.currentStep, 15)], since: t.atStepSince, orderId: t.order?.id ?? null,
+    })).sort((a, b) => a.since.getTime() - b.since.getTime());
+    const coming = all.flatMap((t) => upcoming(t, now)).sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, 12);
+    const due = (n: number) => tasks.filter((x) => x.daysLeft != null && x.daysLeft <= n).length;
+    return {
+      summary: {
+        dueIn3Days: due(3),
+        dueThisWeek: due(7),
+        waitingOnOthers: waiting.length,
+        closingIn7Days: all.filter((t) => t.state === 'OPEN' && t.currentStep <= 9 && t.bidEndDate && t.bidEndDate >= now && t.bidEndDate.getTime() - now.getTime() <= 7 * DAY).length,
+      },
+      tasks, waiting, upcoming: coming,
+    };
+  }
+
+  // ───── Calendar ─────
+
+  async calendarEvents(user: AuthUser, from: Date, to: Date) {
+    if (to.getTime() - from.getTime() > 100 * DAY) throw new BadRequestException('Ask for at most 100 days at a time');
+    const can = (p: string) => user.permissions.includes(p);
+    const inRange = { gte: from, lt: to };
+    const rows = await this.prisma.tender.findMany({
+      where: {
+        AND: [visibilityWhere(user), { state: { in: ['OPEN', 'WON'] } }, {
+          OR: [
+            { bidEndDate: inRange }, { bidOpeningAt: inRange }, { prebidDateTime: inRange }, { tecDateTime: inRange },
+            { supplyOrder: { OR: [{ deliverBy: inRange }, { dispatchBy: inRange }, { atp: { at: inRange } }] } },
+          ],
+        }],
+      },
+      select: {
+        id: true, bidNo: true, customerName: true, itemCategory: true, quantity: true, state: true, currentStep: true,
+        bidEndDate: true, bidOpeningAt: true, prebidDateTime: true, prebidVenue: true, tecDateTime: true, tecVenue: true,
+        calendarEvents: { where: { status: 'SCHEDULED', kind: 'TEC' }, select: { googleEventId: true, syncError: true } },
+        supplyOrder: {
+          select: {
+            id: true, orderNo: true, stage: true, deliverBy: true, dispatchBy: true, deliveryCity: true,
+            atp: { select: { at: true, location: true } },
+            calendarEvents: { where: { status: 'SCHEDULED', kind: 'ATP' }, select: { googleEventId: true, syncError: true } },
+          },
+        },
+      },
+    });
+    const events: { kind: string; at: Date; allDay: boolean; title: string; bidNo: string; place: string | null; href: string; google: 'sent' | 'error' | null }[] = [];
+    const within = (d: Date | null): d is Date => !!d && d >= from && d < to;
+    for (const t of rows) {
+      const title = (can(P.bidUpload.view) ? t.customerName : null) ?? `${t.itemCategory ?? 'Item'} × ${t.quantity ?? '—'}`;
+      const base = { title, bidNo: t.bidNo, href: `/tenders/${t.id}` };
+      const g = (e?: { googleEventId: string | null; syncError: string | null }) => (e?.syncError ? 'error' as const : e?.googleEventId ? 'sent' as const : null);
+      if (t.state === 'OPEN') {
+        if (within(t.bidEndDate) && t.currentStep <= 9) events.push({ ...base, kind: 'Bid closes', at: t.bidEndDate, allDay: false, place: null, google: null });
+        if (within(t.bidOpeningAt) && can(P.bidUpload.view)) events.push({ ...base, kind: 'Bid opens', at: t.bidOpeningAt, allDay: false, place: null, google: null });
+        if (within(t.prebidDateTime) && (can(P.prebid.view) || can(P.bidUpload.view))) events.push({ ...base, kind: 'Pre-bid', at: t.prebidDateTime, allDay: false, place: t.prebidVenue, google: null });
+        if (within(t.tecDateTime) && (can(P.tecTeam.view) || can(P.tecTech.view))) events.push({ ...base, kind: 'TEC', at: t.tecDateTime, allDay: false, place: t.tecVenue, google: g(t.calendarEvents[0]) });
+      }
+      const o = t.supplyOrder;
+      if (o && t.state === 'WON') {
+        const href = `/orders/${o.id}`;
+        const orderTitle = `${title}${o.orderNo ? ` · ${o.orderNo}` : ''}`;
+        const pending = o.stage === 'SUPPLY_ORDER' || o.stage === 'DELIVERY';
+        if (pending && (can(P.supplyOrders.view) || can(P.delivery.view))) {
+          if (within(o.dispatchBy)) events.push({ ...base, title: orderTitle, href, kind: 'Dispatch by', at: o.dispatchBy, allDay: true, place: o.deliveryCity, google: null });
+          if (within(o.deliverBy)) events.push({ ...base, title: orderTitle, href, kind: 'Deliver by', at: o.deliverBy, allDay: true, place: o.deliveryCity, google: null });
+        }
+        if (o.atp?.at && within(o.atp.at) && can(P.atp.view)) events.push({ ...base, title: orderTitle, href, kind: 'ATP', at: o.atp.at, allDay: false, place: o.atp.location, google: g(o.calendarEvents[0]) });
+      }
+    }
+    events.sort((a, b) => a.at.getTime() - b.at.getTime());
+    const sync = await this.calendar.status();
+    return { events, google: { on: sync.configured && sync.enabled, group: sync.group, pending: sync.pending, lastError: sync.lastError } };
+  }
+
+  // ───── Documents library ─────
+
+  async documents(user: AuthUser, f: { type?: string; stage?: string; q?: string }) {
+    const types = Object.values(DocumentType) as string[];
+    const stages = ['BID', 'TEC', 'ORDER', 'DELIVERY', 'ATP'];
+    const q = f.q?.trim().slice(0, 80);
+    const rows = await this.prisma.tenderDocument.findMany({
+      where: {
+        tender: visibilityWhere(user),
+        ...(f.type && types.includes(f.type) ? { type: f.type as DocumentType } : {}),
+        ...(f.stage && stages.includes(f.stage) ? { stage: f.stage as 'BID' } : {}),
+        ...(q ? { OR: [{ fileName: { contains: q, mode: 'insensitive' } }, { title: { contains: q, mode: 'insensitive' } }, { tender: { bidNo: { contains: q, mode: 'insensitive' } } }] } : {}),
+      },
+      orderBy: { uploadedAt: 'desc' },
+      take: 500,
+      include: {
+        uploadedBy: { select: { name: true } },
+        tender: { select: { id: true, bidNo: true, customerName: true, itemCategory: true } },
+        supplyOrder: { select: { id: true, orderNo: true } },
+      },
+    });
+    const visible = rows.filter((d) => canViewDocument(d.type, user.permissions));
+    // Duplicates: the same file twice on one tender
+    const byTender = new Map<string, typeof visible>();
+    for (const d of visible) byTender.set(d.tenderId, [...(byTender.get(d.tenderId) ?? []), d]);
+    const marked = [...byTender.values()].flatMap((list) => markDuplicates(list));
+    const bid = user.permissions.includes(P.bidUpload.view);
+    return marked
+      .sort((a, b) => b.uploadedAt.getTime() - a.uploadedAt.getTime())
+      .map(({ fileUrl: _k, sha256: _h, ...d }) => ({ ...d, tender: { ...d.tender, customerName: bid ? d.tender.customerName : null } }));
+  }
+
+  // ───── Reports ─────
+
+  async reports(user: AuthUser) {
+    const can = (p: string) => user.permissions.includes(p);
+    const now = new Date();
+    const yearAgo = new Date(Date.UTC(now.getUTCFullYear() - 1, now.getUTCMonth() + 1, 1));
+    const rows = await this.prisma.tender.findMany({
+      where: visibilityWhere(user),
+      select: {
+        id: true, state: true, currentStep: true, appliedAt: true, quotedPrice: true, costPrice: true, qualified: true, noBidReason: true, lostReason: true,
+        createdAt: true, bidNo: true, customerName: true,
+        techDecisions: { orderBy: { createdAt: 'desc' }, take: 1, select: { decision: true } },
+        stepLogs: { where: { action: 'DONE', step: { in: [2, 10] } }, select: { step: true, at: true, newValue: true } },
+        competitors: { where: { competitor: { isOurCompany: true } }, select: { finalPrice: true } },
+        supplyOrder: { select: { atp: { select: { completedAt: true } }, payment: { select: { receivedOn: true, amount: true } } } },
+      },
+    });
+
+    const won = rows.filter((t) => t.state === 'WON').length;
+    const lost = rows.filter((t) => t.state === 'LOST').length;
+    // Bids submitted (applied) vs won, by month (IST months), last 12
+    const monthKey = (d: Date) => { const s = new Date(d.getTime() + 330 * 60_000); return `${s.getUTCFullYear()}-${String(s.getUTCMonth() + 1).padStart(2, '0')}`; };
+    const months: string[] = [];
+    for (let i = 11; i >= 0; i--) months.push(monthKey(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 15))));
+    const byMonth = months.map((m) => ({ month: m, submitted: 0, won: 0 }));
+    const idx = new Map(months.map((m, i) => [m, i]));
+    for (const t of rows) {
+      if (t.appliedAt && t.appliedAt >= yearAgo) { const i = idx.get(monthKey(t.appliedAt)); if (i != null) byMonth[i]!.submitted++; }
+      const result = t.stepLogs.find((l) => l.step === 10);
+      if (t.state === 'WON' && result && result.at >= yearAgo) { const i = idx.get(monthKey(result.at)); if (i != null) byMonth[i]!.won++; }
+    }
+    // Funnel
+    const funnel = [
+      { label: 'Uploaded', count: rows.length },
+      { label: 'Tech said yes', count: rows.filter((t) => t.currentStep >= 3 || t.techDecisions[0]?.decision === 'YES').length },
+      { label: 'Applied on GeM', count: rows.filter((t) => t.appliedAt).length },
+      { label: 'Qualified at TEC', count: rows.filter((t) => t.qualified === true).length },
+      { label: 'Won', count: won },
+    ];
+    // Reasons for losing or passing
+    const reasons = new Map<string, number>();
+    for (const t of rows) {
+      const g = reasonGroup({ ...t, techSaidNo: t.techDecisions[0]?.decision === 'NO' });
+      if (g) reasons.set(g, (reasons.get(g) ?? 0) + 1);
+    }
+    const recentReasons = rows
+      .filter((t) => t.state === 'NO_BID' || t.state === 'LOST' || t.state === 'CANCELLED')
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 10)
+      .map((t) => ({
+        id: t.id, bidNo: t.bidNo, state: t.state,
+        reason: t.state === 'NO_BID' ? t.noBidReason : !can(P.finalPrices.view) && /₹/.test(t.lostReason ?? '') ? 'Lost on price' : t.lostReason,
+      }));
+    // Pipeline value: quoted prices of applied bids still open
+    const pipeline = can(P.apply.view)
+      ? rows.filter((t) => t.state === 'OPEN' && t.appliedAt && t.quotedPrice).reduce((s, t) => s + Number(t.quotedPrice), 0) : null;
+    // Average margin on won bids (our final price against the cost price): cost viewers only
+    let avgMarginPct: number | null = null;
+    if (can(P.costing.view)) {
+      const m = rows.filter((t) => t.state === 'WON').map((t) => margin(t.competitors[0]?.finalPrice ?? t.quotedPrice, t.costPrice)).filter((x): x is { amount: number; pct: number } => !!x);
+      avgMarginPct = m.length ? Math.round((m.reduce((s, x) => s + x.pct, 0) / m.length) * 10) / 10 : null;
+    }
+    // Days from completion (ATP certificate) to payment
+    let avgDaysToPayment: number | null = null;
+    let paidTotal: number | null = null;
+    if (can(P.payment.view) || can(P.supplyOrders.view)) {
+      const d = rows.map((t) => t.supplyOrder).filter((o) => o?.atp?.completedAt && o.payment)
+        .map((o) => Math.max(0, Math.round((o!.payment!.receivedOn.getTime() - o!.atp!.completedAt!.getTime()) / DAY)));
+      avgDaysToPayment = d.length ? Math.round(d.reduce((a, b) => a + b, 0) / d.length) : null;
+      if (can(P.payment.view)) paidTotal = rows.reduce((s, t) => s + Number(t.supplyOrder?.payment?.amount ?? 0), 0);
+    }
+    // Days Tech took to decide (upload → step 2 done), median
+    const reviewDays = rows
+      .map((t) => { const l = t.stepLogs.find((x) => x.step === 2); return l ? (l.at.getTime() - t.createdAt.getTime()) / DAY : null; })
+      .filter((d): d is number => d != null).sort((a, b) => a - b);
+    const medianReviewDays = reviewDays.length ? Math.round(reviewDays[Math.floor(reviewDays.length / 2)]! * 10) / 10 : null;
+    return {
+      winRate: won + lost ? Math.round((won / (won + lost)) * 100) : null,
+      won, lost, open: rows.filter((t) => t.state === 'OPEN').length, noBid: rows.filter((t) => t.state === 'NO_BID').length,
+      byMonth, funnel,
+      reasons: [...reasons.entries()].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count),
+      recentReasons, pipeline, avgMarginPct, avgDaysToPayment, paidTotal,
+      medianReviewDays,
+    };
+  }
+}
+
+@Controller()
+@UseGuards(JwtAuthGuard, PermissionsGuard)
+export class WorkController {
+  constructor(private work: WorkService) {}
+
+  @Get('me/work')
+  myWork(@CurrentUser() u: AuthUser) {
+    return this.work.myWork(u);
+  }
+
+  @Get('calendar')
+  calendar(@CurrentUser() u: AuthUser, @Query('from') from?: string, @Query('to') to?: string) {
+    const f = from ? new Date(from) : new Date(Date.now() - 7 * DAY);
+    const t = to ? new Date(to) : new Date(f.getTime() + 42 * DAY);
+    if (Number.isNaN(f.getTime()) || Number.isNaN(t.getTime()) || t <= f) throw new BadRequestException('Give a valid from and to date');
+    return this.work.calendarEvents(u, f, t);
+  }
+
+  @Get('documents')
+  @RequirePermissions(P.documents.view)
+  documents(@CurrentUser() u: AuthUser, @Query('type') type?: string, @Query('stage') stage?: string, @Query('q') q?: string) {
+    return this.work.documents(u, { type, stage, q });
+  }
+
+  @Get('reports')
+  reports(@CurrentUser() u: AuthUser) {
+    if (!u.permissions.includes(P.reports.view)) throw new ForbiddenException('You do not have permission for this action');
+    return this.work.reports(u);
+  }
+}
+
+@Module({ controllers: [WorkController], providers: [WorkService] })
+export class WorkModule {}

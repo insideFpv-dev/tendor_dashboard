@@ -557,6 +557,7 @@ model CalendarEvent {
   status        CalendarStatus @default(SCHEDULED)
   googleEventId String?
   syncedAt      DateTime?
+  syncError     String?   // last Google Calendar error, shown on the Calendar page
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 
@@ -577,6 +578,8 @@ model SupplyOrder {
   transitDays   Int?       // from the TransitTime table, at the time it was set
   dispatchBy    DateTime?  // deliverBy − transitDays
   erpBomName    String?    // Deliverables BOM in ERPNext (Part F)
+  erpSyncedAt   DateTime?  // when the bid no. and customer were written onto that BOM
+  erpError      String?    // last ERPNext error for this order
   stage         OrderStage @default(SUPPLY_ORDER)
   createdById   String
   createdBy     User       @relation("SupplyOrderCreatedBy", fields: [createdById], references: [id])

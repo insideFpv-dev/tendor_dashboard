@@ -7,6 +7,7 @@ import { fmtIst, fmtIstDate, startOfIstDay } from '../common/ist';
 import { NotificationsService } from '../notifications/notifications.module';
 import { PrismaService } from '../prisma/prisma.module';
 import { RemindersService } from '../reminders/reminders.module';
+import { CalendarSyncService } from '../integrations/integrations.module';
 import { nameKey } from '../migration/map-to-14-steps';
 import { canSeeTender } from '../tenders/visibility';
 import {
@@ -36,6 +37,7 @@ export class FlowService {
     private prisma: PrismaService,
     private notifications: NotificationsService,
     private reminders: RemindersService,
+    private calendar: CalendarSyncService,
   ) {}
 
   // ──────────────── Step 1 · Sales: send the checked bid to Tech ────────────────
@@ -236,6 +238,7 @@ export class FlowService {
       message: `Tech TEC attendees for ${t.bidNo}${t.tecDateTime ? ` (${fmtIst(t.tecDateTime)} at ${t.tecVenue})` : ''} updated.`,
     });
     if (t.tecDateTime) await this.remindTec(t, t.tecDateTime, t.tecVenue ?? '', dto.techAttendeeIds);
+    await this.calendar.syncTender(id); // adds the new attendees to the invite
     await this.completeTecTeamIfReady(id, user);
   }
 
@@ -337,7 +340,7 @@ export class FlowService {
     await this.notifications.notify({
       target: { roles: ['Admin'], userIds: [ownerOf(t), ...(await this.teamIds(id))] }, actorId: user.id, tenderId: id, email: true,
       type: `RESULT_${result}`,
-      message: result === 'WON' ? `${t.bidNo}: Won (InsideFPV is L1). Next: the supply order.` : `${t.bidNo}: Lost.`,
+      message: result === 'WON' ? `${t.bidNo}: Won (insideFPV is L1). Next: the supply order.` : `${t.bidNo}: Lost.`,
     });
     return { result, ranked: ranked.map(({ name, rank: r, finalPrice, isUs }) => ({ name, rank: r, finalPrice, isUs })) };
   }
@@ -359,7 +362,8 @@ export class FlowService {
   async cancel(id: string, user: AuthUser, dto: ReasonDto) {
     const t = await this.load(id, user, 'cancel');
     await this.prisma.tender.update({ where: { id }, data: { state: 'CANCELLED', lostReason: `Cancelled: ${dto.reason}` } });
-    await this.prisma.calendarEvent.updateMany({ where: { tenderId: id }, data: { status: 'CANCELLED' } });
+    await this.prisma.calendarEvent.updateMany({ where: { OR: [{ tenderId: id }, { supplyOrder: { tenderId: id } }] }, data: { status: 'CANCELLED' } });
+    await this.calendar.syncTender(id); // removes the Google events
     await this.done(id, t.currentStep, user, 'CANCELLED');
     await this.notifications.notify({
       target: { roles: ['Admin'], userIds: [ownerOf(t), ...(await this.teamIds(id))] }, actorId: user.id, tenderId: id,
@@ -413,8 +417,10 @@ export class FlowService {
   /** The TEC on the calendar (Google Calendar sync comes in Phase 5). */
   private async syncTecEvent(id: string, start: Date, location: string) {
     const existing = await this.prisma.calendarEvent.findFirst({ where: { tenderId: id, kind: 'TEC', status: 'SCHEDULED' } });
-    if (existing) await this.prisma.calendarEvent.update({ where: { id: existing.id }, data: { start, location } });
-    else await this.prisma.calendarEvent.create({ data: { tenderId: id, kind: 'TEC', start, location } });
+    const ev = existing
+      ? await this.prisma.calendarEvent.update({ where: { id: existing.id }, data: { start, end: null, location } })
+      : await this.prisma.calendarEvent.create({ data: { tenderId: id, kind: 'TEC', start, location } });
+    await this.calendar.sync(ev.id); // Google Calendar invite to the group and attendees, when switched on
   }
 
   private async remindTec(t: Tender, when: Date, venue: string, userIds: string[]) {

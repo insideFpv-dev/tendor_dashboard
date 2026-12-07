@@ -44,6 +44,7 @@ export function AuthCard({ title, intro, children }: { title: string; intro?: Re
     <div className="auth single">
       <div className="fm">
         <div className="box">
+          <img className="auth-logo" src="/brand/insidefpv-logo.png" alt="insideFPV" width={180} height={53} />
           <h1 style={{ fontSize: 24 }}>{title}</h1>
           {intro && <p style={{ color: 'var(--muted)', margin: 0 }}>{intro}</p>}
           {children}

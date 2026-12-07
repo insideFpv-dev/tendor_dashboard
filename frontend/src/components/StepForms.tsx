@@ -326,7 +326,7 @@ export function CompetitorsForm({ tender, onDone }: Props) {
             {!exact && <li className="pp-opt add" onMouseDown={(e) => { e.preventDefault(); add(); }}><IconPlus size={14} /> Add “{q.trim()}” as a new competitor</li>}
           </ul>
         )}
-        <span className="hint">Picked from the Competitors list, so the same company isn’t entered twice. Inside FPV is added automatically.</span>
+        <span className="hint">Picked from the Competitors list, so the same company isn’t entered twice. insideFPV is added automatically.</span>
       </div>
       <Footer error={error} busy={busy} label="Save competitors" disabled={!picked.length}
         onClick={() => submit('competitors', { competitors: picked.map((p) => (p.competitorId ? { competitorId: p.competitorId } : { name: p.name })) })} />
@@ -346,7 +346,7 @@ export function QualificationForm({ tender, onDone }: Props) {
   return (
     <>
       <div className="form">
-        <Choice label="Was Inside FPV qualified?" value={we} onChange={setWe} options={[{ value: 'YES', label: 'Yes' }, { value: 'NO', label: 'No' }]} />
+        <Choice label="Was insideFPV qualified?" value={we} onChange={setWe} options={[{ value: 'YES', label: 'Yes' }, { value: 'NO', label: 'No' }]} />
         {we === 'NO' && <Field label="Reason" required value={reason} onChange={setReason} maxLength={1000} hint="Closes the bid as lost." />}
       </div>
       <h3 className="sub" style={{ marginTop: 16 }}>Competitors</h3>
@@ -415,7 +415,7 @@ export function FinalForm({ tender, onDone }: Props) {
       </div>
       {outcome && (
         <div className={`alert ${outcome === 'Won' ? 'good' : 'bad'}`} role="status">
-          <b>Result: {outcome}.</b> {outcome === 'Won' ? 'Inside FPV is L1. Next: the supply order.' : 'Another bidder is L1. The bid closes as lost.'}
+          <b>Result: {outcome}.</b> {outcome === 'Won' ? 'insideFPV is L1. Next: the supply order.' : 'Another bidder is L1. The bid closes as lost.'}
         </div>
       )}
       <Footer error={error} busy={busy} label="Save final prices" disabled={!us || !price[us.competitorId] || bad}

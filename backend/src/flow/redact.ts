@@ -68,6 +68,7 @@ export function redactTender<T extends Record<string, unknown>>(t: T, permission
   // The lost reason names L1's price: final-prices viewers only
   if (!can(P.finalPrices.view) && typeof out.lostReason === 'string' && /₹/.test(out.lostReason)) out.lostReason = 'Lost';
   // 11 · Supply order
-  if (!can(P.supplyOrders.view)) clear('supplyOrder', 'order');
+  // (Tech needs the order for the ATP and Accounts for the payment, so any order-step View shows it)
+  if (![P.supplyOrders.view, P.delivery.view, P.atp.view, P.payment.view].some(can)) clear('supplyOrder', 'order');
   return out as T;
 }

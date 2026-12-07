@@ -61,3 +61,15 @@ export function fmtShort(v: string | Date | null | undefined, withTime = true): 
   const h12 = p.h % 12 === 0 ? 12 : p.h % 12;
   return `${p.d} ${MONTHS[p.m]}, ${h12}:${pad(p.min)} ${p.h < 12 ? 'am' : 'pm'}`;
 }
+
+/** Adds whole days (same as the backend's addDays). Takes and returns UTC ISO. */
+export function addDaysIst(iso: string, days: number): string {
+  return new Date(new Date(iso).getTime() + days * 86_400_000).toISOString();
+}
+
+/** Calendar days from today to a date, in IST: 0 today, 1 tomorrow, negative overdue. */
+export function daysFromToday(v: string | Date | null | undefined): number | null {
+  if (!v) return null;
+  const day = (d: Date) => { const p = parts(d); return Date.UTC(p.y, p.m, p.d); };
+  return Math.round((day(new Date(v)) - day(new Date())) / 86_400_000);
+}

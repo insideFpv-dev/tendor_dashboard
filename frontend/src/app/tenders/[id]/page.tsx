@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { CorrectStep, canCorrectStep, fieldLabel, showValue } from '@/components/CorrectStep';
+import { AddOrderDialog } from '@/components/AddOrder';
 import { DocList, DocUploader } from '@/components/Documents';
 import { Margin } from '@/components/Margin';
 import {
@@ -83,7 +84,7 @@ export default function TenderPage() {
         </div>
         <div className="row">
           <span className={`step-tag ${tone}`}>
-            {open || t.state === 'WON' ? `Step ${t.currentStep} of 14 · ${current?.title ?? ''}` : t.state === 'NO_BID' ? 'No-bid' : t.state === 'LOST' ? 'Lost' : 'Cancelled'}
+            {t.state === 'WON' && t.currentStep > 14 ? 'Completed and paid' : open || t.state === 'WON' ? `Step ${t.currentStep} of 14 · ${current?.title ?? ''}` : t.state === 'NO_BID' ? 'No-bid' : t.state === 'LOST' ? 'Lost' : 'Cancelled'}
           </span>
           {open && t.currentStep <= 4 && can('bid_upload.edit') && <button type="button" className="btn" onClick={() => setDialog('nobid')}>Mark as no-bid</button>}
           {open && can('bid_upload.edit') && <button type="button" className="btn ghost" onClick={() => setDialog('cancel')}>Cancelled by buyer</button>}
@@ -144,7 +145,7 @@ export default function TenderPage() {
       {tab === 'bid' && <BidTab t={t} reload={reload} canSee={canSee} />}
       {tab === 'tec' && <TecTab t={t} reload={reload} canSee={canSee} />}
       {tab === 'final' && <FinalTab t={t} reload={reload} />}
-      {tab === 'order' && <OrderTab t={t} />}
+      {tab === 'order' && <OrderTab t={t} reload={reload} />}
       {tab === 'docs' && <DocsTab t={t} reload={reload} />}
 
       {user?.role === 'Admin' && !!t.stepLogs?.length && <Corrections t={t} />}
@@ -174,7 +175,7 @@ function tabNote(x: (typeof TABS)[number], t: Tender): string {
 function Outcome({ t }: { t: Tender }) {
   if (t.state === 'OPEN') return null;
   const text = {
-    WON: <><b>Won.</b> Inside FPV is L1. Next: the supply order.</>,
+    WON: <><b>Won.</b> insideFPV is L1. Next: the supply order.</>,
     LOST: <><b>Lost.</b> {t.lostReason ?? ''}</>,
     NO_BID: <><b>No-bid.</b> {t.noBidReason ?? ''}</>,
     CANCELLED: <><b>Cancelled by the buyer.</b> {t.lostReason?.replace(/^Cancelled: /, '') ?? ''}</>,
@@ -252,10 +253,11 @@ function stepDetail(s: StepRow, t: Tender): string {
       if (s.status === 'locked') return t.bidEndDate ? `After the bid closes, ${fmtShort(t.bidEndDate)}` : 'After we qualify';
       return us?.rank ? `We were L${us.rank} at ${inr(us.finalPrice)}` : '';
     case 10: return s.status === 'done' ? (t.state === 'WON' ? 'Won' : 'Lost') : 'Won if we are L1';
-    case 11: return 'Order date, days, location, final BOM';
-    case 12: return 'Challan, acceptance letter, training sheet, deliverables';
-    case 13: return 'Drone acceptance certificate → Completed';
-    case 14: return 'Date money reached the bank';
+    case 11: return t.supplyOrder ? `${t.supplyOrder.orderNo ?? ''} · ${fmtShort(t.supplyOrder.orderDate, false)} · deliver by ${fmtShort(t.supplyOrder.deliverBy, false)}` : 'Order date, days, location, final BOM';
+    case 12: return t.supplyOrder?.delivery?.doneAt ? `Delivered ${fmtShort(t.supplyOrder.delivery.doneAt, false)}` : 'Challan, acceptance letter, training sheet, deliverables';
+    case 13: return t.supplyOrder?.atp?.completedAt ? `Completed ${fmtShort(t.supplyOrder.atp.completedAt, false)}`
+      : t.supplyOrder?.atp?.at ? `${fmtShort(t.supplyOrder.atp.at)} · ${t.supplyOrder.atp.location ?? ''}` : 'Drone acceptance certificate → Completed';
+    case 14: return t.supplyOrder?.payment ? `Paid ${fmtShort(t.supplyOrder.payment.receivedOn, false)}` : 'Date money reached the bank';
     default: return '';
   }
 }
@@ -508,7 +510,7 @@ function TecTab({ t, reload, canSee }: { t: Tender; reload: () => void; canSee: 
           {open && t.currentStep === 8 && can('tec_outcome.edit') && !t.next.blocked ? <QualificationForm tender={t} onDone={reload} /> : t.qualified != null ? (
             <>
               <dl className="facts" style={{ marginBottom: 12 }}>
-                <Fact t="Inside FPV" v={t.qualified ? <span className="pill p-good">Qualified</span> : <span className="pill p-bad">Not qualified</span>} />
+                <Fact t="insideFPV" v={t.qualified ? <span className="pill p-good">Qualified</span> : <span className="pill p-bad">Not qualified</span>} />
                 {t.qualified === false && <Fact t="Reason" v={t.disqualifyReason} />}
               </dl>
               <div className="chips">
@@ -563,26 +565,53 @@ function FinalTab({ t, reload }: { t: Tender; reload: () => void }) {
       <StepCard t={t} n={10} reload={reload}>
         {t.steps[9]!.status === 'done'
           ? <p style={{ margin: 0 }}>{t.state === 'WON' ? <span className="pill p-good">Won</span> : <span className="pill p-bad">Lost</span>} Decided automatically from L1.</p>
-          : <p className="muted" style={{ margin: 0 }}>Set automatically when the final prices are saved: won if Inside FPV is L1.</p>}
+          : <p className="muted" style={{ margin: 0 }}>Set automatically when the final prices are saved: won if insideFPV is L1.</p>}
       </StepCard>
     </div>
   );
 }
 
-// ───────────── Order & delivery: steps 11–14 (Phase 4) ─────────────
+// ───────────── Order & delivery: steps 11–14 ─────────────
 
-function OrderTab({ t }: { t: Tender }) {
+function OrderTab({ t, reload }: { t: Tender; reload: () => void }) {
+  const { can } = useAuth();
+  const router = useRouter();
+  const [adding, setAdding] = useState(false);
+  const o = t.supplyOrder;
+  const STAGE: Record<string, string> = { SUPPLY_ORDER: 'Supply order', DELIVERY: 'Delivery', ATP: 'ATP', COMPLETED: 'Completed', PAYMENT_RECEIVED: 'Payment received' };
   return (
-    <div className="card">
-      <h2>Supply order, delivery, ATP and payment</h2>
-      <p style={{ marginTop: 0 }} className="muted">
-        {t.state === 'WON'
-          ? 'This bid is won. The supply order, delivery, ATP and payment screens arrive with the Supply orders module.'
-          : 'These steps open once the bid is won.'}
-      </p>
-      <ol className="mini-steps">
-        {t.steps.slice(10).map((s) => <li key={s.n}><b>{s.n}. {s.title}</b> · {s.who} <span className={STATUS_PILL[s.status][0]}>{STATUS_PILL[s.status][1]}</span></li>)}
-      </ol>
+    <div className="g">
+      <div className="card">
+        <h2>
+          Supply order
+          {o && <Link className="btn pri sm" href={`/orders/${o.id}`}>Open the order</Link>}
+        </h2>
+        {o ? (
+          <dl className="facts">
+            <Fact t="Order no." v={<span className="mono">{o.orderNo}</span>} />
+            <Fact t="Order date" v={fmtDate(o.orderDate)} />
+            <Fact t="Deliver at site by" v={`${fmtDate(o.deliverBy)} (${o.daysToDeliver} days)`} />
+            <Fact t="Dispatch from Surat by" v={o.dispatchBy ? fmtDate(o.dispatchBy) : null} />
+            <Fact t="Delivery place" v={[o.deliveryCity, o.deliveryState].filter(Boolean).join(', ')} />
+            <Fact t="Stage" v={STAGE[o.stage]} />
+          </dl>
+        ) : t.state === 'WON' ? (
+          <>
+            <p className="muted" style={{ marginTop: 0 }}>This bid is won and has no supply order yet.</p>
+            {can('supply_orders.edit') && <button type="button" className="btn pri" onClick={() => setAdding(true)}>Enter supply order</button>}
+          </>
+        ) : <p className="muted" style={{ margin: 0 }}>These steps open once the bid is won.</p>}
+      </div>
+      <div className="card">
+        <h2>Steps 11–14</h2>
+        <ol className="mini-steps">
+          {t.steps.slice(10).map((s) => <li key={s.n}><b>{s.n}. {s.title}</b> · {s.who} <span className={STATUS_PILL[s.status][0]}>{STATUS_PILL[s.status][1]}</span>{s.done && <span className="hint"> {s.done.by} · {fmtShort(s.done.at, false)}</span>}</li>)}
+        </ol>
+      </div>
+      {adding && (
+        <AddOrderDialog tenderId={t.id} bids={[{ id: t.id, bidNo: t.bidNo, customerName: t.customerName, customerAddress: t.customerAddress, itemCategory: t.itemCategory, quantity: t.quantity }]}
+          onClose={() => setAdding(false)} onSaved={(id) => { setAdding(false); reload(); router.push(`/orders/${id}`); }} />
+      )}
     </div>
   );
 }

@@ -124,8 +124,50 @@ export interface Tender extends Omit<TenderRow, 'tec' | 'competitorCount' | 'our
   bomItems: { description: string; make: string | null; quantity: number; unitCost: string | null }[];
   competitors: BidderRow[];
   steps: StepRow[];
+  supplyOrder: {
+    id: string; orderNo: string | null; orderDate: string; daysToDeliver: number; deliverBy: string; dispatchBy: string | null;
+    deliveryCity: string | null; deliveryState: string | null; stage: OrderStage; erpBomName: string | null;
+    atp: { at: string | null; location: string | null; completedAt: string | null } | null;
+    payment: { receivedOn: string } | null; delivery: { doneAt: string | null } | null;
+  } | null;
   /** Admin corrections on finished steps (sent to Admin only) */
   stepLogs?: { id: string; step: number; field: string | null; oldValue: unknown; newValue: unknown; reason: string | null; at: string; byUser: { name: string } }[];
+}
+
+// ── supply orders (steps 11–14) ──
+
+export type OrderStage = 'SUPPLY_ORDER' | 'DELIVERY' | 'ATP' | 'COMPLETED' | 'PAYMENT_RECEIVED';
+export const ORDER_STAGES: { id: OrderStage; label: string }[] = [
+  { id: 'SUPPLY_ORDER', label: 'Supply order' }, { id: 'DELIVERY', label: 'Delivery' }, { id: 'ATP', label: 'ATP' },
+  { id: 'COMPLETED', label: 'Completed' }, { id: 'PAYMENT_RECEIVED', label: 'Payment received' },
+];
+export const ORDER_PILL: Record<OrderStage, string> = {
+  SUPPLY_ORDER: 'pill p-warn', DELIVERY: 'pill p-info', ATP: 'pill p-info', COMPLETED: 'pill p-good', PAYMENT_RECEIVED: 'pill p-good',
+};
+
+export interface OrderRow {
+  id: string; orderNo: string | null; orderDate: string; daysToDeliver: number; deliverBy: string; dispatchBy: string | null;
+  deliveryCity: string | null; deliveryState: string | null; erpBomName: string | null; erpLink: string | null;
+  stage: OrderStage; stageLabel: string; deliverByDays: number | null; dispatchByDays: number | null;
+  atpAt: string | null; paidOn: string | null; next: { who: string; text: string };
+  tender: { id: string; bidNo: string; customerName: string | null; itemCategory: string | null; quantity: number | null; owner: { id: string; name: string } | null };
+}
+export interface WonBid { id: string; bidNo: string; customerName: string | null; customerAddress: string | null; itemCategory: string | null; quantity: number | null }
+
+export interface DeliveryLine { id?: string; section: string; item: string; orderedQty: number; deliveredQty: number | null }
+
+export interface Order {
+  id: string; orderNo: string | null; orderDate: string; daysToDeliver: number; deliverBy: string; dispatchBy: string | null; transitDays: number | null;
+  deliveryCity: string | null; deliveryState: string | null; erpBomName: string | null; erpLink: string | null; erpSyncedAt: string | null; erpError: string | null;
+  stage: OrderStage; stageLabel: string; step: number; deliverByDays: number | null; dispatchByDays: number | null;
+  next: { who: string; text: string }; deliveryMissing: string[]; atpMissing: string[];
+  orderValue: string | null;
+  tender: { id: string; bidNo: string; customerName: string | null; customerAddress: string | null; itemCategory: string | null; quantity: number | null; state: TenderState; owner: { id: string; name: string } | null };
+  delivery: { id: string; doneAt: string | null; lines: DeliveryLine[] } | null;
+  atp: { at: string | null; location: string | null; techTeam: string[]; salesTeam: string[]; dronesTested: number | null; dronesPassed: number | null; completedAt: string | null } | null;
+  payment: { receivedOn: string; amount?: string; bankRef?: string; recordedBy?: { name: string } } | null;
+  calendarEvents: { kind: string; googleEventId: string | null; syncError: string | null }[];
+  documents: TenderDocument[];
 }
 
 // ── labels ──

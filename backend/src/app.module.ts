@@ -3,13 +3,16 @@ import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AuthModule } from './auth/auth.module';
 import { DocumentsModule } from './documents/documents.module';
+import { IntegrationsModule } from './integrations/integrations.module';
 import { MailModule } from './mail/mail.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { OrdersModule } from './orders/orders.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RecordsModule } from './records/records.module';
 import { RemindersModule } from './reminders/reminders.module';
 import { TendersModule } from './tenders/tenders.module';
 import { UsersModule } from './users/users.module';
+import { WorkModule } from './work/work.module';
 
 @Module({
   imports: [
@@ -22,8 +25,11 @@ import { UsersModule } from './users/users.module';
     DocumentsModule,
     NotificationsModule,
     RemindersModule,
+    IntegrationsModule,
     TendersModule,
     RecordsModule,
+    OrdersModule,
+    WorkModule,
   ],
 })
 export class AppModule {}

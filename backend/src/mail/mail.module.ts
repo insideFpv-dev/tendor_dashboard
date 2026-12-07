@@ -1,5 +1,11 @@
 import { Global, Injectable, Logger, Module } from '@nestjs/common';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import * as nodemailer from 'nodemailer';
+
+/** The primary logo (red mark + black wordmark) at the top of every email, on white (brief Part G). */
+const LOGO = join(process.cwd(), 'assets', 'insidefpv-logo.png');
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /**
  * Sends email through your own mailbox's SMTP server (for now, e.g. Gmail with an
@@ -32,7 +38,15 @@ export class MailService {
       return false;
     }
     try {
-      await this.transport.sendMail({ from: process.env.MAIL_FROM ?? process.env.SMTP_USER, to, subject, text });
+      const logo = existsSync(LOGO);
+      const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#111;max-width:560px">`
+        + (logo ? `<img src="cid:insidefpv-logo" alt="insideFPV" width="160" style="display:block;margin:0 0 18px">` : '')
+        + `<div style="white-space:pre-wrap;line-height:1.5">${esc(text)}</div>`
+        + `<p style="color:#5C5C5C;font-size:12px;margin-top:24px">insideFPV Tender Dashboard</p></div>`;
+      await this.transport.sendMail({
+        from: process.env.MAIL_FROM ?? process.env.SMTP_USER, to, subject, text, html,
+        attachments: logo ? [{ filename: 'insidefpv-logo.png', path: LOGO, cid: 'insidefpv-logo' }] : [],
+      });
       return true;
     } catch (e) {
       this.logger.error(`Could not send "${subject}" to ${to}: ${(e as Error).message}`);

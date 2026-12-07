@@ -12,6 +12,7 @@ import { factsOf, ownerOf } from '../flow/flow.service';
 import { redactTender } from '../flow/redact';
 import { nextAction, STEPS, stepStatus } from '../flow/steps';
 import { NotificationsService } from '../notifications/notifications.module';
+import { CalendarSyncService } from '../integrations/integrations.module';
 import { PrismaService } from '../prisma/prisma.module';
 import { CorrectDto, UpdateBidFieldsDto } from './dto';
 import { canSeeTender, visibilityWhere } from './visibility';
@@ -37,6 +38,7 @@ export class TendersService {
     private storage: StorageService,
     private extraction: ExtractionService,
     private notifications: NotificationsService,
+    private calendar: CalendarSyncService,
   ) {}
 
   // ───────────────────────── Reading ─────────────────────────
@@ -114,7 +116,13 @@ export class TendersService {
         customer: { include: { contacts: true } },
         competitors: { include: { competitor: { select: { id: true, name: true, isOurCompany: true, type: true } } } },
         calendarEvents: { where: { status: 'SCHEDULED' }, orderBy: { start: 'asc' } },
-        order: true,
+        supplyOrder: {
+          select: {
+            id: true, orderNo: true, orderDate: true, daysToDeliver: true, deliverBy: true, dispatchBy: true, deliveryCity: true, deliveryState: true,
+            stage: true, erpBomName: true, atp: { select: { at: true, location: true, completedAt: true } }, payment: { select: { receivedOn: true } },
+            delivery: { select: { doneAt: true } },
+          },
+        },
         activityLogs: { orderBy: { createdAt: 'desc' }, take: 30, include: { user: { select: { name: true } } } },
         stepLogs: { orderBy: { at: 'desc' }, include: { byUser: { select: { name: true } } } },
       },
@@ -328,6 +336,7 @@ export class TendersService {
         where: { tenderId: id, kind: 'TEC', status: 'SCHEDULED' },
         data: { ...(data.tecDateTime ? { start: data.tecDateTime as Date } : {}), ...('tecVenue' in data ? { location: data.tecVenue as string } : {}) },
       });
+      await this.calendar.syncTender(id);
     }
     await this.log(id, user.id, 'STEP_CORRECTED', { step: dto.step, fields: plan.map((c) => c.field), reason: dto.reason });
   }

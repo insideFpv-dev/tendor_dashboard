@@ -132,6 +132,7 @@ export function nextAction(f: FlowFacts, now: Date, fmt: Fmt): { step: number; w
   if (f.state === 'NO_BID') return { step: 2, who: '—', text: 'Closed as no-bid', blocked: null };
   if (f.state === 'CANCELLED') return { step: s, who: '—', text: 'Cancelled by the buyer', blocked: null };
   if (f.state === 'LOST') return { step: s, who: '—', text: 'Lost', blocked: null };
+  if (s > 14) return { step: 14, who: '—', text: 'Completed and paid', blocked: null };
   const texts: Record<number, [string, string]> = {
     1: ['Sales', 'Check the details read from the bid and send it to Tech'],
     2: ['Tech', f.onHold ? 'Decide on the bid (on hold)' : 'Check the spec and decide: can we do it?'],
@@ -144,8 +145,8 @@ export function nextAction(f: FlowFacts, now: Date, fmt: Fmt): { step: number; w
     8: ['Sales', 'Record who qualified at the TEC'],
     9: ['Sales', 'Enter the final prices (L1, L2, L3)'],
     11: ['Sales', 'Enter the supply order'],
-    12: ['Sales', 'Delivery: documents and quantities'],
-    13: ['Tech + Sales', 'ATP at the client'],
+    12: ['Sales', 'Delivery: challan, acceptance letter, training sheet and quantities'],
+    13: ['Tech + Sales', 'ATP at the client and the drone acceptance certificate'],
     14: ['Accounts', 'Record the payment received'],
   };
   const [who, text] = texts[s] ?? ['—', ''];
