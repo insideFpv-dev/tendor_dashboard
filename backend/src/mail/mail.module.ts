@@ -40,12 +40,12 @@ export class MailService {
     try {
       const logo = existsSync(LOGO);
       const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#111;max-width:560px">`
-        + (logo ? `<img src="cid:insidefpv-logo" alt="insideFPV" width="160" style="display:block;margin:0 0 18px">` : '')
+        + (logo ? `<img src="cid:logo@insidefpv.com" alt="insideFPV" width="160" height="47" style="display:block;margin:0 0 18px;border:0">` : '')
         + `<div style="white-space:pre-wrap;line-height:1.5">${esc(text)}</div>`
         + `<p style="color:#5C5C5C;font-size:12px;margin-top:24px">insideFPV Tender Dashboard</p></div>`;
       await this.transport.sendMail({
         from: process.env.MAIL_FROM ?? process.env.SMTP_USER, to, subject, text, html,
-        attachments: logo ? [{ filename: 'insidefpv-logo.png', path: LOGO, cid: 'insidefpv-logo' }] : [],
+        attachments: logo ? [{ filename: 'insidefpv-logo.png', path: LOGO, cid: 'logo@insidefpv.com', contentType: 'image/png', contentDisposition: 'inline' }] : [],
       });
       return true;
     } catch (e) {
