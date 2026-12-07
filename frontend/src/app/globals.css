@@ -459,3 +459,7 @@ body.sb-collapsed .sb { display: none; }
   .scrim { background: rgba(0, 0, 0, .35); }
 }
 @media (pointer: coarse) { .sb-close { width: 44px; height: 44px; } }
+
+/* "Saved" confirmation after a step */
+.saved-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 70; display: flex; align-items: center; gap: 8px;
+  padding: 10px 18px; border-radius: 999px; background: var(--good); color: #fff; font-weight: 600; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }

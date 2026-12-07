@@ -12,6 +12,7 @@ import { useAuth } from '@/lib/auth';
 import { usePopover } from '@/lib/popover';
 import { initials } from '@/lib/types';
 import { NotificationBell } from './NotificationBell';
+import { SavedToast } from './ui';
 
 const THEME_KEY = 'theme-tender';
 const SIDEBAR_KEY = 'sidebar-tender';
@@ -212,6 +213,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main className="ct" id="main">
           {children}
         </main>
+        <SavedToast />
       </div>
     </div>
   );
