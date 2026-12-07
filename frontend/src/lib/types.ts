@@ -157,12 +157,15 @@ export interface Tender extends TenderRow {
   techDecisions: { decision: string; reason: string | null; reviewOn: string | null; createdAt: string; decidedBy: { name: string } }[];
   bomItems: { description: string; make: string | null; quantity: number; unitCost: string | null }[];
   bidResults: { bidderName: string; isOurCompany: boolean; qualified: boolean; attendedTec: boolean; finalPrice: string | null; rank: number | null }[];
-  order: { orderDate: string; durationMonths: number; deliveryDate: string } | null;
+  order: { orderNo?: string | null; orderDate: string; durationMonths: number; deliveryDate: string } | null;
+  /** Admin corrections on finished steps (sent to Admin only) */
+  stepLogs?: { id: string; step: number; field: string | null; oldValue: unknown; newValue: unknown; reason: string | null; at: string; byUser: { name: string } }[];
 }
 
 // ── formatting helpers ──
+/** Indian format: ₹23,45,67,890; negatives as −₹22,000 */
 export const inr = (v: string | number | null | undefined) =>
-  v == null || v === '' ? '—' : `₹${Number(v).toLocaleString('en-IN')}`;
+  v == null || v === '' ? '—' : `${Number(v) < 0 ? '−' : ''}₹${Math.abs(Number(v)).toLocaleString('en-IN')}`;
 // One date format everywhere, always in IST: "18 Dec 2026" / "18 Dec 2026, 2:00 pm IST"
 export { fmtDate, fmtDateTime } from './ist';
 export const daysUntil = (v: string | null | undefined) =>

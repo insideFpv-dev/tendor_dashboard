@@ -164,3 +164,25 @@ export class OrderDto {
   @IsDateString() orderDate!: string;
   @Type(() => Number) @IsInt() @Min(1) @Max(120) durationMonths!: number;
 }
+
+// Admin "Correct" on a finished step: same checks as the step's own form, all optional
+export class CorrectionFieldsDto extends UpdateBidFieldsDto {
+  @IsOptional() @PersonName() secondInChargeName?: string;
+  @IsOptional() @IsIndianPhone() secondInChargePhone?: string;
+  @IsOptional() @PersonName() coName?: string;
+  @IsOptional() @IsIndianPhone() coPhone?: string;
+  @IsOptional() @RequiredText(1000) prebidSkipReason?: string;
+  @IsOptional() @IsNumber() @Min(1) @Max(MAX_RUPEES) quotedPrice?: number;
+  @IsOptional() @IsDateString() tecDateTime?: string;
+  @IsOptional() @PlaceText() tecVenue?: string;
+  @IsOptional() @IsNumber() @Min(1) @Max(MAX_RUPEES) costPrice?: number;
+  @IsOptional() @RequiredText(1000) disqualifyReason?: string;
+  @IsOptional() @IsString() @MaxLength(100) orderNo?: string;
+  @IsOptional() @IsDateString() orderDate?: string;
+  @IsOptional() @IsInt() @Min(1) @Max(120) durationMonths?: number;
+}
+export class CorrectDto {
+  @IsInt() @Min(0) @Max(9) step!: number;
+  @ValidateNested() @Type(() => CorrectionFieldsDto) changes!: CorrectionFieldsDto;
+  @RequiredText(1000) reason!: string;
+}

@@ -1,6 +1,7 @@
 'use client';
 
 import { DocList } from './Documents';
+import { CorrectStep, canCorrectStep, fieldLabel, showValue } from './CorrectStep';
 import { Margin } from './Margin';
 import { useAuth } from '@/lib/auth';
 import { fmtDate, fmtDateTime, inr, STAGE_MODULE, STAGES, type Tender } from '@/lib/types';
@@ -10,18 +11,43 @@ import { fmtDate, fmtDateTime, inr, STAGE_MODULE, STAGES, type Tender } from '@/
  * Each step shows only to roles with that step's module View; the server also
  * leaves out data the role can't see.
  */
-export function StepSummary({ tender: t, step }: { tender: Tender; step: number }) {
-  const { can } = useAuth();
+export function StepSummary({ tender: t, step, onChanged }: { tender: Tender; step: number; onChanged?: () => void }) {
+  const { can, user } = useAuth();
+  const logs = (t.stepLogs ?? []).filter((l) => l.step === step);
   const allowed = step === 0 || can(`${STAGE_MODULE[step]}.view`); // step 1: everyone sees bid no / item / qty
 
   return (
     <div className="card done-step">
-      <div className="eyebrow">Step {step + 1} of {STAGES.length} · Completed · Read only</div>
-      <h2 style={{ marginTop: 4 }}>{STAGES[step]}</h2>
+      <div className="row" style={{ alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+        <div>
+          <div className="eyebrow">Step {step + 1} of {STAGES.length} · Completed · Read only</div>
+          <h2 style={{ marginTop: 4 }}>{STAGES[step]}</h2>
+        </div>
+      </div>
       {!allowed ? (
         <p style={{ color: 'var(--muted)', margin: 0 }}>Your role can’t view this step.</p>
       ) : (
         <Body t={t} step={step} />
+      )}
+      {user?.role === 'Admin' && canCorrectStep(step) && onChanged && (
+        <div style={{ marginTop: 16 }}>
+          <CorrectStep key={`${t.id}-${step}-${logs.length}`} tender={t} step={step} onDone={onChanged} />
+        </div>
+      )}
+      {logs.length > 0 && (
+        <div className="corrections">
+          <div className="eyebrow-sm">Corrections ({logs.length})</div>
+          <ul className="list">
+            {logs.map((l) => (
+              <li key={l.id}>
+                <div className="grow">
+                  <b>{fieldLabel(l.field ?? '')}: {showValue(l.field ?? '', l.oldValue)} → {showValue(l.field ?? '', l.newValue)}</b>
+                  <span>{l.byUser.name} · {fmtDateTime(l.at)}{l.reason ? ` · “${l.reason}”` : ''}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );

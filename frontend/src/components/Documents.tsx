@@ -114,7 +114,7 @@ export function DocList(props: { tender: Tender; docs: TenderDocument[]; canRemo
     <>
       {error && <div className="alert bad" role="alert" style={{ marginBottom: 10 }}>Error: {error}</div>}
       {preview && <PreviewDialog tenderId={props.tender.id} doc={preview.doc} url={preview.url} onClose={() => setPreview(null)} />}
-      <ul className="list">
+      <ul className="list doclist">
         {props.docs.length === 0 && <li style={{ color: 'var(--muted)' }}>{props.empty ?? 'No documents yet'}</li>}
         {props.docs.map((d) => (
           <li key={d.id}>

@@ -1,0 +1,143 @@
+'use client';
+
+import { IconPencil } from '@tabler/icons-react';
+import { useState } from 'react';
+import { api } from '@/lib/api';
+import { fmtDate, fmtDateTime, fromIstInput, toIstInput } from '@/lib/ist';
+import { amountError, nameError, phoneError, placeError, rangeError } from '@/lib/rules';
+import { inr, type Tender } from '@/lib/types';
+import { okToDiscard, useUnsavedPrompt } from '@/lib/unsaved';
+
+type Kind = 'text' | 'number' | 'money' | 'date' | 'datetime-local' | 'tel' | 'name' | 'place';
+interface FieldDef { key: string; label: string; kind: Kind }
+
+/** What Admin can correct on each finished step (same list as backend/src/tenders/corrections.ts). */
+const FIELDS: Record<number, FieldDef[]> = {
+  0: [
+    { key: 'bidNo', label: 'Bid No', kind: 'text' }, { key: 'bidReleaseDate', label: 'Bid release date', kind: 'date' },
+    { key: 'bidEndDate', label: 'Bid end date and time', kind: 'datetime-local' }, { key: 'quantity', label: 'Quantity', kind: 'number' },
+    { key: 'itemCategory', label: 'Item category', kind: 'text' }, { key: 'emdAmount', label: 'EMD amount (₹)', kind: 'money' },
+    { key: 'epbgPercent', label: 'ePBG %', kind: 'number' }, { key: 'epbgDuration', label: 'ePBG duration (months)', kind: 'number' },
+    { key: 'customerName', label: 'Customer name', kind: 'text' }, { key: 'customerAddress', label: 'Customer address', kind: 'text' },
+    { key: 'prebidDateTime', label: 'Pre-bid date and time', kind: 'datetime-local' }, { key: 'prebidVenue', label: 'Pre-bid venue', kind: 'place' },
+  ],
+  2: [
+    { key: 'secondInChargeName', label: '2IC name', kind: 'name' }, { key: 'secondInChargePhone', label: '2IC phone', kind: 'tel' },
+    { key: 'coName', label: 'CO name', kind: 'name' }, { key: 'coPhone', label: 'CO phone', kind: 'tel' },
+    { key: 'prebidSkipReason', label: 'Reason for not attending the pre-bid', kind: 'text' },
+  ],
+  3: [
+    { key: 'quotedPrice', label: 'Quoted price (₹)', kind: 'money' }, { key: 'tecDateTime', label: 'TEC date and time', kind: 'datetime-local' },
+    { key: 'tecVenue', label: 'TEC venue', kind: 'place' },
+  ],
+  4: [{ key: 'costPrice', label: 'Cost price (₹)', kind: 'money' }],
+  7: [{ key: 'disqualifyReason', label: 'Reason for disqualification', kind: 'text' }],
+  9: [
+    { key: 'orderNo', label: 'Order no', kind: 'text' }, { key: 'orderDate', label: 'Order date', kind: 'date' },
+    { key: 'durationMonths', label: 'Duration (months)', kind: 'number' },
+  ],
+};
+const LABEL = Object.fromEntries(Object.values(FIELDS).flat().map((f) => [f.key, f]));
+
+export const canCorrectStep = (step: number) => !!FIELDS[step];
+
+const currentValue = (t: Tender, key: string): unknown =>
+  ['orderNo', 'orderDate', 'durationMonths'].includes(key) ? (t.order as Record<string, unknown> | null)?.[key] : (t as unknown as Record<string, unknown>)[key];
+
+const toInput = (f: FieldDef, v: unknown) =>
+  v == null ? '' : f.kind === 'date' || f.kind === 'datetime-local' ? toIstInput(String(v), f.kind) : String(v);
+
+const check = (f: FieldDef, v: string) =>
+  f.kind === 'tel' ? phoneError(v) : f.kind === 'name' ? nameError(v) : f.kind === 'place' ? placeError(v)
+    : f.kind === 'money' ? amountError(v) : f.kind === 'number' ? rangeError(v, 0, 1_000_000) : '';
+
+/** How a logged old/new value is shown. */
+export function showValue(key: string, v: unknown): string {
+  if (v == null || v === '') return '—';
+  const f = LABEL[key];
+  if (f?.kind === 'money') return inr(v as string);
+  if (f?.kind === 'date') return fmtDate(String(v));
+  if (f?.kind === 'datetime-local') return fmtDateTime(String(v));
+  return String(v);
+}
+export const fieldLabel = (key: string) => LABEL[key]?.label ?? key;
+
+/** Admin-only: change values on a finished step, with a reason. Every change is logged. */
+export function CorrectStep({ tender, step, onDone }: { tender: Tender; step: number; onDone: () => void }) {
+  const fields = FIELDS[step] ?? [];
+  const initial = Object.fromEntries(fields.map((f) => [f.key, toInput(f, currentValue(tender, f.key))]));
+  const [open, setOpen] = useState(false);
+  const [values, setValues] = useState<Record<string, string>>(initial);
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const changed = fields.filter((f) => values[f.key] !== initial[f.key]);
+  const problems = changed.map((f) => check(f, values[f.key] ?? '')).filter(Boolean);
+  useUnsavedPrompt(open && (changed.length > 0 || !!reason.trim()));
+
+  function close() {
+    if (!okToDiscard(changed.length > 0 || !!reason.trim())) return;
+    setValues(initial);
+    setReason('');
+    setError('');
+    setOpen(false);
+  }
+
+  async function save() {
+    setBusy(true);
+    setError('');
+    const changes = Object.fromEntries(changed.map((f) => {
+      const v = values[f.key] ?? '';
+      return [f.key, f.kind === 'date' || f.kind === 'datetime-local' ? fromIstInput(v) : f.kind === 'money' || f.kind === 'number' ? Number(v) : v.trim()];
+    }));
+    try {
+      await api(`/tenders/${tender.id}/correct`, { method: 'PATCH', body: { step, changes, reason } });
+      setOpen(false);
+      setReason('');
+      onDone();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <button type="button" className="btn sm" onClick={() => setOpen(true)}>
+        <IconPencil className="i" stroke={1.8} /> Correct
+      </button>
+    );
+  }
+  return (
+    <div className="correct-box">
+      <h3>Correct this step <small>Admin only. The old and new values and your reason are kept in the log.</small></h3>
+      <div className="form">
+        {fields.map((f) => {
+          const err = values[f.key] !== initial[f.key] ? check(f, values[f.key] ?? '') : '';
+          const type = f.kind === 'money' || f.kind === 'number' ? 'number' : f.kind === 'date' || f.kind === 'datetime-local' ? f.kind : f.kind === 'tel' ? 'tel' : 'text';
+          return (
+            <div key={f.key} className={`field ${err ? 'bad' : ''}`}>
+              <label htmlFor={`c-${f.key}`}>{f.label}</label>
+              <input id={`c-${f.key}`} type={type} value={values[f.key] ?? ''} aria-invalid={err ? true : undefined}
+                onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
+              {err && <span className="err">{err}</span>}
+            </div>
+          );
+        })}
+        <div className="field full">
+          <label className="req" htmlFor="c-reason">Reason for the correction</label>
+          <textarea id="c-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Buyer issued a corrigendum moving the TEC" />
+        </div>
+      </div>
+      {error && <div className="alert bad" role="alert" style={{ marginTop: 12 }}>Error: {error}</div>}
+      <div className="row" style={{ justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
+        <button type="button" className="btn" onClick={close}>Cancel</button>
+        <button type="button" className="btn pri" disabled={busy || !changed.length || !!problems.length || !reason.trim()} onClick={save}>
+          {busy && <span className="spin" />} Save correction{changed.length > 1 ? `s (${changed.length})` : ''}
+        </button>
+      </div>
+    </div>
+  );
+}
