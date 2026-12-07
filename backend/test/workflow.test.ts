@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { addMonths } from '../src/common/dates';
+import { fmtIst, fmtIstDate } from '../src/common/ist';
+import * as webIst from '../../frontend/src/lib/ist';
 import { parseGemBid, parseGemBidText, splitBeneficiary } from '../src/documents/gem-parser';
 import { layoutText } from '../src/documents/pdf-layout';
 import { rankBidders, resultOutcome } from '../src/tenders/workflow';
@@ -17,8 +19,9 @@ test('beneficiary: text before first comma is customer name', () => {
 });
 
 test('delivery date = order date + duration in months', () => {
-  assert.equal(addMonths(new Date(2026, 11, 5), 3).toDateString(), new Date(2027, 2, 5).toDateString());
-  assert.equal(addMonths(new Date(2027, 0, 31), 1).toDateString(), new Date(2027, 1, 28).toDateString());
+  // IST midnight 5 Dec 2026 + 3 months = IST midnight 5 Mar 2027, on any server time zone
+  assert.equal(addMonths(new Date('2026-12-05T00:00:00+05:30'), 3).toISOString(), new Date('2027-03-05T00:00:00+05:30').toISOString());
+  assert.equal(addMonths(new Date('2027-01-31T00:00:00+05:30'), 1).toISOString(), new Date('2027-02-28T00:00:00+05:30').toISOString());
 });
 
 test('L1 is our company → WON', () => {
@@ -140,6 +143,30 @@ test('reading order: pieces sorted top to bottom, left to right', () => {
     ]]),
     'Beneficiary : Value\nArmy, Shillong 793001\n(Contact)',
   );
+});
+
+test('IST: a bid closing 18-12-2026 14:00 is stored once as UTC and shown as 2:00 pm IST', () => {
+  // PDF text → stored value
+  const { fields } = parseGemBidText('Bid End Date/Time 18-12-2026 14:00:00\nDated: 27-11-2026');
+  assert.equal(fields.bidEndDate?.toISOString(), '2026-12-18T08:30:00.000Z');
+  assert.equal(fmtIst(fields.bidEndDate), '18 Dec 2026, 2:00 pm IST');
+  assert.equal(fmtIstDate(fields.bidReleaseDate), '27 Nov 2026'); // was shown as 26 Nov
+
+  // Browser form round trip: the field shows 14:00 and saving it keeps 14:00 (was 8:30 am, then 3:00 am)
+  const stored = '2026-12-18T08:30:00.000Z';
+  assert.equal(webIst.toIstInput(stored, 'datetime-local'), '2026-12-18T14:00');
+  assert.equal(webIst.fromIstInput(webIst.toIstInput(stored, 'datetime-local')), stored);
+  assert.equal(webIst.fromIstInput('2026-12-18T14:00'), stored);
+  assert.equal(webIst.fmtDateTime(stored), '18 Dec 2026, 2:00 pm IST');
+  assert.equal(webIst.fmtDateTime('2027-01-16T00:56:00.000Z'), '16 Jan 2027, 6:26 am IST');
+  assert.equal(webIst.fmtDateTime('2026-12-16T06:30:00.000Z'), '16 Dec 2026, 12:00 pm IST');
+  assert.equal(webIst.fmtDateTime('2026-12-15T18:30:00.000Z'), '16 Dec 2026, 12:00 am IST');
+
+  // Date-only fields: 27 Nov stays 27 Nov
+  const release = webIst.fromIstInput('2026-11-27')!;
+  assert.equal(webIst.toIstInput(release, 'date'), '2026-11-27');
+  assert.equal(webIst.fmtDate(release), '27 Nov 2026');
+  assert.equal(webIst.fmtDate(webIst.addMonthsIst(release, 3)), '27 Feb 2027');
 });
 
 test('ranking keeps TEC flags and ranks every competitor', () => {

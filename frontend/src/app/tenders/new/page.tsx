@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api } from '@/lib/api';
+import { fromIstInput, toIstInput } from '@/lib/ist';
 
 // Stage 1 · Sales: upload two PDFs → review extracted fields → send to Tech
 const FIELDS: { key: string; label: string; type: 'text' | 'number' | 'date' | 'datetime-local' }[] = [
@@ -148,8 +149,8 @@ function toFormValues(t: Record<string, unknown>): Values {
   for (const f of FIELDS) {
     const raw = t[f.key];
     if (raw == null) continue;
-    if (f.type === 'date') v[f.key] = String(raw).slice(0, 10);
-    else if (f.type === 'datetime-local') v[f.key] = String(raw).slice(0, 16);
+    // Show the stored UTC value as IST (was: UTC sliced, so 2:00 pm showed as 8:30 am)
+    if (f.type === 'date' || f.type === 'datetime-local') v[f.key] = toIstInput(String(raw), f.type);
     else v[f.key] = String(raw);
   }
   if (v.bidNo?.startsWith('DRAFT-')) v.bidNo = '';
@@ -162,7 +163,7 @@ function fromFormValues(v: Values): Record<string, unknown> {
     const raw = v[f.key];
     if (!raw) continue;
     if (f.type === 'number') out[f.key] = Number(raw);
-    else if (f.type === 'date' || f.type === 'datetime-local') out[f.key] = new Date(raw).toISOString();
+    else if (f.type === 'date' || f.type === 'datetime-local') out[f.key] = fromIstInput(raw); // typed as IST
     else out[f.key] = raw;
   }
   return out;

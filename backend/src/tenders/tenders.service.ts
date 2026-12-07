@@ -3,6 +3,7 @@ import { DocumentType, Prisma, Tender, TenderStatus } from '@prisma/client';
 import { AuthUser } from '../auth/guards';
 import { P } from '../auth/permissions';
 import { addDays, addMonths } from '../common/dates';
+import { fmtIst, fmtIstDate } from '../common/ist';
 import { ALLOWED_MIME, MAX_FILE_BYTES, UPLOAD_RULES, canViewDocument } from '../documents/document-rules';
 import { ExtractionService } from '../documents/extraction.service';
 import { StorageService } from '../documents/documents.module';
@@ -248,7 +249,7 @@ export class TendersService {
     await this.reminders.schedule({
       tenderId: id, userIds: [ownerOf(t)], date: t.bidEndDate,
       daysBefore: await this.reminders.daysSetting('BID_END_REMINDER_DAYS', '3,1'),
-      message: `Bid end date for ${t.bidNo} is approaching`,
+      message: `Bid ${t.bidNo} closes on ${fmtIst(t.bidEndDate)}`,
     });
   }
 
@@ -284,7 +285,7 @@ export class TendersService {
       await this.notifications.notify({
         target: { roles: ['Admin'], userIds: [ownerOf(t)] }, actorId: user.id, tenderId: id,
         type: 'TECH_ON_HOLD',
-        message: `Bid ${t.bidNo} is on hold until ${reviewOn!.toDateString()}: ${dto.reason}`,
+        message: `Bid ${t.bidNo} is on hold until ${fmtIstDate(reviewOn)}: ${dto.reason}`,
       });
       await this.reminders.schedule({
         tenderId: id, userIds: [user.id], date: reviewOn!, daysBefore: [0],
@@ -320,7 +321,7 @@ export class TendersService {
       await this.notifications.notify({
         target: { roles: ['Admin'], userIds: attendeeIds }, actorId: user.id, tenderId: id,
         type: 'PREBID_ATTENDEE',
-        message: `You are attending the pre-bid for ${t.bidNo} on ${t.prebidDateTime?.toLocaleString('en-IN') ?? 'TBC'} at ${t.prebidVenue ?? 'TBC'}`,
+        message: `You are attending the pre-bid for ${t.bidNo} on ${t.prebidDateTime ? fmtIst(t.prebidDateTime) : 'TBC'} at ${t.prebidVenue ?? 'TBC'}`,
       });
       if (t.prebidDateTime) {
         await this.reminders.schedule({
@@ -524,13 +525,13 @@ export class TendersService {
     await this.notifications.notify({
       target: { roles: ['Admin'], userIds: await this.teamIds(id) }, actorId: user.id, tenderId: id, email: true,
       type: 'ORDER_RECEIVED',
-      message: `Order received for ${t.bidNo}. Delivery by ${deliveryDate.toDateString()}`,
+      message: `Order received for ${t.bidNo}. Delivery by ${fmtIstDate(deliveryDate)}`,
     });
     if (t.projectManagerId) {
       await this.reminders.schedule({
         tenderId: id, userIds: [t.projectManagerId], date: deliveryDate,
         daysBefore: await this.reminders.daysSetting('DELIVERY_REMINDER_DAYS', '15'),
-        message: `Delivery for ${t.bidNo} is due on ${deliveryDate.toDateString()}`,
+        message: `Delivery for ${t.bidNo} is due on ${fmtIstDate(deliveryDate)}`,
       });
     }
     return { deliveryDate };
@@ -587,7 +588,7 @@ export class TendersService {
   /** Tells TEC attendees where and when to go, and reminds them the day before. */
   private async notifyTecAttendees(t: Tender, actor: AuthUser, userIds: string[]) {
     if (!userIds.length) return;
-    const when = t.tecDateTime ? t.tecDateTime.toLocaleString('en-IN') : 'date to be confirmed';
+    const when = t.tecDateTime ? fmtIst(t.tecDateTime) : 'date to be confirmed';
     await this.notifications.notify({
       target: { roles: ['Admin'], userIds }, actorId: actor.id, tenderId: t.id,
       type: 'TEC_ATTENDEE', message: `TEC for ${t.bidNo}: ${when} at ${t.tecVenue ?? 'venue to be confirmed'}. Attendees updated.`,
