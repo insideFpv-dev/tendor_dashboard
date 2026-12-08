@@ -787,3 +787,24 @@ dl.kv dt { color: var(--ink); } dl.kv dd { margin: 0; }
 .lv-filters input, .lv-filters select { min-width: 0; flex: 0 1 170px; }
 @media (max-width: 860px) { .lv-filters { flex-wrap: wrap; } }
 .avs { display: inline-flex; } .avs .av + .av { margin-left: -6px; box-shadow: 0 0 0 2px var(--surface); }
+
+/* Sidebar fits at 125–150 % zoom and on short laptop screens (8 Dec):
+   full brand text, one-line menu items, tighter spacing, slim scrollbar only when really needed */
+.sb { padding: 12px 10px; gap: 4px; scrollbar-width: thin; scrollbar-color: #3A3A3A transparent; }
+.sb::-webkit-scrollbar { width: 6px; }
+.sb::-webkit-scrollbar-thumb { background: #3A3A3A; border-radius: 3px; }
+.sb-head { gap: 4px; }
+.sb-head .brand { gap: 8px; padding: 2px 4px 10px; font-size: 13px; letter-spacing: .02em; }
+.sb-head .brand img { width: 26px; height: 26px; }
+.sb-head .brand span { overflow: visible; text-overflow: clip; }
+.sb-head .brand small { font-size: 10.5px; }
+.sb-close { width: 32px; height: 32px; }
+.nav .lbl { padding: 10px 10px 3px; font-size: 10.5px; }
+.nav a { padding: 6px 10px; }
+.nav a > span:not(.nbadge) { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb .foot { margin-top: auto; padding: 8px 10px 0; font-size: 12px; }
+@media (max-height: 760px) {
+  .nav .lbl { padding: 6px 10px 2px; }
+  .nav a { padding: 4px 10px; }
+  .sb-head .brand { padding-bottom: 6px; }
+}

@@ -161,7 +161,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {items.map((i) => {
                   const badge = 'badge' in i ? Number(i.badge) : 0; // only "My work" has one
                   return (
-                  <Link key={i.href} href={i.href} aria-current={isActive(i.href) ? 'page' : undefined} title={collapsed && !mobile ? i.label : undefined}>
+                  <Link key={i.href} href={i.href} aria-current={isActive(i.href) ? 'page' : undefined} title={i.label}>
                     {i.icon}
                     <span>{i.label}</span>
                     {badge > 0 && <span className="nbadge" aria-label={`${badge} tasks`}>{badge}</span>}
