@@ -96,7 +96,7 @@ export interface CheckedRow {
 export function checkRows(rows: string[][], mapping: Mapping, existing: Set<string>): CheckedRow[] {
   const get = (r: string[], f: ImportField) => (mapping[f] === undefined ? '' : (r[mapping[f]!] ?? '').trim());
   const seen = new Set<string>();
-  return rows.slice(1).map((r, i) => {
+  return rows.slice(1).map((r, i): CheckedRow => {
     const problems: string[] = [];
     const bidNo = get(r, 'bidNo');
     if (!bidNo) problems.push('Bid no. is missing');

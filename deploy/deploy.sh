@@ -14,8 +14,9 @@ LIVE_FILE="$HOME/.tender-deployed" # commit that was last built and started here
 
 say() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*"; }
 cd "$APP_DIR"
-# Everything this script and the commands it runs print goes to the log too (errors included)
-exec > >(tee -a "$LOG") 2>&1
+# Everything this script and the commands it runs print goes to the log too (errors included);
+# once only (the second stage inherits it)
+if [ "${DEPLOY_STAGE:-}" != "build" ]; then exec > >(tee -a "$LOG") 2>&1; fi
 
 # Only one deploy at a time (a manual run and an Actions run can't overlap)
 exec 9>"$HOME/.tender-deploy.lock"
@@ -52,29 +53,31 @@ NEW="$(git rev-parse HEAD)"
 changed() { [ "$PREV" != "$NEW" ] && ! git diff --quiet "$PREV" "$NEW" -- "$@"; }
 
 # ── 2. Build ──
+# Every step checks itself (|| return 1): during a roll-back `set -e` is off, and a failed
+# build must not be reported as working
 build() {
   local migrate="$1"
   say "Backend: installing, migrating, building"
-  cd "$APP_DIR/backend"
-  if [ ! -d node_modules ] || changed backend/package.json backend/package-lock.json; then npm ci --no-audit --no-fund; fi
-  npx prisma generate
+  cd "$APP_DIR/backend" || return 1
+  if [ ! -d node_modules ] || changed backend/package.json backend/package-lock.json; then npm ci --no-audit --no-fund || return 1; fi
+  npx prisma generate || return 1
   if [ "$migrate" = "yes" ]; then
-    npx prisma migrate deploy # applies only committed migrations; never resets data
-    npx prisma db seed        # safe to run again: one-time changes run once
+    npx prisma migrate deploy || return 1 # applies only committed migrations; never resets data
+    npx prisma db seed || return 1        # safe to run again: one-time changes run once
   fi
-  npm run build
+  npm run build || return 1
 
   say "Frontend: installing, building"
-  cd "$APP_DIR/frontend"
-  if [ ! -d node_modules ] || changed frontend/package.json frontend/package-lock.json; then npm ci --no-audit --no-fund; fi
-  npm run build
+  cd "$APP_DIR/frontend" || return 1
+  if [ ! -d node_modules ] || changed frontend/package.json frontend/package-lock.json; then npm ci --no-audit --no-fund || return 1; fi
+  npm run build || return 1
   cd "$APP_DIR"
 }
 
 restart() {
   say "Restarting"
-  sudo -n systemctl restart tender-backend
-  sudo -n systemctl restart tender-frontend
+  sudo -n systemctl restart tender-backend || return 1
+  sudo -n systemctl restart tender-frontend || return 1
 }
 
 # Up = the API answers (any reply below 500) and the login page loads, within 90 seconds
@@ -104,10 +107,8 @@ rollback() {
   exit 1
 }
 
-trap 'rollback "$BASH_COMMAND (line $LINENO)"' ERR
-build yes
-restart
+build yes || rollback "the build (see the lines above)"
+restart || rollback "the restart"
 healthy || rollback
-trap - ERR
 echo "$NEW" >"$LIVE_FILE"
 say "Done: ${NEW:0:7} is live."
