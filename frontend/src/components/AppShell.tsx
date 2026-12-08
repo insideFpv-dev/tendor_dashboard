@@ -1,8 +1,8 @@
 'use client';
 
 import {
-  IconBuilding, IconCalendar, IconCertificate, IconChartBar, IconChecklist, IconFiles, IconId, IconKey, IconLayoutKanban, IconListCheck, IconLogout, IconMenu2,
-  IconMoon, IconSettings, IconShieldLock, IconSun, IconSwords, IconTool, IconTruckDelivery, IconUsers, IconX,
+  IconBuilding, IconCalendar, IconCertificate, IconChartBar, IconChecklist, IconFiles, IconId, IconKey, IconLayoutKanban, IconListCheck, IconLogout,
+  IconLayoutSidebarLeftCollapse, IconLayoutSidebarLeftExpand, IconMoon, IconSettings, IconShieldLock, IconSun, IconSwords, IconTool, IconTruckDelivery, IconUsers,
 } from '@tabler/icons-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -143,8 +143,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               INSIDE FPV<small>Tender Dashboard</small>
             </span>
           </Link>
-          <button type="button" className="sb-close" aria-label="Close menu" onClick={() => setSidebar(false)}>
-            <IconX className="i" stroke={2} />
+          <button type="button" className="sb-close" aria-label="Collapse sidebar" title="Collapse sidebar" onClick={() => setSidebar(false)}>
+            <IconLayoutSidebarLeftCollapse className="i" stroke={1.8} />
           </button>
         </div>
         <nav className="nav">
@@ -189,8 +189,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header className="tb">
           {/* ☰ only while the sidebar is closed; the sidebar has its own ✕ */}
           {!sidebarShown && (
-            <button type="button" className="ib burger" aria-label="Open menu" aria-expanded={false} aria-controls="sidebar" onClick={() => setSidebar(true)}>
-              <IconMenu2 className="i" stroke={1.8} />
+            <button type="button" className="ib burger" aria-label="Expand sidebar" title="Expand sidebar" aria-expanded={false} aria-controls="sidebar" onClick={() => setSidebar(true)}>
+              <IconLayoutSidebarLeftExpand className="i" stroke={1.8} />
             </button>
           )}
           <Breadcrumbs path={path} sections={sections} />

@@ -37,7 +37,6 @@ export default function MyWork() {
       <div className="ph">
         <div>
           <h1>{user ? `${greeting}, ${user.name.split(' ')[0]}` : 'My work'}</h1>
-          <p>Everything waiting on you, soonest first.</p>
         </div>
       </div>
       {error && <div className="alert bad" role="alert">{error}</div>}
