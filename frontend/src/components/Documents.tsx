@@ -26,15 +26,24 @@ export const DOC_LABEL: Record<TenderDocument['type'], string> = {
   BUYER_LETTER: 'Letter from the buyer',
 };
 
-// Same choices as the backend (document-rules.ts)
+// Same choices, same order, as BID_DOCUMENT_TITLES in the backend (document-rules.ts)
 const BID_TITLES = [
-  'Technical bid',
-  'Financial bid / BOQ',
-  'EMD / bid security',
-  'OEM authorisation',
-  'Certificates (ISO, GST, PAN, MSME)',
-  'Past performance / work orders',
-  'Undertakings / declarations',
+  'Technical bid (BoQ compliance, datasheet)',
+  'Experience (supply orders, last 3 years)',
+  'Past performance (order + performance certificate)',
+  'Bidder turnover (CA certificate, last 3 years)',
+  'OEM authorisation / OEM declaration',
+  'OEM annual turnover',
+  'Make in India Class-1 local content certificate',
+  'DPIIT startup recognition',
+  'Udyam (MSE) certificate',
+  'Land-border country declaration (GFR 144(xi))',
+  'No land-border-country components undertaking',
+  'Not banned / debarred undertaking',
+  'GST, PAN and incorporation certificate',
+  'ISO 9001:2015 certificate',
+  'Drone type certificate (QCI) and UIN',
+  'Warranty undertaking / price break-up',
 ];
 const ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.zip';
 const MAX_BYTES = 25 * 1024 * 1024;

@@ -148,7 +148,7 @@ export function ApplyForm({ tender, onDone }: Props) {
   return (
     <>
       <h3 className="sub">Application documents</h3>
-      <p className="hint" style={{ margin: '0 0 8px' }}>Technical bid, BOQ, EMD, OEM authorisation, certificates… More can be added until final bidding.</p>
+      <p className="hint" style={{ margin: '0 0 8px' }}>Upload what this bid lists under “Document required from seller” and in its ATC: technical bid, experience, past performance, bidder and OEM turnover, OEM declaration, Make in India Class-1 certificate, DPIIT and Udyam certificates, land-border and not-banned undertakings, GST / PAN / incorporation, ISO 9001, and the drone type certificate or warranty undertaking if asked. More can be added until final bidding.</p>
       <DocList tender={tender} docs={docs} canRemove onChanged={onDone} empty="No documents uploaded yet" />
       <div style={{ marginTop: 10 }}><DocUploader tender={tender} type="BID_SUBMISSION" onDone={onDone} /></div>
       <CompanyDocsOnBid t={tender} editable />

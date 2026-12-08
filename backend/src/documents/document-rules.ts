@@ -1,15 +1,28 @@
 import type { DocumentType } from '@prisma/client';
 import { P } from '../auth/permissions';
 
-/** Document types people upload during the flow, and the choices shown in the "Type" dropdown. */
+/**
+ * Application documents GeM drone bids ask for (the bid's "Document required from seller" line and its ATC),
+ * shown in the "Type" dropdown. "Other…" stays available for anything else a bid asks for.
+ * Keep in the same order as BID_TITLES in frontend/src/components/Documents.tsx.
+ */
 export const BID_DOCUMENT_TITLES = [
-  'Technical bid',
-  'Financial bid / BOQ',
-  'EMD / bid security',
-  'OEM authorisation',
-  'Certificates (ISO, GST, PAN, MSME)',
-  'Past performance / work orders',
-  'Undertakings / declarations',
+  'Technical bid (BoQ compliance, datasheet)',
+  'Experience (supply orders, last 3 years)',
+  'Past performance (order + performance certificate)',
+  'Bidder turnover (CA certificate, last 3 years)',
+  'OEM authorisation / OEM declaration',
+  'OEM annual turnover',
+  'Make in India Class-1 local content certificate',
+  'DPIIT startup recognition',
+  'Udyam (MSE) certificate',
+  'Land-border country declaration (GFR 144(xi))',
+  'No land-border-country components undertaking',
+  'Not banned / debarred undertaking',
+  'GST, PAN and incorporation certificate',
+  'ISO 9001:2015 certificate',
+  'Drone type certificate (QCI) and UIN',
+  'Warranty undertaking / price break-up',
 ];
 
 /** Who may upload / remove each kind of document, and at which steps (16-step flow). */

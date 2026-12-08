@@ -120,8 +120,12 @@ TEC attendees (Tech and Sales) are reminded the day before the TEC. Final prices
 
 - Bid upload (stage 1): bid document + tech specification (PDF).
 - **Bid documents** (after Tech says Yes): Sales uploads as many as needed, each with a type
-  (Technical bid, Financial bid / BOQ, EMD, OEM authorisation, Certificates, Past performance,
-  Undertakings, Other). PDF, Word, Excel, JPG, PNG, ZIP; 25 MB each; 20 per upload. Allowed from
+  matching what GeM drone bids ask for: Technical bid (BoQ compliance), Experience, Past performance,
+  Bidder turnover, OEM authorisation / declaration, OEM annual turnover, Make in India Class-1 local
+  content certificate, DPIIT startup recognition, Udyam (MSE), land-border country declaration
+  (GFR 144(xi)), no land-border-country components undertaking, not banned / debarred undertaking,
+  GST / PAN / incorporation, ISO 9001:2015, drone type certificate (QCI) and UIN, warranty undertaking /
+  price break-up, or Other. PDF, Word, Excel, JPG, PNG, ZIP; 25 MB each; 20 per upload. Allowed from
   bid participation until the final prices; wrong files can be removed in that time.
 - **TEC documents** (optional, at the TEC): minutes, letters, competitor sheets.
 - Every document opens through a 5-minute signed link (`GET /tenders/:id/documents/:docId/link`),
