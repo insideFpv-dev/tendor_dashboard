@@ -14,7 +14,7 @@ import { Choice, Field, Footer, ofRole, useEmployees, useStep } from './ui';
 
 type Props = { tender: Tender; onDone: () => void };
 
-// ───────────── Step 2 · Tech: can we do it? ─────────────
+// ───────────── Step 2 · Tech: feasibility ─────────────
 
 const blankRow = (): SpecRow => ({ text: '', result: 'MET', note: '' });
 
@@ -32,9 +32,6 @@ export function ReviewForm({ tender, onDone }: Props) {
 
   return (
     <>
-      <div className="alert info" style={{ marginBottom: 14 }}>
-        Tech sees the spec and these details only. The bid PDF, customer, EMD and prices stay with Sales.
-      </div>
       <h3 className="sub">Spec requirements</h3>
       <p className="hint" style={{ margin: '0 0 8px' }}>One line per requirement from the tech spec, and whether we meet it.</p>
       <div className="tw" style={{ margin: '0 -20px 12px' }}>
@@ -63,7 +60,7 @@ export function ReviewForm({ tender, onDone }: Props) {
 
       <div className="form" style={{ marginTop: 18 }}>
         <div className="field full">
-          <Choice label="Can we do it?" value={decision} onChange={setDecision}
+          <Choice label="Decision" value={decision} onChange={setDecision}
             options={[{ value: 'YES', label: 'Yes, we can' }, { value: 'NO', label: 'No' }, { value: 'ON_HOLD', label: 'On hold' }]} />
           <span className="hint">
             {decision === 'NO' ? 'Closes the bid as no-bid.' : decision === 'ON_HOLD' ? 'Parks the bid until the review date; you get a reminder that day.'

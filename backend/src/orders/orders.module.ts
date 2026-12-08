@@ -266,6 +266,13 @@ export class OrdersService {
     });
     const types = new Set(docs.map((d) => d.type));
     const facts = this.facts(o, types);
+    // Activity since the order was added (the same log as the tender page), for the same readers
+    const activityLogs = can(P.users.view) || can(P.tenders.view)
+      ? (await this.prisma.activityLog.findMany({
+        where: { tenderId: o.tender.id, createdAt: { gte: o.createdAt } }, orderBy: { createdAt: 'desc' }, take: 50,
+        select: { id: true, action: true, details: true, createdAt: true, user: { select: { name: true } } },
+      })).map((a) => ({ ...a, details: a.action === 'STEP_DONE' ? a.details : null }))
+      : [];
     const ourFinal = o.tender.competitors[0]?.finalPrice ?? null;
     const { competitors: _c, tecAttendees: _t, prebidAttendees: _p, ...tender } = o.tender;
     const now = new Date();
@@ -302,6 +309,7 @@ export class OrdersService {
         ? o.payment && { ...o.payment, check: o.payment.amountExpected != null ? paymentCheck(Number(o.payment.amountExpected), o.payment.deductions.map((d) => Number(d.amount)), Number(o.payment.amount)) : null }
         : o.payment ? { receivedOn: o.payment.receivedOn } : null,
       documents: markDuplicates(docs).filter((d) => canViewDocument(d.type, user.permissions)).map(({ fileUrl: _k, sha256: _h, ...d }) => d),
+      activityLogs,
     };
   }
 

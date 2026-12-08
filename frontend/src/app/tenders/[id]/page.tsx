@@ -1,9 +1,9 @@
 'use client';
 
-import { IconPencil } from '@tabler/icons-react';
+import { IconPencil, IconPlus, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CorrectStep, canCorrectStep, fieldLabel, showValue } from '@/components/CorrectStep';
 import { AddOrderDialog } from '@/components/AddOrder';
 import { DocList, DocUploader } from '@/components/Documents';
@@ -15,7 +15,8 @@ import {
   CancelDialog, CompanyDocsOnBid, CorrigendaCard, EntryPassTable, ItemsCard, ItemsTable, MatchingOfferCard, NoBidDialog, QueriesCard, RaCard, RepresentationCard,
 } from '@/components/TenderExtras';
 import { setCrumb } from '@/components/TopBar';
-import { Fact, useEmployees, useLoad } from '@/components/ui';
+import { Activity } from '@/components/Activity';
+import { announceSaved, Fact, useEmployees, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
@@ -69,6 +70,19 @@ export default function TenderPage() {
     setTab(next);
     router.replace(`/tenders/${id}?tab=${next}`, { scroll: false });
   }
+  // A step was finished here: go to the next step's tab and bring its card into view
+  const lastStep = useRef<number | null>(null);
+  useEffect(() => {
+    if (!t) return;
+    const before = lastStep.current;
+    lastStep.current = t.currentStep;
+    if (before == null || before === t.currentStep) return;
+    const n = Math.min(t.currentStep, 16);
+    const next = TAB_OF_STEP(n);
+    if (next !== tab) choose(next);
+    window.setTimeout(() => document.getElementById(`step-${n}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t?.currentStep]);
 
   if (error) return <div className="alert bad" role="alert">{error}</div>;
   if (!t) return <div style={{ color: 'var(--muted)' }}><span className="spin" /> Loading tender…</div>;
@@ -137,7 +151,7 @@ export default function TenderPage() {
           </div>
 
           {can('act_correct.view') && !!t.stepLogs?.length && <Corrections t={t} />}
-          {!!t.activityLogs?.length && <Activity t={t} />}
+          {!!t.activityLogs?.length && <Activity logs={t.activityLogs!} />}
         </div>
       </div>
 
@@ -222,25 +236,6 @@ function SideBar({ t, reload, canSee }: { t: Tender; reload: () => void; canSee:
         Created {fmtShort(t.createdAt, false)}<br />Modified {waited(t.updatedAt) === 'Today' ? 'today' : `${waited(t.updatedAt)} ago`}
       </div>
     </>
-  );
-}
-
-const ACTION_TEXT: Record<string, string> = {
-  CREATED: 'created this bid', STEP_DONE: 'finished a step', DOCUMENTS_UPLOADED: 'uploaded documents', ITEMS_UPDATED: 'updated the items',
-  CORRIGENDUM: 'added a corrigendum', QUERY_RECEIVED: 'added a buyer query', QUERY_REPLIED: 'replied to a query', REPRESENTATION_FILED: 'filed a representation',
-  RA_SAVED: 'saved the reverse auction', MATCHING_OFFER: 'recorded a matching offer', OWNER_CHANGED: 'changed the owner', CANCELLED: 'marked it cancelled by the buyer',
-  NO_BID: 'marked it no-bid', CORRECTED: 'corrected a step',
-};
-function Activity({ t }: { t: Tender }) {
-  return (
-    <div className="card">
-      <h2>Activity</h2>
-      <ul className="act">
-        {t.activityLogs!.map((a) => (
-          <li key={a.id}><b>{a.user?.name ?? 'System'}</b> {ACTION_TEXT[a.action] ?? a.action.toLowerCase().replace(/_/g, ' ')} · <span className="muted">{waited(a.createdAt) === 'Today' ? fmtShort(a.createdAt) : `${waited(a.createdAt)} ago`}</span></li>
-        ))}
-      </ul>
-    </div>
   );
 }
 
@@ -350,7 +345,7 @@ function StepCard(props: { t: Tender; n: number; reload: () => void; children: R
   const [pill, label] = STATUS_PILL[s.status];
   const admin = can('act_correct.view'); // the Correct a finished step switch
   return (
-    <div className={`card stepcard ${s.status}`}>
+    <div className={`card stepcard ${s.status}`} id={`step-${s.n}`} style={{ scrollMarginTop: 64 }}>
       <div className="stepcard-h">
         <div>
           <div className="eyebrow">Step {s.n} · {s.who}</div>
@@ -612,7 +607,7 @@ function TecTab({ t, reload, canSee }: { t: Tender; reload: () => void; canSee: 
 
       {canSee(7) && (
         <StepCard t={t} n={7} reload={reload}>
-          <Editable canEdit={open && (t.currentStep === 7 || t.currentStep === 8) && can('tec_competitors.edit')} hasValue={others.length > 0}
+          <Editable canEdit={open && can('tec_competitors.edit')} hasValue={others.length > 0}
             form={<CompetitorsForm tender={t} onDone={reload} />}
             summary={others.length ? (
               <div className="chips">{others.map((c) => <Link key={c.competitorId} className="chip" href={`/competitors?id=${c.competitorId}`}>{c.competitor.name}</Link>)}</div>
@@ -812,23 +807,26 @@ function OwnerControl({ tender, onDone }: { tender: Tender; onDone: () => void }
   );
 }
 
-/** Co-workers: same access as the owner within their own role (brief v2, Part D). */
+/** Team members (co-workers): same access as the owner within their own role (brief v2, Part D). */
 function CoWorkers({ t, reload }: { t: Tender; reload: () => void }) {
   const { can } = useAuth();
   const people = useEmployees();
-  const [editing, setEditing] = useState(false);
-  const [ids, setIds] = useState<string[]>((t.coWorkers ?? []).map((c) => c.userId));
+  const [adding, setAdding] = useState(false);
+  const [pick, setPick] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const list = t.coWorkers ?? [];
   const canEdit = can('act_owner.view');
   if (!list.length && !canEdit) return null;
-  async function save() {
+  const ids = list.map((c) => c.userId);
+  async function save(next: string[], done: string) {
     setBusy(true);
     setError('');
     try {
-      await api(`/tenders/${t.id}/co-workers`, { method: 'PUT', body: { userIds: ids } });
-      setEditing(false);
+      await api(`/tenders/${t.id}/co-workers`, { method: 'PUT', body: { userIds: next } });
+      announceSaved(done);
+      setAdding(false);
+      setPick('');
       reload();
     } catch (e) {
       setError((e as Error).message);
@@ -836,23 +834,32 @@ function CoWorkers({ t, reload }: { t: Tender; reload: () => void }) {
       setBusy(false);
     }
   }
+  const choices = people.filter((p) => p.id !== (t.owner?.id ?? '') && p.isActive !== false && !ids.includes(p.id));
   return (
     <div className="fs">
-      <div className="fs-l">Co-workers</div>
-      {!editing && (list.length ? list.map((c) => <div key={c.userId} className="person"><span className="av">{initials(c.user.name)}</span>{c.user.name}</div>) : <div className="muted">None</div>)}
-      {editing && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 220, overflow: 'auto' }}>
-          {people.filter((p) => p.id !== (t.owner?.id ?? '') && p.isActive !== false).map((p) => (
-            <label key={p.id} className="row" style={{ gap: 6 }}>
-              <input type="checkbox" checked={ids.includes(p.id)} onChange={(e) => setIds(e.target.checked ? [...ids, p.id] : ids.filter((x) => x !== p.id))} />
-              {p.name} <span className="muted">({p.role.name})</span>
-            </label>
-          ))}
-          {error && <span style={{ color: 'var(--bad)', fontSize: 12.5 }}>{error}</span>}
-          <div className="row"><button type="button" className="btn pri sm" disabled={busy} onClick={save}>Save</button><button type="button" className="btn ghost sm" onClick={() => setEditing(false)}>Cancel</button></div>
+      <div className="fs-l">Team members</div>
+      {list.length ? list.map((c) => (
+        <div key={c.userId} className="person">
+          <span className="av">{initials(c.user.name)}</span>{c.user.name}
+          {canEdit && (
+            <button type="button" className="btn ghost sm" style={{ marginLeft: 'auto' }} disabled={busy} title={`Remove ${c.user.name} from the team`} aria-label={`Remove ${c.user.name}`}
+              onClick={() => save(ids.filter((x) => x !== c.userId), `${c.user.name} removed from the team`)}><IconX className="i" stroke={1.8} /></button>
+          )}
         </div>
-      )}
-      {canEdit && !editing && <button type="button" className="btn sm" onClick={() => setEditing(true)}>{list.length ? 'Change co-workers' : 'Add co-workers'}</button>}
+      )) : <div className="muted">None</div>}
+      {canEdit && (adding ? (
+        <div className="row" style={{ flexWrap: 'wrap' }}>
+          <select aria-label="Team member to add" value={pick} onChange={(e) => setPick(e.target.value)}>
+            <option value="">Choose a person…</option>
+            {choices.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.role.name})</option>)}
+          </select>
+          <button type="button" className="btn pri sm" disabled={busy || !pick} onClick={() => save([...ids, pick], 'Team member added')}>Add</button>
+          <button type="button" className="btn ghost sm" onClick={() => { setAdding(false); setPick(''); }}>Cancel</button>
+        </div>
+      ) : (
+        <button type="button" className="btn sm" onClick={() => setAdding(true)}><IconPlus className="i" stroke={2} /> Add Team Member</button>
+      ))}
+      {error && <span style={{ color: 'var(--bad)', fontSize: 12.5 }}>{error}</span>}
     </div>
   );
 }

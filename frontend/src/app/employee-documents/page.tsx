@@ -109,7 +109,7 @@ function EmployeeDocuments() {
                 </dl>
                 <div className="row" style={{ marginTop: 12 }}>
                   <button type="button" className="btn sm" onClick={() => open(sel, false)}>View</button>
-                  <button type="button" className="btn sm" onClick={() => open(sel, true)}>Download</button>
+                  {can('act_download.view') && <button type="button" className="btn sm" onClick={() => open(sel, true)}>Download</button>}
                   {can('employee_docs.edit') && <button type="button" className="btn ghost sm" onClick={() => remove(sel)}>Delete</button>}
                 </div>
               </div>

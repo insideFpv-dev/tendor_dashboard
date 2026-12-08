@@ -21,6 +21,7 @@ import { P } from '../auth/permissions';
 import { RequiredText } from '../common/validation';
 import { fmtIstDate } from '../common/ist';
 import { ALLOWED_MIME, MAX_FILE_BYTES } from '../documents/document-rules';
+import { assertCanDownload } from '../documents/download';
 import { DocumentsModule, StorageService } from '../documents/documents.module';
 import { contentMatches, sha256 } from '../documents/file-checks';
 import { MailService } from '../mail/mail.module';
@@ -145,9 +146,10 @@ export class CompanyDocsService {
     await this.storage.remove(d.fileUrl).catch(() => undefined);
   }
 
-  async link(id: string, download: boolean) {
+  async link(id: string, user: AuthUser, download: boolean) {
     const d = await this.prisma.companyDocument.findUnique({ where: { id } });
     if (!d) throw new NotFoundException();
+    assertCanDownload(user, download);
     return { url: await this.storage.signedUrl(d.fileUrl, d.fileName, download) };
   }
 
@@ -190,6 +192,7 @@ export class CompanyDocsService {
     await this.tenders.loadVisible(tenderId, user);
     const r = await this.prisma.tenderCompanyDocument.findUnique({ where: { tenderId_companyDocumentId: { tenderId, companyDocumentId: docId } }, include: { companyDocument: true } });
     if (!r) throw new NotFoundException();
+    assertCanDownload(user, download);
     return { url: await this.storage.signedUrl(r.companyDocument.fileUrl, r.companyDocument.fileName, download) };
   }
 
@@ -292,6 +295,7 @@ export class EmployeeDocsService {
   async file(id: string, actor: AuthUser, download: boolean, res: Response) {
     const d = await this.prisma.employeeDocument.findUnique({ where: { id } });
     if (!d) throw new NotFoundException();
+    assertCanDownload(actor, download);
     const plain = decrypt(await this.storage.read(d.fileUrl), this.key());
     await this.log(actor.id, d.userId, download ? 'DOWNLOAD' : 'VIEW', { documentId: d.id });
     res.setHeader('Content-Type', d.mimeType ?? 'application/octet-stream');
@@ -408,8 +412,8 @@ export class CompanyDocsController {
 
   @Get(':id/link')
   @RequirePermissions(P.companyDocs.view)
-  link(@Param('id') id: string, @Query('download') download?: string) {
-    return this.docs.link(id, download === '1');
+  link(@Param('id') id: string, @CurrentUser() u: AuthUser, @Query('download') download?: string) {
+    return this.docs.link(id, u, download === '1');
   }
 }
 

@@ -163,7 +163,7 @@ export function ListView<T>(props: {
 }
 
 /** Right-hand panel for the selected row; Esc, ✕ or a click outside closes it. */
-function SidePanel({ children, onClose }: { children: React.ReactNode; onClose?: () => void }) {
+export function SidePanel({ children, onClose }: { children: React.ReactNode; onClose?: () => void }) {
   useEffect(() => {
     // A pop-up opened from the panel closes first; Esc then closes the panel
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.modal-bg')) onClose?.(); };

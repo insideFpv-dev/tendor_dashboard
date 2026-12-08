@@ -124,6 +124,16 @@ async function main() {
     await prisma.setting.create({ data: { key: part5, value: new Date().toISOString() } });
   }
 
+  // 2a3. Once: "Download files" became its own switch. Roles that saved files before keep it;
+  //      Tech, Tech Manager, Production and Auditor can only preview (Admin can tick it on the Roles page).
+  const dl = 'MIGRATION_DOWNLOAD_SWITCH';
+  if (!(await prisma.setting.findUnique({ where: { key: dl } }))) {
+    const p = await prisma.permission.upsert({ where: { key: 'act_download.view' }, update: {}, create: { key: 'act_download.view', description: 'Download files' } });
+    const roles = await prisma.role.findMany({ where: { name: { in: ['Admin', 'Management', 'Sales Manager', 'Sales', 'Accounts', 'HR'] } } });
+    await prisma.rolePermission.createMany({ data: roles.map((r) => ({ roleId: r.id, permissionId: p.id })), skipDuplicates: true });
+    await prisma.setting.create({ data: { key: dl, value: new Date().toISOString() } });
+  }
+
   // 2b. One-time change (Dec 2026): Tech no longer sees the full bid details or the bid PDF,
   //     only bid no, item category, quantity and the tech spec. Runs once, so if Admin ticks
   //     Bid upload View for Tech again on the Roles page, that choice is kept.

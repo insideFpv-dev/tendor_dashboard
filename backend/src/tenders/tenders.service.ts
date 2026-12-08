@@ -5,6 +5,7 @@ import { P } from '../auth/permissions';
 import { daysLeft, isAtRisk, urgency } from '../common/calc';
 import { fmtIst, fmtIstDate, startOfIstDay } from '../common/ist';
 import { ALLOWED_MIME, MAX_FILE_BYTES, UPLOAD_RULES, canViewDocument, stageOf } from '../documents/document-rules';
+import { assertCanDownload } from '../documents/download';
 import { hasEntryPassId } from '../records/doc-rules';
 import { contentMatches, isPdf, markDuplicates, sha256 } from '../documents/file-checks';
 import { ExtractionService } from '../documents/extraction.service';
@@ -224,7 +225,7 @@ export class TendersService {
     const added = ids.filter((u) => !before.includes(u));
     await this.log(id, user.id, 'CO_WORKERS_CHANGED', { coWorkers: people.map((p) => p.name) });
     if (added.length) {
-      await this.notifications.notify({ target: { userIds: added }, actorId: user.id, tenderId: id, type: 'CO_WORKER_ADDED', message: `You were added as a co-worker on bid ${t.bidNo}` });
+      await this.notifications.notify({ target: { userIds: added }, actorId: user.id, tenderId: id, type: 'CO_WORKER_ADDED', message: `You were added to the team on bid ${t.bidNo}` });
     }
   }
 
@@ -265,6 +266,23 @@ export class TendersService {
       await this.notifications.notify({ target: { userIds: [dto.ownerId] }, actorId: user.id, type: 'OWNER_ASSIGNED', message: `You are now the owner of ${ids.length} bid(s)${deactivated ? ` previously with ${deactivated}` : ''}.` });
     }
     return { changed: ids.length, skipped: dto.ids.length - ids.length, deactivated };
+  }
+
+  /** Bids list: add one team member to each selected bid (skips bids they own or are already on). */
+  async bulkTeam(user: AuthUser, dto: { ids: string[]; userId: string }) {
+    const person = await this.prisma.user.findFirst({ where: { id: dto.userId, isActive: true }, select: { id: true, name: true } });
+    if (!person) throw new BadRequestException('Choose an active user');
+    const visible = await this.prisma.tender.findMany({
+      where: { AND: [{ id: { in: dto.ids } }, visibilityWhere(user)] },
+      select: { id: true, ownerId: true, createdById: true, coWorkers: { select: { userId: true } } },
+    });
+    const ids = visible.filter((t) => (t.ownerId ?? t.createdById) !== person.id && !t.coWorkers.some((c) => c.userId === person.id)).map((t) => t.id);
+    await this.prisma.tenderCoWorker.createMany({ data: ids.map((tenderId) => ({ tenderId, userId: person.id })), skipDuplicates: true });
+    await this.prisma.activityLog.createMany({ data: ids.map((tenderId) => ({ tenderId, userId: user.id, action: 'CO_WORKERS_CHANGED', details: { added: person.name, bulk: true } })) });
+    if (ids.length) {
+      await this.notifications.notify({ target: { userIds: [person.id] }, actorId: user.id, type: 'CO_WORKER_ADDED', message: `You were added to the team on ${ids.length} bid(s).` });
+    }
+    return { added: ids.length, skipped: dto.ids.length - ids.length, name: person.name };
   }
 
   // ──────────────── Documents: application (step 4 on) and TEC (step 6 on) ────────────────
@@ -310,6 +328,7 @@ export class TendersService {
     await this.loadVisible(id, user);
     const doc = await this.prisma.tenderDocument.findFirst({ where: { id: docId, tenderId: id } });
     if (!doc || !canViewDocument(doc.type, user.permissions)) throw new NotFoundException();
+    assertCanDownload(user, download);
     return { url: await this.storage.signedUrl(doc.fileUrl, doc.fileName, download) };
   }
 

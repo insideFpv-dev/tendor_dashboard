@@ -3,6 +3,7 @@
 import { IconDownload, IconExternalLink, IconEye, IconFileTypePdf, IconPaperclip, IconTrash, IconUpload, IconX } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { fmtDateTime, type TenderDocument } from '@/lib/types';
 
 export const DOC_LABEL: Record<TenderDocument['type'], string> = {
@@ -51,6 +52,7 @@ const canPreview = (d: TenderDocument) =>
 
 /** Full-screen preview of a PDF or picture, with Download. Esc or Close shuts it. */
 function PreviewDialog({ tenderId, doc, url, onClose }: { tenderId: string; doc: TenderDocument; url: string; onClose: () => void }) {
+  const canDownload = useAuth().can('act_download.view');
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -65,19 +67,23 @@ function PreviewDialog({ tenderId, doc, url, onClose }: { tenderId: string; doc:
             <b>{title}</b>
             <span>{doc.fileName}</span>
           </div>
-          <button type="button" className="btn sm" onClick={() => downloadDoc(tenderId, doc.id)}>
-            <IconDownload className="i" stroke={1.8} /> Download
-          </button>
-          <a className="btn ghost sm" href={url} target="_blank" rel="noreferrer" aria-label="Open in a new tab">
-            <IconExternalLink className="i" stroke={1.8} />
-          </a>
+          {canDownload && (
+            <>
+              <button type="button" className="btn sm" onClick={() => downloadDoc(tenderId, doc.id)}>
+                <IconDownload className="i" stroke={1.8} /> Download
+              </button>
+              <a className="btn ghost sm" href={url} target="_blank" rel="noreferrer" aria-label="Open in a new tab">
+                <IconExternalLink className="i" stroke={1.8} />
+              </a>
+            </>
+          )}
           <button type="button" className="btn ghost sm" onClick={onClose} aria-label="Close preview">
             <IconX className="i" stroke={1.8} />
           </button>
         </div>
         {doc.mimeType?.startsWith('image/')
           ? <div className="modal-b img"><img src={url} alt={title} /></div>
-          : <iframe className="modal-b" src={url} title={title} />}
+          : <iframe className="modal-b" src={canDownload ? url : `${url}#toolbar=0&navpanes=0`} title={title} />}
       </div>
     </div>
   );
@@ -96,6 +102,7 @@ export function DocList(props: {
 }) {
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
+  const canDownload = useAuth().can('act_download.view');
 
   async function remove(d: TenderDocument) {
     setBusyId(d.id);
@@ -149,9 +156,11 @@ export function DocList(props: {
                 <IconEye className="i" stroke={1.8} /> Preview
               </button>
             )}
-            <button type="button" className="btn ghost sm" disabled={busyId === d.id} onClick={() => run(d, 'download')} aria-label={`Download ${d.title ?? d.fileName}`}>
-              <IconDownload className="i" stroke={1.8} />
-            </button>
+            {canDownload ? (
+              <button type="button" className="btn ghost sm" disabled={busyId === d.id} onClick={() => run(d, 'download')} aria-label={`Download ${d.title ?? d.fileName}`} title="Download">
+                <IconDownload className="i" stroke={1.8} />
+              </button>
+            ) : !canPreview(d) && <span className="hint" title="Ask Admin for “Download files”">No preview · download not allowed</span>}
             {props.canRemove && (props.onRemove || d.type === 'BID_SUBMISSION' || d.type === 'TEC_DOCUMENT') && (
               <button type="button" className="btn ghost sm" disabled={busyId === d.id} onClick={() => remove(d)} aria-label={`Remove ${d.title ?? d.fileName}`}>
                 {busyId === d.id ? <span className="spin" /> : <IconTrash className="i" stroke={1.8} />}

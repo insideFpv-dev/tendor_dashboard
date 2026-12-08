@@ -23,7 +23,7 @@ const SCOPES: { value: Scope; label: string; help: string }[] = [
   { value: 'ALL', label: 'All records', help: 'Every bid and order, whoever owns it.' },
   { value: 'STAGE', label: 'Own, plus any at their steps', help: 'Bids they own or are part of, plus any bid waiting at a step this role can edit (e.g. Tech Manager sees every bid waiting for feasibility).' },
   { value: 'ASSIGNED', label: 'Items assigned to them', help: 'Only Tech desk items assigned to them, plus bids they are part of. Unassigned items stay with the Tech Manager.' },
-  { value: 'OWN', label: 'Own and co-worker', help: 'Only bids and orders where they are owner, co-worker or on the team. Two people in this role can’t see each other’s bids.' },
+  { value: 'OWN', label: 'Own and team member', help: 'Only bids and orders where they are owner or a team member. Two people in this role can’t see each other’s bids.' },
 ];
 const scopeOf = (keys: Set<string>): Scope => (keys.has(SCOPE_KEY.ALL) ? 'ALL' : keys.has(SCOPE_KEY.OWN) ? 'OWN' : keys.has(SCOPE_KEY.ASSIGNED) ? 'ASSIGNED' : 'STAGE');
 const GROUPS = ['Bid flow', 'Orders', 'Records', 'Special actions', 'Admin'];

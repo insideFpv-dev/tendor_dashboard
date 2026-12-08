@@ -41,12 +41,13 @@ export const MODULES: ModuleDef[] = [
 
   // Special actions (brief v2, Part D): separate switches per role
   { group: 'Special actions', key: 'workflow_strip', label: 'See the 16-step workflow strip', view: 'The workflow strip on the bid page (default: Admin, Sales Manager, Sales)' },
-  { group: 'Special actions', key: 'act_owner', label: 'Change owner, add or remove co-workers', view: 'On bids they can edit' },
+  { group: 'Special actions', key: 'act_owner', label: 'Change owner, add or remove team members', view: 'On bids they can edit' },
   { group: 'Special actions', key: 'act_cancel', label: 'Mark No-bid or Cancelled by buyer', view: 'Close a bid early' },
   { group: 'Special actions', key: 'act_matching', label: 'Accept or decline a matching offer', view: 'Answer the buyer’s matching offer (step 10)' },
   { group: 'Special actions', key: 'act_bulk', label: 'Bulk change owner', view: 'Select bids on the Bids list and give them a new owner in one step' },
   { group: 'Special actions', key: 'act_export', label: 'Export to Excel', view: 'Export lists and reports' },
   { group: 'Special actions', key: 'act_correct', label: 'Correct a finished step', view: 'Change a finished step, with a reason (logged)' },
+  { group: 'Special actions', key: 'act_download', label: 'Download files', view: 'Save PDFs and other files to the computer (without it, files can only be previewed)' },
   { group: 'Special actions', key: 'act_import', label: 'Import past bids', view: 'Import past bids from Excel, and undo an import within 7 days' },
   { group: 'Special actions', key: 'tech_assign', label: 'Assign Tech desk items', view: 'Give Tech desk items to an engineer (Tech Manager)' },
 
@@ -116,6 +117,7 @@ export const P = {
   actCorrect: { view: 'act_correct.view' },
   techAssign: { view: 'tech_assign.view' },
   actImport: { view: 'act_import.view' },
+  actDownload: { view: 'act_download.view' },
 } as const;
 
 /** Which modules' Edit acts on a tender at each step (1–16). Step 10 (result) is automatic. */
@@ -159,7 +161,7 @@ export const DEFAULT_ROLES: Record<string, string[]> = {
   Management: [
     VISIBILITY.all,
     ...view('bid_upload', 'tech_review', 'costing', 'apply', 'prebid', 'tec_team', 'tec_tech', 'tec_competitors', 'tec_outcome', 'final_prices',
-      'supply_orders', 'epbg', 'delivery', 'atp', 'payment', 'customers', 'competitors', 'documents', 'company_docs', 'reports', 'activity_log'),
+      'supply_orders', 'epbg', 'delivery', 'atp', 'payment', 'customers', 'competitors', 'documents', 'company_docs', 'reports', 'activity_log', 'act_download'),
   ],
   // Head of sales: edits every bid and order, sees margin, reassigns bids
   'Sales Manager': [
@@ -167,7 +169,7 @@ export const DEFAULT_ROLES: Record<string, string[]> = {
     ...both('bid_upload', 'apply', 'prebid', 'tec_team', 'tec_competitors', 'tec_outcome', 'final_prices', 'supply_orders', 'delivery', 'atp',
       'customers', 'competitors', 'company_docs'),
     ...view('tech_review', 'costing', 'tec_tech', 'epbg', 'payment', 'documents', 'reports', 'entry_pass',
-      'workflow_strip', 'act_owner', 'act_cancel', 'act_matching', 'act_bulk', 'act_export'),
+      'workflow_strip', 'act_owner', 'act_cancel', 'act_matching', 'act_bulk', 'act_export', 'act_download'),
   ],
   // Sales: steps 1, 4, 5, 6 (PM + Sales attendees), 7, 8, 9, 11, 13; only bids they own or co-work on.
   // Never sees cost price, BOM cost or margin.
@@ -176,7 +178,7 @@ export const DEFAULT_ROLES: Record<string, string[]> = {
     ...both('bid_upload', 'apply', 'prebid', 'tec_team', 'tec_competitors', 'tec_outcome', 'final_prices',
       'supply_orders', 'delivery', 'atp', 'customers', 'competitors'),
     ...view('tech_review', 'tec_tech', 'epbg', 'payment', 'documents', 'reports', 'company_docs', 'entry_pass',
-      'workflow_strip', 'act_owner', 'act_cancel', 'act_export'),
+      'workflow_strip', 'act_owner', 'act_cancel', 'act_export', 'act_download'),
   ],
   // Head of R&D: all feasibility, cost price, TEC and ATP tech work; assigns Tech desk items
   'Tech Manager': [
@@ -191,13 +193,13 @@ export const DEFAULT_ROLES: Record<string, string[]> = {
   // Finance: ePBG, CRAC and invoice, deductions, payment; reads prices and margin
   Accounts: [
     VISIBILITY.all,
-    ...view('bid_upload', 'costing', 'final_prices', 'supply_orders', 'delivery', 'customers', 'documents', 'reports'),
+    ...view('bid_upload', 'costing', 'final_prices', 'supply_orders', 'delivery', 'customers', 'documents', 'reports', 'act_download'),
     ...both('epbg', 'payment', 'company_docs'),
   ],
   // HR (brief v2): employee documents and user records; nothing in the bid flow
   HR: [
     ...both('employee_docs', 'users'),
-    ...view('entry_pass'),
+    ...view('entry_pass', 'act_download'),
   ],
   // Production: reads supply orders and deliverables; edits dispatch and consignments
   Production: [

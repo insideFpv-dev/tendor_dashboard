@@ -96,8 +96,7 @@ export function blockedReason(action: Action, f: FlowFacts, now: Date, fmt: Fmt)
       if (f.currentStep > 7) return 'The TEC team can’t be changed after the TEC result is recorded.';
       return null;
     case 'competitors':
-      if (f.currentStep < 7) return 'Competitors can be entered once the TEC team is complete (step 6).';
-      if (f.currentStep > 8) return 'The competitors can’t be changed after who qualified is recorded.';
+      // Open from upload while the bid is open (brief feedback, Dec 2026): competitors are often known early
       return null;
     case 'representation':
       return f.currentStep === 8 && f.representationPending ? null : 'There is no pending disqualification to answer.';
@@ -146,6 +145,7 @@ export function stepStatus(n: number, f: FlowFacts): StepStatus {
   }
   if (n < f.currentStep) return 'done';
   if (n === f.currentStep) return 'now';
+  if (n === 7) return f.competitors > 0 ? 'done' : 'optional'; // open from upload
   return 'locked';
 }
 

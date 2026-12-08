@@ -76,14 +76,17 @@ export class FlowService {
       if (reviewOn < startOfIstDay(new Date())) throw new BadRequestException('The review date must be today or later');
     }
     const now = new Date();
+    const rows = dto.quick ? [] : dto.requirements;
     await this.prisma.$transaction([
-      this.prisma.specRequirement.deleteMany({ where: { tenderId: id } }),
-      this.prisma.specRequirement.createMany({
-        data: dto.requirements.map((r, i) => ({
-          tenderId: id, position: i, text: r.text.trim(), result: r.result, note: r.note?.trim() || null,
-          decidedById: user.id, decidedAt: now,
-        })),
-      }),
+      ...(dto.quick ? [] : [
+        this.prisma.specRequirement.deleteMany({ where: { tenderId: id } }),
+        this.prisma.specRequirement.createMany({
+          data: rows.map((r, i) => ({
+            tenderId: id, position: i, text: r.text.trim(), result: r.result, note: r.note?.trim() || null,
+            decidedById: user.id, decidedAt: now,
+          })),
+        }),
+      ]),
       this.prisma.techDecision.create({
         data: { tenderId: id, decision: dto.decision, reason: dto.reason, reviewOn, decidedById: user.id },
       }),
@@ -97,7 +100,7 @@ export class FlowService {
       }),
     ]);
     await this.reminders.cancel(id, 'On-hold review');
-    const notMet = dto.requirements.filter((r) => r.result !== 'MET').length;
+    const notMet = rows.filter((r) => r.result !== 'MET').length;
 
     if (dto.decision === 'YES') {
       await this.done(id, 2, user);
@@ -653,8 +656,14 @@ export class FlowService {
       },
     });
     if (t.currentStep !== 6 || !tecTeamComplete(factsOf(t))) return;
-    await this.prisma.tender.update({ where: { id }, data: { currentStep: 7, status: 'TEC' } });
+    // Competitors already entered earlier: step 7 is done too, go straight to who qualified
+    const early = factsOf(t).competitors > 0;
+    await this.prisma.tender.update({ where: { id }, data: early ? { currentStep: 8, status: 'TEC_OUTCOME' } : { currentStep: 7, status: 'TEC' } });
     await this.done(id, 6, user);
+    if (early) {
+      await this.done(id, 7, user);
+      return;
+    }
     await this.notifications.notify({
       target: { roles: ['Admin'], userIds: [ownerOf(t)] }, actorId: user.id, tenderId: id,
       type: 'TEC_TEAM_READY', message: `TEC team for ${t.bidNo} is complete. Next: enter the competitors taking part.`,

@@ -74,7 +74,7 @@ export default function CompanyDocumentsPage() {
             {sel.status === 'EXPIRED' && <div className="alert warn" style={{ marginTop: 12 }}>Expired: it can&apos;t be attached to an application until the renewed document is uploaded.</div>}
             <div className="row" style={{ marginTop: 12 }}>
               <button type="button" className="btn sm" onClick={() => openCompanyDoc(`/company-documents/${sel.id}/link`)}>Preview</button>
-              <button type="button" className="btn sm" onClick={() => openCompanyDoc(`/company-documents/${sel.id}/link?download=1`)}>Download</button>
+              {can('act_download.view') && <button type="button" className="btn sm" onClick={() => openCompanyDoc(`/company-documents/${sel.id}/link?download=1`)}>Download</button>}
               {can('company_docs.edit') && <button type="button" className="btn sm" onClick={() => setEdit(sel)}>Edit or renew</button>}
               {can('company_docs.edit') && (
                 <button type="button" className="btn ghost sm" onClick={async () => {

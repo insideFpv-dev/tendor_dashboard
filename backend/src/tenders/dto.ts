@@ -77,6 +77,11 @@ export class BulkOwnerDto {
   @IsOptional() @IsString() deactivateUserId?: string;
 }
 
+export class BulkTeamDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(2500) @IsString({ each: true }) ids!: string[];
+  @IsString() userId!: string;
+}
+
 // Admin "Correct" on a finished step: same checks as the step's own form, all optional
 export class CorrectionFieldsDto extends UpdateBidFieldsDto {
   @IsOptional() @PersonName() secondInChargeName?: string;

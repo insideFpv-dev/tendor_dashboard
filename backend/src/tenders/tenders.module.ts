@@ -15,7 +15,7 @@ import {
   QualificationDto, QueryDto, QueryReplyDto, RaDto, ReasonDto, RepresentationDto, ReviewDto, TecSalesDto, TecTechDto,
 } from '../flow/flow.dto';
 import { FlowService } from '../flow/flow.service';
-import { BulkOwnerDto, CorrectDto, CoWorkersDto, SetOwnerDto, TechAssigneeDto, UploadDocumentsDto, UpdateBidFieldsDto } from './dto';
+import { BulkOwnerDto, BulkTeamDto, CorrectDto, CoWorkersDto, SetOwnerDto, TechAssigneeDto, UploadDocumentsDto, UpdateBidFieldsDto } from './dto';
 import { TendersService } from './tenders.service';
 
 const PDF_LIMIT = { limits: { fileSize: 25 * 1024 * 1024 } };
@@ -89,6 +89,13 @@ export class TendersController {
   @RequirePermissions(P.actBulk.view)
   bulkOwner(@CurrentUser() u: AuthUser, @Body() dto: BulkOwnerDto) {
     return this.tenders.bulkOwner(u, dto);
+  }
+
+  // Bids list: add one team member (co-worker) to the selected bids
+  @Post('bulk-team')
+  @RequirePermissions(P.actOwner.view)
+  bulkTeam(@CurrentUser() u: AuthUser, @Body() dto: BulkTeamDto) {
+    return this.tenders.bulkTeam(u, dto);
   }
 
   // Change the owner / co-workers (on bids the user can see; Sales only sees their own)

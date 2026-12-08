@@ -83,7 +83,8 @@ export class StorageService {
       const k = key.slice(LOCAL_PREFIX.length);
       const exp = Math.floor(Date.now() / 1000) + LINK_SECONDS;
       const base = process.env.PUBLIC_API_URL || `http://localhost:${process.env.PORT ?? 4010}`;
-      const q = new URLSearchParams({ k, n: fileName, e: String(exp), s: this.sign(k, fileName, exp) });
+      // The download flag is part of the signature, so a preview link can't be turned into a download
+      const q = new URLSearchParams({ k, n: fileName, e: String(exp), s: this.sign(k, fileName, exp, download) });
       if (download) q.set('d', '1');
       return `${base}/api/files?${q.toString()}`;
     }
@@ -99,10 +100,10 @@ export class StorageService {
   }
 
   /** Checks a local link and returns the file path to send. */
-  verifyLocalLink(k: string, n: string, e: string, s: string): string {
+  verifyLocalLink(k: string, n: string, e: string, s: string, download = false): string {
     const exp = Number(e);
     if (!k || !s || !Number.isFinite(exp) || exp < Date.now() / 1000) throw new ForbiddenException('This link has expired. Open the document again.');
-    const expected = Buffer.from(this.sign(k, n, exp));
+    const expected = Buffer.from(this.sign(k, n, exp, download));
     const given = Buffer.from(s);
     if (expected.length !== given.length || !timingSafeEqual(expected, given)) throw new ForbiddenException('Invalid link');
     const path = this.localPath(k);
@@ -110,8 +111,8 @@ export class StorageService {
     return path;
   }
 
-  private sign(k: string, n: string, exp: number) {
-    return createHmac('sha256', process.env.JWT_SECRET ?? 'dev').update(`${k}|${n}|${exp}`).digest('hex');
+  private sign(k: string, n: string, exp: number, download: boolean) {
+    return createHmac('sha256', process.env.JWT_SECRET ?? 'dev').update(`${k}|${n}|${exp}${download ? '|d' : ''}`).digest('hex');
   }
 
   /** Path inside the upload folder (never outside it). */
@@ -132,9 +133,10 @@ export class FilesController {
     @Query('k') k: string, @Query('n') n: string, @Query('e') e: string, @Query('s') s: string,
     @Query('d') d: string | undefined, @Res() res: Response,
   ) {
-    const path = this.storage.verifyLocalLink(k, n ?? '', e, s);
+    const path = this.storage.verifyLocalLink(k, n ?? '', e, s, d === '1');
     const name = (n || 'document').replace(/["\r\n]/g, '');
-    const type = name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream';
+    const ext = name.toLowerCase().split('.').pop() ?? '';
+    const type = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' }[ext] ?? 'application/octet-stream';
     res.setHeader('Content-Type', type);
     res.setHeader('Content-Disposition', `${d === '1' ? 'attachment' : 'inline'}; filename="${name}"`);
     res.setHeader('Cache-Control', 'private, no-store');

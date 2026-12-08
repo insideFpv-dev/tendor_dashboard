@@ -310,10 +310,11 @@ test('14-step flow: steps unlock in order and on their dates (Part B, audit A2)'
   // Pre-bid: optional, any time before the bid closes
   assert.equal(f.blockedReason('prebid', at(2), dec5, fmt), null);
   assert.match(f.blockedReason('prebid', at(6), new Date('2026-12-18T15:00:00+05:30'), fmt)!, /bid closed/);
-  // TEC team: both halves from step 6; competitors from 7
+  // TEC team: both halves from step 6; competitors any time while the bid is open
   assert.match(f.blockedReason('tecSales', at(4), dec5, fmt)!, /unlocks once the bid is applied/);
   assert.equal(f.blockedReason('tecTech', at(6), dec5, fmt), null);
-  assert.match(f.blockedReason('competitors', at(6), dec5, fmt)!, /TEC team is complete/);
+  assert.equal(f.blockedReason('competitors', at(1), dec5, fmt), null);
+  assert.equal(f.blockedReason('competitors', at(9), dec5, fmt), null);
   // The audit case: who qualified before the TEC day, final prices before the bid closes
   assert.match(f.blockedReason('qualification', at(8), dec5, fmt)!, /from 16 Dec 2026/);
   assert.equal(f.blockedReason('qualification', at(8), new Date('2026-12-16T09:00:00+05:30'), fmt), null);

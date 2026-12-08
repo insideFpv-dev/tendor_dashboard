@@ -726,3 +726,26 @@ dl.kv dt { color: var(--ink); } dl.kv dd { margin: 0; }
 .lv-main > .lv-foot { margin-top: auto; }
 .lv-main > .lv-table { flex: none; }
 @media (max-width: 1100px) { .lv-main { min-height: 0; } }
+
+/* No sideways scroll bars (brief feedback): the 16-step strip, the tender tabs and the order stage bar fit or wrap */
+.steps { overflow: visible; flex-wrap: nowrap; }
+.steps li { min-width: 0; padding-left: 2px; padding-right: 2px; font-size: 11.5px; line-height: 1.25; overflow-wrap: anywhere; }
+.tabs.big { overflow: visible; flex-wrap: wrap; }
+.tabs.big button { white-space: normal; }
+.stagebar { overflow: visible; flex-wrap: wrap; }
+@media (max-width: 860px) {
+  .steps { flex-wrap: wrap; row-gap: 14px; }
+  .steps li { flex: 0 0 25%; }
+  .steps li:nth-child(4n + 1)::after { display: none; }
+}
+
+/* Row actions on the Bids list (👁 ✓ ✗) with a hover label */
+.row-acts { display: inline-flex; gap: 2px; }
+.row-acts .ib { width: 30px; height: 30px; display: inline-grid; place-items: center; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--muted); cursor: pointer; position: relative; }
+.row-acts .ib:hover { color: var(--ink); border-color: var(--ink); }
+.row-acts .ib.good:hover { color: var(--good); border-color: var(--good); background: var(--good-bg); }
+.row-acts .ib.bad:hover { color: var(--bad); border-color: var(--bad); background: var(--bad-bg); }
+[data-tip]:hover::after, [data-tip]:focus-visible::after {
+  content: attr(data-tip); position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 30; white-space: nowrap;
+  background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 500; padding: 5px 8px; border-radius: 6px; pointer-events: none; }
+.lv-panel .card.bidpanel { grid-template-columns: 1fr; }

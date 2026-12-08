@@ -1,14 +1,16 @@
 'use client';
 
-import { IconArrowDown, IconArrowUp, IconCheck, IconPlus } from '@tabler/icons-react';
+import { IconArrowDown, IconArrowUp, IconCheck, IconEye, IconPlus, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { DocList } from '@/components/Documents';
 import { ImportBids } from '@/components/ImportBids';
-import { announceSaved, ReasonDialog, useEmployees, useLoad } from '@/components/ui';
+import { SidePanel } from '@/components/ListView';
+import { announceSaved, Dialog, ReasonDialog, useEmployees, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { daysLeftLabel, fmtDateTime, fmtShort, initials, inr, waited, type TenderRow } from '@/lib/types';
+import { daysLeftLabel, fmtDateTime, fmtShort, initials, inr, waited, type Tender, type TenderRow } from '@/lib/types';
 
 const COLUMNS = [
   { step: 1, title: 'Check Details', sub: 'Sales · check what was read and send to Tech' },
@@ -41,6 +43,11 @@ export default function BidsPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [noBid, setNoBid] = useState<TenderRow | null>(null);
   const [importing, setImporting] = useState(false);
+  // Row actions: 👁 quick view, ✓ feasibility Yes, ✗ no-bid (feasibility No)
+  const [peek, setPeek] = useState<string | null>(null);
+  const [approve, setApprove] = useState<TenderRow | null>(null);
+  const [reject, setReject] = useState<TenderRow | null>(null);
+  const canDecide = can('tech_review.edit');
 
   const bids = useMemo(() => (data ?? []).filter((t) => t.currentStep <= 4), [data]);
   const inEvaluation = (data ?? []).filter((t) => t.currentStep > 4).length;
@@ -129,7 +136,7 @@ export default function BidsPage() {
               </button>
             </div>
             {inEvaluation > 0 && <div className="lv-note">Applied bids move to <Link href="/evaluation">Evaluation</Link></div>}
-            {checked.length > 0 && can('act_bulk.view') && <BulkOwner ids={checked} onDone={() => { setChecked([]); reload(); }} />}
+            {checked.length > 0 && (can('act_bulk.view') || can('act_owner.view')) && <BulkBar ids={checked} onDone={() => { setChecked([]); reload(); }} />}
 
             {data && !shown.length ? (
               <div className="empty"><h3>No bids here</h3><div>{bids.length ? 'Change the filters to see more.' : 'Upload a bid PDF and its tech spec to start.'}</div></div>
@@ -140,7 +147,7 @@ export default function BidsPage() {
                     <th style={{ width: 32 }}><input type="checkbox" aria-label="Select all" checked={!!page.length && page.every((t) => checked.includes(t.id))}
                       onChange={(e) => setChecked(e.target.checked ? page.map((t) => t.id) : [])} /></th>
                     <th>Customer</th><th>Item</th><th className="num">Qty</th><th>Stage</th><th>Bid No</th>
-                    <th>Bid Closes {asc ? '↑' : '↓'}</th><th className="num">Left</th><th>Who</th><th className="num">Updated</th>
+                    <th>Bid Closes {asc ? '↑' : '↓'}</th><th className="num">Left</th><th>Who</th><th className="num">Updated</th><th className="num">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -162,6 +169,17 @@ export default function BidsPage() {
                       <td className={`num left ${t.urgency}`}>{t.daysLeft == null ? '—' : t.daysLeft < 0 ? 'Closed' : `${t.daysLeft} d`}</td>
                       <td>{t.owner && <span className="av sm" title={`Owner: ${t.owner.name}`}>{initials(t.owner.name)}</span>}</td>
                       <td className="num muted">{ago(t.updatedAt ?? t.createdAt)}</td>
+                      <td className="num" onClick={(e) => e.stopPropagation()}>
+                        <span className="row-acts">
+                          <button type="button" className="ib" data-tip="Preview: quick look at this bid" aria-label={`Preview ${t.bidNo}`} onClick={() => setPeek(t.id)}><IconEye size={16} stroke={1.8} /></button>
+                          {canDecide && t.currentStep === 2 && (
+                            <>
+                              <button type="button" className="ib good" data-tip="Accept: feasibility Yes, moves to cost price" aria-label={`Accept ${t.bidNo}`} onClick={() => setApprove(t)}><IconCheck size={16} stroke={2} /></button>
+                              <button type="button" className="ib bad" data-tip="Reject: feasibility No, closes it as no-bid" aria-label={`Reject ${t.bidNo}`} onClick={() => setReject(t)}><IconX size={16} stroke={2} /></button>
+                            </>
+                          )}
+                        </span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -195,6 +213,20 @@ export default function BidsPage() {
       )}
 
       {importing && <ImportBids onClose={() => setImporting(false)} onDone={reload} />}
+      {peek && (() => {
+        const row = bids.find((t) => t.id === peek);
+        return row ? (
+          <SidePanel onClose={() => setPeek(null)}>
+            <QuickView t={row} canNoBid={can('bid_upload.edit') && can('act_cancel.view')} onNoBid={() => setNoBid(row)} />
+          </SidePanel>
+        ) : null;
+      })()}
+      {approve && <ApproveDialog t={approve} onClose={() => setApprove(null)} onDone={() => { setApprove(null); reload(); }} />}
+      {reject && (
+        <ReasonDialog title={`Reject ${reject.bidNo}`} intro="Feasibility No: the bid closes as no-bid, with your reason. Spec rows already entered are kept." label="Reason" action="Reject" danger
+          onClose={() => setReject(null)}
+          onSubmit={async (reason) => { await api(`/tenders/${reject.id}/review`, { body: { quick: true, decision: 'NO', reason } }); announceSaved('Rejected: marked no-bid'); reload(); }} />
+      )}
       {noBid && (
         <ReasonDialog title={`Mark ${noBid.bidNo} as no-bid`} intro="The bid closes and stays in the records with your reason." label="Reason" action="Mark as No-bid" danger
           onClose={() => setNoBid(null)}
@@ -233,10 +265,55 @@ function BidCard({ t, on, onClick }: { t: TenderRow; on: boolean; onClick: () =>
   );
 }
 
+/** ✓ on the list: feasibility Yes without opening the bid (spec rows already entered are kept). */
+function ApproveDialog({ t, onClose, onDone }: { t: TenderRow; onClose: () => void; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function go() {
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/tenders/${t.id}/review`, { body: { quick: true, decision: 'YES' } });
+      announceSaved('Accepted: moved to cost price');
+      onDone();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog title={`Accept ${t.bidNo}`} onClose={onClose}>
+      <p style={{ marginTop: 0 }}>Feasibility <b>Yes</b> for {t.itemCategory ?? 'this bid'} × {t.quantity ?? '—'}. It moves to cost price and Tech is told.</p>
+      <p className="hint">To record spec requirements one by one, open the bid instead.</p>
+      {error && <div className="alert bad" role="alert" style={{ marginTop: 12 }}>{error}</div>}
+      <div className="row end">
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
+        <button type="button" className="btn pri" disabled={busy} onClick={go}>{busy && <span className="spin" />} Accept</button>
+      </div>
+    </Dialog>
+  );
+}
+
+/** 👁 on the list: the bid at a glance, with its PDF and tech spec to preview. */
+function QuickView({ t, canNoBid, onNoBid }: { t: TenderRow; canNoBid: boolean; onNoBid: () => void }) {
+  const { data } = useLoad<Tender>(`/tenders/${t.id}`);
+  const files = (data?.documents ?? []).filter((d) => d.type === 'BID_DOCUMENT' || d.type === 'TECH_SPEC');
+  return (
+    <>
+      <BidPanel t={t} canNoBid={canNoBid} onNoBid={onNoBid} />
+      <div className="card" style={{ marginTop: 12 }}>
+        <h2>Bid files</h2>
+        {data ? <DocList tender={t} docs={files} empty="No files" /> : <span className="spin" />}
+      </div>
+    </>
+  );
+}
+
 /** The panel under the board: progress, next action and what's blocking it. */
 function BidPanel({ t, canNoBid, onNoBid }: { t: TenderRow; canNoBid: boolean; onNoBid: () => void }) {
   const steps = [
-    [1, 'Uploaded by Sales'], [2, 'Tech: can we do it?'], [3, 'Tech: cost price'], [4, 'Sales: apply with documents and quoted price'],
+    [1, 'Uploaded by Sales'], [2, 'Tech: feasibility'], [3, 'Tech: cost price'], [4, 'Sales: apply with documents and quoted price'],
   ] as const;
   return (
     <div className="card bidpanel">
@@ -275,22 +352,22 @@ function BidPanel({ t, canNoBid, onNoBid }: { t: TenderRow; canNoBid: boolean; o
 }
 
 /**
- * Bulk change owner (brief v2, Part D): when someone leaves, select their bids and give them a new
- * owner in one step; Admin can switch the person off at the same time.
+ * Selected bids (brief v2, Part D): give them a new owner when someone leaves (Admin can switch the
+ * person off at the same time), or add a team member to all of them.
  */
-function BulkOwner({ ids, onDone }: { ids: string[]; onDone: () => void }) {
+function BulkBar({ ids, onDone }: { ids: string[]; onDone: () => void }) {
   const { can } = useAuth();
   const people = useEmployees().filter((p) => p.isActive !== false);
   const [ownerId, setOwnerId] = useState('');
+  const [memberId, setMemberId] = useState('');
   const [off, setOff] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  async function apply() {
+  async function run(fn: () => Promise<string>) {
     setBusy(true);
     setError('');
     try {
-      const r = await api<{ changed: number; skipped: number; deactivated: string | null }>('/tenders/bulk-owner', { body: { ids, ownerId, deactivateUserId: off || undefined } });
-      announceSaved(`${r.changed} bid(s) moved${r.deactivated ? `; ${r.deactivated} switched off` : ''}`);
+      announceSaved(await fn());
       onDone();
     } catch (e) {
       setError((e as Error).message);
@@ -301,19 +378,38 @@ function BulkOwner({ ids, onDone }: { ids: string[]; onDone: () => void }) {
   return (
     <div className="lv-note bulk">
       <b>{ids.length} selected</b>
-      <select aria-label="New owner" value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
-        <option value="">New owner…</option>
-        {people.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.role.name})</option>)}
-      </select>
-      {can('users.edit') && (
-        <select aria-label="Also switch off" value={off} onChange={(e) => setOff(e.target.value)}>
-          <option value="">Don&apos;t switch anyone off</option>
-          {people.filter((p) => p.id !== ownerId).map((p) => <option key={p.id} value={p.id}>Switch off {p.name}</option>)}
-        </select>
+      {can('act_owner.view') && (
+        <>
+          <select aria-label="Team member to add" value={memberId} onChange={(e) => setMemberId(e.target.value)}>
+            <option value="">Team member…</option>
+            {people.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.role.name})</option>)}
+          </select>
+          <button type="button" className="btn sm" disabled={busy || !memberId} onClick={() => run(async () => {
+            const r = await api<{ added: number; name: string }>('/tenders/bulk-team', { body: { ids, userId: memberId } });
+            return `${r.name} added to ${r.added} bid(s)`;
+          })}><IconPlus size={14} stroke={2} /> Add Team Member</button>
+        </>
       )}
-      <button type="button" className="btn pri sm" disabled={busy || !ownerId} onClick={apply}>{busy ? 'Moving…' : 'Change owner'}</button>
+      {can('act_bulk.view') && (
+        <>
+          <span className="muted">or</span>
+          <select aria-label="New owner" value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
+            <option value="">New owner…</option>
+            {people.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.role.name})</option>)}
+          </select>
+          {can('users.edit') && (
+            <select aria-label="Also switch off" value={off} onChange={(e) => setOff(e.target.value)}>
+              <option value="">Don&apos;t switch anyone off</option>
+              {people.filter((p) => p.id !== ownerId).map((p) => <option key={p.id} value={p.id}>Switch off {p.name}</option>)}
+            </select>
+          )}
+          <button type="button" className="btn pri sm" disabled={busy || !ownerId} onClick={() => run(async () => {
+            const r = await api<{ changed: number; deactivated: string | null }>('/tenders/bulk-owner', { body: { ids, ownerId, deactivateUserId: off || undefined } });
+            return `${r.changed} bid(s) moved${r.deactivated ? `; ${r.deactivated} switched off` : ''}`;
+          })}>{busy ? 'Saving…' : 'Change owner'}</button>
+        </>
+      )}
       {error && <span style={{ color: 'var(--bad)' }}>{error}</span>}
     </div>
   );
 }
-

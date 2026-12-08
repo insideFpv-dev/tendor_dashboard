@@ -17,6 +17,10 @@ export class SpecRowDto {
   @IsOptional() @IsString() @MaxLength(1000) note?: string;
 }
 export class ReviewDto {
+  // Quick decision from the Bids list (✓ / ✗): keeps the spec rows already entered, if any
+  @IsOptional() @IsBoolean() quick?: boolean;
+
+  @ValidateIf((o) => !o.quick)
   @IsArray() @ArrayMinSize(1, { message: 'Add at least one spec requirement' }) @ArrayMaxSize(300)
   @ValidateNested({ each: true }) @Type(() => SpecRowDto)
   requirements!: SpecRowDto[];

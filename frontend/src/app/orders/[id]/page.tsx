@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { LinesEditor } from '@/components/AddOrder';
+import { Activity } from '@/components/Activity';
 import { AtpFiles, OfflineStrip, sendOrKeep } from '@/components/AtpOnSite';
 import { DocList, DocUploader } from '@/components/Documents';
 import { PeoplePicker } from '@/components/PeoplePicker';
@@ -168,6 +169,7 @@ export default function OrderPage() {
         </div>
       </div>
 
+      {!!o.activityLogs?.length && <div style={{ marginTop: 16 }}><Activity logs={o.activityLogs} /></div>}
       {editing && <EditOrder o={o} transit={(c, s) => transitFor(info, c, s)} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); reload(); }} />}
     </>
   );
