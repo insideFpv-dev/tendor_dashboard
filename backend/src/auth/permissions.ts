@@ -43,7 +43,7 @@ export const MODULES: ModuleDef[] = [
   { group: 'Special actions', key: 'workflow_strip', label: 'See the 16-step workflow strip', view: 'The workflow strip on the bid page (default: Admin, Sales Manager, Sales)' },
   { group: 'Special actions', key: 'act_owner', label: 'Change owner, add or remove team members', view: 'On bids they can edit' },
   { group: 'Special actions', key: 'act_cancel', label: 'Mark No-bid or Cancelled by buyer', view: 'Close a bid early' },
-  { group: 'Special actions', key: 'act_matching', label: 'Accept or decline a matching offer', view: 'Answer the buyer’s matching offer (step 10)' },
+  { group: 'Special actions', key: 'act_matching', label: 'Accept or decline a matching offer', view: 'Answer the buyer’s matching offer after final prices' },
   { group: 'Special actions', key: 'act_bulk', label: 'Bulk change owner', view: 'Select bids on the Bids list and give them a new owner in one step' },
   { group: 'Special actions', key: 'act_export', label: 'Export to Excel', view: 'Export lists and reports' },
   { group: 'Special actions', key: 'act_correct', label: 'Correct a finished step', view: 'Change a finished step, with a reason (logged)' },

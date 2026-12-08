@@ -92,7 +92,7 @@ export function blockedReason(action: Action, f: FlowFacts, now: Date, fmt: Fmt)
       return null;
     case 'tecSales':
     case 'tecTech':
-      if (f.currentStep < 6) return 'The TEC team unlocks once the bid is applied on GeM (step 4).';
+      if (f.currentStep < 6) return 'The TEC team unlocks once the bid is applied on GeM.';
       if (f.currentStep > 7) return 'The TEC team can’t be changed after the TEC result is recorded.';
       return null;
     case 'competitors':
@@ -106,7 +106,7 @@ export function blockedReason(action: Action, f: FlowFacts, now: Date, fmt: Fmt)
   if (f.currentStep !== step) {
     return f.currentStep > step
       ? 'This step is already done. The page has been refreshed.'
-      : `This step unlocks after step ${step - 1} (${STEPS[step - 2]!.title}).`;
+      : `This step unlocks after ${STEPS[step - 2]!.title}.`;
   }
   if (action === 'apply' && bidClosed) {
     return `The bid closed on ${fmt.dateTime(f.bidEndDate!)}. Mark it no-bid or cancelled instead.`;

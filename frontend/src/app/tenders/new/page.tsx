@@ -121,7 +121,7 @@ function NewTender() {
         <div>
           <div className="crumb"><Link href="/bids">Bids</Link> / Upload a bid</div>
           <h1>Upload a bid</h1>
-          <p>Step 1 · Sales. Upload the bid, check what the system read, then send it to Tech.</p>
+          <p>Sales: upload the bid, check what the system read, then send it to Tech.</p>
         </div>
       </div>
 

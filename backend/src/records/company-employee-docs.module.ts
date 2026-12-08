@@ -158,7 +158,7 @@ export class CompanyDocsService {
   private async openApplication(tenderId: string, user: AuthUser) {
     const t = await this.tenders.loadVisible(tenderId, user);
     if (t.state !== 'OPEN' || t.currentStep < 4 || t.currentStep > 9) {
-      throw new ConflictException('Company documents can be attached from Apply on GeM (step 4) until final bidding');
+      throw new ConflictException('Company documents can be attached from Apply on GeM until final bidding');
     }
     return t;
   }

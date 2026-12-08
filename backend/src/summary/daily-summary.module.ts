@@ -12,6 +12,7 @@ import { P } from '../auth/permissions';
 import { fmtIst, fmtIstDate, istParts } from '../common/ist';
 import { MailService } from '../mail/mail.module';
 import { PrismaService } from '../prisma/prisma.module';
+import { STEPS } from '../flow/steps';
 import { hasEntryPassId } from '../records/doc-rules';
 import { RemindersModule, RemindersService } from '../reminders/reminders.module';
 import { visibilityWhere } from '../tenders/visibility';
@@ -46,7 +47,7 @@ export class DailySummaryService {
         orderBy: { bidEndDate: 'asc' }, select: { id: true, bidNo: true, customerName: true, itemCategory: true, bidEndDate: true, currentStep: true },
       });
       out.counts.push({ label: 'closing in 3 days', n: rows.length });
-      out.sections.push({ title: 'Bids closing in 3 days', lines: rows.map((t) => ({ text: `${label(t)}: closes ${fmtIst(t.bidEndDate)} (step ${t.currentStep})`, href: `/tenders/${t.id}` })) });
+      out.sections.push({ title: 'Bids closing in 3 days', lines: rows.map((t) => ({ text: `${label(t)}: closes ${fmtIst(t.bidEndDate)} (${STEPS[t.currentStep - 1]?.title ?? ''})`, href: `/tenders/${t.id}` })) });
     }
 
     // Items stuck with Tech

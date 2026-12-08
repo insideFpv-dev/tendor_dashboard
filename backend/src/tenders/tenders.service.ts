@@ -463,7 +463,7 @@ export class TendersService {
   private async loadAtSteps(id: string, user: AuthUser, steps: number[]) {
     const t = await this.loadVisible(id, user);
     if (t.state !== 'OPEN' || !steps.includes(t.currentStep)) {
-      throw new ConflictException(`These documents can be changed at steps ${steps[0]}–${steps[steps.length - 1]} only. The page has been refreshed.`);
+      throw new ConflictException(`These documents can be changed from ${STEPS[steps[0]! - 1]!.title} to ${STEPS[steps[steps.length - 1]! - 1]!.title} only. The page has been refreshed.`);
     }
     return t;
   }

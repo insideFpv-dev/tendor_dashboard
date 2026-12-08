@@ -124,7 +124,7 @@ export default function OrderPage() {
               {active === 'details' && (
                 <div className="g">
                   <div>
-                    <h3 className="sub" style={{ marginTop: 0 }}>Supply Order <span className="hint">· Step 11</span></h3>
+                    <h3 className="sub" style={{ marginTop: 0 }}>Supply Order</h3>
                     <dl className="facts">
                       <Fact t="Order no." v={<span className="mono">{o.orderNo}</span>} />
                       <Fact t="GeM contract no." v={o.gemContractNo ? <span className="mono">{o.gemContractNo}</span> : null} />
@@ -206,7 +206,7 @@ function EpbgSection({ o, reload, removeDoc }: { o: Order; reload: () => void; r
   return (
     <div className={`stepcard ${e ? 'done' : o.stage !== 'SUPPLY_ORDER' ? 'now' : ''}`}>
       <div className="stepcard-h">
-        <div><div className="eyebrow">Step 12 · Accounts · alongside delivery</div><h2 style={{ margin: '2px 0 0' }}>ePBG</h2></div>
+        <div><div className="eyebrow">Accounts · alongside delivery</div><h2 style={{ margin: '2px 0 0' }}>ePBG</h2></div>
         {e ? <span className="pill p-good">Submitted {fmtDate(e.submittedOn)}</span> : <span className="pill p-info">{o.stage === 'SUPPLY_ORDER' ? 'Locked' : 'Now'}</span>}
       </div>
       {canEdit && (editing || !e) ? (
@@ -475,7 +475,7 @@ function DeliverySection({ o, reload, removeDoc, canva, erpOn }: { o: Order; rel
   return (
     <div className={`card stepcard ${open && o.stage === 'DELIVERY' ? 'now' : o.delivery?.doneAt ? 'done' : ''}`}>
       <div className="stepcard-h">
-        <div><div className="eyebrow">Step 13 · Sales</div><h2 style={{ margin: '2px 0 0' }}>Delivery Documents and Deliverables</h2></div>
+        <div><div className="eyebrow">Sales</div><h2 style={{ margin: '2px 0 0' }}>Delivery Documents and Deliverables</h2></div>
         {o.delivery?.doneAt ? <span className="pill p-good">Delivered {fmtDate(o.delivery.doneAt)}</span> : <span className="pill p-info">{open ? 'Now' : 'Locked'}</span>}
       </div>
 
@@ -619,7 +619,7 @@ function AtpSection({ o, reload, removeDoc, google }: { o: Order; reload: () => 
   return (
     <div className={`card stepcard ${open ? 'now' : a?.completedAt ? 'done' : ''}`}>
       <div className="stepcard-h">
-        <div><div className="eyebrow">Step 14 · Tech + Sales</div><h2 style={{ margin: '2px 0 0' }}>ATP</h2></div>
+        <div><div className="eyebrow">Tech + Sales</div><h2 style={{ margin: '2px 0 0' }}>ATP</h2></div>
         <div className="row">
           {google === 'sent' && <span className="tag good">In Google Calendar</span>}
           {google === 'error' && <span className="tag bad">Google Calendar: not sent</span>}
@@ -711,7 +711,7 @@ function InvoiceSection({ o, reload, removeDoc }: { o: Order; reload: () => void
   return (
     <div className={`stepcard ${open ? 'now' : inv ? 'done' : ''}`}>
       <div className="stepcard-h">
-        <div><div className="eyebrow">Step 15 · Accounts</div><h2 style={{ margin: '2px 0 0' }}>CRAC and Invoice</h2></div>
+        <div><div className="eyebrow">Accounts</div><h2 style={{ margin: '2px 0 0' }}>CRAC and Invoice</h2></div>
         {inv ? <span className="pill p-good">Invoiced {fmtDate(inv.invoiceDate)}</span> : <span className="pill p-info">{open ? 'Now' : 'Locked'}</span>}
       </div>
       {!open && !inv && <p className="muted" style={{ margin: 0 }}>Opens once the order is completed (ATP certificate attached).</p>}
@@ -769,7 +769,7 @@ function PaymentSection({ o, reload }: { o: Order; reload: () => void }) {
   return (
     <div className={`stepcard ${open ? 'now' : p ? 'done' : ''}`}>
       <div className="stepcard-h">
-        <div><div className="eyebrow">Step 16 · Accounts</div><h2 style={{ margin: '2px 0 0' }}>Payment Received</h2></div>
+        <div><div className="eyebrow">Accounts</div><h2 style={{ margin: '2px 0 0' }}>Payment Received</h2></div>
         {p ? <span className="pill p-good">Paid {fmtDate(p.receivedOn)}</span> : <span className="pill p-info">{open ? 'Now' : 'Locked'}</span>}
       </div>
       {p ? (
@@ -828,7 +828,7 @@ function PaymentSection({ o, reload }: { o: Order; reload: () => void }) {
               },
             }), 'Payment recorded')} />
         </>
-      ) : <p className="muted" style={{ margin: 0 }}>{open ? 'Waiting for Accounts.' : 'Opens once the invoice is raised (step 15).'}</p>}
+      ) : <p className="muted" style={{ margin: 0 }}>{open ? 'Waiting for Accounts.' : 'After invoice'}</p>}
     </div>
   );
 }

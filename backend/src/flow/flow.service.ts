@@ -382,7 +382,7 @@ export class FlowService {
     if (!t) throw new NotFoundException();
     const admin = user.role === 'Admin';
     if (!(t.state === 'OPEN' && (t.currentStep === 1 || (admin && t.currentStep <= 3)))) {
-      throw new ConflictException('Items can be changed while the bid is being checked (step 1). Admin can correct them until the cost price is entered.');
+      throw new ConflictException('Items can be changed while the bid is being checked. Admin can correct them until the cost price is entered.');
     }
     const keep = new Set(dto.items.map((i) => i.id).filter(Boolean));
     const total = dto.items.reduce((n, i) => n + i.qty, 0);

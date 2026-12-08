@@ -68,7 +68,7 @@ function Competitors() {
           { key: 'last', label: 'Last Seen', render: (c) => (c.lastSeen ? <span className="mono">{c.lastSeen.bidNo}</span> : '—') },
         ]}
         note={prices ? 'Gap to us: their average final price against ours on the same bid. Negative means they priced below us.' : undefined}
-        empty={<><h3>No competitors yet</h3><div>They are added at step 7 of a bid, or here.</div></>}
+        empty={<><h3>No competitors yet</h3><div>They are added on a bid’s Pre-bid & TEC tab, or here.</div></>}
         onClosePanel={() => setSelected(null)}
         backLabel="Competitors"
         panel={selected && <Panel key={selected} id={selected} all={data ?? []} canEdit={can('competitors.edit')} canView={can('competitors.view')}
@@ -153,7 +153,7 @@ function CompetitorDialog({ competitor, onClose, onSaved }: { competitor?: { id:
     <Dialog title={competitor ? 'Edit competitor' : 'Add competitor'} onClose={onClose}>
       <div className="form">
         <Field label="Name" required full value={name} onChange={setName} maxLength={120} />
-        <Field label="Also typed as" full value={aliases} onChange={setAliases} hint="Other spellings, separated by commas. They find this company at step 7." />
+        <Field label="Also typed as" full value={aliases} onChange={setAliases} hint="Other spellings, separated by commas. They find this company when competitors are added to a bid." />
         <div className="field">
           <label htmlFor="ctype">Type</label>
           <select id="ctype" value={type} onChange={(e) => setType(e.target.value as CType)}>

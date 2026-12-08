@@ -414,7 +414,7 @@ export function RaCard({ t, reload }: Props) {
           <Fact t="Final RA price" v={inr(ra.finalPrice)} />
           <Fact t="Closing rank" v={ra.closingRank ? `L${ra.closingRank}` : null} />
         </dl>
-      ) : <p className="muted" style={{ margin: 0 }}>The bid has a reverse auction; details are entered at step 9.</p>}
+      ) : <p className="muted" style={{ margin: 0 }}>The bid has a reverse auction; details are entered at final bidding.</p>}
       {canEdit && ra && <div className="row" style={{ justifyContent: "flex-end", marginTop: 12 }}><button type="button" className="btn sm" onClick={() => setEditing(true)}>Change</button></div>}
     </div>
   );

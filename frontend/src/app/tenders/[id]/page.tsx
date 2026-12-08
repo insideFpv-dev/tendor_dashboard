@@ -20,7 +20,7 @@ import { announceSaved, Fact, useEmployees, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
-  fmtDate, fmtDateTime, fmtShort, initials, inr, isWon, NO_BID_CATEGORY, SPEC_LABEL, STATE_LABEL, STATE_PILL, STEP_TITLES, STEPS_TOTAL, waited,
+  fmtDate, fmtDateTime, fmtShort, initials, inr, isWon, NO_BID_CATEGORY, SPEC_LABEL, STATE_LABEL, STATE_PILL, STEP_TITLES, waited,
   type StepStatus, type Tender, tenderDefaults } from '@/lib/types';
 
 type Tab = 'details' | 'tech' | 'apply' | 'tec' | 'final' | 'order' | 'docs';
@@ -95,7 +95,7 @@ export default function TenderPage() {
   const current = t.steps.find((s) => s.n === t.currentStep);
   const stage = t.currentStep <= 4 ? 'Bid' : t.currentStep <= 10 ? 'Evaluation' : 'Order';
   const status = won && t.currentStep > 16 ? ['p-good', 'Completed and paid']
-    : open || won ? [won ? 'p-good' : 'p-info', `${stage} · step ${Math.min(t.currentStep, 16)} of ${STEPS_TOTAL}`]
+    : open || won ? [won ? 'p-good' : 'p-info', `${stage} · ${current?.title ?? ''}`]
       : [t.state === 'NO_BID' || t.state === 'CANCELLED' ? 'p-mute' : 'p-bad', STATE_LABEL[t.state]];
   const actions = [
     open && t.currentStep <= 4 && can('bid_upload.edit') && can('act_cancel.view') && { label: 'Mark as No-bid', run: () => setDialog('nobid') },
@@ -266,7 +266,7 @@ function StepCard(props: { t: Tender; n: number; reload: () => void; children: R
     <div className={`card stepcard ${s.status}`} id={`step-${s.n}`} style={{ scrollMarginTop: 64 }}>
       <div className="stepcard-h">
         <div>
-          <div className="eyebrow">Step {s.n} · {s.who}</div>
+          <div className="eyebrow">{s.who}</div>
           <h2 style={{ margin: '2px 0 0' }}>{STEP_TITLES[s.n]}</h2>
         </div>
         <div className="row">
@@ -308,9 +308,16 @@ function Editable(props: { canEdit: boolean; form: React.ReactNode; summary: Rea
   );
 }
 
+/** What a locked step waits for, in words (no step numbers). */
+const AFTER: Record<number, string> = {
+  2: 'After upload', 3: 'After feasibility', 4: 'After cost price', 5: 'After Apply on GeM', 6: 'After pre-bid',
+  7: 'After TEC team', 8: 'After TEC', 9: 'After qualification', 10: 'After final prices', 11: 'After result',
+  12: 'After supply order', 13: 'After supply order', 14: 'After delivery', 15: 'After ATP', 16: 'After invoice',
+};
+
 function Waiting({ t, n, who }: { t: Tender; n: number; who: string }) {
   const s = t.steps[n - 1]!;
-  if (s.status === 'locked') return <p className="muted" style={{ margin: 0 }}>Unlocks after step {n - 1}.</p>;
+  if (s.status === 'locked') return <p className="muted" style={{ margin: 0 }}>{AFTER[n] ?? 'Locked'}</p>;
   if (s.status === 'skipped') return <p className="muted" style={{ margin: 0 }}>Not reached: the bid closed before this step.</p>;
   if (s.status === 'now' && t.next.blocked) return <div className="alert warn">{t.next.blocked}</div>;
   if (s.status === 'now') return <p className="muted" style={{ margin: 0 }}>Waiting for {who}.</p>;
@@ -634,9 +641,9 @@ function OrderTab({ t, reload }: { t: Tender; reload: () => void }) {
         ) : <p className="muted" style={{ margin: 0 }}>These steps open once the bid is won.</p>}
       </div>
       <div className="card">
-        <h2>Steps 11–16</h2>
+        <h2>Order Steps</h2>
         <ol className="mini-steps">
-          {t.steps.slice(10).map((s) => <li key={s.n}><b>{s.n}. {s.title}</b> · {s.who} <span className={STATUS_PILL[s.status][0]}>{STATUS_PILL[s.status][1]}</span>{s.done && <span className="hint"> {s.done.by} · {fmtShort(s.done.at, false)}</span>}</li>)}
+          {t.steps.slice(10).map((s) => <li key={s.n}><b>{s.title}</b> · {s.who} <span className={STATUS_PILL[s.status][0]}>{STATUS_PILL[s.status][1]}</span>{s.done && <span className="hint"> {s.done.by} · {fmtShort(s.done.at, false)}</span>}</li>)}
         </ol>
       </div>
       {adding && (
