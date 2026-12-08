@@ -2,7 +2,9 @@
  * Deletes ALL tenders and their uploaded files, to start again from an empty dashboard.
  * Keeps users, roles, permissions and settings.
  *
- *   npm run reset:tenders -- --yes
+ *   npm run reset:tenders -- --yes          tenders, orders and files
+ *   npm run reset:tenders -- --yes --all    also customers (with contacts) and competitors
+ *                                           (insideFPV's own competitor row is kept)
  *
  * Everything linked to a tender (documents, decisions, BOM, team, TEC, results, orders,
  * notifications, reminders, activity log) is removed with it. This cannot be undone.
@@ -22,6 +24,11 @@ async function main() {
     const { count } = await prisma.tender.deleteMany({}); // linked rows go with it (onDelete: Cascade)
     await prisma.notification.deleteMany({ where: { tenderId: null } }).catch(() => undefined);
     console.log(`Deleted ${count} tender(s) and everything linked to them.`);
+    if (process.argv.includes('--all')) {
+      const customers = await prisma.customer.deleteMany({}); // contacts go with them
+      const competitors = await prisma.competitor.deleteMany({ where: { isOurCompany: false } });
+      console.log(`Deleted ${customers.count} customer(s) and ${competitors.count} competitor(s).`);
+    }
   } finally {
     await prisma.$disconnect();
   }
