@@ -10,6 +10,7 @@ BRANCH="${TENDER_BRANCH:-main}"
 BACKEND_URL="http://localhost:4010/api/auth/me" # answers 401 when the API is up
 FRONTEND_URL="http://localhost:3010/login"
 LOG="$HOME/tender-deploy.log"
+LIVE_FILE="$HOME/.tender-deployed" # commit that was last built and started here
 
 say() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*"; }
 cd "$APP_DIR"
@@ -27,7 +28,10 @@ if [ "${DEPLOY_STAGE:-}" != "build" ]; then
     exit 1
   fi
   git checkout -q "$BRANCH"
-  PREV="$(git rev-parse HEAD)"
+  # Compare with what is actually running, not with the code on disk: a patch applied by hand
+  # on this PC changes the code before the push, and must still be built
+  PREV="$(cat "$LIVE_FILE" 2>/dev/null || git rev-parse HEAD)"
+  git cat-file -e "$PREV^{commit}" 2>/dev/null || PREV="$(git rev-parse HEAD)"
   git fetch -q origin "$BRANCH"
   if ! git merge -q --ff-only "origin/$BRANCH"; then
     say "This PC has commits that aren't on GitHub, so main can't be updated cleanly. Nothing deployed."
@@ -35,7 +39,7 @@ if [ "${DEPLOY_STAGE:-}" != "build" ]; then
   fi
   NEW="$(git rev-parse HEAD)"
   if [ "$PREV" = "$NEW" ] && [ "${GITHUB_EVENT_NAME:-}" != "workflow_dispatch" ] && [ "${FORCE:-}" != "1" ]; then
-    say "Already up to date at ${NEW:0:7}. Nothing to do."
+    say "${NEW:0:7} is already live. Nothing to do."
     exit 0
   fi
   say "Deploying ${PREV:0:7} → ${NEW:0:7}: $(git log -1 --format=%s)"
@@ -92,6 +96,7 @@ rollback() {
   git reset -q --hard "$PREV"
   # Database changes from a new migration stay: migrations only add, so the old version still runs
   if build no && restart && healthy; then
+    echo "$PREV" >"$LIVE_FILE"
     say "Back on ${PREV:0:7}. Fix the problem and push again."
   else
     say "Could not bring ${PREV:0:7} back up either. Check: journalctl -u tender-backend -u tender-frontend -n 100"
@@ -104,4 +109,5 @@ build yes
 restart
 healthy || rollback
 trap - ERR
+echo "$NEW" >"$LIVE_FILE"
 say "Done: ${NEW:0:7} is live."
