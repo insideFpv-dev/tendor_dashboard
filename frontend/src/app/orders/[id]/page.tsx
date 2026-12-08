@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { LinesEditor } from '@/components/AddOrder';
 import { DocList, DocUploader } from '@/components/Documents';
 import { PeoplePicker } from '@/components/PeoplePicker';
+import { EntryPassTable } from '@/components/TenderExtras';
 import { setCrumb } from '@/components/TopBar';
 import { announceSaved, Dialog, Fact, Field, Footer, ofRole, useEmployees, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -654,6 +655,11 @@ function AtpSection({ o, reload, removeDoc, google }: { o: Order; reload: () => 
           {editable && <div style={{ marginTop: 10 }}><DocUploader tender={o.tender} type="ATP_CERTIFICATE" endpoint={`/orders/${o.id}/documents`} label="Attach the drone acceptance certificate" onDone={reload} /></div>}
           {open && <p className="hint">{o.atpMissing.length ? `Completed once these are in: ${o.atpMissing.join(', ')}.` : ''}</p>}
         </>
+      )}
+      {a && (a.techTeam.length + a.salesTeam.length > 0) && (
+        <EntryPassTable supplyOrderId={o.id} people={[...a.techTeam.map((n) => ({ n, side: 'Tech' })), ...a.salesTeam.map((n) => ({ n, side: 'Sales' }))].map(({ n, side }) => ({
+          name: n, side, userId: o.entryPass?.[n]?.userId ?? null, status: o.entryPass?.[n]?.status ?? 'UNKNOWN',
+        }))} />
       )}
       {a?.completedAt && <PerfCert o={o} reload={reload} removeDoc={removeDoc} />}
     </div>

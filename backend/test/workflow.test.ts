@@ -626,3 +626,33 @@ test('orders: ePBG, payment check, quantity change, lots (16-step flow)', async 
   assert.equal(w.reasonGroup({ state: 'NO_BID', noBidReason: 'x', lostReason: null, qualified: null, techSaidNo: false, noBidCategory: 'LOW_MARGIN' }), 'No-bid: low margin');
   assert.equal(w.reasonGroup({ state: 'DISQUALIFIED', noBidReason: null, lostReason: 'x', qualified: false, techSaidNo: false }), 'Disqualified at the TEC');
 });
+
+test('company and employee documents: status, Aadhaar masking, encryption, entry-pass IDs', async () => {
+  const r = await import('../src/records/doc-rules');
+  const now = new Date('2026-12-08T06:00:00Z');
+  const day = 86_400_000;
+  assert.equal(r.docStatus(null, now).status, 'NO_EXPIRY');
+  assert.deepEqual(r.docStatus(new Date(now.getTime() + 21 * day), now), { status: 'EXPIRING', daysLeft: 21 });
+  assert.equal(r.docStatus(new Date(now.getTime() + 90 * day), now).status, 'VALID');
+  assert.equal(r.docStatus(new Date(now.getTime() - day), now).status, 'EXPIRED');
+  assert.equal(r.canAttach(new Date(now.getTime() - day), now), false);
+  assert.equal(r.canAttach(null, now), true);
+  // Only the last 4 digits are kept; the full number never comes back
+  assert.equal(r.maskAadhaar('2345 6789 4821'), 'XXXX XXXX 4821');
+  assert.equal(r.maskAadhaar('234567894821'), 'XXXX XXXX 4821');
+  assert.equal(r.maskAadhaar('1234 5678 9012'), null);
+  assert.equal(r.maskAadhaar('98765'), null);
+  // AES-256-GCM round trip; a changed byte is refused
+  const key = r.encryptionKey('a'.repeat(64))!;
+  assert.equal(key.length, 32);
+  assert.equal(r.encryptionKey('short'), null);
+  const blob = r.encrypt(Buffer.from('aadhaar scan'), key);
+  assert.notEqual(blob.toString('utf8').includes('aadhaar'), true);
+  assert.equal(r.decrypt(blob, key).toString(), 'aadhaar scan');
+  blob[blob.length - 1] ^= 1;
+  assert.throws(() => r.decrypt(blob, key));
+  // Entry pass: an unexpired Aadhaar or company ID; police verification alone doesn't count
+  assert.equal(r.hasEntryPassId([{ type: 'AADHAAR', validUntil: null }], now), true);
+  assert.equal(r.hasEntryPassId([{ type: 'POLICE_VERIFICATION', validUntil: null }], now), false);
+  assert.equal(r.hasEntryPassId([{ type: 'COMPANY_ID', validUntil: new Date(now.getTime() - day) }], now), false);
+});

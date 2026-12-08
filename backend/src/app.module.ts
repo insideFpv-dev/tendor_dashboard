@@ -8,6 +8,7 @@ import { MailModule } from './mail/mail.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { OrdersModule } from './orders/orders.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { CompanyEmployeeDocsModule } from './records/company-employee-docs.module';
 import { RecordsModule } from './records/records.module';
 import { RemindersModule } from './reminders/reminders.module';
 import { TendersModule } from './tenders/tenders.module';
@@ -28,6 +29,7 @@ import { WorkModule } from './work/work.module';
     IntegrationsModule,
     TendersModule,
     RecordsModule,
+    CompanyEmployeeDocsModule,
     OrdersModule,
     WorkModule,
   ],

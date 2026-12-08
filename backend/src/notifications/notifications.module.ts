@@ -48,7 +48,7 @@ export interface NotifyTarget {
 export interface NotifyOptions {
   target: NotifyTarget;
   actorId: string;
-  tenderId: string;
+  tenderId?: string; // absent for notices not about a tender (e.g. a company document expiring)
   type: string;
   message: string;
   email?: boolean; // key outcomes also go by email

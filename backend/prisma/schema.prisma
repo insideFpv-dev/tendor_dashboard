@@ -152,6 +152,8 @@ model User {
   reminders        Reminder[]
   notifications    Notification[]
   activityLogs     ActivityLog[]
+  companyDocsOwned CompanyDocument[]  @relation("CompanyDocOwner")
+  employeeDocs     EmployeeDocument[] @relation("EmployeeDocOf")
 }
 
 model Role {
@@ -285,6 +287,7 @@ model Tender {
   corrigenda       Corrigendum[]
   queries          ClarificationQuery[]
   raResult         ReverseAuction?
+  companyDocs      TenderCompanyDocument[]
   matchingOffer    MatchingOffer?
   representation   Representation?
   emdExempt        Boolean   @default(true) // insideFPV is a DPIIT startup: EMD exempt
@@ -869,4 +872,77 @@ model Deduction {
   note      String?
 
   @@index([paymentId])
+}
+
+
+/// Reusable company papers (Udyam/MSE, DPIIT, MII Class-1, ISO, OEM authorisations, turnover,
+/// performance certificates), attached to bid applications (step 4). Expired ones can't be attached.
+model CompanyDocument {
+  id                String    @id @default(cuid())
+  type              String    // REGISTRATION, EMD_EXEMPTION, MII, QUALITY, OEM, FINANCIAL, PAST_PERFORMANCE, OTHER
+  title             String
+  number            String?
+  validUntil        DateTime?
+  ownerId           String?
+  owner             User?     @relation("CompanyDocOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  fileUrl           String
+  fileName          String
+  mimeType          String?
+  size              Int?
+  sha256            String?
+  uploadedById      String
+  expiryNotifiedAt  DateTime? // the 30-day reminder went out (cleared when the date changes)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  usedIn            TenderCompanyDocument[]
+}
+
+/// A company document attached to a bid application ("used in bids")
+model TenderCompanyDocument {
+  tenderId          String
+  tender            Tender          @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  companyDocumentId String
+  companyDocument   CompanyDocument @relation(fields: [companyDocumentId], references: [id], onDelete: Cascade)
+  attachedById      String
+  attachedAt        DateTime        @default(now())
+
+  @@id([tenderId, companyDocumentId])
+}
+
+/// Employee IDs for gate passes (HR and Admin only). Aadhaar is kept masked (last 4 digits);
+/// the file is encrypted (AES-256-GCM) before it is stored and is only ever served through the API.
+model EmployeeDocument {
+  id                String    @id @default(cuid())
+  userId            String
+  user              User      @relation("EmployeeDocOf", fields: [userId], references: [id], onDelete: Cascade)
+  type              String    // AADHAAR, COMPANY_ID, POLICE_VERIFICATION
+  maskedNumber      String?   // Aadhaar: "XXXX XXXX 1234"; others: the ID / reference number
+  validUntil        DateTime?
+  fileUrl           String    // encrypted blob
+  fileName          String
+  mimeType          String?
+  size              Int?
+  uploadedById      String
+  expiryNotifiedAt  DateTime?
+  createdAt         DateTime  @default(now())
+  logs              EmployeeDocLog[]
+
+  @@index([userId])
+}
+
+/// Every view, download, send and upload of an employee document
+model EmployeeDocLog {
+  id           String            @id @default(cuid())
+  documentId   String?
+  document     EmployeeDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  employeeId   String
+  actorId      String
+  action       String            // UPLOAD, VIEW, DOWNLOAD, SEND, DELETE
+  tenderId     String?
+  supplyOrderId String?
+  detail       String?
+  at           DateTime          @default(now())
+
+  @@index([employeeId])
+  @@index([at])
 }

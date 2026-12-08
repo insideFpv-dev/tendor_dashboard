@@ -12,7 +12,7 @@ import {
   ApplyForm, CompetitorsForm, CostForm, FinalForm, PrebidForm, QualificationForm, ReviewForm, TecSalesForm, TecTechForm,
 } from '@/components/StepForms';
 import {
-  CancelDialog, CorrigendaCard, ItemsCard, ItemsTable, MatchingOfferCard, NoBidDialog, QueriesCard, RaCard, RepresentationCard,
+  CancelDialog, CompanyDocsOnBid, CorrigendaCard, EntryPassTable, ItemsCard, ItemsTable, MatchingOfferCard, NoBidDialog, QueriesCard, RaCard, RepresentationCard,
 } from '@/components/TenderExtras';
 import { setCrumb } from '@/components/TopBar';
 import { Fact, useEmployees, useLoad } from '@/components/ui';
@@ -504,6 +504,7 @@ function ApplyTab({ t, reload }: { t: Tender; reload: () => void }) {
                   canRemove={can('apply.edit') && t.state === 'OPEN' && t.currentStep <= 9} onChanged={reload} />
                 {can('apply.edit') && t.state === 'OPEN' && t.currentStep <= 9 && <div style={{ marginTop: 10 }}><DocUploader tender={t} type="BID_SUBMISSION" onDone={reload} /></div>}
               </div>
+              <CompanyDocsOnBid t={t} editable={can('apply.edit') && t.state === 'OPEN' && t.currentStep >= 4 && t.currentStep <= 9} />
             </>
           ) : <Waiting t={t} n={4} who="Sales" />}
         </StepCard>
@@ -587,6 +588,7 @@ function TecTab({ t, reload, canSee }: { t: Tender; reload: () => void; canSee: 
             {can('tec_team.view') && <Fact t="Attending from Sales" v={names(tecSales, t.tecOtherSales)} />}
             <Fact t="Attending from Tech" v={names(tecTech, t.tecOtherTech)} />
           </dl>
+          <EntryPassTable tenderId={t.id} people={t.tecAttendees.map((a) => ({ userId: a.user.id, name: a.user.name, side: a.side === 'TECH' ? 'Tech' : 'Sales', status: t.entryPass?.[a.user.id] ?? 'MISSING' }))} />
           {tecSteps && can('tec_team.edit') && (
             <div className="subcard">
               <h3 className="sub">Sales: date, place, project manager and Sales attendees</h3>

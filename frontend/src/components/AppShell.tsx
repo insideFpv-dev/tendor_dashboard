@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  IconBuilding, IconCalendar, IconChartBar, IconChecklist, IconFiles, IconKey, IconLayoutKanban, IconListCheck, IconLogout, IconMenu2,
+  IconBuilding, IconCalendar, IconCertificate, IconChartBar, IconChecklist, IconFiles, IconId, IconKey, IconLayoutKanban, IconListCheck, IconLogout, IconMenu2,
   IconMoon, IconSettings, IconShieldLock, IconSun, IconSwords, IconTool, IconTruckDelivery, IconUsers, IconX,
 } from '@tabler/icons-react';
 import Link from 'next/link';
@@ -117,6 +117,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         { href: '/competitors', label: 'Competitors', icon: <IconSwords className="i" stroke={1.8} />, show: can('competitors.view') },
         { href: '/calendar', label: 'Calendar', icon: <IconCalendar className="i" stroke={1.8} />, show: true },
         { href: '/documents', label: 'Documents', icon: <IconFiles className="i" stroke={1.8} />, show: can('documents.view') },
+        { href: '/company-documents', label: 'Company Documents', icon: <IconCertificate className="i" stroke={1.8} />, show: can('company_docs.view') },
+        { href: '/employee-documents', label: 'Employee Documents', icon: <IconId className="i" stroke={1.8} />, show: can('employee_docs.view') },
         { href: '/reports', label: 'Reports', icon: <IconChartBar className="i" stroke={1.8} />, show: can('reports.view') },
       ],
     },

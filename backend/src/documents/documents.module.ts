@@ -7,7 +7,7 @@ import {
 import { createHmac, randomUUID, timingSafeEqual } from 'crypto';
 import type { Response } from 'express';
 import { createReadStream, existsSync } from 'fs';
-import { mkdir, unlink, writeFile } from 'fs/promises';
+import { mkdir, readFile, unlink, writeFile } from 'fs/promises';
 import { dirname, resolve, sep } from 'path';
 import { ExtractionService } from './extraction.service';
 
@@ -53,6 +53,18 @@ export class StorageService {
       this.logger.error(`Could not save ${file.originalname}: ${(e as Error).message}`);
       throw new ServiceUnavailableException(`Could not save the file (${(e as Error).message}). Check the file storage settings in backend/.env.`);
     }
+  }
+
+  /** Saves raw bytes (e.g. an encrypted employee ID) under a folder; returns the key. */
+  uploadBytes(bytes: Buffer, folder: string, name = 'file.bin'): Promise<string> {
+    return this.upload({ buffer: bytes, originalname: name, mimetype: 'application/octet-stream', size: bytes.length } as Express.Multer.File, folder);
+  }
+
+  /** Reads a stored file back (used for encrypted employee IDs, which are never served by link). */
+  async read(key: string): Promise<Buffer> {
+    if (key.startsWith(LOCAL_PREFIX)) return readFile(this.localPath(key.slice(LOCAL_PREFIX.length)));
+    const out = await this.s3.send(new GetObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }));
+    return Buffer.from(await out.Body!.transformToByteArray());
   }
 
   async remove(key: string): Promise<void> {

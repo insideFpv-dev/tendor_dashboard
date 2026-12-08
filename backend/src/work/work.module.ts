@@ -9,7 +9,8 @@ import { markDuplicates } from '../documents/file-checks';
 import { CalendarSyncService } from '../integrations/integrations.module';
 import { PrismaService } from '../prisma/prisma.module';
 import { visibilityWhere } from '../tenders/visibility';
-import { byDue, reasonGroup, tasksFor, upcoming, waitingOnOthers, type WorkTender } from './work-rules';
+import { hasEntryPassId } from '../records/doc-rules';
+import { byDue, reasonGroup, tasksFor, upcoming, waitingOnOthers, type Task, type WorkTender } from './work-rules';
 
 const DAY = 86_400_000;
 const STEP_TITLES = ['', 'Upload', 'Feasibility', 'Cost price', 'Apply on GeM', 'Pre-bid', 'TEC team', 'Competitors', 'Clarifications and who qualified',
@@ -69,7 +70,8 @@ export class WorkService {
   async myWork(user: AuthUser) {
     const now = new Date();
     const all = await this.tenders(user, { OR: [{ state: 'OPEN' }, { state: { in: ['WON', 'WON_MATCHED'] }, currentStep: { lte: 16 } }] });
-    const tasks = all.flatMap((t) => tasksFor(t, user.permissions, now)).sort(byDue)
+    const idTasks = user.permissions.includes(P.employeeDocs.edit) ? await this.missingIdTasks(now) : [];
+    const tasks = [...all.flatMap((t) => tasksFor(t, user.permissions, now)), ...idTasks].sort(byDue)
       // "locked": can't be done yet (who qualified opens on the TEC day, final prices after the bid closes)
       .map((x) => ({ ...x, daysLeft: daysLeft(x.due, now), locked: !!x.opensOn && now < (x.step === 8 ? startOfIstDay(x.opensOn) : x.opensOn) }));
     const waiting = all.filter((t) => waitingOnOthers(t, user.id, user.permissions)).map((t) => ({
@@ -87,6 +89,47 @@ export class WorkService {
       },
       tasks, waiting, upcoming: coming,
     };
+  }
+
+  /**
+   * HR / Admin: people going to a TEC or ATP in the next 14 days without an ID on file for the
+   * gate pass (brief v2, Part C 16). One task per person and meeting.
+   */
+  private async missingIdTasks(now: Date): Promise<Task[]> {
+    const until = new Date(now.getTime() + 14 * DAY);
+    const [tecs, atps] = await Promise.all([
+      this.prisma.tender.findMany({
+        where: { state: 'OPEN', tecDateTime: { gte: now, lte: until } },
+        select: { id: true, bidNo: true, customerName: true, itemCategory: true, tecDateTime: true, tecAttendees: { select: { user: { select: { id: true, name: true } } } } },
+      }),
+      this.prisma.supplyOrder.findMany({
+        where: { stage: 'ATP', atp: { at: { gte: now, lte: until } } },
+        select: { id: true, orderNo: true, atp: { select: { at: true, techTeam: true, salesTeam: true } }, tender: { select: { id: true, bidNo: true, customerName: true, itemCategory: true } } },
+      }),
+    ]);
+    const atpNames = [...new Set(atps.flatMap((o) => [...(o.atp?.techTeam ?? []), ...(o.atp?.salesTeam ?? [])]))];
+    const atpUsers = atpNames.length ? await this.prisma.user.findMany({ where: { name: { in: atpNames } }, select: { id: true, name: true } }) : [];
+    const ids = [...new Set([...tecs.flatMap((t) => t.tecAttendees.map((a) => a.user.id)), ...atpUsers.map((u) => u.id)])];
+    if (!ids.length) return [];
+    const docs = await this.prisma.employeeDocument.findMany({ where: { userId: { in: ids } }, select: { userId: true, type: true, validUntil: true } });
+    const missing = (uid: string) => !hasEntryPassId(docs.filter((d) => d.userId === uid), now);
+    const out: Task[] = [];
+    for (const t of tecs) {
+      for (const a of t.tecAttendees) {
+        if (!missing(a.user.id)) continue;
+        out.push({ tenderId: t.id, orderId: null, bidNo: t.bidNo, title: t.customerName ?? t.itemCategory ?? t.bidNo, step: 6,
+          text: `Add ${a.user.name}'s ID for the TEC gate pass`, due: t.tecDateTime, dueLabel: 'TEC', opensOn: null, href: `/employee-documents?user=${a.user.id}` });
+      }
+    }
+    for (const o of atps) {
+      for (const n of [...(o.atp?.techTeam ?? []), ...(o.atp?.salesTeam ?? [])]) {
+        const u = atpUsers.find((x) => x.name === n);
+        if (!u || !missing(u.id)) continue;
+        out.push({ tenderId: o.tender.id, orderId: o.id, bidNo: o.tender.bidNo, title: o.tender.customerName ?? o.tender.itemCategory ?? o.tender.bidNo, step: 14,
+          text: `Add ${u.name}'s ID for the ATP gate pass`, due: o.atp!.at, dueLabel: 'ATP', opensOn: null, href: `/employee-documents?user=${u.id}` });
+      }
+    }
+    return out;
   }
 
   // ───── Calendar ─────

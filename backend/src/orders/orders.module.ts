@@ -10,6 +10,7 @@ import {
 } from 'class-validator';
 import { AuthUser, CurrentUser, JwtAuthGuard, PermissionsGuard, RequirePermissions } from '../auth/guards';
 import { P } from '../auth/permissions';
+import { hasEntryPassId } from '../records/doc-rules';
 import { daysLeft, deliverBy, dispatchBy } from '../common/calc';
 import { addDays, addMonths } from '../common/dates';
 import { fmtIst, fmtIstDate } from '../common/ist';
@@ -266,8 +267,16 @@ export class OrdersService {
     const ourFinal = o.tender.competitors[0]?.finalPrice ?? null;
     const { competitors: _c, tecAttendees: _t, prebidAttendees: _p, ...tender } = o.tender;
     const now = new Date();
+    // Gate passes for the ATP team (kept as names): ON_FILE / MISSING for people with a login, UNKNOWN for others
+    const team = [...(o.atp?.techTeam ?? []), ...(o.atp?.salesTeam ?? [])];
+    const people = team.length ? await this.prisma.user.findMany({ where: { name: { in: team } }, select: { id: true, name: true, employeeDocs: { select: { type: true, validUntil: true } } } }) : [];
+    const entryPass = Object.fromEntries(team.map((n) => {
+      const u = people.find((p) => p.name === n);
+      return [n, u ? { userId: u.id, status: hasEntryPassId(u.employeeDocs, now) ? 'ON_FILE' : 'MISSING' } : { userId: null, status: 'UNKNOWN' }];
+    }));
     return {
       ...o,
+      entryPass,
       tender: { ...tender, customerName: can(P.supplyOrders.view) || can(P.bidUpload.view) ? tender.customerName : null, customerAddress: can(P.supplyOrders.view) ? tender.customerAddress : null },
       // Order value: as on the supply order (else our final price); money roles only
       orderValue: can(P.finalPrices.view) || can(P.payment.view) || can(P.epbg.view) ? (o.orderValue ?? ourFinal) : null,

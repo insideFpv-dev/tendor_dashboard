@@ -36,7 +36,7 @@ export class TendersController {
     const n = Number(step);
     return this.tenders.list(u, {
       state: state && states.includes(state) ? state : undefined,
-      step: Number.isInteger(n) && n >= 1 && n <= 14 ? n : undefined,
+      step: Number.isInteger(n) && n >= 1 && n <= 17 ? n : undefined,
     });
   }
 
@@ -255,5 +255,6 @@ export class TendersController {
   imports: [DocumentsModule, NotificationsModule, RemindersModule],
   controllers: [TendersController],
   providers: [TendersService, FlowService],
+  exports: [TendersService],
 })
 export class TendersModule {}

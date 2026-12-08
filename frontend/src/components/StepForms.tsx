@@ -8,7 +8,7 @@ import { amountError, futureError, placeError } from '@/lib/rules';
 import { fmtDateTime, inr, SPEC_LABEL, type SpecRow, type Tender } from '@/lib/types';
 import { DocList, DocUploader } from './Documents';
 import { Margin } from './Margin';
-import { usePerItem } from './TenderExtras';
+import { CompanyDocsOnBid, usePerItem } from './TenderExtras';
 import { PeoplePicker } from './PeoplePicker';
 import { Choice, Field, Footer, ofRole, useEmployees, useStep } from './ui';
 
@@ -154,7 +154,8 @@ export function ApplyForm({ tender, onDone }: Props) {
       <p className="hint" style={{ margin: '0 0 8px' }}>Technical bid, BOQ, EMD, OEM authorisation, certificates… More can be added until final bidding.</p>
       <DocList tender={tender} docs={docs} canRemove onChanged={onDone} empty="No documents uploaded yet" />
       <div style={{ marginTop: 10 }}><DocUploader tender={tender} type="BID_SUBMISSION" onDone={onDone} /></div>
-      {tender.emdExempt && <div className="alert info" style={{ marginTop: 14 }}>EMD exempt: insideFPV is a DPIIT-recognised startup. Attach the exemption certificate with the documents.</div>}
+      <CompanyDocsOnBid t={tender} editable />
+      {tender.emdExempt && <div className="alert info" style={{ marginTop: 14 }}>EMD exempt: insideFPV is a DPIIT-recognised startup. Attach the DPIIT recognition from Company documents.</div>}
       {per.has ? (
         <div style={{ marginTop: 18 }}>
           <h3 className="sub">Quoted price per unit, per item</h3>
@@ -170,8 +171,8 @@ export function ApplyForm({ tender, onDone }: Props) {
           </div>
         </div>
       )}
-      <Footer error={error} busy={busy} label="Mark as applied on GeM" note={!docs.length ? 'Upload at least one document first.' : undefined}
-        disabled={!docs.length || (per.has ? !per.complete || per.bad : !price || !!amountError(price))}
+      <Footer error={error} busy={busy} label="Mark as applied on GeM" note={!docs.length ? 'Upload or attach at least one document.' : undefined}
+        disabled={(per.has ? !per.complete || per.bad : !price || !!amountError(price))}
         onClick={() => submit('apply', per.has ? { prices: per.body } : { quotedPrice: Number(price) })} />
     </>
   );

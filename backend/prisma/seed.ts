@@ -29,6 +29,22 @@ async function main() {
     await prisma.setting.create({ data: { key: v2, value: new Date().toISOString() } });
   }
 
+  // 1c. Brief v2 part 3: company documents, employee documents, entry-pass IDs. Existing roles get the
+  //     new modules once (HR is created with its defaults in step 2 below).
+  const part3 = 'MIGRATION_PART3_DOCUMENTS';
+  if (!(await prisma.setting.findUnique({ where: { key: part3 } }))) {
+    const grants: [string, string[]][] = [['Sales', ['company_docs.view', 'entry_pass.view']], ['Accounts', ['company_docs.view', 'company_docs.edit']]];
+    for (const [roleName, keys] of grants) {
+      const role = await prisma.role.findUnique({ where: { name: roleName } });
+      if (!role) continue;
+      for (const key of keys) {
+        const p = await prisma.permission.upsert({ where: { key }, update: {}, create: { key, description: labels[key] } });
+        await prisma.rolePermission.createMany({ data: [{ roleId: role.id, permissionId: p.id }], skipDuplicates: true });
+      }
+    }
+    await prisma.setting.create({ data: { key: part3, value: new Date().toISOString() } });
+  }
+
   const partD = 'MIGRATION_PART_D_MODULES';
   if (!(await prisma.setting.findUnique({ where: { key: partD } }))) {
     const roles = await prisma.role.findMany({ include: { permissions: { include: { permission: true } } } });

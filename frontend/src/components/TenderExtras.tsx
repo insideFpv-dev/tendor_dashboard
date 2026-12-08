@@ -14,7 +14,8 @@ import { fromIstInput, toIstInput } from '@/lib/ist';
 import { amountError } from '@/lib/rules';
 import { fmtDate, fmtDateTime, inr, NO_BID_CATEGORY, type Tender } from '@/lib/types';
 import { DocList, DocUploader } from './Documents';
-import { announceSaved, Dialog, Fact, Field, Footer, useEmployees } from './ui';
+import { COMPANY_DOC_LABEL, openCompanyDoc, StatusPill, type CompanyDoc, type CompanyDocType, type DocStatus } from './CompanyDocs';
+import { announceSaved, Dialog, Fact, Field, Footer, useEmployees, useLoad } from './ui';
 
 type Props = { t: Tender; reload: () => void };
 
@@ -544,6 +545,165 @@ export function CancelDialog({ t, reload, onClose }: Props & { onClose: () => vo
           const ok = await run(() => api(`/tenders/${t.id}/cancel`, { body: { reason: reason.trim(), cancelledOn: fromIstInput(on) } }), 'Marked as cancelled');
           if (ok) onClose();
         }} />
+    </Dialog>
+  );
+}
+
+// ───────────── Step 4 · company documents on the application ─────────────
+
+interface AttachedDoc { id: string; type: CompanyDocType; title: string; number: string | null; validUntil: string | null; fileName: string; status: DocStatus; daysLeft: number | null }
+
+/** Company documents attached to this application, and the picker (expired ones can't be picked). */
+export function CompanyDocsOnBid({ t, editable }: { t: Tender; editable: boolean }) {
+  const { can } = useAuth();
+  const { data, error, reload } = useLoad<AttachedDoc[]>(can('apply.view') ? `/tenders/${t.id}/company-documents` : null);
+  const [picking, setPicking] = useState(false);
+  const canPick = editable && can('company_docs.view');
+  if (!can('apply.view')) return null;
+  return (
+    <div className="subcard">
+      <h3 className="sub">From Company Documents <span className="hint">· Udyam/MSE, DPIIT (EMD exemption), MII Class-1, ISO, OEM authorisation…</span></h3>
+      {error && <div className="alert bad">{error}</div>}
+      {data && !data.length && <p className="muted" style={{ margin: '0 0 8px' }}>None attached yet.</p>}
+      {!!data?.length && (
+        <ul className="list">
+          {data.map((d) => (
+            <li key={d.id}>
+              <div className="grow"><b>{d.title}</b><span>{COMPANY_DOC_LABEL[d.type]}{d.number ? ` · ${d.number}` : ''}{d.validUntil ? ` · valid until ${fmtDate(d.validUntil)}` : ''}</span></div>
+              <StatusPill status={d.status} daysLeft={d.daysLeft} />
+              <button type="button" className="btn ghost sm" onClick={() => openCompanyDoc(`/tenders/${t.id}/company-documents/${d.id}/link`)}>Preview</button>
+              {editable && (
+                <button type="button" className="btn ghost sm" aria-label={`Remove ${d.title}`}
+                  onClick={async () => { await api(`/tenders/${t.id}/company-documents/${d.id}`, { method: 'DELETE' }).catch((e) => window.alert((e as Error).message)); reload(); }}>
+                  <IconTrash className="i" stroke={1.8} />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {canPick && <button type="button" className="btn sm" style={{ marginTop: 8 }} onClick={() => setPicking(true)}><IconPlus className="i" stroke={2} /> Attach from Company documents</button>}
+      {picking && <PickCompanyDocs t={t} attached={(data ?? []).map((d) => d.id)} onClose={() => setPicking(false)} onDone={() => { setPicking(false); reload(); }} />}
+    </div>
+  );
+}
+
+function PickCompanyDocs({ t, attached, onClose, onDone }: { t: Tender; attached: string[]; onClose: () => void; onDone: () => void }) {
+  const { data, error: loadError } = useLoad<CompanyDoc[]>('/company-documents');
+  const [ids, setIds] = useState<string[]>([]);
+  const { busy, error, run } = useSave(onDone);
+  const list = (data ?? []).filter((d) => !attached.includes(d.id));
+  return (
+    <Dialog title="Attach Company Documents" onClose={onClose} wide>
+      {loadError && <div className="alert bad">{loadError}</div>}
+      {data && !list.length && <p className="muted">Nothing more to attach. Add documents under Company Documents.</p>}
+      <ul className="list">
+        {list.map((d) => {
+          const expired = d.status === 'EXPIRED';
+          return (
+            <li key={d.id}>
+              <input type="checkbox" aria-label={`Attach ${d.title}`} disabled={expired} checked={ids.includes(d.id)}
+                onChange={(e) => setIds(e.target.checked ? [...ids, d.id] : ids.filter((x) => x !== d.id))} />
+              <div className="grow"><b>{d.title}</b><span>{COMPANY_DOC_LABEL[d.type]}{d.number ? ` · ${d.number}` : ''}{expired ? ' · expired: upload the renewed one first' : ''}</span></div>
+              <StatusPill status={d.status} daysLeft={d.daysLeft} />
+            </li>
+          );
+        })}
+      </ul>
+      <Footer error={error} busy={busy} label={`Attach ${ids.length || ''}`.trim()} disabled={!ids.length}
+        onClick={() => run(() => api(`/tenders/${t.id}/company-documents`, { body: { ids } }), 'Documents attached')}>
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
+      </Footer>
+    </Dialog>
+  );
+}
+
+// ───────────── Gate passes: ID on file for TEC / ATP attendees ─────────────
+
+export interface PassPerson { userId: string | null; name: string; side?: string; status: 'ON_FILE' | 'MISSING' | 'UNKNOWN' }
+
+/** "ID for entry pass" per attendee, and Send IDs to the buyer (Sales can send but never open them). */
+export function EntryPassTable({ people, tenderId, supplyOrderId }: { people: PassPerson[]; tenderId?: string; supplyOrderId?: string }) {
+  const { can } = useAuth();
+  const [sending, setSending] = useState(false);
+  if (!people.length) return null;
+  const canSend = can('entry_pass.view') || can('employee_docs.edit');
+  const pill = { ON_FILE: ['ID on file', 'st-green'], MISSING: ['ID missing', 'st-red'], UNKNOWN: ['No login: not tracked', 'st-grey'] } as const;
+  return (
+    <div className="subcard">
+      <h3 className="sub">ID for Entry Pass <span className="hint">· Units ask for attendee IDs for gate passes. IDs come from Employee documents.</span></h3>
+      <div className="tw">
+        <table>
+          <thead><tr><th style={{ width: 40 }}>No.</th>{people.some((p) => p.side) && <th>Side</th>}<th>Person</th><th>ID for Entry Pass</th></tr></thead>
+          <tbody>
+            {people.map((p, i) => (
+              <tr key={`${p.userId ?? p.name}-${i}`}>
+                <td className="muted">{i + 1}</td>{people.some((x) => x.side) && <td>{p.side ?? ''}</td>}<td>{p.name}</td>
+                <td><span className={`st ${pill[p.status][1]}`}>{pill[p.status][0]}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {canSend && people.some((p) => p.status === 'ON_FILE') && (
+        <div className="row" style={{ justifyContent: 'flex-end', marginTop: 10 }}>
+          <button type="button" className="btn sm" onClick={() => setSending(true)}>Send IDs to buyer</button>
+        </div>
+      )}
+      {sending && <SendIdsDialog people={people} tenderId={tenderId} supplyOrderId={supplyOrderId} onClose={() => setSending(false)} />}
+    </div>
+  );
+}
+
+function SendIdsDialog({ people, tenderId, supplyOrderId, onClose }: { people: PassPerson[]; tenderId?: string; supplyOrderId?: string; onClose: () => void }) {
+  const ready = people.filter((p) => p.status === 'ON_FILE' && p.userId);
+  const [ids, setIds] = useState<string[]>(ready.map((p) => p.userId!));
+  const [to, setTo] = useState('');
+  const [note, setNote] = useState('');
+  const [result, setResult] = useState<{ sent: string[]; missing: string[] } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const emailErr = to && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to.trim()) ? 'Enter an email address' : '';
+  async function send() {
+    setBusy(true);
+    setError('');
+    try {
+      setResult(await api<{ sent: string[]; missing: string[] }>('/employee-documents/send', { body: { tenderId, supplyOrderId, userIds: ids, to: to.trim(), note: note.trim() || undefined } }));
+      announceSaved('IDs sent');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog title="Send IDs to Buyer" onClose={onClose}>
+      {result ? (
+        <>
+          <div className="alert good">Sent to {to}: {result.sent.join(', ')}.</div>
+          {result.missing.length > 0 && <div className="alert warn" style={{ marginTop: 8 }}>No ID on file for: {result.missing.join(', ')}.</div>}
+          <div className="row end"><button type="button" className="btn pri" onClick={onClose}>Done</button></div>
+        </>
+      ) : (
+        <>
+          <p className="muted" style={{ marginTop: 0 }}>The ID files are emailed straight to the buyer for the gate pass. You don&apos;t see them; the send is logged.</p>
+          <ul className="list">
+            {ready.map((p) => (
+              <li key={p.userId}>
+                <input type="checkbox" aria-label={`Send ${p.name}`} checked={ids.includes(p.userId!)} onChange={(e) => setIds(e.target.checked ? [...ids, p.userId!] : ids.filter((x) => x !== p.userId))} />
+                <div className="grow"><b>{p.name}</b></div>
+              </li>
+            ))}
+          </ul>
+          <div className="form" style={{ marginTop: 12 }}>
+            <Field label="Buyer's email" required type="email" full value={to} onChange={setTo} error={emailErr} maxLength={200} />
+            <Field label="Note (optional)" full textarea value={note} onChange={setNote} maxLength={1000} />
+          </div>
+          <Footer error={error} busy={busy} label="Send IDs" disabled={!ids.length || !to.trim() || !!emailErr} onClick={send}>
+            <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          </Footer>
+        </>
+      )}
     </Dialog>
   );
 }

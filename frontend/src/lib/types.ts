@@ -155,6 +155,8 @@ export interface Tender extends Omit<TenderRow, 'tec' | 'competitorCount' | 'our
     payment: { receivedOn: string } | null; delivery: { doneAt: string | null } | null; epbg: { id: string } | null;
   } | null;
   activityLogs?: { id: string; action: string; createdAt: string; user: { name: string } | null }[];
+  /** Gate passes: whether each TEC attendee's ID is on file (by user id) */
+  entryPass?: Record<string, 'ON_FILE' | 'MISSING'>;
   /** Admin corrections on finished steps (sent to Admin only) */
   stepLogs?: { id: string; step: number; field: string | null; oldValue: unknown; newValue: unknown; reason: string | null; at: string; byUser: { name: string } }[];
 }
@@ -206,6 +208,8 @@ export interface Order {
   } | null;
   calendarEvents: { kind: string; googleEventId: string | null; syncError: string | null }[];
   documents: TenderDocument[];
+  /** Gate passes for the ATP team, by name */
+  entryPass?: Record<string, { userId: string | null; status: 'ON_FILE' | 'MISSING' | 'UNKNOWN' }>;
 }
 
 // ── labels ──

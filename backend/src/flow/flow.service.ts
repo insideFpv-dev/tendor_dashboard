@@ -148,7 +148,8 @@ export class FlowService {
 
   async apply(id: string, user: AuthUser, dto: ApplyDto) {
     const t = await this.load(id, user, 'apply');
-    const docs = await this.prisma.tenderDocument.count({ where: { tenderId: id, type: 'BID_SUBMISSION' } });
+    const docs = await this.prisma.tenderDocument.count({ where: { tenderId: id, type: 'BID_SUBMISSION' } })
+      + await this.prisma.tenderCompanyDocument.count({ where: { tenderId: id } }); // uploaded, or attached from Company documents
     if (!docs) throw new BadRequestException('Attach the application documents first (technical bid, BOQ, certificates…)');
     const total = this.perItem(t, dto.prices, dto.quotedPrice, 'quoted');
     await this.prisma.$transaction([

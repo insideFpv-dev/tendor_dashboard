@@ -5,6 +5,7 @@ import { P } from '../auth/permissions';
 import { daysLeft, isAtRisk, urgency } from '../common/calc';
 import { fmtIst, fmtIstDate, startOfIstDay } from '../common/ist';
 import { ALLOWED_MIME, MAX_FILE_BYTES, UPLOAD_RULES, canViewDocument, stageOf } from '../documents/document-rules';
+import { hasEntryPassId } from '../records/doc-rules';
 import { contentMatches, isPdf, markDuplicates, sha256 } from '../documents/file-checks';
 import { ExtractionService } from '../documents/extraction.service';
 import { StorageService } from '../documents/documents.module';
@@ -161,9 +162,15 @@ export class TendersService {
     const competitors = [...tender.competitors]
       .sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99) || a.competitor.name.localeCompare(b.competitor.name))
       .map((c) => ({ ...c, isUs: c.competitor.isOurCompany }));
+    // Gate passes: is each TEC attendee's ID (Aadhaar or company ID) on file? Only the yes/no, never the document
+    const idDocs = tender.tecAttendees.length
+      ? await this.prisma.employeeDocument.findMany({ where: { userId: { in: tender.tecAttendees.map((a) => a.user.id) } }, select: { userId: true, type: true, validUntil: true } })
+      : [];
+    const entryPass = Object.fromEntries(tender.tecAttendees.map((a) => [a.user.id, hasEntryPassId(idDocs.filter((d) => d.userId === a.user.id), now) ? 'ON_FILE' : 'MISSING']));
 
     return redactTender({
       ...tender,
+      entryPass,
       competitors,
       documents: markDuplicates(tender.documents)
         .filter((d) => canViewDocument(d.type, user.permissions))
@@ -364,7 +371,7 @@ export class TendersService {
   // ───────────────────────── helpers ─────────────────────────
 
   /** The tender if it exists and this user may see it; otherwise "not found". */
-  private async loadVisible(id: string, user: AuthUser) {
+  async loadVisible(id: string, user: AuthUser) {
     const t = await this.prisma.tender.findUnique({ where: { id }, include: FLOW_INCLUDE });
     if (!t) throw new NotFoundException();
     if (!canSeeTender(accessFacts(t, await this.actorIds(id)), user)) throw new NotFoundException();

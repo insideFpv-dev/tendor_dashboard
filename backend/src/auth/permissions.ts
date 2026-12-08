@@ -34,6 +34,9 @@ export const MODULES: ModuleDef[] = [
   { group: 'Records', key: 'customers', label: 'Customers', view: 'Customer units and their contacts', edit: 'Add and edit customers and contacts' },
   { group: 'Records', key: 'competitors', label: 'Competitors', view: 'Competitor list and history', edit: 'Add and edit competitors and their other spellings' },
   { group: 'Records', key: 'documents', label: 'Documents library', view: 'Every file across the tenders they can see' },
+  { group: 'Records', key: 'company_docs', label: 'Company documents', view: 'Udyam/MSE, DPIIT, MII, ISO, OEM and other company papers; attach them to applications', edit: 'Add, replace and remove company documents' },
+  { group: 'Records', key: 'employee_docs', label: 'Employee documents (Aadhaar)', view: 'Open and download employee IDs (every view is logged)', edit: 'Add and remove employee IDs' },
+  { group: 'Records', key: 'entry_pass', label: 'Entry-pass IDs (send only)', view: 'See whether each TEC/ATP attendee’s ID is on file and email it to the buyer for a gate pass, without opening it' },
   { group: 'Records', key: 'reports', label: 'Reports', view: 'Win rate, pipeline, margins and other reports' },
 
   { group: 'Admin', key: 'users', label: 'Users & roles', view: 'See users and roles', edit: 'Add users, change roles, create and edit roles' },
@@ -81,6 +84,9 @@ export const P = {
   customers: vm('customers'),
   competitors: vm('competitors'),
   documents: { view: 'documents.view' },
+  companyDocs: vm('company_docs'),
+  employeeDocs: vm('employee_docs'),
+  entryPass: { view: 'entry_pass.view' },
   reports: { view: 'reports.view' },
   users: vm('users'),
 } as const;
@@ -128,7 +134,7 @@ export const DEFAULT_ROLES: Record<string, string[]> = {
     VISIBILITY.ownOnly,
     ...both('bid_upload', 'apply', 'prebid', 'tec_team', 'tec_competitors', 'tec_outcome', 'final_prices',
       'supply_orders', 'delivery', 'atp', 'customers', 'competitors'),
-    ...view('tech_review', 'tec_tech', 'epbg', 'payment', 'documents', 'reports'),
+    ...view('tech_review', 'tec_tech', 'epbg', 'payment', 'documents', 'reports', 'company_docs', 'entry_pass'),
   ],
   // Tech: steps 2, 3, 6 (Tech attendees only), 13. Sees only the tech spec plus bid no., item,
   // quantity and closing date/time (and the TEC date and place, to attend it).
@@ -139,6 +145,11 @@ export const DEFAULT_ROLES: Record<string, string[]> = {
   Accounts: [
     VISIBILITY.all,
     ...view('supply_orders', 'delivery', 'atp'),
-    ...both('epbg', 'payment'),
+    ...both('epbg', 'payment', 'company_docs'),
+  ],
+  // HR (brief v2): employee documents and user records; nothing in the bid flow
+  HR: [
+    ...both('employee_docs'),
+    ...view('users', 'entry_pass'),
   ],
 };

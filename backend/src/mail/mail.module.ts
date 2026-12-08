@@ -32,9 +32,9 @@ export class MailService {
   }
 
   /** Returns true if sent. Never throws: a mail problem must not break the action that triggered it. */
-  async send(to: string, subject: string, text: string): Promise<boolean> {
+  async send(to: string, subject: string, text: string, files: { filename: string; content: Buffer; contentType?: string }[] = []): Promise<boolean> {
     if (!this.transport) {
-      this.logger.warn(`SMTP not set up, so this email was not sent. To: ${to} | ${subject}\n${text}`);
+      this.logger.warn(`SMTP not set up, so this email was not sent. To: ${to} | ${subject}${files.length ? ` (${files.length} attachment(s) not sent)` : ''}\n${text}`);
       return false;
     }
     try {
@@ -45,7 +45,10 @@ export class MailService {
         + `<p style="color:#5C5C5C;font-size:12px;margin-top:24px">insideFPV Tender Dashboard</p></div>`;
       await this.transport.sendMail({
         from: process.env.MAIL_FROM ?? process.env.SMTP_USER, to, subject, text, html,
-        attachments: logo ? [{ filename: 'insidefpv-logo.png', path: LOGO, cid: 'logo@insidefpv.com', contentType: 'image/png', contentDisposition: 'inline' }] : [],
+        attachments: [
+          ...(logo ? [{ filename: 'insidefpv-logo.png', path: LOGO, cid: 'logo@insidefpv.com', contentType: 'image/png', contentDisposition: 'inline' as const }] : []),
+          ...files,
+        ],
       });
       return true;
     } catch (e) {
