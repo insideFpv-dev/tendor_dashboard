@@ -811,3 +811,13 @@ dl.kv dt { color: var(--ink); } dl.kv dd { margin: 0; }
   .sb .foot br { display: none; }
   .sb .foot button { margin: 0 0 0 8px; }
 }
+
+/* ERP type: Inter 13 px everywhere, no phone text inflation, sidebar like ERPNext (13 px, regular; bold only when active) */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body, button, input, select, textarea { font-family: var(--f-body); }
+.sb, .sb .nav a, .sb .foot { font-family: var(--f-body); }
+.nav a { font-size: 13px; font-weight: 400; line-height: 1.3; letter-spacing: 0; }
+.nav a[aria-current=page] { font-weight: 600; }
+.nav .lbl { font-size: 10.5px; font-weight: 600; letter-spacing: .06em; }
+.sb-head .brand { font-size: 13px; font-weight: 700; }
+.sb-head .brand small { font-size: 11px; font-weight: 400; }
