@@ -44,10 +44,7 @@ function Customers() {
         rowKey={(c) => c.id}
         onRow={(c) => setSelected(selected === c.id ? null : c.id)}
         selectedKey={selected}
-        sections={[{
-          title: 'Organisation',
-          items: [{ key: 'all', label: 'All', match: () => true }, ...orgs.map((o) => ({ key: o, label: o, match: (c: CustomerRow) => c.organisation === o }))],
-        }]}
+        cards={orgs.slice(0, 5).map((o) => ({ key: o, label: o, match: (c: CustomerRow) => c.organisation === o, note: 'Buyer units' }))}
         filters={[
           { key: 'name', label: 'Customer', kind: 'text', value: (c) => [c.unitName] },
           { key: 'org', label: 'Organisation', kind: 'select', options: orgs.map((o) => ({ value: o, label: o })), match: (c, v) => c.organisation === v },

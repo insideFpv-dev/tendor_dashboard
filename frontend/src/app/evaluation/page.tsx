@@ -40,34 +40,21 @@ export default function Evaluation() {
         rows={applied}
         rowKey={(t) => t.id}
         href={(t) => `/tenders/${t.id}`}
-        sections={[
-          {
-            title: 'Stage',
-            items: [
-              { key: 'all', label: 'All', match: () => true },
-              { key: 'open', label: 'In Progress', match: open },
-              { key: 'tec', label: 'Pre-bid / TEC Team', match: (t) => open(t) && (t.currentStep === 5 || t.currentStep === 6) },
-              { key: 'comp', label: 'Competitors', match: (t) => open(t) && t.currentStep === 7 },
-              { key: 'q', label: 'Clarification Due', match: (t) => open(t) && !!t.openQueries },
-              { key: 'ra', label: 'Reverse Auction', match: (t) => open(t) && t.currentStep === 9 },
-              { key: 'rep', label: 'Representation', match: (t) => open(t) && !!t.representationPending },
-              { key: 'mo', label: 'Matching Offer', match: (t) => open(t) && !!t.matchingPending },
-              { key: 'won', label: 'Won', match: (t) => isWon(t.state) },
-              { key: 'noorder', label: 'Won · No Order', match: (t) => isWon(t.state) && !t.hasOrder },
-              { key: 'lost', label: 'Lost', match: (t) => t.state === 'LOST' || t.state === 'DISQUALIFIED' },
-              { key: 'cancel', label: 'Cancelled by Buyer', match: (t) => t.state === 'CANCELLED' },
-            ],
-          },
-          ...(losses.length ? [{ title: 'Lost · Reason', items: losses.map((l) => ({ key: l, label: LOSS[l] ?? l, match: (t: TenderRow) => t.lossCategory === l })) }] : []),
-          {
-            title: 'TEC',
-            items: [{ key: '14', label: 'Next 14 Days', match: (t) => !!t.tecDateTime && new Date(t.tecDateTime).getTime() >= now - DAY && new Date(t.tecDateTime).getTime() - now <= 14 * DAY }],
-          },
+        cards={[
+          { key: 'tec14', label: 'TEC in Next 14 Days', match: (t) => open(t) && !!t.tecDateTime && new Date(t.tecDateTime).getTime() >= now - DAY && new Date(t.tecDateTime).getTime() - now <= 14 * DAY, note: 'Teams and entry passes' },
+          { key: 'q', label: 'Clarification Due', match: (t) => open(t) && !!t.openQueries, tone: 'bad', note: 'Reply before the due time' },
+          { key: 'ra', label: 'Reverse Auction', match: (t) => open(t) && t.currentStep === 9, note: 'RA and final prices' },
+          { key: 'offer', label: 'Offer or Representation', match: (t) => open(t) && (!!t.matchingPending || !!t.representationPending), tone: 'warn', note: 'Answer the buyer' },
+          { key: 'noorder', label: 'Won · No Order Yet', match: (t) => isWon(t.state) && !t.hasOrder, tone: 'warn', note: 'Enter the supply order' },
         ]}
         filters={[
           { key: 'bid', label: 'Bid No', kind: 'text', value: (t) => [t.bidNo] },
           { key: 'cust', label: 'Customer', kind: 'text', value: (t) => [t.customerName, t.itemCategory] },
           { key: 'stage', label: 'Stage', kind: 'select', options: [5, 6, 7, 8, 9, 10].map((n) => ({ value: String(n), label: STEP_TITLES[n]! })), match: (t, v) => open(t) && t.currentStep === Number(v) },
+          { key: 'result', label: 'Result', kind: 'select', options: [
+            { value: 'open', label: 'In progress' }, { value: 'won', label: 'Won' }, { value: 'lost', label: 'Lost' }, { value: 'cancel', label: 'Cancelled by buyer' },
+          ], match: (t, v) => (v === 'open' ? open(t) : v === 'won' ? isWon(t.state) : v === 'lost' ? t.state === 'LOST' || t.state === 'DISQUALIFIED' : t.state === 'CANCELLED') },
+          ...(losses.length ? [{ key: 'reason', label: 'Lost · Reason', kind: 'select' as const, options: losses.map((l) => ({ value: l, label: LOSS[l] ?? l })), match: (t: TenderRow, v: string) => t.lossCategory === v }] : []),
         ]}
         sort={{ label: 'TEC date', value: (t) => t.tecDateTime ?? t.bidEndDate }}
         columns={[

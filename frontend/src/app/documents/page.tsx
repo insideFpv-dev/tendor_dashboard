@@ -35,9 +35,12 @@ export default function DocumentsPage() {
         rowKey={(d) => d.id}
         onRow={(d) => setSelected(selected === d.id ? null : d.id)}
         selectedKey={selected}
-        sections={[
-          { title: 'Stage', items: [{ key: 'all', label: 'All', match: () => true }, ...STAGES.map(([v, l]) => ({ key: v, label: l, match: (d: LibDoc) => (d.stage ?? 'BID') === v }))] },
-          { title: 'Flags', items: [{ key: 'dup', label: 'Duplicates', match: (d) => !!d.duplicateOf }] },
+        cards={[
+          { key: 'bid', label: 'Bid', match: (d) => (d.stage ?? 'BID') === 'BID', note: 'Bid PDF, spec, application' },
+          { key: 'tec', label: 'TEC', match: (d) => d.stage === 'TEC', note: 'TEC documents' },
+          { key: 'order', label: 'Order and Delivery', match: (d) => d.stage === 'ORDER' || d.stage === 'DELIVERY', note: 'Order, challan, letters' },
+          { key: 'atp', label: 'ATP', match: (d) => d.stage === 'ATP', note: 'Certificates and photos' },
+          { key: 'dup', label: 'Duplicates', match: (d) => !!d.duplicateOf, tone: 'warn', note: 'Same file uploaded twice' },
         ]}
         filters={[
           { key: 'file', label: 'File name', kind: 'text', value: (d) => [d.fileName, d.title] },

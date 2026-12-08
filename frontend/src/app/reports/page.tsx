@@ -61,7 +61,7 @@ export default function ReportsPage() {
 
       <div className="g g21">
         <div className="card">
-          <h2>Submitted vs Won by Month <small>Last 12 months</small></h2>
+          <h2>Submitted vs Won by Month <small>Last 12 Months</small></h2>
           <div className="bars" role="img" aria-label="Bids submitted and won per month">
             {r.byMonth.map((m) => {
               const [y, mo] = m.month.split('-');

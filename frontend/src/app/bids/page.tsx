@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { DocList } from '@/components/Documents';
 import { ImportBids } from '@/components/ImportBids';
-import { SidePanel } from '@/components/ListView';
+import { NumberCards, SidePanel, type LvCard } from '@/components/ListView';
 import { announceSaved, Dialog, ReasonDialog, useEmployees, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -21,7 +21,6 @@ const COLUMNS = [
 const STAGE: Record<number, [string, string]> = {
   1: ['Check details', 'st-grey'], 2: ['Tech review', 'st-orange'], 3: ['Cost price', 'st-blue'], 4: ['Apply on GeM', 'st-purple'],
 };
-type Group = { kind: 'stage'; v: number | 'all' } | { kind: 'owner'; v: string } | { kind: 'closing'; v: '7' | '30' | 'overdue' };
 
 /** Relative time since a moment: "5 h", "2 d". */
 const ago = (iso: string) => {
@@ -35,7 +34,7 @@ export default function BidsPage() {
   const router = useRouter();
   const { data, error, reload } = useLoad<TenderRow[]>('/tenders?state=OPEN');
   const [view, setView] = useState<'list' | 'kanban'>('list');
-  const [group, setGroup] = useState<Group>({ kind: 'stage', v: 'all' });
+  const [card, setCard] = useState<string | null>(null);
   const [f, setF] = useState({ bidNo: '', customer: '', stage: '', owner: '' });
   const [asc, setAsc] = useState(true);
   const [pageSize, setPageSize] = useState(20);
@@ -51,34 +50,33 @@ export default function BidsPage() {
 
   const bids = useMemo(() => (data ?? []).filter((t) => t.currentStep <= 4), [data]);
   const inEvaluation = (data ?? []).filter((t) => t.currentStep > 4).length;
+  // Owner or co-worker (brief v2 Part C 17): everyone on a bid's team, for the filter
+  const team = (t: TenderRow) => [...(t.owner ? [t.owner] : []), ...(t.coWorkers ?? []).map((c) => c.user)];
   const owners = useMemo(() => {
     const m = new Map<string, { name: string; n: number }>();
-    for (const t of bids) if (t.owner) m.set(t.owner.id, { name: t.owner.name, n: (m.get(t.owner.id)?.n ?? 0) + 1 });
+    for (const t of bids) for (const p of team(t)) m.set(p.id, { name: p.name, n: (m.get(p.id)?.n ?? 0) + 1 });
     return [...m.entries()].sort((a, b) => b[1].n - a[1].n);
   }, [bids]);
-  const closing = (t: TenderRow, g: '7' | '30' | 'overdue') =>
-    t.daysLeft != null && (g === 'overdue' ? t.daysLeft < 0 : g === '7' ? t.daysLeft >= 0 && t.daysLeft <= 7 : t.daysLeft > 7 && t.daysLeft <= 30);
-  const inGroup = (t: TenderRow) =>
-    group.kind === 'stage' ? group.v === 'all' || t.currentStep === group.v
-      : group.kind === 'owner' ? t.owner?.id === group.v : closing(t, group.v);
+  const hours = (t: TenderRow) => (Date.now() - new Date(t.atStepSince).getTime()) / 3_600_000;
+  // Number cards above the table (brief v2, 8 Dec): no left group-by panel
+  const cards: LvCard<TenderRow>[] = [
+    { key: 'c7', label: 'Closing in 7 Days', match: (t) => t.daysLeft != null && t.daysLeft >= 0 && t.daysLeft <= 7, tone: 'bad', note: (m) => `${m.filter((t) => (t.daysLeft ?? 99) <= 3).length} within 3 days` },
+    { key: 'tech', label: 'Waiting on Tech', match: (t) => t.currentStep === 2 && !t.onHold, tone: 'warn', note: (m) => `Feasibility · ${m.filter((t) => hours(t) > 48).length} over 48 h` },
+    { key: 'cost', label: 'Cost Price Pending', match: (t) => t.currentStep === 3, note: 'Tech to enter cost' },
+    { key: 'apply', label: 'Ready to Apply', match: (t) => t.currentStep === 4, note: 'Sales to apply on GeM' },
+    { key: 'risk', label: 'At Risk', match: (t) => !!t.atRisk, tone: 'bad', note: 'Close soon, not ready' },
+  ];
+  const cardFn = cards.find((c) => c.key === card)?.match ?? (() => true);
   const has = (v: string | null | undefined, q: string) => !q.trim() || !!v?.toLowerCase().includes(q.trim().toLowerCase());
   const shown = bids
-    .filter(inGroup)
+    .filter(cardFn)
     .filter((t) => has(t.bidNo, f.bidNo) && has(t.customerName, f.customer))
     .filter((t) => !f.stage || t.currentStep === Number(f.stage))
-    .filter((t) => !f.owner || (f.owner === 'me' ? t.owner?.id === user?.id : t.owner?.id === f.owner))
+    .filter((t) => !f.owner || team(t).some((p) => p.id === (f.owner === 'me' ? user?.id : f.owner)))
     .sort((a, b) => (asc ? 1 : -1) * (a.bidEndDate ?? '9').localeCompare(b.bidEndDate ?? '9'));
-  const filterCount = Object.values(f).filter(Boolean).length + (group.kind === 'stage' && group.v === 'all' ? 0 : 1);
+  const filterCount = Object.values(f).filter(Boolean).length + (card ? 1 : 0);
   const page = shown.slice(0, pageSize);
   const sel = bids.find((t) => t.id === selected) ?? null;
-  const G = (g: Group, label: string, n: number, extra?: React.ReactNode) => {
-    const on = JSON.stringify(g) === JSON.stringify(group);
-    return (
-      <button type="button" className={`gb ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => setGroup(g)}>
-        <span>{label}{extra}</span><span className="n">{n}</span>
-      </button>
-    );
-  };
 
   return (
     <>
@@ -101,18 +99,7 @@ export default function BidsPage() {
 
       {view === 'list' ? (
         <div className="lv">
-          <aside className="lv-side" aria-label="Group by">
-            <div className="lv-gt">Stage</div>
-            {G({ kind: 'stage', v: 'all' }, 'All Open Bids', bids.length)}
-            {COLUMNS.map((c) => <span key={c.step}>{G({ kind: 'stage', v: c.step }, c.title, bids.filter((t) => t.currentStep === c.step).length)}</span>)}
-            <Link className="gb" href="/evaluation"><span>Evaluation →</span><span className="n">{inEvaluation}</span></Link>
-            {owners.length > 0 && <div className="lv-gt">People</div>}
-            {owners.map(([id, o]) => <span key={id}>{G({ kind: 'owner', v: id }, o.name, o.n)}</span>)}
-            <div className="lv-gt">Closing</div>
-            {G({ kind: 'closing', v: '7' }, 'In 7 Days', bids.filter((t) => closing(t, '7')).length)}
-            {G({ kind: 'closing', v: '30' }, '8–30 Days', bids.filter((t) => closing(t, '30')).length)}
-            {G({ kind: 'closing', v: 'overdue' }, 'Overdue', bids.filter((t) => closing(t, 'overdue')).length)}
-          </aside>
+          <NumberCards cards={cards} rows={bids} active={card} onPick={(k) => setCard(card === k ? null : k)} />
 
           <div className="card lv-main">
             <div className="lv-filters">
@@ -123,19 +110,26 @@ export default function BidsPage() {
                 {COLUMNS.map((c) => <option key={c.step} value={c.step}>{c.title}</option>)}
               </select>
               <select aria-label="Owner" value={f.owner} onChange={(e) => setF({ ...f, owner: e.target.value })}>
-                <option value="">Owner</option>
+                <option value="">Owner or co-worker</option>
                 <option value="me">Mine</option>
                 {owners.map(([id, o]) => <option key={id} value={id}>{o.name}</option>)}
               </select>
               <span className="grow" />
-              <button type="button" className="btn" disabled={!filterCount} onClick={() => { setF({ bidNo: '', customer: '', stage: '', owner: '' }); setGroup({ kind: 'stage', v: 'all' }); }}>
+              <button type="button" className="btn" disabled={!filterCount} onClick={() => { setF({ bidNo: '', customer: '', stage: '', owner: '' }); setCard(null); }}>
                 Filter {filterCount > 0 && <span className="cnt">{filterCount}</span>}
               </button>
               <button type="button" className="btn" aria-label={asc ? 'Sorted soonest first' : 'Sorted latest first'} onClick={() => setAsc(!asc)}>
                 {asc ? <IconArrowUp size={14} /> : <IconArrowDown size={14} />} Bid Closes
               </button>
             </div>
-            {inEvaluation > 0 && <div className="lv-note">Applied bids move to <Link href="/evaluation">Evaluation</Link></div>}
+            <div className="lv-note">
+              {card && (
+                <span className="fchip">{cards.find((c) => c.key === card)?.label}
+                  <button type="button" aria-label="Clear card filter" onClick={() => setCard(null)}><IconX size={12} stroke={2} /></button>
+                </span>
+              )}
+              All open bids · click a card to filter{inEvaluation > 0 && <> · applied bids move to <Link href="/evaluation">Evaluation</Link> ({inEvaluation})</>}
+            </div>
             {checked.length > 0 && (can('act_bulk.view') || can('act_owner.view')) && <BulkBar ids={checked} onDone={() => { setChecked([]); reload(); }} />}
 
             {data && !shown.length ? (
@@ -167,7 +161,7 @@ export default function BidsPage() {
                       <td className="mono">{t.bidNo}</td>
                       <td>{fmtShort(t.bidEndDate)}</td>
                       <td className={`num left ${t.urgency}`}>{t.daysLeft == null ? '—' : t.daysLeft < 0 ? 'Closed' : `${t.daysLeft} d`}</td>
-                      <td>{t.owner && <span className="av sm" title={`Owner: ${t.owner.name}`}>{initials(t.owner.name)}</span>}</td>
+                      <td><span className="avs">{team(t).map((p, i) => <span key={p.id} className="av sm" title={`${i === 0 && t.owner ? 'Owner' : 'Team'}: ${p.name}`}>{initials(p.name)}</span>)}</span></td>
                       <td className="num muted">{ago(t.updatedAt ?? t.createdAt)}</td>
                       <td className="num" onClick={(e) => e.stopPropagation()}>
                         <span className="row-acts">
@@ -303,7 +297,7 @@ function QuickView({ t, canNoBid, onNoBid }: { t: TenderRow; canNoBid: boolean; 
     <>
       <BidPanel t={t} canNoBid={canNoBid} onNoBid={onNoBid} />
       <div className="card" style={{ marginTop: 12 }}>
-        <h2>Bid files</h2>
+        <h2>Bid Files</h2>
         {data ? <DocList tender={t} docs={files} empty="No files" /> : <span className="spin" />}
       </div>
     </>

@@ -452,10 +452,7 @@ h3.sub { font-size: 14px; margin: 0 0 8px; }
 .sb-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .sb-close { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--sb-text); cursor: pointer; flex: none; }
 .sb-close:hover { background: var(--sb-hover); color: var(--sb-ink); }
-body.sb-collapsed .app { grid-template-columns: 1fr; }
-body.sb-collapsed .sb { display: none; }
 @media (max-width: 860px) {
-  body.sb-collapsed .sb { display: flex; } /* phones always use the slide-in menu */
   .scrim { background: rgba(0, 0, 0, .35); }
 }
 @media (pointer: coarse) { .sb-close { width: 44px; height: 44px; } }
@@ -753,3 +750,40 @@ dl.kv dt { color: var(--ink); } dl.kv dd { margin: 0; }
 /* A record opened from a list, in the page (Back returns to the list) */
 .lv-record { display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
 .lv-record > .btn { align-self: flex-start; }
+
+/* Sidebar 208 px; ☰ collapses it to a 60 px strip of icons with the names as tooltips (brief v2, 8 Dec) */
+:root { --sbw: 208px; }
+.sb-head .brand { min-width: 0; }
+.sb-head .brand span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 861px) {
+  .tb .burger { display: none; }
+  .app { transition: grid-template-columns .15s; }
+  body.sb-collapsed .app { grid-template-columns: 60px 1fr; }
+  body.sb-collapsed .sb { padding-left: 8px; padding-right: 8px; overflow-x: hidden; }
+  body.sb-collapsed .sb .brand, body.sb-collapsed .sb .lbl, body.sb-collapsed .sb .foot { display: none; }
+  body.sb-collapsed .sb-head { justify-content: center; }
+  body.sb-collapsed .nav a { justify-content: center; padding-left: 0; padding-right: 0; }
+  body.sb-collapsed .nav a > span:not(.nbadge) { display: none; }
+  body.sb-collapsed .nav a .nbadge { position: absolute; top: 2px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
+}
+
+/* List pages (brief v2, 8 Dec): number cards above a full-width table; no left group-by panel */
+.lv { display: flex; flex-direction: column; gap: 14px; grid-template-columns: none; }
+.lv-side { display: none; }
+.ncards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.ncard { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; font: inherit; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--card-line); border-radius: var(--r); padding: 12px 14px; color: var(--ink); }
+.ncard:hover { border-color: var(--muted); }
+.ncard.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.ncard .l { font-size: 12.5px; font-weight: 500; }
+.ncard .n { font-size: 24px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.ncard .n.bad { color: #C8161D; } .ncard .n.warn { color: #B45309; }
+[data-theme=dark] .ncard .n.bad { color: #F87171; } [data-theme=dark] .ncard .n.warn { color: #FBBF24; }
+.ncard .s { font-size: 12px; color: var(--muted); }
+.fchip { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; padding: 2px 4px 2px 10px; border-radius: 999px; background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 500; }
+.fchip button { all: unset; cursor: pointer; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; }
+.fchip button:hover { background: rgba(255, 255, 255, .2); }
+.lv-filters { flex-wrap: nowrap; }
+.lv-filters input, .lv-filters select { min-width: 0; flex: 0 1 170px; }
+@media (max-width: 860px) { .lv-filters { flex-wrap: wrap; } }
+.avs { display: inline-flex; } .avs .av + .av { margin-left: -6px; box-shadow: 0 0 0 2px var(--surface); }

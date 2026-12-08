@@ -2,7 +2,7 @@
 
 import {
   IconBuilding, IconCalendar, IconCertificate, IconChartBar, IconChecklist, IconFiles, IconId, IconKey, IconLayoutKanban, IconListCheck, IconLogout,
-  IconLayoutSidebarLeftCollapse, IconLayoutSidebarLeftExpand, IconMoon, IconSettings, IconShieldLock, IconSun, IconSwords, IconTool, IconTruckDelivery, IconUsers,
+  IconMenu2, IconMoon, IconSettings, IconShieldLock, IconSun, IconSwords, IconTool, IconTruckDelivery, IconUsers,
 } from '@tabler/icons-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -45,12 +45,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   }, [dark]);
 
-  // Sidebar: on a phone it slides in over the page (.nav-open); on a laptop it can be hidden
-  // for more room (.sb-collapsed), remembered per browser.
+  // Sidebar: on a phone it slides in over the page (.nav-open); on a laptop ☰ collapses it to a
+  // 60 px strip of icons (.sb-collapsed), remembered per user (brief v2, 8 Dec).
   const [collapsed, setCollapsed] = useState(false);
   const [mobile, setMobile] = useState(false);
+  const sidebarKey = `${SIDEBAR_KEY}:${user?.id ?? 'anon'}`;
   useEffect(() => {
-    try { setCollapsed(localStorage.getItem(SIDEBAR_KEY) === 'hidden'); } catch {}
+    try { setCollapsed(localStorage.getItem(sidebarKey) === 'hidden'); } catch {}
+  }, [sidebarKey]);
+  useEffect(() => {
     const mq = window.matchMedia(MOBILE);
     const update = () => setMobile(mq.matches);
     update();
@@ -70,7 +73,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   function setSidebar(show: boolean) {
     if (mobile) return setNavOpen(show);
     setCollapsed(!show);
-    try { localStorage.setItem(SIDEBAR_KEY, show ? 'shown' : 'hidden'); } catch {}
+    try { localStorage.setItem(sidebarKey, show ? 'shown' : 'hidden'); } catch {}
   }
   useEffect(() => {
     setNavOpen(false);
@@ -135,7 +138,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="app">
-      <aside className="sb" id="sidebar" aria-label="Main navigation" aria-hidden={!sidebarShown || undefined}>
+      <aside className="sb" id="sidebar" aria-label="Main navigation" aria-hidden={(mobile && !navOpen) || undefined}>
         <div className="sb-head">
           <Link className="brand" href="/" aria-label="insideFPV Tender Dashboard, My work">
             <img src="/brand/insidefpv-logomark.png" alt="" width={34} height={34} />
@@ -143,8 +146,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               INSIDE FPV<small>Tender Dashboard</small>
             </span>
           </Link>
-          <button type="button" className="sb-close" aria-label="Collapse sidebar" title="Collapse sidebar" onClick={() => setSidebar(false)}>
-            <IconLayoutSidebarLeftCollapse className="i" stroke={1.8} />
+          <button type="button" className="sb-close" aria-label="Collapse or expand the sidebar" title="Collapse or expand the sidebar"
+            aria-expanded={sidebarShown} aria-controls="sidebar" onClick={() => setSidebar(!sidebarShown)}>
+            <IconMenu2 className="i" stroke={1.8} />
           </button>
         </div>
         <nav className="nav">
@@ -157,7 +161,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {items.map((i) => {
                   const badge = 'badge' in i ? Number(i.badge) : 0; // only "My work" has one
                   return (
-                  <Link key={i.href} href={i.href} aria-current={isActive(i.href) ? 'page' : undefined}>
+                  <Link key={i.href} href={i.href} aria-current={isActive(i.href) ? 'page' : undefined} title={collapsed && !mobile ? i.label : undefined}>
                     {i.icon}
                     <span>{i.label}</span>
                     {badge > 0 && <span className="nbadge" aria-label={`${badge} tasks`}>{badge}</span>}
@@ -187,10 +191,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
         <header className="tb">
-          {/* ☰ only while the sidebar is closed; the sidebar has its own ✕ */}
-          {!sidebarShown && (
-            <button type="button" className="ib burger" aria-label="Expand sidebar" title="Expand sidebar" aria-expanded={false} aria-controls="sidebar" onClick={() => setSidebar(true)}>
-              <IconLayoutSidebarLeftExpand className="i" stroke={1.8} />
+          {/* Phones: ☰ opens the slide-in menu. Laptops use the ☰ in the sidebar itself */}
+          {mobile && !navOpen && (
+            <button type="button" className="ib burger" aria-label="Open menu" aria-expanded={false} aria-controls="sidebar" onClick={() => setSidebar(true)}>
+              <IconMenu2 className="i" stroke={1.8} />
             </button>
           )}
           <Breadcrumbs path={path} sections={sections} />

@@ -57,33 +57,12 @@ function Orders() {
         rows={data?.orders ?? null}
         rowKey={(o) => o.id}
         href={(o) => `/orders/${o.id}`}
-        sections={[
-          {
-            title: 'Stage',
-            items: [
-              { key: 'all', label: 'All', match: () => true },
-              { key: 'open', label: 'In Progress', match: (o) => o.stage !== 'PAYMENT_RECEIVED' },
-              { key: 'so', label: 'Supply Order', match: (o) => o.stage === 'SUPPLY_ORDER' },
-              { key: 'epbg', label: 'ePBG', match: epbgDue },
-              { key: 'del', label: 'Delivery', match: (o) => o.stage === 'DELIVERY' },
-              { key: 'atp', label: 'ATP', match: (o) => o.stage === 'ATP' },
-              { key: 'crac', label: 'CRAC & Invoice', match: (o) => o.stage === 'COMPLETED' },
-              { key: 'inv', label: 'Payment Due', match: (o) => o.stage === 'INVOICED' },
-              { key: 'paid', label: 'Paid', match: (o) => o.stage === 'PAYMENT_RECEIVED' },
-            ],
-          },
-          {
-            title: 'Needs Attention',
-            items: [
-              { key: 'epbgdue', label: 'ePBG Due', match: epbgDue },
-              { key: 'bom', label: 'BOM Not Linked', match: (o) => !o.erpBomName && (o.stage === 'SUPPLY_ORDER' || o.stage === 'DELIVERY') },
-              { key: 'late', label: 'Late · LD Risk', match: (o) => o.deliverByDays != null && o.deliverByDays < 0 },
-            ],
-          },
-          {
-            title: 'Warranty',
-            items: [{ key: 'w90', label: 'Ends in 90 Days', match: (o) => !!o.warrantyEndsOn && new Date(o.warrantyEndsOn).getTime() > now && new Date(o.warrantyEndsOn).getTime() - now <= 90 * 86_400_000 }],
-          },
+        cards={[
+          { key: 'epbg', label: 'ePBG Due', match: epbgDue, tone: 'warn', note: 'Accounts to submit' },
+          { key: 'late', label: 'Late · LD Risk', match: (o) => o.deliverByDays != null && o.deliverByDays < 0 && (o.stage === 'SUPPLY_ORDER' || o.stage === 'DELIVERY'), tone: 'bad', note: 'Past deliver-by' },
+          { key: 'atp', label: 'ATP This Week', match: (o) => !!o.atpAt && new Date(o.atpAt).getTime() >= now - 86_400_000 && new Date(o.atpAt).getTime() - now <= 7 * 86_400_000, note: 'Teams and entry passes' },
+          { key: 'pay', label: 'Invoice or Payment Pending', match: (o) => o.stage === 'COMPLETED' || o.stage === 'INVOICED', note: 'CRAC, invoice, payment' },
+          { key: 'w90', label: 'Warranty Ends in 90 Days', match: (o) => !!o.warrantyEndsOn && new Date(o.warrantyEndsOn).getTime() > now && new Date(o.warrantyEndsOn).getTime() - now <= 90 * 86_400_000, note: 'Plan the follow-up' },
         ]}
         filters={[
           { key: 'no', label: 'Supply Order No', kind: 'text', value: (o) => [o.orderNo, o.gemContractNo, o.tender.bidNo] },

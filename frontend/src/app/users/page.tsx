@@ -107,7 +107,7 @@ export default function UsersPage() {
 
       {showForm && (
         <form className="card" onSubmit={addUser}>
-          <h2>Add user</h2>
+          <h2>Add User</h2>
           <div className="form">
             <div className="field">
               <label className="req" htmlFor="u-name">Full name</label>

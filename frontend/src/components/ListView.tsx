@@ -11,8 +11,11 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
 export interface LvColumn<T> { key: string; label: string; num?: boolean; title?: boolean; render: (r: T) => React.ReactNode }
-export interface LvGroup<T> { key: string; label: string; match: (r: T) => boolean; href?: string }
-export interface LvSection<T> { title: string; items: LvGroup<T>[] }
+/**
+ * A clickable number card above the table (brief v2, 8 Dec): label, count, short note. Clicking it
+ * filters the table; clicking again or the chip's × clears it. `tone` colours the count when it needs action.
+ */
+export interface LvCard<T> { key: string; label: string; match: (r: T) => boolean; note?: string | ((matched: T[]) => string); tone?: 'bad' | 'warn' }
 export type LvFilter<T> =
   | { key: string; label: string; kind: 'text'; value: (r: T) => (string | null | undefined)[] }
   | { key: string; label: string; kind: 'select'; options: { value: string; label: string }[]; match: (r: T, v: string) => boolean };
@@ -36,8 +39,8 @@ export function ListView<T>(props: {
   href?: (r: T) => string;
   onRow?: (r: T) => void;
   selectedKey?: string | null;
-  /** First section's first item should be "All" (match everything) */
-  sections: LvSection<T>[];
+  /** 3–5 number cards above the table (no left group-by panel) */
+  cards: LvCard<T>[];
   filters: LvFilter<T>[];
   columns: LvColumn<T>[];
   sort: { label: string; value: (r: T) => string | number | null | undefined; desc?: boolean };
@@ -53,17 +56,14 @@ export function ListView<T>(props: {
 }) {
   const router = useRouter();
   const all = props.rows ?? [];
-  const first = props.sections[0]?.items[0];
-  const [group, setGroup] = useState<string>(first ? `0:${first.key}` : '');
+  const [card, setCard] = useState<string | null>(null);
   const [f, setF] = useState<Record<string, string>>({});
   const [asc, setAsc] = useState(!props.sort.desc);
   const [pageSize, setPageSize] = useState(20);
   const [checked, setChecked] = useState<string[]>([]);
 
-  const groupFn = useMemo(() => {
-    const [si, key] = group.split(':');
-    return props.sections[Number(si)]?.items.find((i) => i.key === key)?.match ?? (() => true);
-  }, [group, props.sections]);
+  const activeCard = props.cards.find((c) => c.key === card) ?? null;
+  const groupFn = useMemo(() => activeCard?.match ?? (() => true), [activeCard]);
   const lower = (s: string) => s.trim().toLowerCase();
   const shown = all
     .filter(groupFn)
@@ -81,7 +81,7 @@ export function ListView<T>(props: {
       return asc ? c : -c;
     });
   const page = shown.slice(0, pageSize);
-  const active = Object.values(f).filter(Boolean).length + (first && group !== `0:${first.key}` ? 1 : 0);
+  const active = Object.values(f).filter(Boolean).length + (activeCard ? 1 : 0);
 
   const open = !!props.panel;
   return (
@@ -89,23 +89,7 @@ export function ListView<T>(props: {
     {open && <OpenRecord label={props.backLabel} onBack={props.onClosePanel}>{props.panel}</OpenRecord>}
     {/* Kept mounted while a record is open, so filters, group and page size are as they were on Back */}
     <div className="lv" style={open ? { display: 'none' } : undefined}>
-      <aside className="lv-side" aria-label="Group by">
-        {props.sections.map((s, si) => (
-          <div key={s.title} style={{ display: 'contents' }}>
-            <div className="lv-gt">{s.title}</div>
-            {s.items.map((g) => {
-              const id = `${si}:${g.key}`;
-              const n = all.filter(g.match).length;
-              if (g.href) return <a key={id} className="gb" href={g.href}><span>{g.label}</span><span className="n">{n}</span></a>;
-              return (
-                <button key={id} type="button" className={`gb ${group === id ? 'on' : ''}`} aria-pressed={group === id} onClick={() => setGroup(id)}>
-                  <span>{g.label}</span><span className="n">{n}</span>
-                </button>
-              );
-            })}
-          </div>
-        ))}
-      </aside>
+      <NumberCards cards={props.cards} rows={all} active={card} onPick={(k) => setCard(card === k ? null : k)} />
 
       <div className="lv-col">
         <div className="card lv-main">
@@ -120,14 +104,23 @@ export function ListView<T>(props: {
             ))}
             <span className="grow" />
             <button type="button" className="btn" disabled={!active} title={active ? 'Clear filters' : undefined}
-              onClick={() => { setF({}); if (first) setGroup(`0:${first.key}`); }}>
+              onClick={() => { setF({}); setCard(null); }}>
               Filter {active > 0 && <span className="cnt">{active}</span>}
             </button>
             <button type="button" className="btn" aria-label={`Sort by ${props.sort.label}, ${asc ? 'ascending' : 'descending'}`} onClick={() => setAsc(!asc)}>
               {asc ? <IconArrowUp size={14} /> : <IconArrowDown size={14} />} {props.sort.label}
             </button>
           </div>
-          {props.note && <div className="lv-note">{props.note}</div>}
+          {(props.note || activeCard) && (
+            <div className="lv-note">
+              {activeCard && (
+                <span className="fchip">{activeCard.label}
+                  <button type="button" aria-label={`Clear ${activeCard.label}`} onClick={() => setCard(null)}><IconX size={12} stroke={2} /></button>
+                </span>
+              )}
+              {props.note}
+            </div>
+          )}
           {props.rows && !shown.length ? <div className="empty">{props.empty}</div> : (
             <table className="lv-table">
               <thead>
@@ -223,4 +216,25 @@ export function Who({ name }: { name: string | null | undefined }) {
   if (!name) return <span className="muted">—</span>;
   const ini = name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');
   return <span className="who"><span className="av sm">{ini}</span>{name}</span>;
+}
+
+/** The row of clickable number cards above a list (shared by the Bids page). */
+export function NumberCards<T>({ cards, rows, active, onPick }: { cards: LvCard<T>[]; rows: T[]; active: string | null; onPick: (key: string) => void }) {
+  if (!cards.length) return null;
+  return (
+    <div className="ncards" role="group" aria-label="Filter by">
+      {cards.map((c) => {
+        const matched = rows.filter(c.match);
+        const n = matched.length;
+        const note = typeof c.note === 'function' ? c.note(matched) : c.note;
+        return (
+          <button key={c.key} type="button" className={`ncard ${active === c.key ? 'on' : ''}`} aria-pressed={active === c.key} onClick={() => onPick(c.key)}>
+            <span className="l">{c.label}</span>
+            <span className={`n ${n > 0 && c.tone ? c.tone : ''}`}>{n}</span>
+            {note && <span className="s">{note}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
 }

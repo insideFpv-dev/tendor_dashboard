@@ -44,26 +44,12 @@ export default function TechDesk() {
         rowKey={(x) => x.t.id}
         onRow={(x) => setSelected(selected === x.t.id ? null : x.t.id)}
         selectedKey={selected}
-        sections={[
-          {
-            title: 'Task',
-            items: [
-              { key: 'all', label: 'All', match: () => true },
-              { key: 'review', label: 'Feasibility', match: (x) => x.task === 'review' },
-              { key: 'cost', label: 'Cost Price', match: (x) => x.task === 'cost' },
-              { key: 'tec', label: 'Tech TEC Attendees', match: (x) => x.task === 'tec' },
-              { key: 'hold', label: 'On Hold', match: (x) => x.task === 'hold' },
-              { key: 'unassigned', label: 'Not Assigned', match: (x) => x.task !== 'tec' && !x.t.techAssignee },
-            ],
-          },
-          {
-            title: 'Waiting',
-            items: [
-              { key: '48', label: 'Over 48 h · Escalated', match: (x) => waitTask(x) && x.hours > 48 },
-              { key: '24', label: 'Over 1 Day', match: (x) => waitTask(x) && x.hours > 24 },
-              { key: 'today', label: 'Today', match: (x) => waited(x.t.atStepSince) === 'Today' },
-            ],
-          },
+        cards={[
+          { key: 'review', label: 'Feasibility to Review', match: (x) => x.task === 'review', tone: 'warn', note: (m) => `${m.filter((x) => x.hours > 48).length} over 48 h` },
+          { key: 'cost', label: 'Cost Price to Enter', match: (x) => x.task === 'cost', note: (m) => `${m.filter((x) => x.t.daysLeft != null && x.t.daysLeft <= 7).length} close this week` },
+          { key: '48', label: 'Over 48 h · Escalated', match: (x) => waitTask(x) && x.hours > 48, tone: 'bad', note: 'Admin told' },
+          { key: 'tec', label: 'TEC Attendees Needed', match: (x) => x.task === 'tec', note: 'Pick the Tech side' },
+          { key: 'hold', label: 'On Hold', match: (x) => x.task === 'hold', note: 'Waiting for the review date' },
         ]}
         filters={[
           { key: 'bid', label: 'Bid No', kind: 'text', value: (x) => [x.t.bidNo] },

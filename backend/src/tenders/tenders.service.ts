@@ -67,6 +67,7 @@ export class TendersService {
         noBidCategory: true, lossCategory: true,
         owner: { select: { id: true, name: true } },
         techAssignee: { select: { id: true, name: true } },
+        coWorkers: FLOW_INCLUDE.coWorkers, // Bids list: owner-or-co-worker filter and stacked avatars
         // For the Evaluation list (brief v2 mockup 03): open queries, a pending representation or matching offer, an order
         queries: { where: { repliedAt: null }, select: { replyDue: true } },
         representation: { select: { outcome: true, deadline: true } },

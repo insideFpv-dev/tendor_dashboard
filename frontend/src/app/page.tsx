@@ -42,16 +42,16 @@ export default function MyWork() {
       {error && <div className="alert bad" role="alert">{error}</div>}
 
       <div className="g g4">
-        <Kpi label="Due in 3 days" value={data ? data.summary.dueIn3Days : '…'} tone={data?.summary.dueIn3Days ? 'bad' : undefined} note="Including overdue" />
-        <Kpi label="Due this week" value={data?.summary.dueThisWeek ?? '…'} />
-        <Kpi label="Waiting on others" value={data?.summary.waitingOnOthers ?? '…'} note="Your bids, someone else’s step" />
-        <Kpi label="Bids closing in 7 days" value={data?.summary.closingIn7Days ?? '…'} />
+        <Kpi label="Due in 3 Days" value={data ? data.summary.dueIn3Days : '…'} tone={data?.summary.dueIn3Days ? 'bad' : undefined} note="Including overdue" />
+        <Kpi label="Due This Week" value={data?.summary.dueThisWeek ?? '…'} />
+        <Kpi label="Waiting on Others" value={data?.summary.waitingOnOthers ?? '…'} note="Your bids, someone else’s step" />
+        <Kpi label="Bids Closing in 7 Days" value={data?.summary.closingIn7Days ?? '…'} />
       </div>
 
       <div className="g g21">
         <div className="card">
           <h2>My Tasks <small>{data ? `${data.tasks.length}` : ''}</small></h2>
-          {data && !data.tasks.length ? <div className="empty"><h3>Nothing waiting on you</h3><div>New tasks appear here as bids move to your steps.</div></div> : (
+          {data && !data.tasks.length ? <div className="empty"><h3>Nothing Waiting on You</h3><div>New tasks appear here as bids move to your steps.</div></div> : (
             <ul className="list tasks">
               {(data?.tasks ?? []).map((t, i) => (
                 <li key={`${t.tenderId}-${t.step}-${i}`}>
@@ -73,7 +73,7 @@ export default function MyWork() {
 
         <div className="g" style={{ alignContent: 'start' }}>
           <div className="card">
-            <h2>Coming Up <small>Next 14 days</small></h2>
+            <h2>Coming Up <small>Next 14 Days</small></h2>
             <ul className="list">
               {data && !data.upcoming.length && <li className="muted">No dates in the next 14 days</li>}
               {(data?.upcoming ?? []).map((u, i) => (

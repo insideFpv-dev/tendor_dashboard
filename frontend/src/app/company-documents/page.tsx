@@ -17,7 +17,6 @@ export default function CompanyDocumentsPage() {
   const [edit, setEdit] = useState<CompanyDoc | 'new' | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const sel = data?.find((d) => d.id === selected) ?? null;
-  const types = (Object.keys(COMPANY_DOC_LABEL) as CompanyDocType[]).filter((t) => (data ?? []).some((d) => d.type === t));
 
   return (
     <>
@@ -31,17 +30,10 @@ export default function CompanyDocumentsPage() {
         rowKey={(d) => d.id}
         onRow={(d) => setSelected(selected === d.id ? null : d.id)}
         selectedKey={selected}
-        sections={[
-          {
-            title: 'Status',
-            items: [
-              { key: 'all', label: 'All', match: () => true },
-              { key: 'valid', label: 'Valid', match: (d) => d.status === 'VALID' || d.status === 'NO_EXPIRY' },
-              { key: 'soon', label: 'Expiring in 30 d', match: (d) => d.status === 'EXPIRING' },
-              { key: 'expired', label: 'Expired', match: (d) => d.status === 'EXPIRED' },
-            ],
-          },
-          { title: 'Type', items: types.map((t) => ({ key: t, label: COMPANY_DOC_LABEL[t], match: (d: CompanyDoc) => d.type === t })) },
+        cards={[
+          { key: 'valid', label: 'Valid', match: (d) => d.status === 'VALID' || d.status === 'NO_EXPIRY', note: 'Ready to attach' },
+          { key: 'soon', label: 'Expiring in 30 Days', match: (d) => d.status === 'EXPIRING', tone: 'warn', note: 'Renew soon' },
+          { key: 'expired', label: 'Expired', match: (d) => d.status === 'EXPIRED', tone: 'bad', note: 'Can’t be attached' },
         ]}
         filters={[
           { key: 'doc', label: 'Document', kind: 'text', value: (d) => [d.title, d.number, d.fileName] },

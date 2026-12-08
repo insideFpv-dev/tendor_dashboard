@@ -33,7 +33,6 @@ function Competitors() {
   const [selected, setSelected] = useState<string | null>(params.get('id'));
   const [adding, setAdding] = useState(false);
   const prices = can('final_prices.view');
-  const types = (Object.keys(TYPE_LABEL) as CType[]).filter((t) => (data ?? []).some((c) => c.type === t));
 
   return (
     <>
@@ -47,10 +46,11 @@ function Competitors() {
         rowKey={(c) => c.id}
         onRow={(c) => setSelected(selected === c.id ? null : c.id)}
         selectedKey={selected}
-        sections={[{
-          title: 'Type',
-          items: [{ key: 'all', label: 'All', match: () => true }, ...types.map((t) => ({ key: t, label: TYPE_LABEL[t], match: (c: CompetitorRow) => c.type === t }))],
-        }]}
+        cards={[
+          { key: 'oem', label: 'OEM', match: (c) => c.type === 'OEM', note: 'Make their own drones' },
+          { key: 'trader', label: 'Trader', match: (c) => c.type === 'TRADER', note: 'Resell others’ drones' },
+          { key: 'l1', label: 'Were L1 Against Us', match: (c) => c.l1 > 0, tone: 'warn', note: 'Beat us on price' },
+        ]}
         filters={[
           { key: 'name', label: 'Competitor', kind: 'text', value: (c) => [c.name, ...c.aliases] },
           { key: 'type', label: 'Type', kind: 'select', options: (Object.keys(TYPE_LABEL) as CType[]).map((t) => ({ value: t, label: TYPE_LABEL[t] })), match: (c, v) => c.type === v },

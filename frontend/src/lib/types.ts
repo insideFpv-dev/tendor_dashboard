@@ -47,6 +47,7 @@ export interface TenderRow {
   prebidVenue: string | null;
   prebidHeld: boolean | null;
   prebidAttending: boolean | null;
+  coWorkers?: { userId: string; user: { id: string; name: string } }[];
   currentStep: number;
   state: TenderState;
   onHold: boolean;

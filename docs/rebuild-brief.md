@@ -8,6 +8,62 @@ Open Claude Code in the Tender Dashboard repository (frontend on port 3010, API 
 
 **Prompt starts here**
 
+## Status — checked on the live app, 8 Dec 2026
+
+Checked at http://10.0.28.69:3010 signed in as a Sales user, by opening every page and reading the app's code. There was no bid data visible to that user, so screens were not tested with real records. **Do not redo anything under Done**; work through Still to do, then the checks under Not checked yet.
+
+### Done
+
+- [x] Module menu and pages: My Work, Bids (List and Kanban), Tech Desk, Evaluation, Supply Orders, Customers, Competitors, Calendar, Documents, Company Documents, Employee Documents, Reports, Roles, Users, Settings.
+
+- [x] Bid page with the 16 steps (Upload, Feasibility, Cost Price, Apply on GeM, Pre-bid, TEC Team, Competitors, Clarifications and Who Qualified, Reverse Auction and Final Prices, Result, Supply Order, ePBG, Delivery, ATP, CRAC & Invoice, Payment). "Can we do it?" is renamed Feasibility. A Check Details stage was added on the Bids list.
+
+- [x] Results: Won, Won (matched L1), Lost, Disqualified, No-bid, Cancelled by buyer. Matching offer, TEC result with representation, clarification queries, reverse auction, corrigendum documents, EMD exempt notice.
+
+- [x] Owner and co-workers on bids, Change owner, and bulk change of owner or team from the Bids list.
+
+- [x] Supply order: consignments, delivery-period extensions with LD % and amount, deductions and TDS, ePBG, warranty, performance certificate, acceptance letter with the Canva format link, ERPNext Deliverables BOM, quantity changes.
+
+- [x] ATP: "Scan with camera" upload, calendar invite note, and "ID for Entry Pass" on TEC and ATP teams.
+
+- [x] Employee Documents: Aadhaar stored as the last 4 digits only, access log, blocked for Sales.
+
+- [x] Company Documents with expiry status and a 30-day reminder.
+
+- [x] Roles and permissions: per-role settings including the workflow strip permission, two-step login, temporary access, permission log, View as, duplicate role and special actions. Roles, Users and Settings are blocked for Sales.
+
+- [x] Import past bids, with undo.
+
+- [x] Daily Summary Email and reminder/escalation settings in Settings.
+
+- [x] Reports: win rate with cancelled bids excluded, upload-to-win funnel, loss reasons.
+
+- [x] Title case on page titles, tabs and the menu. Dark mode was added as well.
+
+### Still to do
+
+- [ ] Sidebar width: 208 px. It is still 256 px.
+
+- [ ] Replace the × in the sidebar with a ☰ button that collapses the sidebar to a 60 px icon strip (names as tooltips, active item still red) and expands it again; keep remembering the choice per user.
+
+- [ ] Remove the left group-by panel (Stage / Closing / Waiting / Needs Attention) from every list page and put the clickable number cards above the table instead, as listed under "Every list page = a list view" in Part G. The table then uses the full width and its filters fit on one row.
+
+- [ ] Title case on the remaining labels, for example the My Work cards ("Due in 3 Days", "Bids Closing in 7 Days").
+
+### Not checked yet (check these with an Admin login and sample data)
+
+- [ ] The ten roles exist with the permissions in Part D (Admin, Management, Sales Manager, Sales, Tech Manager, Tech, Accounts, HR, Production, Auditor), and the 16-step workflow strip shows only for Admin, Sales Manager and Sales.
+
+- [ ] Cost price, BOM cost and margin never reach Sales in API responses, exports or emails.
+
+- [ ] TEC and ATP invites reach trials@insidefpv.com, and emails are sent from bids@insidefpv.com.
+
+- [ ] The ATP tab works on a 390 px phone without sideways scrolling, and Mark ATP Complete stays off until the certificate is attached.
+
+- [ ] The ERPNext Deliverables BOM link opens the right BOM, and the Canva acceptance letter exports to PDF.
+
+- [ ] The daily email arrives at 8:00 am IST and skips empty sections.
+
 ## Your role and the app
 
 You are working in InsideFPV's internal **Tender Dashboard**: it tracks Indian government (GeM) defence tenders from bid upload to payment. Rebuild its workflow and navigation as described below, fix the bugs in Part A first, and keep everything that already works.
@@ -147,7 +203,7 @@ Left menu, in this order: **My work** · *Bid flow:* Bids, Tech desk, Evaluation
 
 3.  **Tech desk** (Tech's queue). Reviews, cost prices and Tech TEC attendees to pick, oldest first. Review panel shows only what Tech may see (Part D), the spec PDF, one row per spec requirement (Met / Not met / Deviation), a reason box and Yes / No / On hold.
 
-4.  **Evaluation** (steps 5–10). Table of applied bids: pre-bid, TEC team, competitors, TEC result, final, next action. Group-by sidebar adds Representation, Matching offer and Cancelled by buyer. Opens the tender page.
+4.  **Evaluation** (steps 5–10). Table of applied bids: pre-bid, TEC team, competitors, TEC result, final, next action. The stage filter adds Representation, Matching offer and Cancelled by buyer. Opens the tender page.
 
 5.  **Tender page** (one per tender). Header with customer, bid no., item × qty, owner, current step. Summary cards: bid closes, quoted price, cost price + margin, EMD/ePBG. Tabs: **Overview** (all 16 steps with who, status, details), **Bid & Tech** (1–4), **Pre-bid & TEC** (5–8), **Final bidding** (9–10), **Order & delivery** (11–16, with a link to the order), **Documents** (every file for this tender across all stages, with stage, who added it, status).
 
@@ -175,7 +231,7 @@ Left menu, in this order: **My work** · *Bid flow:* Bids, Tech desk, Evaluation
 
 16. **Employee documents (Records).** One row per employee document: Aadhaar card, company ID card, police verification. Columns: employee, department, document, number, valid until, status (On file, Valid, Expiring, Missing), entry passes used. Defence units ask for attendee IDs for gate passes, so the TEC Team and ATP Team tables show "ID for entry pass" per person (On file / Missing), and a missing ID for an upcoming TEC or ATP becomes a task. Store Aadhaar masked: show only the last 4 digits (XXXX XXXX 1234), never the full number.
 
-17. **Owner and co-workers.** Every bid and supply order has one owner and any number of co-workers, shown in the form's left sidebar (Change owner, + Add co-worker) and as stacked avatars in the Bids list. The Bids list filter and group-by use "owner or co-worker". Changes are logged in the activity timeline. Bulk change owner from the list (select rows → Change owner) for when someone leaves.
+17. **Owner and co-workers.** Every bid and supply order has one owner and any number of co-workers, shown in the form's left sidebar (Change owner, + Add co-worker) and as stacked avatars in the Bids list. The Bids list's owner filter matches "owner or co-worker". Changes are logged in the activity timeline. Bulk change owner from the list (select rows → Change owner) for when someone leaves.
 
 18. **Import past bids (Admin).** An Import button on the Bids list opens a dialog: download the Excel template, upload a file, map columns to fields (bid no., customer, item, qty, bid closes, quoted price, result, L1 price, L1 bidder), see ready / duplicate / error counts, then import. Duplicates by bid no. are skipped; error rows can be downloaded. Imported bids are closed records with no tasks, reminders or invites. Missing customers and competitors can be created and are listed for review. An import can be undone for 7 days.
 
@@ -411,9 +467,9 @@ The brand is red, black and white. Put the colours below in one theme file (CSS 
 
 The whole app follows the ERPNext / Frappe desk pattern our team already uses. See the Bids and Bid form screens in the mockups.
 
-- **App shell:** black left sidebar, full height, with the logomark and "INSIDE FPV / Tender Dashboard" at the top and the module menu below; the active item is a red (#C8161D) block with white text, other items light grey on black. The sidebar uses only black, white and red. To its right, a white 48 px top bar with breadcrumbs, global search (Ctrl + G), notifications and avatar; page content sits on light grey (#F8F8F8).
+- **App shell:** black left sidebar, full height, with the logomark and "INSIDE FPV / Tender Dashboard" at the top and the module menu below; the active item is a red (#C8161D) block with white text, other items light grey on black. The sidebar uses only black, white and red. To its right, a white 48 px top bar with breadcrumbs, global search (Ctrl + G), notifications and avatar; page content sits on light grey (#F8F8F8). The sidebar is 208 px wide (not 256). A ☰ (three-line) button in its top-right corner replaces the ×: it collapses the sidebar to a 60 px strip of icons (logo text and section headings hidden, each item's name shown as a tooltip, the active item still red) and expands it again. Remember the choice per user so it stays after reload.
 
-- **Every list page = a list view.** Title + view switcher (List, Kanban, Report), "+ Add" primary button (black), ⋯ menu. A left group-by sidebar with counts (stage, assigned to, closing window). A row of standard filter inputs, a Filter button with count, sort field + direction. Dense table: checkbox column, title column in bold linking to the record, status indicator pill (coloured dot + text), sortable columns, assigned-to avatar, last updated + comment count. Footer with page size 20 / 100 / 500 / 2500 and "n of total".
+- **Every list page = a list view.** Title + view switcher (List, Kanban, Report), "+ Add" primary button (black), ⋯ menu. No left group-by panel and no stage tabs. Above the table, one row of 3–5 clickable number cards, each with a label, a big count and a short note (red or orange count when it needs action). Clicking a card filters the table and shows the filter as a chip; clicking it again, or the chip's ×, clears it. Cards per page: Bids — Closing in 7 Days, Waiting on Tech, Cost Price Pending, Ready to Apply, At Risk; Tech Desk — Feasibility to Review, Cost Price to Enter, Over 48 h · Escalated, TEC Attendees Needed, On Hold; Evaluation — TEC in Next 14 Days, Clarification Due, Reverse Auction, Offer or Representation, Won · No Order Yet; Supply Orders — ePBG Due, Late · LD Risk, ATP This Week, Invoice or Payment Pending, Warranty Ends in 90 Days; Customers — by organisation; Competitors — OEM, Trader, Were L1 Against Us; Documents — Bid, TEC, Order and Delivery, ATP, Duplicates; Company and Employee Documents — Valid or On File, Expiring in 30 Days, Expired or Missing. Counts respect the user's permissions. Stage, owner or co-worker, type and status are dropdowns in the filter row. The table uses the full content width. A row of standard filter inputs, a Filter button with count, sort field + direction. Dense table: checkbox column, title column in bold linking to the record, status indicator pill (coloured dot + text), sortable columns, assigned-to avatar, last updated + comment count. Footer with page size 20 / 100 / 500 / 2500 and "n of total".
 
 - **Every record = a form view.** Title + status indicator + record ID; previous / next, ⋯, Actions ▾, Save (Ctrl + S). A workflow strip of the 16 steps. Tabs, then sections with a heading and 2–3 column fields (label above, grey input, red \* for required, read-only values as plain text). Repeating data as child tables (No., columns, Add row). Left form sidebar: assigned to, attachments, next deadlines, tags, created / modified. Activity timeline with comments at the bottom.
 
@@ -519,6 +575,10 @@ Build in this order, one pull request per phase. Don't start a phase until the p
 
 - [ ] The daily email arrives at 8:00 am IST, leaves out empty sections, and contains no cost or margin for roles that can't see them.
 
+- [ ] At 1280 px wide with the sidebar open, the Bids table is at least 1000 px wide, its filters fit on one row, and there is no left group-by panel on any list page.
+
+- [ ] ☰ collapses the sidebar to a 60 px icon strip with tooltips and expands it again, and the choice survives a reload.
+
 **Decisions already made**
 
 - ePBG, CRAC and invoice, and payment received (steps 12, 15, 16) are recorded by a new **Accounts** role.
@@ -552,3 +612,5 @@ Build in this order, one pull request per phase. Don't start a phase until the p
 - The 16-step workflow strip is visible to Admin, Sales Manager and Sales only, as its own permission.
 
 - Headers and sidebar items use title case.
+
+- 8 Dec: sidebar 208 px with a ☰ that collapses it to icons (no ×); clickable number cards above the table replace the left group-by panel on every list page (chosen over stage tabs).

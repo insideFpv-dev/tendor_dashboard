@@ -63,23 +63,15 @@ function EmployeeDocuments() {
         rowKey={(r) => r.id}
         onRow={(r) => (r.missing ? can('employee_docs.edit') && setAdding(r.userId) : setSelected(selected === r.id ? null : r.id))}
         selectedKey={selected}
-        sections={[
-          {
-            title: 'Status',
-            items: [
-              { key: 'all', label: 'All', match: () => true },
-              { key: 'ok', label: 'On File / Valid', match: onFile },
-              { key: 'soon', label: 'Expiring in 30 d', match: (r) => r.status === 'EXPIRING' },
-              { key: 'expired', label: 'Expired', match: (r) => r.status === 'EXPIRED' },
-              { key: 'missing', label: 'Missing', match: (r) => r.status === 'MISSING' },
-            ],
-          },
-          { title: 'Document', items: (Object.keys(TYPE_LABEL) as EType[]).map((t) => ({ key: t, label: TYPE_LABEL[t].replace(/\b\w/g, (c) => c.toUpperCase()), match: (r: Row) => r.type === t })) },
-          { title: 'Department', items: depts.map((d) => ({ key: d, label: d, match: (r: Row) => r.employee.department === d })) },
+        cards={[
+          { key: 'ok', label: 'On File', match: onFile, note: 'Valid IDs' },
+          { key: 'soon', label: 'Expiring in 30 Days', match: (r) => r.status === 'EXPIRING', tone: 'warn', note: 'Renew soon' },
+          { key: 'gone', label: 'Expired or Missing', match: (r) => r.status === 'EXPIRED' || r.status === 'MISSING', tone: 'bad', note: 'Needed for entry passes' },
         ]}
         filters={[
           { key: 'emp', label: 'Employee', kind: 'text', value: (r) => [r.employee.name] },
           { key: 'type', label: 'Document', kind: 'select', options: (Object.keys(TYPE_LABEL) as EType[]).map((t) => ({ value: t, label: TYPE_LABEL[t] })), match: (r, v) => r.type === v },
+          { key: 'dept', label: 'Department', kind: 'select', options: depts.map((d) => ({ value: d, label: d })), match: (r, v) => r.employee.department === v },
           { key: 'status', label: 'Status', kind: 'select', options: [{ value: 'ok', label: 'On file / valid' }, { value: 'EXPIRING', label: 'Expiring' }, { value: 'EXPIRED', label: 'Expired' }, { value: 'MISSING', label: 'Missing' }], match: (r, v) => (v === 'ok' ? onFile(r) : r.status === v) },
         ]}
         sort={{ label: 'Status', value: (r) => ({ MISSING: 0, EXPIRED: 1, EXPIRING: 2, VALID: 3, NO_EXPIRY: 3 })[r.status] }}
