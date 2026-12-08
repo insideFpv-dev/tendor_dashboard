@@ -60,7 +60,13 @@ export class TendersService {
         currentStep: true, state: true, onHold: true, tecDateTime: true, tecVenue: true, projectManagerId: true,
         prebidHeld: true, prebidAttending: true, qualified: true, tecOtherSales: true, tecOtherTech: true,
         quotedPrice: true, costPrice: true, noBidReason: true, lostReason: true, createdAt: true, updatedAt: true,
+        noBidCategory: true, lossCategory: true,
         owner: { select: { id: true, name: true } },
+        // For the Evaluation list (brief v2 mockup 03): open queries, a pending representation or matching offer, an order
+        queries: { where: { repliedAt: null }, select: { replyDue: true } },
+        representation: { select: { outcome: true, deadline: true } },
+        matchingOffer: { select: { decision: true, respondBy: true } },
+        supplyOrder: { select: { id: true } },
         tecAttendees: FLOW_INCLUDE.tecAttendees,
         prebidAttendees: FLOW_INCLUDE.prebidAttendees,
         competitors: { select: { competitorId: true, rank: true, competitor: { select: { isOurCompany: true } } } },
@@ -69,7 +75,7 @@ export class TendersService {
     });
     const now = new Date();
     const prices = user.permissions.includes(P.finalPrices.view);
-    return rows.map(({ tecAttendees, prebidAttendees: _p, competitors, stepLogs, ...r }) => {
+    return rows.map(({ tecAttendees, prebidAttendees: _p, competitors, stepLogs, queries, representation, matchingOffer, supplyOrder, ...r }) => {
       const facts = factsOf({ ...r, tecAttendees, competitors } as unknown as Parameters<typeof factsOf>[0]);
       const days = r.state === 'OPEN' && r.currentStep <= 9 ? daysLeft(r.bidEndDate, now) : null;
       const ourRank = competitors.find((c) => c.competitor.isOurCompany)?.rank ?? null;
@@ -80,6 +86,11 @@ export class TendersService {
         competitorCount: facts.competitors,
         ourRank: prices ? ourRank : null,
         atStepSince: stepLogs[0]?.at ?? r.createdAt, // when the tender reached its current step
+        openQueries: queries.length,
+        nextReplyDue: queries.map((q) => q.replyDue).sort((a, b) => a.getTime() - b.getTime())[0] ?? null,
+        representationPending: representation?.outcome === 'PENDING',
+        matchingPending: !!matchingOffer && !matchingOffer.decision,
+        hasOrder: !!supplyOrder,
         daysLeft: days,
         urgency: urgency(days),
         atRisk: isAtRisk(r, now),

@@ -64,7 +64,7 @@ export function tasksFor(t: WorkTender, perms: string[], now = new Date()): Task
     if (s === 1) add(1, 'bid_upload', 'Check the details and send to Tech', t.bidEndDate, 'Bid closes', `/tenders/new?id=${t.id}`);
     if (s === 2) add(2, 'tech_review', t.onHold ? 'Decide on the bid (on hold)' : 'Feasibility', t.onHold && t.reviewOn ? t.reviewOn : t.bidEndDate, t.onHold ? 'Review on' : 'Bid closes', '/tech-desk');
     if (s === 3) add(3, 'costing', 'Enter the cost per unit for each item', t.bidEndDate, 'Bid closes', '/tech-desk');
-    if (s === 4) add(4, 'apply', 'Apply on GeM: documents and quoted price per item', t.bidEndDate, 'Bid closes', tender('bid'));
+    if (s === 4) add(4, 'apply', 'Apply on GeM: documents and quoted price per item', t.bidEndDate, 'Bid closes', tender('apply'));
     // Pre-bid: optional, only while there is a pre-bid date ahead and nothing recorded yet
     if (!t.prebidRecorded && t.prebidDateTime && t.prebidDateTime > now && (!t.bidEndDate || t.bidEndDate > now)) {
       add(5, 'prebid', `Record the pre-bid${t.prebidVenue ? ` at ${t.prebidVenue}` : ''}`, t.prebidDateTime, 'Pre-bid', tender('tec'));

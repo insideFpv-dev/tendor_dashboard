@@ -1,9 +1,10 @@
 'use client';
 
-import { IconPencil, IconPlus, IconSearch, IconTrash } from '@tabler/icons-react';
+import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
+import { ListHead, ListView } from '@/components/ListView';
 import { Dialog, Field, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -12,7 +13,7 @@ import { CONTACT_ROLE, fmtShort, STATE_LABEL, STATE_PILL, STEP_TITLES, type Cont
 
 interface CustomerRow {
   id: string; unitName: string; organisation: string | null; address: string | null; city: string | null; state: string | null; pincode: string | null;
-  contactCount: number; bids: number; open: number; won: number; lost: number; winRate: number | null;
+  contactCount: number; co?: { name: string; phone: string | null } | null; bids: number; open: number; won: number; lost: number; winRate: number | null;
 }
 interface CustomerDetail extends CustomerRow {
   contacts: Contact[];
@@ -26,51 +27,45 @@ export default function CustomersPage() {
 function Customers() {
   const { can } = useAuth();
   const params = useSearchParams();
-  const [q, setQ] = useState('');
-  const { data, error, reload } = useLoad<CustomerRow[]>(`/customers${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`);
+  const { data, error, reload } = useLoad<CustomerRow[]>('/customers');
   const [selected, setSelected] = useState<string | null>(params.get('id'));
   const [adding, setAdding] = useState(false);
-  const sel = selected ?? data?.[0]?.id ?? null;
+  const orgs = [...new Set((data ?? []).map((c) => c.organisation).filter((x): x is string => !!x))].sort();
 
   return (
     <>
-      <div className="ph">
-        <div>
-          <h1>Customers</h1>
-          <p>Buyers and units, with their contacts kept once. New bids link to them by the beneficiary name.</p>
-        </div>
+      <ListHead title="Customers">
         {can('customers.edit') && <button type="button" className="btn pri" onClick={() => setAdding(true)}><IconPlus className="i" stroke={2} /> Add Customer</button>}
-      </div>
+      </ListHead>
       {error && <div className="alert bad" role="alert">{error}</div>}
 
-      <div className="g g21">
-        <div className="card">
-          <h2>All Customers <small>{data ? `${data.length}` : ''}</small></h2>
-          <div className="toolbar">
-            <label className="inp"><IconSearch className="i" stroke={1.8} /><span className="sr">Search</span>
-              <input type="search" placeholder="Unit, organisation or city" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-          </div>
-          {data && !data.length ? <div className="empty"><h3>No customers yet</h3><div>They are added automatically when a bid is sent to Tech, or you can add one.</div></div> : (
-            <div className="tw">
-              <table>
-                <thead><tr><th>Customer</th><th>Organisation</th><th className="num">Bids</th><th className="num">Won</th><th className="num">Contacts</th></tr></thead>
-                <tbody>
-                  {(data ?? []).map((c) => (
-                    <tr key={c.id} className={sel === c.id ? 'sel' : ''} onClick={() => setSelected(c.id)} style={{ cursor: 'pointer' }}>
-                      <td><b className="ink">{c.unitName}</b><span className="sub-line">{[c.address, c.city].filter(Boolean).join(', ') || '—'}</span></td>
-                      <td>{c.organisation ?? '—'}</td>
-                      <td className="num">{c.bids}</td>
-                      <td className="num">{c.won}</td>
-                      <td className="num">{c.contactCount}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-        {sel && <CustomerPanel key={sel} id={sel} canEdit={can('customers.edit')} onChanged={reload} onDeleted={() => { setSelected(null); reload(); }} />}
-      </div>
+      <ListView<CustomerRow>
+        rows={data}
+        rowKey={(c) => c.id}
+        onRow={(c) => setSelected(selected === c.id ? null : c.id)}
+        selectedKey={selected}
+        sections={[{
+          title: 'Organisation',
+          items: [{ key: 'all', label: 'All', match: () => true }, ...orgs.map((o) => ({ key: o, label: o, match: (c: CustomerRow) => c.organisation === o }))],
+        }]}
+        filters={[
+          { key: 'name', label: 'Customer', kind: 'text', value: (c) => [c.unitName] },
+          { key: 'org', label: 'Organisation', kind: 'select', options: orgs.map((o) => ({ value: o, label: o })), match: (c, v) => c.organisation === v },
+          { key: 'city', label: 'City', kind: 'text', value: (c) => [c.city, c.state] },
+        ]}
+        sort={{ label: 'Customer', value: (c) => c.unitName.toLowerCase() }}
+        columns={[
+          { key: 'name', label: 'Customer', title: true, render: (c) => c.unitName },
+          { key: 'org', label: 'Organisation', render: (c) => c.organisation ?? '—' },
+          { key: 'loc', label: 'Location', render: (c) => [c.city, c.state].filter(Boolean).join(', ') || '—' },
+          { key: 'co', label: 'Commanding Officer', render: (c) => c.co?.name ?? '—' },
+          { key: 'phone', label: 'Phone', render: (c) => (c.co?.phone ? <span className="mono">+91 {c.co.phone}</span> : '—') },
+          { key: 'bids', label: 'Bids', num: true, render: (c) => c.bids },
+          { key: 'won', label: 'Won', num: true, render: (c) => c.won },
+        ]}
+        empty={<><h3>No customers yet</h3><div>They are added automatically when a bid is sent to Tech, or you can add one.</div></>}
+        below={selected && <CustomerPanel key={selected} id={selected} canEdit={can('customers.edit')} onChanged={reload} onDeleted={() => { setSelected(null); reload(); }} />}
+      />
 
       {adding && <CustomerDialog onClose={() => setAdding(false)} onSaved={(id) => { setAdding(false); setSelected(id); reload(); }} />}
     </>
@@ -96,7 +91,7 @@ function CustomerPanel({ id, canEdit, onChanged, onDeleted }: { id: string; canE
   }
 
   return (
-    <div className="card" style={{ alignSelf: 'start' }}>
+    <div className="card">
       <h2>{c.unitName}<small className="accent">{c.bids} bid{c.bids === 1 ? '' : 's'}</small></h2>
       <dl className="facts">
         <div><dt>Organisation</dt><dd>{c.organisation ?? '—'}</dd></div>

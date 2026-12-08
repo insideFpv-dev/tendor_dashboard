@@ -77,10 +77,12 @@ export class CustomersService {
       orderBy: { unitName: 'asc' },
       include: {
         _count: { select: { contacts: true } },
+        contacts: { where: { role: 'CO' }, take: 1, select: { name: true, phone: true } },
         tenders: { where: visibilityWhere(user), select: { state: true, currentStep: true } },
       },
     });
-    return rows.map(({ tenders, _count, ...c }) => ({ ...c, contactCount: _count.contacts, ...customerStats(tenders) }));
+    // The commanding officer is shown in the list (brief v2 mockup 11)
+    return rows.map(({ tenders, _count, contacts, ...c }) => ({ ...c, contactCount: _count.contacts, co: contacts[0] ?? null, ...customerStats(tenders) }));
   }
 
   async get(id: string, user: AuthUser) {

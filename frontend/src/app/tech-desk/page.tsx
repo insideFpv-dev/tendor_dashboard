@@ -6,81 +6,83 @@ import { useMemo, useState } from 'react';
 import { api } from '@/lib/api';
 import { DocList } from '@/components/Documents';
 import { CostForm, ReviewForm, TecTechForm } from '@/components/StepForms';
-import { Kpi, useLoad } from '@/components/ui';
+import { ListHead, ListView, Who } from '@/components/ListView';
+import { useLoad } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { fmtDateTime, fmtShort, waited, type Tender, type TenderRow, tenderDefaults } from '@/lib/types';
 
 type Task = 'review' | 'hold' | 'cost' | 'tec';
 const TASK: Record<Task, [string, string]> = {
-  review: ['Can we do it?', 'tag warn'], hold: ['On hold', 'tag'], cost: ['Cost price', 'tag bad'], tec: ['Pick Tech TEC attendees', 'tag'],
+  review: ['Feasibility', 'st st-orange'], hold: ['On hold', 'st st-grey'], cost: ['Cost price', 'st st-blue'], tec: ['Tech TEC attendees', 'st st-purple'],
 };
 const taskOf = (t: TenderRow): Task | null =>
   t.state !== 'OPEN' ? null
     : t.currentStep === 2 ? (t.onHold ? 'hold' : 'review')
       : t.currentStep === 3 ? 'cost'
         : t.currentStep === 6 && t.tec.tech === 0 ? 'tec' : null;
+type Row = { t: TenderRow; task: Task; hours: number };
+const H = 3_600_000;
 
-/** Tech's work: can we do it? (2), cost price (3), Tech TEC attendees (6). */
+/** Tech's work: feasibility (2), cost price (3), Tech TEC attendees (6). List view; the selected bid's form opens below. */
 export default function TechDesk() {
   const { can } = useAuth();
   const { data, error, reload } = useLoad<TenderRow[]>('/tenders?state=OPEN');
   const [selected, setSelected] = useState<string | null>(null);
-  const queue = useMemo(() => (data ?? [])
-    .map((t) => ({ t, task: taskOf(t) }))
-    .filter((x): x is { t: TenderRow; task: Task } => !!x.task)
-    .sort((a, b) => a.t.atStepSince.localeCompare(b.t.atStepSince)), [data]);
-  const reviews = queue.filter((x) => x.task === 'review' || x.task === 'hold');
-  const costs = queue.filter((x) => x.task === 'cost');
-  const soonestCost = [...costs].sort((a, b) => (a.t.bidEndDate ?? '9').localeCompare(b.t.bidEndDate ?? '9'))[0];
-  const sel = queue.find((x) => x.t.id === selected) ?? queue[0] ?? null;
+  const queue = useMemo<Row[] | null>(() => data && data
+    .map((t) => ({ t, task: taskOf(t), hours: (Date.now() - new Date(t.atStepSince).getTime()) / H }))
+    .filter((x): x is Row => !!x.task), [data]);
+  const sel = queue?.find((x) => x.t.id === selected) ?? null;
+  const waitTask = (x: Row) => x.task === 'review' || x.task === 'cost';
 
   return (
     <>
-      <div className="ph">
-        <div>
-          <h1>Tech Desk</h1>
-          <p>Can we do it? · cost price · Tech TEC attendees</p>
-        </div>
-      </div>
+      <ListHead title="Tech Desk" sub="Feasibility · cost price · Tech TEC attendees" />
       {error && <div className="alert bad" role="alert">{error}</div>}
 
-      <div className="g g4">
-        <Kpi label="Reviews waiting" value={data ? reviews.length : '…'} tone={reviews.length ? 'bad' : undefined}
-          note={reviews[0] ? `Oldest ${waited(reviews[0].t.atStepSince).toLowerCase()}` : 'None'} />
-        <Kpi label="Cost prices due" value={costs.length} tone={costs.length ? 'bad' : undefined}
-          note={soonestCost ? `Next closes ${fmtShort(soonestCost.t.bidEndDate, false)}` : 'None'} />
-        <Kpi label="TEC attendees to pick" value={queue.filter((x) => x.task === 'tec').length} />
-        <Kpi label="On hold" value={queue.filter((x) => x.task === 'hold').length} />
-      </div>
-
-      <div className="g g-desk">
-        <div className="card">
-          <h2>Queue <small>Oldest first</small></h2>
-          {data && !queue.length ? <div className="empty"><h3>All clear</h3><div>Nothing is waiting for Tech.</div></div> : (
-            <div className="tw">
-              <table>
-                <thead><tr><th>Bid</th><th>Item · closes</th><th>Task</th><th>Waiting</th></tr></thead>
-                <tbody>
-                  {queue.map(({ t, task }) => {
-                    const w = waited(t.atStepSince);
-                    return (
-                      <tr key={t.id} className={sel?.t.id === t.id ? 'sel' : ''} onClick={() => setSelected(t.id)} style={{ cursor: 'pointer' }}>
-                        <td className="mono">{t.bidNo}</td>
-                        <td><b className="ink">{t.itemCategory} × {t.quantity ?? '—'}</b>
-                          <span className="sub-line">{task === 'tec' ? `TEC ${fmtShort(t.tecDateTime, false)}` : `Closes ${fmtShort(t.bidEndDate)}`}</span></td>
-                        <td><span className={TASK[task][1]}>{TASK[task][0]}</span></td>
-                        <td className={w !== 'Today' && task === 'review' ? 'down' : ''}>{w}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        {sel && <Work id={sel.t.id} task={sel.task} canReview={can('tech_review.edit')} canCost={can('costing.edit')} canTec={can('tec_tech.edit')} onDone={reload} />}
-      </div>
+      <ListView<Row>
+        rows={queue}
+        rowKey={(x) => x.t.id}
+        onRow={(x) => setSelected(selected === x.t.id ? null : x.t.id)}
+        selectedKey={selected}
+        sections={[
+          {
+            title: 'Task',
+            items: [
+              { key: 'all', label: 'All', match: () => true },
+              { key: 'review', label: 'Feasibility', match: (x) => x.task === 'review' },
+              { key: 'cost', label: 'Cost Price', match: (x) => x.task === 'cost' },
+              { key: 'tec', label: 'Tech TEC Attendees', match: (x) => x.task === 'tec' },
+              { key: 'hold', label: 'On Hold', match: (x) => x.task === 'hold' },
+            ],
+          },
+          {
+            title: 'Waiting',
+            items: [
+              { key: '48', label: 'Over 48 h · Escalated', match: (x) => waitTask(x) && x.hours > 48 },
+              { key: '24', label: 'Over 1 Day', match: (x) => waitTask(x) && x.hours > 24 },
+              { key: 'today', label: 'Today', match: (x) => waited(x.t.atStepSince) === 'Today' },
+            ],
+          },
+        ]}
+        filters={[
+          { key: 'bid', label: 'Bid No', kind: 'text', value: (x) => [x.t.bidNo] },
+          { key: 'item', label: 'Item', kind: 'text', value: (x) => [x.t.itemCategory] },
+          { key: 'task', label: 'Task', kind: 'select', options: (Object.keys(TASK) as Task[]).map((k) => ({ value: k, label: TASK[k][0] })), match: (x, v) => x.task === v },
+        ]}
+        sort={{ label: 'Waiting', value: (x) => x.t.atStepSince }}
+        columns={[
+          { key: 'item', label: 'Item', title: true, render: (x) => <>{x.t.itemCategory ?? '—'}{waitTask(x) && x.hours > 48 && <span className="tg red" style={{ marginLeft: 6 }}>Escalated</span>}</> },
+          { key: 'qty', label: 'Qty', num: true, render: (x) => x.t.quantity ?? '—' },
+          { key: 'task', label: 'Task', render: (x) => <span className={TASK[x.task][1]}>{TASK[x.task][0]}</span> },
+          { key: 'bid', label: 'Bid No', render: (x) => <span className="mono">{x.t.bidNo}</span> },
+          { key: 'closes', label: 'Bid Closes', render: (x) => (x.task === 'tec' ? `TEC ${fmtShort(x.t.tecDateTime)}` : fmtShort(x.t.bidEndDate)) },
+          { key: 'left', label: 'Left', num: true, render: (x) => <span style={{ fontWeight: 600, color: x.t.urgency === 'red' ? '#B42318' : x.t.urgency === 'amber' ? '#B45309' : undefined }}>{x.t.daysLeft == null ? '—' : x.t.daysLeft < 0 ? 'Closed' : `${x.t.daysLeft} d`}</span> },
+          { key: 'wait', label: 'Waiting', num: true, render: (x) => <span style={waitTask(x) && x.hours > 48 ? { color: '#B42318', fontWeight: 600 } : undefined}>{x.task === 'tec' ? '—' : waited(x.t.atStepSince)}</span> },
+          { key: 'who', label: 'Assigned', render: () => <Who name="Tech" /> },
+        ]}
+        empty={<><h3>All clear</h3><div>Nothing is waiting for Tech.</div></>}
+        below={sel && <Work key={sel.t.id} id={sel.t.id} task={sel.task} canReview={can('tech_review.edit')} canCost={can('costing.edit')} canTec={can('tec_tech.edit')} onDone={reload} />}
+      />
     </>
   );
 }
@@ -98,7 +100,7 @@ function Work({ id, task, canReview, canCost, canTec, onDone }: { id: string; ta
     const moved = !!after && !!before && (after.currentStep !== before.currentStep || after.state !== before.state || after.onHold !== before.onHold
       || (task === 'tec' && tech(after) + (after.tecOtherTech?.length ?? 0) > tech(before) + (before.tecOtherTech?.length ?? 0)));
     if (moved) {
-      router.push(`/tenders/${id}?tab=${task === 'tec' ? 'tec' : 'bid'}`);
+      router.push(`/tenders/${id}?tab=${task === 'tec' ? 'tec' : 'tech'}`);
       return;
     }
     reload();
@@ -106,7 +108,7 @@ function Work({ id, task, canReview, canCost, canTec, onDone }: { id: string; ta
   };
   if (!t) return <div className="card"><span className="spin" /> Loading…</div>;
   const spec = t.documents.filter((d) => d.type === 'TECH_SPEC');
-  const title = task === 'cost' ? 'Cost price' : task === 'tec' ? 'Tech TEC attendees' : 'Can we do it?';
+  const title = task === 'cost' ? 'Cost Price' : task === 'tec' ? 'Tech TEC Attendees' : 'Feasibility';
   return (
     <div className="card" key={t.id}>
       <h2>{title}<Link className="btn sm" href={`/tenders/${t.id}`}>Open tender</Link></h2>

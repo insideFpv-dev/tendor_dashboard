@@ -80,8 +80,9 @@ export function redactTender<T extends Record<string, unknown>>(t: T, permission
     if (out.raResult && typeof out.raResult === 'object') out.raResult = { ...(out.raResult as object), startPrice: null, finalPrice: null };
     if (out.matchingOffer && typeof out.matchingOffer === 'object') out.matchingOffer = { ...(out.matchingOffer as object), priceToMatch: null };
   }
-  if (!can(P.tecOutcome.view) && !can(P.techReview.view)) clear('queries');
-  if (!can(P.tecOutcome.view) && !can(P.finalPrices.view)) clear('representation');
+  if (!can(P.tecOutcome.view) && !can(P.techReview.view)) clear('queries', 'openQueries', 'nextReplyDue');
+  if (!can(P.tecOutcome.view) && !can(P.finalPrices.view)) clear('representation', 'representationPending');
+  if (!can(P.finalPrices.view)) clear('matchingPending', 'lossCategory');
   // 11 · Supply order
   // (Tech needs the order for the ATP and Accounts for the payment, so any order-step View shows it)
   if (![P.supplyOrders.view, P.delivery.view, P.atp.view, P.payment.view].some(can)) clear('supplyOrder', 'order');

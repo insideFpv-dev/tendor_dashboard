@@ -1,0 +1,166 @@
+'use client';
+
+/**
+ * ERP list view (brief v2 mockups 02, 03, 06, 11, 12, 14): a group-by column on the left with
+ * counts, a filter bar, a dense table with checkboxes, sort, and 20 / 100 / 500 / 2500 rows.
+ * Pages describe their groups, filters and columns; this does the rest.
+ */
+
+import { IconArrowDown, IconArrowUp } from '@tabler/icons-react';
+import { useRouter } from 'next/navigation';
+import { useMemo, useState } from 'react';
+
+export interface LvColumn<T> { key: string; label: string; num?: boolean; title?: boolean; render: (r: T) => React.ReactNode }
+export interface LvGroup<T> { key: string; label: string; match: (r: T) => boolean; href?: string }
+export interface LvSection<T> { title: string; items: LvGroup<T>[] }
+export type LvFilter<T> =
+  | { key: string; label: string; kind: 'text'; value: (r: T) => (string | null | undefined)[] }
+  | { key: string; label: string; kind: 'select'; options: { value: string; label: string }[]; match: (r: T, v: string) => boolean };
+
+export function ListHead(props: { title: string; sub?: string; children?: React.ReactNode }) {
+  return (
+    <div className="lv-head">
+      <div className="row" style={{ alignItems: 'baseline', gap: 10 }}>
+        <h1>{props.title}</h1>
+        {props.sub && <span className="muted" style={{ fontSize: 13 }}>{props.sub}</span>}
+      </div>
+      {props.children && <div className="row">{props.children}</div>}
+    </div>
+  );
+}
+
+export function ListView<T>(props: {
+  rows: T[] | null;
+  rowKey: (r: T) => string;
+  /** Row click: a link, or a handler (e.g. open a panel) */
+  href?: (r: T) => string;
+  onRow?: (r: T) => void;
+  selectedKey?: string | null;
+  /** First section's first item should be "All" (match everything) */
+  sections: LvSection<T>[];
+  filters: LvFilter<T>[];
+  columns: LvColumn<T>[];
+  sort: { label: string; value: (r: T) => string | number | null | undefined; desc?: boolean };
+  empty: React.ReactNode;
+  note?: React.ReactNode;
+  /** Shown under the table (e.g. a work panel for the selected row) */
+  below?: React.ReactNode;
+}) {
+  const router = useRouter();
+  const all = props.rows ?? [];
+  const first = props.sections[0]?.items[0];
+  const [group, setGroup] = useState<string>(first ? `0:${first.key}` : '');
+  const [f, setF] = useState<Record<string, string>>({});
+  const [asc, setAsc] = useState(!props.sort.desc);
+  const [pageSize, setPageSize] = useState(20);
+  const [checked, setChecked] = useState<string[]>([]);
+
+  const groupFn = useMemo(() => {
+    const [si, key] = group.split(':');
+    return props.sections[Number(si)]?.items.find((i) => i.key === key)?.match ?? (() => true);
+  }, [group, props.sections]);
+  const lower = (s: string) => s.trim().toLowerCase();
+  const shown = all
+    .filter(groupFn)
+    .filter((r) => props.filters.every((flt) => {
+      const v = f[flt.key];
+      if (!v) return true;
+      return flt.kind === 'text' ? flt.value(r).some((x) => x?.toLowerCase().includes(lower(v))) : flt.match(r, v);
+    }))
+    .sort((a, b) => {
+      const x = props.sort.value(a), y = props.sort.value(b);
+      if (x == null && y == null) return 0;
+      if (x == null) return 1;
+      if (y == null) return -1;
+      const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));
+      return asc ? c : -c;
+    });
+  const page = shown.slice(0, pageSize);
+  const active = Object.values(f).filter(Boolean).length + (first && group !== `0:${first.key}` ? 1 : 0);
+
+  return (
+    <div className="lv">
+      <aside className="lv-side" aria-label="Group by">
+        {props.sections.map((s, si) => (
+          <div key={s.title} style={{ display: 'contents' }}>
+            <div className="lv-gt">{s.title}</div>
+            {s.items.map((g) => {
+              const id = `${si}:${g.key}`;
+              const n = all.filter(g.match).length;
+              if (g.href) return <a key={id} className="gb" href={g.href}><span>{g.label}</span><span className="n">{n}</span></a>;
+              return (
+                <button key={id} type="button" className={`gb ${group === id ? 'on' : ''}`} aria-pressed={group === id} onClick={() => setGroup(id)}>
+                  <span>{g.label}</span><span className="n">{n}</span>
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </aside>
+
+      <div className="lv-col">
+        <div className="card lv-main">
+          <div className="lv-filters">
+            {props.filters.map((flt) => flt.kind === 'text' ? (
+              <input key={flt.key} aria-label={flt.label} placeholder={flt.label} value={f[flt.key] ?? ''} onChange={(e) => setF({ ...f, [flt.key]: e.target.value })} />
+            ) : (
+              <select key={flt.key} aria-label={flt.label} value={f[flt.key] ?? ''} onChange={(e) => setF({ ...f, [flt.key]: e.target.value })}>
+                <option value="">{flt.label}</option>
+                {flt.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            ))}
+            <span className="grow" />
+            <button type="button" className="btn" disabled={!active} title={active ? 'Clear filters' : undefined}
+              onClick={() => { setF({}); if (first) setGroup(`0:${first.key}`); }}>
+              Filter {active > 0 && <span className="cnt">{active}</span>}
+            </button>
+            <button type="button" className="btn" aria-label={`Sort by ${props.sort.label}, ${asc ? 'ascending' : 'descending'}`} onClick={() => setAsc(!asc)}>
+              {asc ? <IconArrowUp size={14} /> : <IconArrowDown size={14} />} {props.sort.label}
+            </button>
+          </div>
+          {props.note && <div className="lv-note">{props.note}</div>}
+          {props.rows && !shown.length ? <div className="empty">{props.empty}</div> : (
+            <table className="lv-table">
+              <thead>
+                <tr>
+                  <th style={{ width: 32 }}><input type="checkbox" aria-label="Select all" checked={!!page.length && page.every((r) => checked.includes(props.rowKey(r)))}
+                    onChange={(e) => setChecked(e.target.checked ? page.map(props.rowKey) : [])} /></th>
+                  {props.columns.map((c) => <th key={c.key} className={c.num ? 'num' : ''}>{c.label}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {page.map((r) => {
+                  const k = props.rowKey(r);
+                  return (
+                    <tr key={k} className={props.selectedKey === k ? 'sel' : ''}
+                      onClick={() => (props.onRow ? props.onRow(r) : props.href && router.push(props.href(r)))}>
+                      <td onClick={(e) => e.stopPropagation()}>
+                        <input type="checkbox" aria-label="Select row" checked={checked.includes(k)}
+                          onChange={(e) => setChecked(e.target.checked ? [...checked, k] : checked.filter((x) => x !== k))} />
+                      </td>
+                      {props.columns.map((c) => <td key={c.key} className={c.num ? 'num' : c.title ? 'title' : ''}>{c.render(r)}</td>)}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+          <div className="lv-foot">
+            <div className="seg" role="group" aria-label="Rows per page">
+              {[20, 100, 500, 2500].map((n) => <button key={n} type="button" aria-pressed={pageSize === n} onClick={() => setPageSize(n)}>{n}</button>)}
+            </div>
+            <span className="muted">{page.length} of {shown.length}</span>
+          </div>
+        </div>
+        {props.below}
+      </div>
+    </div>
+  );
+}
+
+/** Small round initials + name, as in the mockups' "Assigned" column. */
+export function Who({ name }: { name: string | null | undefined }) {
+  if (!name) return <span className="muted">—</span>;
+  const ini = name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');
+  return <span className="who"><span className="av sm">{ini}</span>{name}</span>;
+}

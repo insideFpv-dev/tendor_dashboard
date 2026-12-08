@@ -2,7 +2,7 @@
 
 import { IconCheck, IconExternalLink, IconPencil } from '@tabler/icons-react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { LinesEditor } from '@/components/AddOrder';
 import { DocList, DocUploader } from '@/components/Documents';
@@ -27,7 +27,8 @@ export default function OrderPage() {
   const o = orderDefaults(raw);
   const info = useIntegrations();
   const [editing, setEditing] = useState(false);
-  const [tab, setTab] = useState<OTab | null>(null);
+  const search = useSearchParams();
+  const [tab, setTab] = useState<OTab | null>((search.get('tab') as OTab | null) ?? null);
   useEffect(() => { if (o) setCrumb(o.orderNo ?? 'New order'); }, [o?.orderNo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error) return <div className="alert bad" role="alert">{error}</div>;

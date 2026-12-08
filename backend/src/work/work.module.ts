@@ -100,7 +100,9 @@ export class WorkService {
         AND: [visibilityWhere(user), { state: { in: ['OPEN', 'WON', 'WON_MATCHED'] } }, {
           OR: [
             { bidEndDate: inRange }, { bidOpeningAt: inRange }, { prebidDateTime: inRange }, { tecDateTime: inRange },
-            { supplyOrder: { OR: [{ deliverBy: inRange }, { dispatchBy: inRange }, { atp: { at: inRange } }] } },
+            { supplyOrder: { OR: [{ deliverBy: inRange }, { dispatchBy: inRange }, { atp: { at: inRange } }, { epbg: { validUntil: inRange } }, { warrantyEndsOn: inRange }] } },
+            { queries: { some: { repliedAt: null, replyDue: inRange } } }, { representation: { deadline: inRange } },
+            { raResult: { at: inRange } }, { matchingOffer: { respondBy: inRange } },
           ],
         }],
       },
@@ -108,9 +110,14 @@ export class WorkService {
         id: true, bidNo: true, customerName: true, itemCategory: true, quantity: true, state: true, currentStep: true,
         bidEndDate: true, bidOpeningAt: true, prebidDateTime: true, prebidVenue: true, tecDateTime: true, tecVenue: true,
         calendarEvents: { where: { status: 'SCHEDULED', kind: 'TEC' }, select: { googleEventId: true, syncError: true } },
+        queries: { where: { repliedAt: null }, select: { replyDue: true } },
+        representation: { select: { deadline: true, outcome: true } },
+        raResult: { select: { at: true } },
+        matchingOffer: { select: { respondBy: true, decision: true } },
         supplyOrder: {
           select: {
-            id: true, orderNo: true, stage: true, deliverBy: true, dispatchBy: true, deliveryCity: true,
+            id: true, orderNo: true, stage: true, deliverBy: true, dispatchBy: true, deliveryCity: true, warrantyEndsOn: true,
+            epbg: { select: { validUntil: true } },
             atp: { select: { at: true, location: true } },
             calendarEvents: { where: { status: 'SCHEDULED', kind: 'ATP' }, select: { googleEventId: true, syncError: true } },
           },
@@ -128,6 +135,10 @@ export class WorkService {
         if (within(t.bidOpeningAt) && can(P.bidUpload.view)) events.push({ ...base, kind: 'Bid opens', at: t.bidOpeningAt, allDay: false, place: null, google: null });
         if (within(t.prebidDateTime) && (can(P.prebid.view) || can(P.bidUpload.view))) events.push({ ...base, kind: 'Pre-bid', at: t.prebidDateTime, allDay: false, place: t.prebidVenue, google: null });
         if (within(t.tecDateTime) && (can(P.tecTeam.view) || can(P.tecTech.view))) events.push({ ...base, kind: 'TEC', at: t.tecDateTime, allDay: false, place: t.tecVenue, google: g(t.calendarEvents[0]) });
+        if (can(P.tecOutcome.view) || can(P.techReview.view)) for (const q of t.queries) if (within(q.replyDue)) events.push({ ...base, kind: 'Clarification due', at: q.replyDue, allDay: false, place: null, google: null });
+        if (t.representation?.outcome === 'PENDING' && within(t.representation.deadline) && can(P.tecOutcome.view)) events.push({ ...base, kind: 'Representation due', at: t.representation.deadline, allDay: false, place: null, google: null });
+        if (within(t.raResult?.at ?? null) && can(P.finalPrices.view)) events.push({ ...base, kind: 'Reverse auction', at: t.raResult!.at!, allDay: false, place: null, google: null });
+        if (t.matchingOffer && !t.matchingOffer.decision && within(t.matchingOffer.respondBy) && can(P.finalPrices.view)) events.push({ ...base, kind: 'Matching offer due', at: t.matchingOffer.respondBy, allDay: false, place: null, google: null });
       }
       const o = t.supplyOrder;
       if (o && (t.state === 'WON' || t.state === 'WON_MATCHED')) {
@@ -139,6 +150,8 @@ export class WorkService {
           if (within(o.deliverBy)) events.push({ ...base, title: orderTitle, href, kind: 'Deliver by', at: o.deliverBy, allDay: true, place: o.deliveryCity, google: null });
         }
         if (o.atp?.at && within(o.atp.at) && can(P.atp.view)) events.push({ ...base, title: orderTitle, href, kind: 'ATP', at: o.atp.at, allDay: false, place: o.atp.location, google: g(o.calendarEvents[0]) });
+        if (o.epbg && within(o.epbg.validUntil) && can(P.epbg.view)) events.push({ ...base, title: orderTitle, href, kind: 'ePBG expires', at: o.epbg.validUntil, allDay: true, place: null, google: null });
+        if (within(o.warrantyEndsOn) && can(P.supplyOrders.view)) events.push({ ...base, title: orderTitle, href, kind: 'Warranty ends', at: o.warrantyEndsOn, allDay: true, place: null, google: null });
       }
     }
     events.sort((a, b) => a.at.getTime() - b.at.getTime());
@@ -180,12 +193,22 @@ export class WorkService {
 
   // ───── Reports ─────
 
-  async reports(user: AuthUser) {
+  async reports(user: AuthUser, f: { months?: number; org?: string; item?: string } = {}) {
     const can = (p: string) => user.permissions.includes(p);
     const now = new Date();
     const yearAgo = new Date(Date.UTC(now.getUTCFullYear() - 1, now.getUTCMonth() + 1, 1));
+    // Filters (brief v2 mockup 15): period (bids uploaded in the last N months), organisation, item category
+    const since = f.months ? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - f.months, now.getUTCDate())) : null;
+    const options = await this.prisma.tender.findMany({ where: visibilityWhere(user), select: { organisation: true, itemCategory: true, customer: { select: { organisation: true } } } });
     const rows = await this.prisma.tender.findMany({
-      where: visibilityWhere(user),
+      where: {
+        AND: [
+          visibilityWhere(user),
+          since ? { createdAt: { gte: since } } : {},
+          f.org ? { OR: [{ organisation: f.org }, { customer: { organisation: f.org } }] } : {},
+          f.item ? { itemCategory: f.item } : {},
+        ],
+      },
       select: {
         id: true, state: true, currentStep: true, appliedAt: true, quotedPrice: true, costPrice: true, qualified: true, noBidReason: true, lostReason: true, noBidCategory: true, lossCategory: true,
         createdAt: true, bidNo: true, customerName: true,
@@ -259,6 +282,9 @@ export class WorkService {
       byMonth, funnel,
       reasons: [...reasons.entries()].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count),
       recentReasons, pipeline, avgMarginPct, avgDaysToPayment, paidTotal,
+      submitted: rows.filter((t) => t.appliedAt).length,
+      orgs: [...new Set(options.map((o) => o.customer?.organisation ?? o.organisation).filter((x): x is string => !!x))].sort(),
+      items: [...new Set(options.map((o) => o.itemCategory).filter((x): x is string => !!x))].sort(),
       medianReviewDays,
     };
   }
@@ -289,9 +315,10 @@ export class WorkController {
   }
 
   @Get('reports')
-  reports(@CurrentUser() u: AuthUser) {
+  reports(@CurrentUser() u: AuthUser, @Query('months') months?: string, @Query('org') org?: string, @Query('item') item?: string) {
     if (!u.permissions.includes(P.reports.view)) throw new ForbiddenException('You do not have permission for this action');
-    return this.work.reports(u);
+    const m = Number(months);
+    return this.work.reports(u, { months: Number.isInteger(m) && m > 0 && m <= 120 ? m : undefined, org: org?.slice(0, 200) || undefined, item: item?.slice(0, 200) || undefined });
   }
 }
 

@@ -1,68 +1,68 @@
 'use client';
 
-import { IconSearch } from '@tabler/icons-react';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { DOC_LABEL, DocList } from '@/components/Documents';
+import { ListHead, ListView } from '@/components/ListView';
 import { useLoad } from '@/components/ui';
-import type { TenderDocument } from '@/lib/types';
+import { fmtDate, type TenderDocument } from '@/lib/types';
 
 type LibDoc = TenderDocument & {
   tenderId: string;
   tender: { id: string; bidNo: string; customerName: string | null; itemCategory: string | null };
   supplyOrder: { id: string; orderNo: string | null } | null;
 };
-const STAGES = [['', 'All stages'], ['BID', 'Bid'], ['TEC', 'TEC'], ['ORDER', 'Supply order'], ['DELIVERY', 'Delivery'], ['ATP', 'ATP']] as const;
+const STAGES: [string, string][] = [['BID', 'Bid'], ['TEC', 'TEC'], ['ORDER', 'Order'], ['DELIVERY', 'Delivery'], ['ATP', 'ATP']];
+const TYPE_TONE: Partial<Record<TenderDocument['type'], string>> = {
+  BID_DOCUMENT: 'st-blue', TECH_SPEC: 'st-orange', ORDER_DOCUMENT: 'st-purple', DELIVERY_CHALLAN: 'st-green', ACCEPTANCE_LETTER: 'st-green',
+  ATP_CERTIFICATE: 'st-green', PERFORMANCE_CERTIFICATE: 'st-green', EPBG_DOCUMENT: 'st-purple', INVOICE_DOCUMENT: 'st-purple', CORRIGENDUM: 'st-orange',
+};
+const kb = (n: number | null) => (n == null ? '—' : n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
-/** Every file across the tenders the user can see, filed under its tender. */
+/** Every file across the bids the user can see (brief v2 mockup 14). Click a row to preview or download it. */
 export default function DocumentsPage() {
-  const [type, setType] = useState('');
-  const [stage, setStage] = useState('');
-  const [q, setQ] = useState('');
-  const [dupes, setDupes] = useState(false);
-  const qs = new URLSearchParams({ ...(type ? { type } : {}), ...(stage ? { stage } : {}), ...(q.trim() ? { q: q.trim() } : {}) }).toString();
-  const { data, error, reload } = useLoad<LibDoc[]>(`/documents${qs ? `?${qs}` : ''}`);
-  const groups = useMemo(() => {
-    const m = new Map<string, { tender: LibDoc['tender']; docs: LibDoc[] }>();
-    for (const d of (data ?? []).filter((x) => !dupes || x.duplicateOf)) {
-      const g = m.get(d.tender.id) ?? { tender: d.tender, docs: [] };
-      g.docs.push(d);
-      m.set(d.tender.id, g);
-    }
-    return [...m.values()];
-  }, [data, dupes]);
-  const dupeCount = (data ?? []).filter((d) => d.duplicateOf).length;
+  const { data, error, reload } = useLoad<LibDoc[]>('/documents');
+  const [selected, setSelected] = useState<string | null>(null);
+  const sel = data?.find((d) => d.id === selected) ?? null;
 
   return (
     <>
-      <div className="ph">
-        <div>
-          <h1>Documents</h1>
-          <p>Every file across the bids you can see, filed under its bid. The same file uploaded twice on a bid is flagged.</p>
-        </div>
-      </div>
+      <ListHead title="Documents" sub="Every file, filed under its bid" />
       {error && <div className="alert bad" role="alert">{error}</div>}
-      <div className="toolbar" style={{ margin: 0 }}>
-        <label className="inp"><IconSearch className="i" stroke={1.8} /><span className="sr">Search</span>
-          <input type="search" placeholder="File name, title or bid no." value={q} onChange={(e) => setQ(e.target.value)} /></label>
-        <select aria-label="Stage" value={stage} onChange={(e) => setStage(e.target.value)}>{STAGES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-        <select aria-label="Type" value={type} onChange={(e) => setType(e.target.value)}>
-          <option value="">All types</option>
-          {Object.entries(DOC_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
-        <button type="button" className="chip" aria-pressed={dupes} onClick={() => setDupes(!dupes)}>Duplicates only<b>{dupeCount}</b></button>
-        <span className="hint">{data ? `${data.length} file${data.length === 1 ? '' : 's'}${data.length === 500 ? ' (first 500; narrow the search)' : ''}` : ''}</span>
-      </div>
-      {data && !groups.length && <div className="card empty"><h3>No documents found</h3><div>Try another stage, type or search.</div></div>}
-      {groups.map((g) => (
-        <div key={g.tender.id} className="card">
-          <h2>
-            <span><Link className="mono" href={`/tenders/${g.tender.id}?tab=docs`}>{g.tender.bidNo}</Link> <small>{g.tender.customerName ?? g.tender.itemCategory ?? ''}</small></span>
-            <small>{g.docs.length} file{g.docs.length === 1 ? '' : 's'}</small>
-          </h2>
-          <DocList tender={g.tender} docs={g.docs} onChanged={reload} />
-        </div>
-      ))}
+
+      <ListView<LibDoc>
+        rows={data}
+        rowKey={(d) => d.id}
+        onRow={(d) => setSelected(selected === d.id ? null : d.id)}
+        selectedKey={selected}
+        sections={[
+          { title: 'Stage', items: [{ key: 'all', label: 'All', match: () => true }, ...STAGES.map(([v, l]) => ({ key: v, label: l, match: (d: LibDoc) => (d.stage ?? 'BID') === v }))] },
+          { title: 'Flags', items: [{ key: 'dup', label: 'Duplicates', match: (d) => !!d.duplicateOf }] },
+        ]}
+        filters={[
+          { key: 'file', label: 'File name', kind: 'text', value: (d) => [d.fileName, d.title] },
+          { key: 'bid', label: 'Bid No', kind: 'text', value: (d) => [d.tender.bidNo, d.tender.customerName] },
+          { key: 'type', label: 'Type', kind: 'select', options: Object.entries(DOC_LABEL).map(([value, label]) => ({ value, label })), match: (d, v) => d.type === v },
+        ]}
+        sort={{ label: 'Date', value: (d) => d.uploadedAt, desc: true }}
+        columns={[
+          { key: 'file', label: 'File', title: true, render: (d) => d.title ?? d.fileName },
+          { key: 'type', label: 'Type', render: (d) => <span className={`st ${TYPE_TONE[d.type] ?? 'st-grey'}`}>{DOC_LABEL[d.type]}{d.duplicateOf ? ' · duplicate' : ''}</span> },
+          { key: 'stage', label: 'Stage', render: (d) => STAGES.find(([v]) => v === (d.stage ?? 'BID'))?.[1] ?? '—' },
+          { key: 'bid', label: 'Bid', render: (d) => <Link className="mono ul" href={`/tenders/${d.tender.id}?tab=docs`} onClick={(e) => e.stopPropagation()}>{d.tender.bidNo}</Link> },
+          { key: 'size', label: 'Size', num: true, render: (d) => kb(d.size) },
+          { key: 'by', label: 'By', render: (d) => d.uploadedBy?.name ?? '—' },
+          { key: 'date', label: 'Date', render: (d) => fmtDate(d.uploadedAt) },
+        ]}
+        note={data && data.length >= 500 ? 'Showing the latest 500 files. Use the filters to narrow down.' : undefined}
+        empty={<><h3>No documents found</h3><div>Files uploaded on bids and supply orders appear here.</div></>}
+        below={sel && (
+          <div className="card">
+            <h2><span>{sel.title ?? sel.fileName}</span><Link className="btn sm" href={`/tenders/${sel.tender.id}?tab=docs`}>Open the bid</Link></h2>
+            <DocList tender={sel.tender} docs={[sel]} onChanged={() => { setSelected(null); reload(); }} />
+          </div>
+        )}
+      />
     </>
   );
 }

@@ -3,6 +3,7 @@
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import { ListHead } from '@/components/ListView';
 import { useLoad } from '@/components/ui';
 import { fmtShort } from '@/lib/types';
 
@@ -17,9 +18,16 @@ const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const istMidnight = (y: number, m: number, d: number) => Date.UTC(y, m, d) - IST;
 /** IST calendar day of an instant: "2026-12-18". */
 const istDay = (v: string | number) => new Date(new Date(v).getTime() + IST).toISOString().slice(0, 10);
-const KIND_CLASS: Record<string, string> = {
-  'Bid closes': 'ev bad', 'Bid opens': 'ev', 'Pre-bid': 'ev b', TEC: 'ev c', ATP: 'ev good', 'Deliver by': 'ev bad', 'Dispatch by': 'ev warn',
-};
+/** Colour groups, as in the brief v2 calendar (mockup 13). */
+const GROUPS: { label: string; cls: string; kinds: string[] }[] = [
+  { label: 'Meetings', cls: 'k-meet', kinds: ['Pre-bid', 'TEC'] },
+  { label: 'Deadlines', cls: 'k-dead', kinds: ['Bid closes', 'Clarification due'] },
+  { label: 'ATP / RA', cls: 'k-atp', kinds: ['ATP', 'Reverse auction', 'Matching offer due'] },
+  { label: 'Delivery', cls: 'k-del', kinds: ['Deliver by', 'Dispatch by'] },
+  { label: 'ePBG / renewals', cls: 'k-epbg', kinds: ['ePBG expires', 'Warranty ends'] },
+  { label: 'Other', cls: 'k-other', kinds: ['Bid opens', 'Representation due'] },
+];
+const kindClass = (k: string) => (k === 'Representation due' ? 'k-rep' : GROUPS.find((g) => g.kinds.includes(k))?.cls ?? 'k-other');
 
 /** Pre-bids, TECs, bid closing and opening, ATPs, deliver-by and dispatch-by dates, all in IST. */
 export default function CalendarPage() {
@@ -57,34 +65,30 @@ export default function CalendarPage() {
 
   return (
     <>
-      <div className="ph">
-        <div>
-          <h1>Calendar</h1>
-          <p>Pre-bids, TECs, bid closing and opening, ATPs, deliver-by and dispatch-by dates. All times IST.</p>
-        </div>
-        <div className="row">
-          <div className="seg" role="group" aria-label="View">
-            <button type="button" aria-pressed={view === 'month'} onClick={() => setView('month')}>Month</button>
-            <button type="button" aria-pressed={view === 'week'} onClick={() => setView('week')}>Week</button>
-          </div>
-          <button type="button" className="btn" onClick={() => setCursor({ y: now.getUTCFullYear(), m: now.getUTCMonth(), d: now.getUTCDate() })}>Today</button>
-          <button type="button" className="ib" aria-label="Previous" onClick={() => move(-1)}><IconChevronLeft className="i" stroke={1.8} /></button>
-          <button type="button" className="ib" aria-label="Next" onClick={() => move(1)}><IconChevronRight className="i" stroke={1.8} /></button>
-        </div>
-      </div>
+      <ListHead title="Calendar" />
       {error && <div className="alert bad" role="alert">{error}</div>}
       {data && (
         <div className={`alert ${data.google.on ? (data.google.lastError ? 'warn' : 'good') : 'info'}`}>
           {data.google.on
             ? data.google.lastError
               ? <>Google Calendar sync is on, but the last invite failed: {data.google.lastError}</>
-              : <>Google Calendar sync is on: TECs and ATPs are sent to {data.google.group}.{data.google.pending ? ` ${data.google.pending} waiting to be sent.` : ''}</>
+              : <><b>Google Calendar sync on.</b> TEC and ATP invites go to {data.google.group}; changes and cancellations update the invite.{data.google.pending ? ` ${data.google.pending} waiting to be sent.` : ''}</>
             : <>Google Calendar sync is off. Admin can switch it on under Settings.</>}
         </div>
       )}
 
-      <div className="card">
-        <h2>{title}</h2>
+      <div className="card cal-card">
+        <div className="cal-bar">
+          <button type="button" className="btn sm" aria-label="Previous" onClick={() => move(-1)}><IconChevronLeft size={14} stroke={2} /></button>
+          <button type="button" className="btn sm" onClick={() => setCursor({ y: now.getUTCFullYear(), m: now.getUTCMonth(), d: now.getUTCDate() })}>Today</button>
+          <button type="button" className="btn sm" aria-label="Next" onClick={() => move(1)}><IconChevronRight size={14} stroke={2} /></button>
+          <h2 style={{ margin: 0 }}>{title}</h2>
+          <span className="grow" />
+          <div className="seg" role="group" aria-label="View">
+            <button type="button" aria-pressed={view === 'month'} onClick={() => setView('month')}>Month</button>
+            <button type="button" aria-pressed={view === 'week'} onClick={() => setView('week')}>Week</button>
+          </div>
+        </div>
         <div className={`cal ${view}`}>
           {WD.map((d) => <div key={d} className="hd">{d}</div>)}
           {days.map((d) => {
@@ -94,8 +98,8 @@ export default function CalendarPage() {
               <div key={key} className={`${view === 'month' && d.getUTCMonth() !== cursor.m ? 'off' : ''} ${key === today ? 'today' : ''}`}>
                 <span className="n">{d.getUTCDate()}</span>
                 {evs.map((e, i) => (
-                  <Link key={i} href={e.href} className={KIND_CLASS[e.kind] ?? 'ev'} title={`${e.kind}: ${e.title}${e.place ? ` · ${e.place}` : ''} · ${e.bidNo}`}>
-                    {!e.allDay && <span className="t">{fmtShort(e.at).split(', ')[1]} </span>}{e.kind} · {e.title}
+                  <Link key={i} href={e.href} className={`ev ${kindClass(e.kind)}`} title={`${e.kind}: ${e.title}${e.place ? ` · ${e.place}` : ''} · ${e.bidNo}`}>
+                    {!e.allDay && view === 'week' && <span className="t">{fmtShort(e.at).split(', ')[1]} </span>}<b>{e.kind}</b> · {e.title}
                     {view === 'week' && e.place && <small> · {e.place}</small>}
                     {e.google === 'sent' && <span className="g" aria-label="In Google Calendar"> ✓</span>}
                   </Link>
@@ -104,9 +108,10 @@ export default function CalendarPage() {
             );
           })}
         </div>
-        <div className="legend">
-          {Object.entries(KIND_CLASS).map(([k, c]) => <span key={k}><i className={c.replace('ev', 'sw')} />{k}</span>)}
-          <span>✓ in Google Calendar</span>
+        <div className="cal-legend">
+          {GROUPS.map((g) => <span key={g.label} className={`ev ${g.cls}`} title={g.kinds.join(', ')}>● {g.label}</span>)}
+          <span className="grow" />
+          <span className="muted">✓ in Google Calendar · All times IST</span>
         </div>
       </div>
     </>

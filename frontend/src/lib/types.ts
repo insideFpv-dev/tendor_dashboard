@@ -61,6 +61,13 @@ export interface TenderRow {
   urgency: 'red' | 'amber' | 'none';
   atRisk: boolean;
   next: NextAction;
+  noBidCategory?: string | null;
+  lossCategory?: string | null;
+  openQueries?: number | null;
+  nextReplyDue?: string | null;
+  representationPending?: boolean | null;
+  matchingPending?: boolean | null;
+  hasOrder?: boolean;
 }
 
 export interface TenderDocument {

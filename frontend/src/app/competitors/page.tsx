@@ -1,9 +1,10 @@
 'use client';
 
-import { IconPencil, IconPlus, IconSearch } from '@tabler/icons-react';
+import { IconPencil, IconPlus } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
+import { ListHead, ListView } from '@/components/ListView';
 import { Dialog, Field, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -28,55 +29,49 @@ export default function CompetitorsPage() {
 function Competitors() {
   const { can } = useAuth();
   const params = useSearchParams();
-  const [q, setQ] = useState('');
-  const { data, error, reload } = useLoad<CompetitorRow[]>(`/competitors${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`);
+  const { data, error, reload } = useLoad<CompetitorRow[]>('/competitors');
   const [selected, setSelected] = useState<string | null>(params.get('id'));
   const [adding, setAdding] = useState(false);
-  const sel = selected ?? data?.[0]?.id ?? null;
   const prices = can('final_prices.view');
+  const types = (Object.keys(TYPE_LABEL) as CType[]).filter((t) => (data ?? []).some((c) => c.type === t));
 
   return (
     <>
-      <div className="ph">
-        <div>
-          <h1>Competitors</h1>
-          <p>One list, picked from at every TEC and final-price entry.</p>
-        </div>
+      <ListHead title="Competitors" sub="Picked from on every TEC and final price">
         {can('competitors.edit') && <button type="button" className="btn pri" onClick={() => setAdding(true)}><IconPlus className="i" stroke={2} /> Add Competitor</button>}
-      </div>
+      </ListHead>
       {error && <div className="alert bad" role="alert">{error}</div>}
 
-      <div className="g g21">
-        <div className="card">
-          <div className="toolbar">
-            <label className="inp"><IconSearch className="i" stroke={1.8} /><span className="sr">Search</span>
-              <input type="search" placeholder="Name or alias" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-          </div>
-          {data && !data.length ? <div className="empty"><h3>No competitors yet</h3><div>They are added at step 7 of a bid, or here.</div></div> : (
-            <div className="tw">
-              <table>
-                <thead><tr><th>Competitor</th><th className="num">Bids met</th><th className="num">Qualified at TEC</th><th className="num">They were L1</th>{prices && <th className="num">Their gap to us</th>}<th>Last seen</th></tr></thead>
-                <tbody>
-                  {(data ?? []).map((c) => (
-                    <tr key={c.id} className={sel === c.id ? 'sel' : ''} onClick={() => setSelected(c.id)} style={{ cursor: 'pointer' }}>
-                      <td className="wrap"><b className="ink">{c.name}</b>
-                        <span className="sub-line">{c.aliases.length ? `Also typed as: ${c.aliases.join(', ')}` : [TYPE_LABEL[c.type], c.class1 ? 'Class-1' : ''].filter(Boolean).join(' · ')}</span></td>
-                      <td className="num">{c.met}</td>
-                      <td className="num">{c.qualified}</td>
-                      <td className="num">{c.l1}</td>
-                      {prices && <td className={`num ${c.avgGapPct == null ? '' : c.avgGapPct < 0 ? 'down' : 'up'}`}>{c.avgGapPct == null ? '—' : `${c.avgGapPct > 0 ? '+' : ''}${c.avgGapPct}%`}</td>}
-                      <td>{c.lastSeen ? <span className="mono">{c.lastSeen.bidNo}</span> : '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {prices && <p className="hint" style={{ marginBottom: 0 }}>Their gap to us: their average final price against ours on the same bid. Negative means they priced below us.</p>}
-        </div>
-        {sel && <Panel key={sel} id={sel} all={data ?? []} canEdit={can('competitors.edit')} canView={can('competitors.view')}
+      <ListView<CompetitorRow>
+        rows={data}
+        rowKey={(c) => c.id}
+        onRow={(c) => setSelected(selected === c.id ? null : c.id)}
+        selectedKey={selected}
+        sections={[{
+          title: 'Type',
+          items: [{ key: 'all', label: 'All', match: () => true }, ...types.map((t) => ({ key: t, label: TYPE_LABEL[t], match: (c: CompetitorRow) => c.type === t }))],
+        }]}
+        filters={[
+          { key: 'name', label: 'Competitor', kind: 'text', value: (c) => [c.name, ...c.aliases] },
+          { key: 'type', label: 'Type', kind: 'select', options: (Object.keys(TYPE_LABEL) as CType[]).map((t) => ({ value: t, label: TYPE_LABEL[t] })), match: (c, v) => c.type === v },
+        ]}
+        sort={{ label: 'Bids met', value: (c) => c.met, desc: true }}
+        columns={[
+          { key: 'name', label: 'Competitor', title: true, render: (c) => c.name },
+          { key: 'alias', label: 'Also Typed as', render: (c) => (c.aliases.length ? c.aliases.join(', ') : '—') },
+          { key: 'type', label: 'Type', render: (c) => <span className="st st-grey">{[TYPE_LABEL[c.type], c.class1 ? 'Class-1' : ''].filter(Boolean).join(' · ')}</span> },
+          { key: 'met', label: 'Bids Met', num: true, render: (c) => c.met },
+          { key: 'q', label: 'Qualified', num: true, render: (c) => c.qualified },
+          { key: 'l1', label: 'Were L1', num: true, render: (c) => c.l1 },
+          ...(prices ? [{ key: 'gap', label: 'Gap to Us', num: true, render: (c: CompetitorRow) => (c.avgGapPct == null ? '—'
+            : <span style={{ color: c.avgGapPct < 0 ? '#B42318' : '#145C38' }}>{c.avgGapPct > 0 ? '+' : ''}{c.avgGapPct}%</span>) }] : []),
+          { key: 'last', label: 'Last Seen', render: (c) => (c.lastSeen ? <span className="mono">{c.lastSeen.bidNo}</span> : '—') },
+        ]}
+        note={prices ? 'Gap to us: their average final price against ours on the same bid. Negative means they priced below us.' : undefined}
+        empty={<><h3>No competitors yet</h3><div>They are added at step 7 of a bid, or here.</div></>}
+        below={selected && <Panel key={selected} id={selected} all={data ?? []} canEdit={can('competitors.edit')} canView={can('competitors.view')}
           onChanged={reload} onGone={() => { setSelected(null); reload(); }} />}
-      </div>
+      />
 
       {adding && <CompetitorDialog onClose={() => setAdding(false)} onSaved={(id) => { setAdding(false); setSelected(id); reload(); }} />}
     </>
@@ -91,7 +86,7 @@ function Panel({ id, all, canEdit, canView, onChanged, onGone }: { id: string; a
   if (error) return <div className="card"><div className="alert bad">{error}</div></div>;
   if (!c) return <div className="card"><span className="spin" /></div>;
   return (
-    <div className="card" style={{ alignSelf: 'start' }}>
+    <div className="card">
       <h2 style={{ marginBottom: 2 }}>{c.name} · head to head</h2>
       <p className="hint" style={{ marginTop: 0 }}>{TYPE_LABEL[c.type]}{c.class1 ? ' · Class-1 local supplier' : ''} · we beat them {c.weBeat}, they beat us {c.beatUs}</p>
       <ul className="list">

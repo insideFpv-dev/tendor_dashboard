@@ -652,3 +652,30 @@ ul.act { list-style: none; margin: 0; padding: 0 0 0 12px; border-left: 1px soli
   .fv { grid-template-columns: 1fr; }
   .fv-side { position: static; flex-direction: row; flex-wrap: wrap; gap: 14px 24px; }
 }
+
+/* ───── List view: shared pieces for every list page ───── */
+.lv-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.lv-table tbody tr.sel { background: var(--surface-2); }
+.lv-table td.title { font-weight: 600; color: var(--ink); }
+.who { display: inline-flex; align-items: center; gap: 6px; }
+.who .av.sm { width: 20px; height: 20px; font-size: 9.5px; background: var(--surface-2); color: var(--ink); }
+.lv-table a.ul { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+.lv-table td.red { color: #B42318; font-weight: 600; } .lv-table td.amber { color: #B45309; font-weight: 600; } .lv-table td.green { color: #145C38; }
+.rp-filters { display: flex; gap: 8px; margin: 14px 0; flex-wrap: wrap; }
+.rp-filters select { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font: inherit; font-size: 13px; width: 170px; }
+
+/* ───── Calendar (mockup 13) ───── */
+.cal-card { padding: 0; overflow: hidden; }
+.cal-card .cal { margin: 0; }
+.cal-bar { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.cal-bar .grow, .cal-legend .grow { flex: 1; }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); font-size: 12px; }
+.cal-legend .ev { display: inline-block; border-radius: 10px; padding: 2px 9px; }
+.ev.k-meet { background: #EAF2FF; color: #1D4ED8; }
+.ev.k-dead { background: #FDECEA; color: #B42318; }
+.ev.k-atp { background: #F3EBFF; color: #7E22CE; }
+.ev.k-del { background: #E5F5EC; color: #145C38; }
+.ev.k-epbg { background: #FEF6D8; color: #8A6100; }
+.ev.k-rep { background: #FFF1E6; color: #C2410C; }
+.ev.k-other { background: var(--surface-2); color: #525252; }
+.ev b { font-weight: 600; }
