@@ -607,9 +607,9 @@ dd a:hover, td a.t:hover { color: #C8161D; }
 .lv-table td, .lv-table th { white-space: nowrap; }
 .lv-table td.title { white-space: normal; min-width: 160px; }
 .tgs { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
-.tg { font-size: 11px; padding: 0 6px; border-radius: 4px; background: var(--surface-2); color: #525252; font-weight: 500; }
-.tg.red { color: #B42318; background: #FDECEA; }
-.tg.red::before { content: "●"; font-size: 8px; margin-right: 4px; vertical-align: 1px; }
+.ltag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 4px; background: var(--surface-2); color: #525252; font-weight: 500; }
+.ltag.red { color: #B42318; background: #FDECEA; }
+.ltag.red::before { content: "●"; font-size: 8px; margin-right: 4px; vertical-align: 1px; }
 /* Stage indicator: coloured dot + text */
 .st { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; border-radius: 6px; font-size: 12px; font-weight: 500; background: var(--surface-2); color: #525252; }
 .st::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }

@@ -202,9 +202,9 @@ export default function BidsPage() {
 /** Tags as a second line under the title (no extra columns, so no sideways scrolling). */
 function Tags({ t }: { t: TenderRow }) {
   const tags: [string, string][] = [];
-  if (t.atRisk) tags.push(['At risk', 'tg red']);
-  if (t.onHold) tags.push(['On hold', 'tg']);
-  if (t.reverseAuction) tags.push(['RA', 'tg']);
+  if (t.atRisk) tags.push(['At risk', 'ltag red']);
+  if (t.onHold) tags.push(['On hold', 'ltag']);
+  if (t.reverseAuction) tags.push(['RA', 'ltag']);
   if (!tags.length) return null;
   return <span className="tgs">{tags.map(([l, c]) => <span key={l} className={c}>{l}</span>)}</span>;
 }

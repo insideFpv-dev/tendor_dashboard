@@ -71,7 +71,7 @@ export default function TechDesk() {
         ]}
         sort={{ label: 'Waiting', value: (x) => x.t.atStepSince }}
         columns={[
-          { key: 'item', label: 'Item', title: true, render: (x) => <>{x.t.itemCategory ?? '—'}{waitTask(x) && x.hours > 48 && <span className="tg red" style={{ marginLeft: 6 }}>Escalated</span>}</> },
+          { key: 'item', label: 'Item', title: true, render: (x) => <>{x.t.itemCategory ?? '—'}{waitTask(x) && x.hours > 48 && <span className="ltag red" style={{ marginLeft: 6 }}>Escalated</span>}</> },
           { key: 'qty', label: 'Qty', num: true, render: (x) => x.t.quantity ?? '—' },
           { key: 'task', label: 'Task', render: (x) => <span className={TASK[x.task][1]}>{TASK[x.task][0]}</span> },
           { key: 'bid', label: 'Bid No', render: (x) => <span className="mono">{x.t.bidNo}</span> },
