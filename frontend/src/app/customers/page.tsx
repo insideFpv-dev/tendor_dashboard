@@ -39,13 +39,13 @@ function Customers() {
           <h1>Customers</h1>
           <p>Buyers and units, with their contacts kept once. New bids link to them by the beneficiary name.</p>
         </div>
-        {can('customers.edit') && <button type="button" className="btn pri" onClick={() => setAdding(true)}><IconPlus className="i" stroke={2} /> Add customer</button>}
+        {can('customers.edit') && <button type="button" className="btn pri" onClick={() => setAdding(true)}><IconPlus className="i" stroke={2} /> Add Customer</button>}
       </div>
       {error && <div className="alert bad" role="alert">{error}</div>}
 
       <div className="g g21">
         <div className="card">
-          <h2>All customers <small>{data ? `${data.length}` : ''}</small></h2>
+          <h2>All Customers <small>{data ? `${data.length}` : ''}</small></h2>
           <div className="toolbar">
             <label className="inp"><IconSearch className="i" stroke={1.8} /><span className="sr">Search</span>
               <input type="search" placeholder="Unit, organisation or city" value={q} onChange={(e) => setQ(e.target.value)} /></label>

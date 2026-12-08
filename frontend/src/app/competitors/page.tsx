@@ -42,7 +42,7 @@ function Competitors() {
           <h1>Competitors</h1>
           <p>One list, picked from at every TEC and final-price entry.</p>
         </div>
-        {can('competitors.edit') && <button type="button" className="btn pri" onClick={() => setAdding(true)}><IconPlus className="i" stroke={2} /> Add competitor</button>}
+        {can('competitors.edit') && <button type="button" className="btn pri" onClick={() => setAdding(true)}><IconPlus className="i" stroke={2} /> Add Competitor</button>}
       </div>
       {error && <div className="alert bad" role="alert">{error}</div>}
 

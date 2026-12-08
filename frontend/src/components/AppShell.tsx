@@ -13,6 +13,7 @@ import { usePopover } from '@/lib/popover';
 import { initials } from '@/lib/types';
 import { NotificationBell } from './NotificationBell';
 import { SavedToast } from './ui';
+import { Breadcrumbs, GlobalSearch } from './TopBar';
 
 const THEME_KEY = 'theme-tender';
 const SIDEBAR_KEY = 'sidebar-tender';
@@ -97,16 +98,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     {
       title: '',
       items: [
-        { href: '/', label: 'My work', icon: <IconChecklist className="i" stroke={1.8} />, show: true, badge: workCount },
+        { href: '/', label: 'My Work', icon: <IconChecklist className="i" stroke={1.8} />, show: true, badge: workCount },
       ],
     },
     {
       title: 'Bid flow',
       items: [
         { href: '/bids', label: 'Bids', icon: <IconLayoutKanban className="i" stroke={1.8} />, show: can('bid_upload.view') },
-        { href: '/tech-desk', label: 'Tech desk', icon: <IconTool className="i" stroke={1.8} />, show: can('tech_review.view') || can('costing.view') || can('tec_tech.edit') },
+        { href: '/tech-desk', label: 'Tech Desk', icon: <IconTool className="i" stroke={1.8} />, show: can('tech_review.view') || can('costing.view') || can('tec_tech.edit') },
         { href: '/evaluation', label: 'Evaluation', icon: <IconListCheck className="i" stroke={1.8} />, show: can('apply.view') || can('tec_team.view') || can('final_prices.view') },
-        { href: '/orders', label: 'Supply orders', icon: <IconTruckDelivery className="i" stroke={1.8} />, show: ['supply_orders.view', 'delivery.view', 'atp.view', 'payment.view'].some(can) },
+        { href: '/orders', label: 'Supply Orders', icon: <IconTruckDelivery className="i" stroke={1.8} />, show: ['supply_orders.view', 'delivery.view', 'atp.view', 'payment.view'].some(can) },
       ],
     },
     {
@@ -122,8 +123,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     {
       title: 'Admin',
       items: [
+        { href: '/roles', label: 'Roles & Permissions', icon: <IconShieldLock className="i" stroke={1.8} />, show: can('users.view') },
         { href: '/users', label: 'Users', icon: <IconUsers className="i" stroke={1.8} />, show: can('users.view') },
-        { href: '/roles', label: 'Roles & permissions', icon: <IconShieldLock className="i" stroke={1.8} />, show: can('users.view') },
         { href: '/settings', label: 'Settings', icon: <IconSettings className="i" stroke={1.8} />, show: can('users.view') },
       ],
     },
@@ -184,7 +185,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <IconMenu2 className="i" stroke={1.8} />
             </button>
           )}
-          <span className="sp" />
+          <Breadcrumbs path={path} sections={sections} />
+          <GlobalSearch sections={sections} />
           <button type="button" className="ib" aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} onClick={toggleTheme}>
             {dark ? <IconSun className="i" stroke={1.8} /> : <IconMoon className="i" stroke={1.8} />}
           </button>
