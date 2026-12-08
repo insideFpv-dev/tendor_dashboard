@@ -21,7 +21,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
   fmtDate, fmtDateTime, fmtShort, initials, inr, isWon, NO_BID_CATEGORY, SPEC_LABEL, STATE_LABEL, STATE_PILL, STEP_TITLES, STEPS_TOTAL, waited,
-  type StepRow, type StepStatus, type Tender, tenderDefaults } from '@/lib/types';
+  type StepStatus, type Tender, tenderDefaults } from '@/lib/types';
 
 type Tab = 'details' | 'tech' | 'apply' | 'tec' | 'final' | 'order' | 'docs';
 const TABS: { id: Tab; label: string; steps?: number[] }[] = [
@@ -253,89 +253,7 @@ function Outcome({ t }: { t: Tender }) {
   return <div className={`alert ${isWon(t.state) ? 'good' : 'bad'} outcome`} role="status">{text}</div>;
 }
 
-// ───────────── All 16 steps ─────────────
-
-function Overview({ t, canSee }: { t: Tender; canSee: (n: number) => boolean }) {
-  return (
-    <div className="card">
-      <h2>All 16 Steps <small>Each step unlocks when the one before it is done; ePBG runs alongside delivery</small></h2>
-      <div className="tw">
-        <table className="steps-table">
-          <thead><tr><th style={{ width: 40 }}>#</th><th>Step</th><th>Who</th><th>Status</th><th>Details</th></tr></thead>
-          <tbody>
-            {t.steps.map((s) => (
-              <tr key={s.n} className={s.status === 'now' ? 'now' : ''}>
-                <td>{s.n}</td>
-                <td className={s.status === 'now' ? 't' : ''}>{s.title}</td>
-                <td className="wrap muted">{s.who}</td>
-                <td><span className={STATUS_PILL[s.status][0]}>{STATUS_PILL[s.status][1]}</span></td>
-                <td className="wrap">{canSee(s.n) ? stepDetail(s, t) : doneBy(s)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
-const doneBy = (s: StepRow) => (s.done ? `${fmtShort(s.done.at, false)} · ${s.done.by}` : '');
 const names = (list: { user: { name: string } }[], others: string[] = []) => [...list.map((a) => a.user.name), ...others].join(', ');
-
-function stepDetail(s: StepRow, t: Tender): string {
-  const by = doneBy(s);
-  const us = t.competitors.find((c) => c.isUs);
-  const tecSales = t.tecAttendees.filter((a) => a.side === 'SALES');
-  const tecTech = t.tecAttendees.filter((a) => a.side === 'TECH');
-  switch (s.n) {
-    case 1: return by;
-    case 2: {
-      const d = t.techDecisions[0];
-      if (!d) return t.onHold ? 'On hold' : '';
-      return `${d.decision === 'YES' ? 'Yes' : d.decision === 'NO' ? 'No' : `On hold until ${fmtShort(d.reviewOn, false)}`} · ${fmtShort(d.createdAt, false)} · ${d.decidedBy.name}`;
-    }
-    case 3: return t.costPrice ? `${inr(t.costPrice)}${by ? ` · ${by}` : ''}` : by;
-    case 4: return t.appliedAt ? `Documents + quoted ${inr(t.quotedPrice)} · ${fmtShort(t.appliedAt, false)}` : '';
-    case 5:
-      if (t.prebidHeld === false) return 'No pre-bid for this bid';
-      if (t.prebidAttending === true) return [fmtShort(t.prebidDateTime, false), t.prebidVenue, names(t.prebidAttendees, t.prebidOtherAttendees)].filter(Boolean).join(' · ');
-      if (t.prebidAttending === false) return `Not attending · ${t.prebidSkipReason ?? ''}`;
-      return t.prebidDateTime ? `${fmtShort(t.prebidDateTime)} · ${t.prebidVenue ?? ''}` : '';
-    case 6: {
-      const parts = [
-        t.tecDateTime && `${fmtShort(t.tecDateTime)} · ${t.tecVenue ?? ''}`,
-        t.projectManager && `PM: ${t.projectManager.name}`,
-        (tecSales.length || t.tecOtherSales.length) && `Sales: ${names(tecSales, t.tecOtherSales)}`,
-        (tecTech.length || t.tecOtherTech.length) && `Tech: ${names(tecTech, t.tecOtherTech)}`,
-      ].filter(Boolean);
-      return parts.join(' · ');
-    }
-    case 7: {
-      const n = t.competitors.filter((c) => !c.isUs).length;
-      return n ? `${n} entered${t.tecDateTime && s.status === 'now' ? ` · before ${fmtShort(t.tecDateTime, false)}` : ''}` : '';
-    }
-    case 8:
-      if (s.status === 'locked' && t.tecDateTime) return `Unlocks ${fmtShort(t.tecDateTime, false)}`;
-      if (t.representation?.outcome === 'PENDING') return `Disqualified · representation pending${t.representation.deadline ? ` (by ${fmtShort(t.representation.deadline, false)})` : ''}`;
-      if (t.qualified === true) return `We qualified · ${t.competitors.filter((c) => !c.isUs && c.qualified).length} competitor(s) qualified`;
-      if (t.qualified === false) return `Not qualified · ${t.disqualifyReason ?? ''}`;
-      return '';
-    case 9:
-      if (s.status === 'locked') return t.bidEndDate ? `After the bid closes, ${fmtShort(t.bidEndDate)}` : 'After we qualify';
-      return [t.raResult?.madeRa != null && (t.raResult.madeRa ? `RA: closed L${t.raResult.closingRank ?? '?'}` : 'Not in the RA'), us?.rank && `We were L${us.rank} at ${inr(us.finalPrice)}`].filter(Boolean).join(' · ');
-    case 10:
-      if (t.matchingOffer && !t.matchingOffer.decision) return `Matching offer: answer by ${fmtShort(t.matchingOffer.respondBy, false)}`;
-      return s.status === 'done' ? STATE_LABEL[t.state] : 'Won if we are L1, or L2/L3 matching L1';
-    case 11: return t.supplyOrder ? `${t.supplyOrder.orderNo ?? ''} · ${fmtShort(t.supplyOrder.orderDate, false)} · deliver by ${fmtShort(t.supplyOrder.deliverBy, false)}` : 'Order date, days, location, final BOM';
-    case 12: return t.supplyOrder?.epbg ? 'ePBG submitted' : 'Accounts submits the ePBG, alongside delivery';
-    case 13: return t.supplyOrder?.delivery?.doneAt ? `Delivered ${fmtShort(t.supplyOrder.delivery.doneAt, false)}` : 'Lots with challans, acceptance letter, training sheet, deliverables';
-    case 14: return t.supplyOrder?.atp?.completedAt ? `Completed ${fmtShort(t.supplyOrder.atp.completedAt, false)}`
-      : t.supplyOrder?.atp?.at ? `${fmtShort(t.supplyOrder.atp.at)} · ${t.supplyOrder.atp.location ?? ''}` : 'Drone acceptance certificate → Completed';
-    case 15: return t.supplyOrder && ['INVOICED', 'PAYMENT_RECEIVED'].includes(t.supplyOrder.stage) ? 'CRAC received, invoice raised' : 'CRAC from the buyer, then our invoice';
-    case 16: return t.supplyOrder?.payment ? `Paid ${fmtShort(t.supplyOrder.payment.receivedOn, false)}` : 'Amount received, with deductions';
-    default: return '';
-  }
-}
 
 // ───────────── A step on a tab ─────────────
 
@@ -433,7 +351,6 @@ function DetailsTab({ t, reload, canSee }: { t: Tender; reload: () => void; canS
         )}
       </StepCard>
       {canSee(1) && <CorrigendaCard t={t} reload={reload} />}
-      <Overview t={t} canSee={canSee} />
     </div>
   );
 }
