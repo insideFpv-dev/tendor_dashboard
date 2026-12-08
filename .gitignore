@@ -4,3 +4,4 @@ node_modules
 dist
 .next
 backend/uploads
+frontend/next-env.d.ts
