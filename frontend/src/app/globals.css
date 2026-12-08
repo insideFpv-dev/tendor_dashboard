@@ -804,7 +804,10 @@ dl.kv dt { color: var(--ink); } dl.kv dd { margin: 0; }
 .nav a > span:not(.nbadge) { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sb .foot { margin-top: auto; padding: 8px 10px 0; font-size: 12px; }
 @media (max-height: 760px) {
-  .nav .lbl { padding: 6px 10px 2px; }
-  .nav a { padding: 4px 10px; }
+  .nav .lbl { padding: 5px 10px 1px; }
+  .nav a { padding: 3px 10px; }
   .sb-head .brand { padding-bottom: 6px; }
+  .sb .foot { padding-top: 6px; }
+  .sb .foot br { display: none; }
+  .sb .foot button { margin: 0 0 0 8px; }
 }
