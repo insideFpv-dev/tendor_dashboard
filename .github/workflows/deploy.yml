@@ -1,0 +1,22 @@
+# Every push to main updates the Tender Dashboard on the office PC.
+# Runs on the self-hosted runner installed on that PC (label: tender-pc), so the PC needs
+# no open ports: the runner reaches out to GitHub and picks up the job.
+name: Deploy to office PC
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # "Run workflow" button: deploy again without a new push
+
+# One deploy at a time; a push during a deploy waits for it to finish
+concurrency:
+  group: deploy-office-pc
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, linux, tender-pc]
+    timeout-minutes: 40
+    steps:
+      - name: Update, build and restart
+        run: bash "$HOME/tender-system/deploy/deploy.sh"

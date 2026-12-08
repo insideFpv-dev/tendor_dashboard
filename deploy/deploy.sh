@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Updates the Tender Dashboard on this PC to the latest main, then builds and restarts it.
+# Run by GitHub Actions on every push to main; can also be run by hand:
+#   bash ~/tender-system/deploy/deploy.sh
+# If the new version fails to build or start, it goes back to the version that was running.
+set -Eeuo pipefail
+
+APP_DIR="${TENDER_DIR:-$HOME/tender-system}"
+BRANCH="${TENDER_BRANCH:-main}"
+BACKEND_URL="http://localhost:4010/api/auth/me" # answers 401 when the API is up
+FRONTEND_URL="http://localhost:3010/login"
+LOG="$HOME/tender-deploy.log"
+
+say() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG"; }
+cd "$APP_DIR"
+
+# Only one deploy at a time (a manual run and an Actions run can't overlap)
+exec 9>"$HOME/.tender-deploy.lock"
+flock -n 9 || { say "Another deploy is running. Stopping."; exit 1; }
+
+# ── 1. Get the new code (then start again with the new copy of this script) ──
+if [ "${DEPLOY_STAGE:-}" != "build" ]; then
+  if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+    say "This PC has changes that aren't committed. Commit or undo them first (git status). Nothing deployed."
+    exit 1
+  fi
+  git checkout -q "$BRANCH"
+  PREV="$(git rev-parse HEAD)"
+  git fetch -q origin "$BRANCH"
+  if ! git merge -q --ff-only "origin/$BRANCH"; then
+    say "This PC has commits that aren't on GitHub, so main can't be updated cleanly. Nothing deployed."
+    exit 1
+  fi
+  NEW="$(git rev-parse HEAD)"
+  if [ "$PREV" = "$NEW" ] && [ "${GITHUB_EVENT_NAME:-}" != "workflow_dispatch" ] && [ "${FORCE:-}" != "1" ]; then
+    say "Already up to date at ${NEW:0:7}. Nothing to do."
+    exit 0
+  fi
+  say "Deploying ${PREV:0:7} → ${NEW:0:7}: $(git log -1 --format=%s)"
+  flock -u 9
+  DEPLOY_STAGE=build DEPLOY_PREV="$PREV" exec bash "$APP_DIR/deploy/deploy.sh"
+fi
+
+PREV="$DEPLOY_PREV"
+NEW="$(git rev-parse HEAD)"
+changed() { [ "$PREV" != "$NEW" ] && ! git diff --quiet "$PREV" "$NEW" -- "$@"; }
+
+# ── 2. Build ──
+build() {
+  local migrate="$1"
+  say "Backend: installing, migrating, building"
+  cd "$APP_DIR/backend"
+  if [ ! -d node_modules ] || changed backend/package.json backend/package-lock.json; then npm ci --no-audit --no-fund; fi
+  npx prisma generate
+  if [ "$migrate" = "yes" ]; then
+    npx prisma migrate deploy # applies only committed migrations; never resets data
+    npx prisma db seed        # safe to run again: one-time changes run once
+  fi
+  npm run build
+
+  say "Frontend: installing, building"
+  cd "$APP_DIR/frontend"
+  if [ ! -d node_modules ] || changed frontend/package.json frontend/package-lock.json; then npm ci --no-audit --no-fund; fi
+  npm run build
+  cd "$APP_DIR"
+}
+
+restart() {
+  say "Restarting"
+  sudo -n systemctl restart tender-backend
+  sudo -n systemctl restart tender-frontend
+}
+
+# Up = the API answers (any reply below 500) and the login page loads, within 90 seconds
+healthy() {
+  local b f
+  for _ in $(seq 1 45); do
+    b="$(curl -s -o /dev/null -w '%{http_code}' "$BACKEND_URL" || true)"
+    f="$(curl -s -o /dev/null -w '%{http_code}' "$FRONTEND_URL" || true)"
+    if [ "$b" != "000" ] && [ "$b" -lt 500 ] && [ "$f" = "200" ]; then return 0; fi
+    sleep 2
+  done
+  say "Not healthy: backend answered $b, frontend answered $f"
+  return 1
+}
+
+rollback() {
+  trap - ERR
+  say "FAILED. Going back to ${PREV:0:7}."
+  git reset -q --hard "$PREV"
+  # Database changes from a new migration stay: migrations only add, so the old version still runs
+  if build no && restart && healthy; then
+    say "Back on ${PREV:0:7}. Fix the problem and push again."
+  else
+    say "Could not bring ${PREV:0:7} back up either. Check: journalctl -u tender-backend -u tender-frontend -n 100"
+  fi
+  exit 1
+}
+
+trap rollback ERR
+build yes
+restart
+healthy || rollback
+trap - ERR
+say "Done: ${NEW:0:7} is live."
