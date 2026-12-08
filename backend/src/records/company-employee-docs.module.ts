@@ -26,7 +26,8 @@ import { contentMatches, sha256 } from '../documents/file-checks';
 import { MailService } from '../mail/mail.module';
 import { NotificationsModule, NotificationsService } from '../notifications/notifications.module';
 import { PrismaService } from '../prisma/prisma.module';
-import { TendersModule, TendersService } from '../tenders/tenders.module';
+import { TendersModule } from '../tenders/tenders.module';
+import { TendersService } from '../tenders/tenders.service';
 import {
   canAttach, COMPANY_DOC_TYPES, decrypt, docStatus, EMPLOYEE_DOC_TYPES, encrypt, encryptionKey, ENTRY_PASS_TYPES, hasEntryPassId, maskAadhaar,
   type CompanyDocType, type EmployeeDocType,
