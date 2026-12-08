@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import { DocList } from '@/components/Documents';
 import { CostForm, ReviewForm, TecTechForm } from '@/components/StepForms';
 import { ListHead, ListView, Who } from '@/components/ListView';
-import { useLoad } from '@/components/ui';
+import { announceSaved, useEmployees, useLoad } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { fmtDateTime, fmtShort, waited, type Tender, type TenderRow, tenderDefaults } from '@/lib/types';
 
@@ -53,6 +53,7 @@ export default function TechDesk() {
               { key: 'cost', label: 'Cost Price', match: (x) => x.task === 'cost' },
               { key: 'tec', label: 'Tech TEC Attendees', match: (x) => x.task === 'tec' },
               { key: 'hold', label: 'On Hold', match: (x) => x.task === 'hold' },
+              { key: 'unassigned', label: 'Not Assigned', match: (x) => x.task !== 'tec' && !x.t.techAssignee },
             ],
           },
           {
@@ -78,7 +79,9 @@ export default function TechDesk() {
           { key: 'closes', label: 'Bid Closes', render: (x) => (x.task === 'tec' ? `TEC ${fmtShort(x.t.tecDateTime)}` : fmtShort(x.t.bidEndDate)) },
           { key: 'left', label: 'Left', num: true, render: (x) => <span style={{ fontWeight: 600, color: x.t.urgency === 'red' ? '#B42318' : x.t.urgency === 'amber' ? '#B45309' : undefined }}>{x.t.daysLeft == null ? '—' : x.t.daysLeft < 0 ? 'Closed' : `${x.t.daysLeft} d`}</span> },
           { key: 'wait', label: 'Waiting', num: true, render: (x) => <span style={waitTask(x) && x.hours > 48 ? { color: '#B42318', fontWeight: 600 } : undefined}>{x.task === 'tec' ? '—' : waited(x.t.atStepSince)}</span> },
-          { key: 'who', label: 'Assigned', render: () => <Who name="Tech" /> },
+          { key: 'who', label: 'Assigned', render: (x) => (can('tech_assign.view') && (x.task === 'review' || x.task === 'cost' || x.task === 'hold')
+            ? <AssignSelect t={x.t} onDone={reload} />
+            : <Who name={x.t.techAssignee?.name ?? (x.task === 'tec' ? 'Tech' : null)} />) },
         ]}
         empty={<><h3>All clear</h3><div>Nothing is waiting for Tech.</div></>}
         below={sel && <Work key={sel.t.id} id={sel.t.id} task={sel.task} canReview={can('tech_review.edit')} canCost={can('costing.edit')} canTec={can('tec_tech.edit')} onDone={reload} />}
@@ -124,3 +127,24 @@ function Work({ id, task, canReview, canCost, canTec, onDone }: { id: string; ta
     </div>
   );
 }
+
+/** Tech Manager: give the item to an engineer, right from the list. */
+function AssignSelect({ t, onDone }: { t: TenderRow; onDone: () => void }) {
+  const people = useEmployees().filter((p) => p.isActive !== false && /tech/i.test(p.role.name));
+  return (
+    <select aria-label={`Assign ${t.bidNo}`} value={t.techAssignee?.id ?? ''} onClick={(e) => e.stopPropagation()}
+      onChange={async (e) => {
+        try {
+          await api(`/tenders/${t.id}/tech-assignee`, { method: 'PUT', body: { userId: e.target.value || null } });
+          announceSaved('Assigned');
+          onDone();
+        } catch (err) {
+          window.alert((err as Error).message);
+        }
+      }}>
+      <option value="">Not assigned</option>
+      {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+    </select>
+  );
+}
+

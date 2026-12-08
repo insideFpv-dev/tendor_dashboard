@@ -429,7 +429,7 @@ export function MatchingOfferCard({ t, reload }: Props) {
   const m = t.matchingOffer;
   const us = t.competitors.find((c) => c.isUs);
   const canRecord = can('final_prices.edit') && !m && t.state === 'LOST' && t.lossCategory === 'PRICE' && !!us?.rank && us.rank >= 2 && us.rank <= 3;
-  const canDecide = can('final_prices.edit') && !!m && !m.decision && t.state === 'OPEN';
+  const canDecide = can('final_prices.edit') && can('act_matching.view') && !!m && !m.decision && t.state === 'OPEN';
   const [adding, setAdding] = useState(false);
   const [qty, setQty] = useState('');
   const { busy, error, run } = useSave(reload);

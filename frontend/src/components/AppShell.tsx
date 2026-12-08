@@ -127,7 +127,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       items: [
         { href: '/roles', label: 'Roles & Permissions', icon: <IconShieldLock className="i" stroke={1.8} />, show: can('users.view') },
         { href: '/users', label: 'Users', icon: <IconUsers className="i" stroke={1.8} />, show: can('users.view') },
-        { href: '/settings', label: 'Settings', icon: <IconSettings className="i" stroke={1.8} />, show: can('users.view') },
+        { href: '/settings', label: 'Settings', icon: <IconSettings className="i" stroke={1.8} />, show: can('settings.view') },
       ],
     },
   ];
@@ -171,7 +171,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {user && (
           <div className="foot">
             <b>{user.name}</b>
-            {user.role}
+            {user.viewAs ? `Viewing as ${user.role}` : (user.roles ?? [user.role]).join(' + ')}
             <br />
             <button type="button" onClick={logout}>Sign out</button>
           </div>
@@ -180,6 +180,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {navOpen && <div className="scrim" onClick={() => setNavOpen(false)} />}
 
       <div className="main">
+        {user?.viewAs && (
+          <div className="viewas" role="status">
+            Viewing as <b>{user.viewAs.role}</b>: you see exactly what this role sees, and nothing can be changed.
+            <button type="button" className="btn sm" onClick={async () => { await api('/auth/view-as/stop', { method: 'POST' }).catch(() => {}); window.location.href = '/roles'; }}>Stop viewing as</button>
+          </div>
+        )}
         <header className="tb">
           {/* ☰ only while the sidebar is closed; the sidebar has its own ✕ */}
           {!sidebarShown && (

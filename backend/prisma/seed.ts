@@ -91,6 +91,26 @@ async function main() {
     });
   }
 
+  // 2a. Brief v2 part 4 (roles and permissions), once: the new special-action switches for the
+  //     existing roles as in the permission matrix, and two-step login for Admin, Accounts and HR.
+  //     New roles (Management, Sales Manager, Tech Manager, Production, Auditor) got their defaults above.
+  const part4 = 'MIGRATION_PART4_ROLES';
+  if (!(await prisma.setting.findUnique({ where: { key: part4 } }))) {
+    const grants: [string, string[]][] = [
+      ['Sales', ['workflow_strip.view', 'act_owner.view', 'act_cancel.view', 'act_export.view']],
+      ['Accounts', ['bid_upload.view', 'costing.view', 'final_prices.view', 'customers.view', 'documents.view', 'reports.view']],
+      ['HR', ['users.view', 'users.edit']],
+    ];
+    for (const [roleName, keys] of grants) {
+      const role = await prisma.role.findUnique({ where: { name: roleName } });
+      if (!role) continue;
+      const perms = await prisma.permission.findMany({ where: { key: { in: keys } } });
+      await prisma.rolePermission.createMany({ data: perms.map((p) => ({ roleId: role.id, permissionId: p.id })), skipDuplicates: true });
+    }
+    await prisma.role.updateMany({ where: { name: { in: ['Admin', 'Accounts', 'HR'] } }, data: { twoFactor: true } });
+    await prisma.setting.create({ data: { key: part4, value: new Date().toISOString() } });
+  }
+
   // 2b. One-time change (Dec 2026): Tech no longer sees the full bid details or the bid PDF,
   //     only bid no, item category, quantity and the tech spec. Runs once, so if Admin ticks
   //     Bid upload View for Tech again on the Roles page, that choice is kept.

@@ -4,7 +4,7 @@ import { IconArrowDown, IconArrowUp, IconCheck, IconPlus } from '@tabler/icons-r
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { ReasonDialog, useLoad } from '@/components/ui';
+import { announceSaved, ReasonDialog, useEmployees, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { daysLeftLabel, fmtDateTime, fmtShort, initials, inr, waited, type TenderRow } from '@/lib/types';
@@ -126,6 +126,7 @@ export default function BidsPage() {
               </button>
             </div>
             {inEvaluation > 0 && <div className="lv-note">Applied bids move to <Link href="/evaluation">Evaluation</Link></div>}
+            {checked.length > 0 && can('act_bulk.view') && <BulkOwner ids={checked} onDone={() => { setChecked([]); reload(); }} />}
 
             {data && !shown.length ? (
               <div className="empty"><h3>No bids here</h3><div>{bids.length ? 'Change the filters to see more.' : 'Upload a bid PDF and its tech spec to start.'}</div></div>
@@ -186,7 +187,7 @@ export default function BidsPage() {
               );
             })}
           </div>
-          {sel && <BidPanel t={sel} canNoBid={can('bid_upload.edit')} onNoBid={() => setNoBid(sel)} />}
+          {sel && <BidPanel t={sel} canNoBid={can('bid_upload.edit') && can('act_cancel.view')} onNoBid={() => setNoBid(sel)} />}
         </>
       )}
 
@@ -268,3 +269,47 @@ function BidPanel({ t, canNoBid, onNoBid }: { t: TenderRow; canNoBid: boolean; o
     </div>
   );
 }
+
+/**
+ * Bulk change owner (brief v2, Part D): when someone leaves, select their bids and give them a new
+ * owner in one step; Admin can switch the person off at the same time.
+ */
+function BulkOwner({ ids, onDone }: { ids: string[]; onDone: () => void }) {
+  const { can } = useAuth();
+  const people = useEmployees().filter((p) => p.isActive !== false);
+  const [ownerId, setOwnerId] = useState('');
+  const [off, setOff] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function apply() {
+    setBusy(true);
+    setError('');
+    try {
+      const r = await api<{ changed: number; skipped: number; deactivated: string | null }>('/tenders/bulk-owner', { body: { ids, ownerId, deactivateUserId: off || undefined } });
+      announceSaved(`${r.changed} bid(s) moved${r.deactivated ? `; ${r.deactivated} switched off` : ''}`);
+      onDone();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="lv-note bulk">
+      <b>{ids.length} selected</b>
+      <select aria-label="New owner" value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
+        <option value="">New owner…</option>
+        {people.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.role.name})</option>)}
+      </select>
+      {can('users.edit') && (
+        <select aria-label="Also switch off" value={off} onChange={(e) => setOff(e.target.value)}>
+          <option value="">Don&apos;t switch anyone off</option>
+          {people.filter((p) => p.id !== ownerId).map((p) => <option key={p.id} value={p.id}>Switch off {p.name}</option>)}
+        </select>
+      )}
+      <button type="button" className="btn pri sm" disabled={busy || !ownerId} onClick={apply}>{busy ? 'Moving…' : 'Change owner'}</button>
+      {error && <span style={{ color: 'var(--bad)' }}>{error}</span>}
+    </div>
+  );
+}
+

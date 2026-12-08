@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { ListHead } from '@/components/ListView';
 import { Kpi, useLoad } from '@/components/ui';
+import { useAuth } from '@/lib/auth';
 import { inr, STATE_LABEL, type TenderState } from '@/lib/types';
 
 interface Reports {
@@ -19,13 +20,14 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct
 
 /** Win rate, bids by month, pipeline, margins, reasons for losing or passing, time to payment. */
 export default function ReportsPage() {
+  const { can } = useAuth();
   const [f, setF] = useState({ months: '12', org: '', item: '' });
   const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
   const { data: r, error } = useLoad<Reports>(`/reports${qs ? `?${qs}` : ''}`);
   const head = (
     <>
       <ListHead title="Reports" sub="Tender dashboard">
-        {r && <button type="button" className="btn" onClick={() => exportCsv(r)}>Export</button>}
+        {r && can('act_export.view') && <button type="button" className="btn" onClick={() => exportCsv(r)}>Export</button>}
       </ListHead>
       <div className="rp-filters">
         <select aria-label="Period" value={f.months} onChange={(e) => setF({ ...f, months: e.target.value })}>

@@ -193,7 +193,7 @@ const ORDER_INCLUDE = {
       id: true, bidNo: true, customerName: true, customerAddress: true, itemCategory: true, quantity: true, state: true, currentStep: true, epbgPercent: true, epbgDuration: true,
       matchingOffer: { select: { quantityAwarded: true, decision: true } },
       ownerId: true, createdById: true, projectManagerId: true, owner: { select: { id: true, name: true } },
-      tecAttendees: { select: { userId: true } }, prebidAttendees: { select: { userId: true } },
+      tecAttendees: { select: { userId: true } }, prebidAttendees: { select: { userId: true } }, coWorkers: { select: { userId: true } },
       competitors: { where: { competitor: { isOurCompany: true } }, select: { finalPrice: true } },
     },
   },
@@ -306,7 +306,7 @@ export class OrdersService {
   // ───── step 11 · supply order ─────
 
   async create(user: AuthUser, dto: CreateOrderDto, file?: Express.Multer.File) {
-    const t = await this.prisma.tender.findUnique({ where: { id: dto.tenderId }, include: { supplyOrder: true, tecAttendees: { select: { userId: true } }, prebidAttendees: { select: { userId: true } } } });
+    const t = await this.prisma.tender.findUnique({ where: { id: dto.tenderId }, include: { supplyOrder: true, tecAttendees: { select: { userId: true } }, prebidAttendees: { select: { userId: true } }, coWorkers: { select: { userId: true } } } });
     if (!t || !canSeeTender(this.access(t, []), user)) throw new NotFoundException('Bid not found');
     if (t.state !== 'WON' && t.state !== 'WON_MATCHED') throw new ConflictException('A supply order can only be added to a won bid');
     // A matched-L1 win is limited to the awarded quantity
@@ -759,10 +759,11 @@ export class OrdersService {
     if (!ORDER_VIEWS.some((p) => user.permissions.includes(p))) throw new ForbiddenException('You do not have permission for this action');
   }
 
-  private access(t: { currentStep: number; state: string; ownerId: string | null; createdById: string; projectManagerId: string | null; tecAttendees: { userId: string }[]; prebidAttendees: { userId: string }[] }, actorIds: string[]) {
+  private access(t: { currentStep: number; state: string; ownerId: string | null; createdById: string; projectManagerId: string | null; tecAttendees: { userId: string }[]; prebidAttendees: { userId: string }[]; coWorkers?: { userId: string }[]; techAssigneeId?: string | null }, actorIds: string[]) {
     return {
       currentStep: t.currentStep, state: t.state, ownerId: t.ownerId, createdById: t.createdById, projectManagerId: t.projectManagerId,
       tecAttendeeIds: t.tecAttendees.map((a) => a.userId), prebidAttendeeIds: t.prebidAttendees.map((a) => a.userId), actorIds,
+      coWorkerIds: (t.coWorkers ?? []).map((c) => c.userId), techAssigneeId: t.techAssigneeId ?? null,
     };
   }
 

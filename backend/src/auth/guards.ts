@@ -16,8 +16,14 @@ export interface AuthUser {
   name: string;
   email?: string;
   role: string;
+  /** The user's own main role, even while Admin views as another role */
+  realRole?: string;
+  roles?: string[];
   mustChangePassword?: boolean;
+  accessUntil?: Date | null;
   permissions: PermissionKey[];
+  /** Admin is previewing the app as this role: read-only */
+  viewAs?: { roleId: string; role: string } | null;
 }
 
 /**
@@ -33,6 +39,10 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     const path: string = req.path ?? req.url ?? '';
     if (user?.mustChangePassword && !ALLOWED_BEFORE_PASSWORD_SET.some((p) => path.endsWith(p))) {
       throw new ForbiddenException('Set your own password first');
+    }
+    // "View as role" is a preview: nothing can be changed until Admin stops it
+    if (user?.viewAs && req.method !== 'GET' && !['/auth/view-as', '/auth/view-as/stop', '/auth/logout'].some((p) => path.endsWith(p))) {
+      throw new ForbiddenException(`You are viewing as ${user.viewAs.role}: read-only. Stop "View as" to make changes.`);
     }
     return ok;
   }

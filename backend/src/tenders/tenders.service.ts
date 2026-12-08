@@ -23,6 +23,8 @@ const FMT = { dateTime: fmtIst, date: fmtIstDate, startOfDay: startOfIstDay };
 
 /** What the step rules need from a tender, loaded alongside it. */
 const FLOW_INCLUDE = {
+  coWorkers: { select: { userId: true, user: { select: { id: true, name: true } } } },
+  techAssignee: { select: { id: true, name: true } },
   tecAttendees: { select: { userId: true, side: true } },
   prebidAttendees: { select: { userId: true } },
   competitors: { select: { competitorId: true, competitor: { select: { isOurCompany: true } } } },
@@ -63,6 +65,7 @@ export class TendersService {
         quotedPrice: true, costPrice: true, noBidReason: true, lostReason: true, createdAt: true, updatedAt: true,
         noBidCategory: true, lossCategory: true,
         owner: { select: { id: true, name: true } },
+        techAssignee: { select: { id: true, name: true } },
         // For the Evaluation list (brief v2 mockup 03): open queries, a pending representation or matching offer, an order
         queries: { where: { repliedAt: null }, select: { replyDue: true } },
         representation: { select: { outcome: true, deadline: true } },
@@ -123,6 +126,8 @@ export class TendersService {
         prebidAttendees: { include: { user: { select: { id: true, name: true } } } },
         bomItems: true,
         tecAttendees: { include: { user: { select: { id: true, name: true } } } },
+        coWorkers: { select: { userId: true, user: { select: { id: true, name: true } } } },
+        techAssignee: { select: { id: true, name: true } },
         projectManager: { select: { id: true, name: true } },
         owner: { select: { id: true, name: true } },
         customer: { include: { contacts: true } },
@@ -175,7 +180,7 @@ export class TendersService {
       documents: markDuplicates(tender.documents)
         .filter((d) => canViewDocument(d.type, user.permissions))
         .map(({ fileUrl: _key, sha256: _hash, ...d }) => d),
-      stepLogs: user.role === 'Admin' ? tender.stepLogs.filter((l) => l.action !== 'DONE') : [],
+      stepLogs: user.permissions.includes(P.actCorrect.view) ? tender.stepLogs.filter((l) => l.action !== 'DONE') : [],
       activityLogs: can(P.users.view) || can(P.tenders.view) ? tender.activityLogs : [],
       steps: STEPS.map((s) => ({
         ...s,
@@ -191,10 +196,9 @@ export class TendersService {
 
   // ──────────────── Owner (Admin) ────────────────
 
-  /** Hands the tender to another person, e.g. when someone leaves. Needs Users & roles Edit. */
+  /** Hands the tender to another person (the "Change owner" switch, on bids the user can see). */
   async setOwner(id: string, user: AuthUser, ownerId: string) {
-    const t = await this.prisma.tender.findUnique({ where: { id } });
-    if (!t) throw new NotFoundException();
+    const t = await this.loadVisible(id, user);
     const owner = await this.prisma.user.findUnique({ where: { id: ownerId } });
     if (!owner || !owner.isActive) throw new BadRequestException('Choose an active user as the owner');
     await this.prisma.tender.update({ where: { id }, data: { ownerId } });
@@ -204,6 +208,63 @@ export class TendersService {
       type: 'OWNER_ASSIGNED', message: `You are now the owner of bid ${t.bidNo}`,
     });
     return { ownerId };
+  }
+
+  /** Co-workers get the same access as the owner, within their own role. */
+  async setCoWorkers(id: string, user: AuthUser, userIds: string[]) {
+    const t = await this.loadVisible(id, user);
+    const ids = [...new Set(userIds)].filter((u) => u !== (t.ownerId ?? t.createdById));
+    const people = await this.prisma.user.findMany({ where: { id: { in: ids }, isActive: true }, select: { id: true, name: true } });
+    if (people.length !== ids.length) throw new BadRequestException('Choose active users as co-workers');
+    const before = t.coWorkers.map((c) => c.userId);
+    await this.prisma.$transaction([
+      this.prisma.tenderCoWorker.deleteMany({ where: { tenderId: id, userId: { notIn: ids } } }),
+      this.prisma.tenderCoWorker.createMany({ data: ids.map((userId) => ({ tenderId: id, userId })), skipDuplicates: true }),
+    ]);
+    const added = ids.filter((u) => !before.includes(u));
+    await this.log(id, user.id, 'CO_WORKERS_CHANGED', { coWorkers: people.map((p) => p.name) });
+    if (added.length) {
+      await this.notifications.notify({ target: { userIds: added }, actorId: user.id, tenderId: id, type: 'CO_WORKER_ADDED', message: `You were added as a co-worker on bid ${t.bidNo}` });
+    }
+  }
+
+  /** Tech Manager gives the bid's Tech desk work (feasibility, cost price) to an engineer. */
+  async setTechAssignee(id: string, user: AuthUser, userId: string | null) {
+    const t = await this.loadVisible(id, user);
+    if (userId) {
+      const u = await this.prisma.user.findFirst({ where: { id: userId, isActive: true }, select: { id: true } });
+      if (!u) throw new BadRequestException('Choose an active user');
+    }
+    await this.prisma.tender.update({ where: { id }, data: { techAssigneeId: userId } });
+    await this.log(id, user.id, 'TECH_ASSIGNED', { to: userId });
+    if (userId && userId !== user.id) {
+      await this.notifications.notify({ target: { userIds: [userId] }, actorId: user.id, tenderId: id, type: 'TECH_ASSIGNED', message: `Bid ${t.bidNo} was assigned to you on the Tech desk` });
+    }
+  }
+
+  /**
+   * Bids list: give the selected bids a new owner in one step (when someone leaves), and
+   * optionally switch that person off. Only bids this user can see are changed.
+   */
+  async bulkOwner(user: AuthUser, dto: { ids: string[]; ownerId: string; deactivateUserId?: string }) {
+    const owner = await this.prisma.user.findFirst({ where: { id: dto.ownerId, isActive: true } });
+    if (!owner) throw new BadRequestException('Choose an active user as the new owner');
+    const visible = await this.prisma.tender.findMany({ where: { AND: [{ id: { in: dto.ids } }, visibilityWhere(user)] }, select: { id: true } });
+    const ids = visible.map((t) => t.id);
+    await this.prisma.tender.updateMany({ where: { id: { in: ids } }, data: { ownerId: dto.ownerId } });
+    await this.prisma.activityLog.createMany({ data: ids.map((tenderId) => ({ tenderId, userId: user.id, action: 'OWNER_CHANGED', details: { to: dto.ownerId, bulk: true } })) });
+    let deactivated: string | null = null;
+    if (dto.deactivateUserId) {
+      if (!user.permissions.includes(P.users.edit)) throw new ForbiddenException('Switching a user off needs Users & roles Edit');
+      if (dto.deactivateUserId === user.id) throw new BadRequestException('You cannot switch yourself off');
+      const gone = await this.prisma.user.update({ where: { id: dto.deactivateUserId }, data: { isActive: false, tokenVersion: { increment: 1 } }, select: { name: true } });
+      deactivated = gone.name;
+      await this.prisma.permissionLog.create({ data: { actorId: user.id, action: 'USER_ACTIVE', userId: dto.deactivateUserId, userName: gone.name, before: { isActive: true }, after: { isActive: false, bidsMovedTo: owner.name, bids: ids.length } } });
+    }
+    if (ids.length) {
+      await this.notifications.notify({ target: { userIds: [dto.ownerId] }, actorId: user.id, type: 'OWNER_ASSIGNED', message: `You are now the owner of ${ids.length} bid(s)${deactivated ? ` previously with ${deactivated}` : ''}.` });
+    }
+    return { changed: ids.length, skipped: dto.ids.length - ids.length, deactivated };
   }
 
   // ──────────────── Documents: application (step 4 on) and TEC (step 6 on) ────────────────
@@ -328,7 +389,7 @@ export class TendersService {
 
   /** Changes values on a finished step, with a reason; every change is kept in TenderStepLog. */
   async correct(id: string, user: AuthUser, dto: CorrectDto) {
-    if (user.role !== 'Admin') throw new ForbiddenException('Only Admin can correct a finished step');
+    if (!user.permissions.includes(P.actCorrect.view)) throw new ForbiddenException('Correcting a finished step needs the "Correct a finished step" permission');
     const t = await this.prisma.tender.findUnique({ where: { id } });
     if (!t) throw new NotFoundException();
     const changes = Object.fromEntries(Object.entries(dto.changes ?? {}).filter(([, v]) => v !== undefined));
@@ -402,12 +463,13 @@ export class TendersService {
 
 function accessFacts(
   t: { currentStep: number; state: string; ownerId: string | null; createdById: string; projectManagerId: string | null;
-       tecAttendees: { userId: string }[]; prebidAttendees: { userId: string }[] },
+       tecAttendees: { userId: string }[]; prebidAttendees: { userId: string }[]; coWorkers?: { userId: string }[]; techAssigneeId?: string | null },
   actorIds: string[],
 ) {
   return {
     currentStep: t.currentStep, state: t.state, ownerId: t.ownerId, createdById: t.createdById, projectManagerId: t.projectManagerId,
     tecAttendeeIds: t.tecAttendees.map((a) => a.userId), prebidAttendeeIds: t.prebidAttendees.map((a) => a.userId), actorIds,
+    coWorkerIds: (t.coWorkers ?? []).map((c) => c.userId), techAssigneeId: t.techAssigneeId ?? null,
   };
 }
 

@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsBoolean,
@@ -59,6 +60,21 @@ export class UploadDocumentsDto {
 // Admin — hand the tender to another owner
 export class SetOwnerDto {
   @IsString() ownerId!: string;
+}
+
+export class CoWorkersDto {
+  @IsArray() @ArrayMaxSize(30) @IsString({ each: true }) userIds!: string[];
+}
+
+export class TechAssigneeDto {
+  @IsOptional() @IsString() userId?: string | null;
+}
+
+/** Bids list: give the selected bids a new owner; optionally switch off the person who left */
+export class BulkOwnerDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(2500) @IsString({ each: true }) ids!: string[];
+  @IsString() ownerId!: string;
+  @IsOptional() @IsString() deactivateUserId?: string;
 }
 
 // Admin "Correct" on a finished step: same checks as the step's own form, all optional

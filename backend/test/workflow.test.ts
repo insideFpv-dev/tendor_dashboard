@@ -361,7 +361,7 @@ test('default roles only use real module permissions, and every edit comes with 
       assert.ok(keys.includes(k.replace('.edit', '.view')), `${role}: ${k} without view`);
     }
   }
-  assert.equal(DEFAULT_ROLES.Admin!.length, ALL_PERMISSIONS.length - 1); // everything except 'own only'
+  assert.equal(DEFAULT_ROLES.Admin!.length, ALL_PERMISSIONS.length - 2); // everything except the 'own only' and 'assigned' scopes
   assert.ok(DEFAULT_ROLES.Sales!.includes('tenders.own_only'));
   assert.ok(!DEFAULT_ROLES.Tech!.includes('tenders.own_only') && !DEFAULT_ROLES.Tech!.includes('tenders.view'));
 });
@@ -655,4 +655,30 @@ test('company and employee documents: status, Aadhaar masking, encryption, entry
   assert.equal(r.hasEntryPassId([{ type: 'AADHAAR', validUntil: null }], now), true);
   assert.equal(r.hasEntryPassId([{ type: 'POLICE_VERIFICATION', validUntil: null }], now), false);
   assert.equal(r.hasEntryPassId([{ type: 'COMPANY_ID', validUntil: new Date(now.getTime() - day) }], now), false);
+});
+
+test('roles: several roles give the widest access; co-workers and Tech desk assignment', async () => {
+  const { mergeRoles } = await import('../src/auth/auth-rules');
+  const { canSeeTender, scopeOf } = await import('../src/tenders/visibility');
+  // Sales (own only) + Accounts (all records): all records, both roles' modules
+  const m = mergeRoles([
+    { permissions: ['tenders.own_only', 'apply.edit'], sessionHours: 8, twoFactor: false },
+    { permissions: ['tenders.view', 'payment.edit'], sessionHours: 4, twoFactor: true },
+  ]);
+  assert.equal(scopeOf(m.permissions), 'ALL');
+  assert.ok(m.permissions.includes('apply.edit') && m.permissions.includes('payment.edit'));
+  assert.ok(!m.permissions.includes('tenders.own_only'));
+  assert.equal(m.sessionHours, 4);
+  assert.equal(m.twoFactor, true);
+  // Tech (assigned) + Sales (own): assigned is wider than own
+  assert.equal(scopeOf(mergeRoles([{ permissions: ['tenders.assigned'], sessionHours: 8, twoFactor: false }, { permissions: ['tenders.own_only'], sessionHours: 8, twoFactor: false }]).permissions), 'ASSIGNED');
+
+  const t = { currentStep: 2, state: 'OPEN', ownerId: 'o', createdById: 'o', projectManagerId: null, tecAttendeeIds: [], prebidAttendeeIds: [], actorIds: [], coWorkerIds: ['cw'], techAssigneeId: 'eng' };
+  const sales = (id: string) => ({ id, permissions: ['tenders.own_only', 'bid_upload.edit'] });
+  assert.equal(canSeeTender(t, sales('cw')), true); // co-worker = same access as the owner
+  assert.equal(canSeeTender(t, sales('x')), false);
+  const tech = (id: string) => ({ id, permissions: ['tenders.assigned', 'tech_review.edit'] });
+  assert.equal(canSeeTender(t, tech('eng')), true);
+  assert.equal(canSeeTender(t, tech('other')), false); // not assigned, even though it's at their step
+  assert.equal(canSeeTender(t, { id: 'mgr', permissions: ['tech_review.edit'] }), true); // Tech Manager: at their steps
 });

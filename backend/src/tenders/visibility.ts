@@ -1,12 +1,13 @@
 import type { Prisma } from '@prisma/client';
 import { STEP_MODULES, VISIBILITY } from '../auth/permissions';
 
-export type Scope = 'ALL' | 'STAGE' | 'OWN';
+export type Scope = 'ALL' | 'STAGE' | 'ASSIGNED' | 'OWN';
 
 /** Which tenders a user can see, from their role's permissions (set on the Roles page). */
 export function scopeOf(permissions: string[]): Scope {
   if (permissions.includes(VISIBILITY.all)) return 'ALL';
   if (permissions.includes(VISIBILITY.ownOnly)) return 'OWN';
+  if (permissions.includes(VISIBILITY.assigned)) return 'ASSIGNED';
   return 'STAGE';
 }
 
@@ -26,6 +27,8 @@ export interface TenderAccessFacts {
   tecAttendeeIds: string[];
   prebidAttendeeIds: string[];
   actorIds: string[]; // anyone who did a step on it (e.g. the Tech who said Yes)
+  coWorkerIds?: string[];
+  techAssigneeId?: string | null;
 }
 
 /** True if the user owns the tender, is part of it, or has done a step on it. */
@@ -36,7 +39,8 @@ export function isInvolved(t: TenderAccessFacts, userId: string): boolean {
     t.projectManagerId === userId ||
     t.tecAttendeeIds.includes(userId) ||
     t.prebidAttendeeIds.includes(userId) ||
-    t.actorIds.includes(userId)
+    t.actorIds.includes(userId) ||
+    (t.coWorkerIds ?? []).includes(userId)
   );
 }
 
@@ -47,6 +51,7 @@ export function canSeeTender(t: TenderAccessFacts, user: { id: string; permissio
   const scope = scopeOf(user.permissions);
   if (scope === 'ALL') return true;
   if (isInvolved(t, user.id)) return true;
+  if (scope === 'ASSIGNED') return t.techAssigneeId === user.id;
   return scope === 'STAGE' && active(t.state) && editableSteps(user.permissions).includes(t.currentStep);
 }
 
@@ -61,6 +66,8 @@ export function visibilityWhere(user: { id: string; permissions: string[] }): Pr
     { tecAttendees: { some: { userId: user.id } } },
     { prebidAttendees: { some: { userId: user.id } } },
     { activityLogs: { some: { userId: user.id } } },
+    { coWorkers: { some: { userId: user.id } } },
+    ...(scope === 'ASSIGNED' ? [{ techAssigneeId: user.id }] : []),
   ];
   const atMySteps: Prisma.TenderWhereInput[] =
     scope === 'STAGE' ? [{ currentStep: { in: editableSteps(user.permissions) }, state: { in: ['OPEN', 'WON', 'WON_MATCHED'] } }] : [];

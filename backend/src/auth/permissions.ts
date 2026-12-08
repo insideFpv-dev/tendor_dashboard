@@ -8,7 +8,7 @@ export interface ModuleDef {
   label: string;
   view: string;        // what View allows
   edit?: string;       // what Edit allows (absent = view-only module)
-  group?: 'Bid flow' | 'Orders' | 'Records' | 'Admin';
+  group?: 'Bid flow' | 'Orders' | 'Records' | 'Special actions' | 'Admin';
 }
 
 export const MODULES: ModuleDef[] = [
@@ -16,7 +16,7 @@ export const MODULES: ModuleDef[] = [
 
   { group: 'Bid flow', key: 'bid_upload', label: '1 · Upload bid', view: 'All bid details and the bid PDF (without it: bid no, item, quantity and closing date only)', edit: 'Upload bids and check the details read from the PDF; mark a bid as no-bid or cancelled' },
   { group: 'Bid flow', key: 'tech_review', label: '2 · Feasibility', view: 'Spec checks and Tech’s decision, and the tech spec PDF', edit: 'Check each spec requirement and decide Yes / No / On hold' },
-  { group: 'Bid flow', key: 'costing', label: '3 · Cost price', view: 'Cost per unit, BOM and margin (not for Sales)', edit: 'Enter the cost per unit for each item and the BOM' },
+  { group: 'Bid flow', key: 'costing', label: '3 · Cost price · field level 1', view: 'Field level 1: cost price, BOM cost and margin. Without it these are removed from every response, list, export and email', edit: 'Enter the cost per unit for each item and the BOM' },
   { group: 'Bid flow', key: 'apply', label: '4 · Apply on GeM', view: 'Application documents and quoted prices', edit: 'Attach the application documents and enter the quoted price per item' },
   { group: 'Bid flow', key: 'prebid', label: '5 · Pre-bid', view: 'Pre-bid date, place and who attended', edit: 'Record the pre-bid, or that there is none' },
   { group: 'Bid flow', key: 'tec_team', label: '6 · TEC team (Sales)', view: 'TEC date, place, project manager and Sales attendees', edit: 'Set the TEC date and place, pick the project manager and Sales attendees' },
@@ -39,7 +39,19 @@ export const MODULES: ModuleDef[] = [
   { group: 'Records', key: 'entry_pass', label: 'Entry-pass IDs (send only)', view: 'See whether each TEC/ATP attendee’s ID is on file and email it to the buyer for a gate pass, without opening it' },
   { group: 'Records', key: 'reports', label: 'Reports', view: 'Win rate, pipeline, margins and other reports' },
 
+  // Special actions (brief v2, Part D): separate switches per role
+  { group: 'Special actions', key: 'workflow_strip', label: 'See the 16-step workflow strip', view: 'The workflow strip on the bid page (default: Admin, Sales Manager, Sales)' },
+  { group: 'Special actions', key: 'act_owner', label: 'Change owner, add or remove co-workers', view: 'On bids they can edit' },
+  { group: 'Special actions', key: 'act_cancel', label: 'Mark No-bid or Cancelled by buyer', view: 'Close a bid early' },
+  { group: 'Special actions', key: 'act_matching', label: 'Accept or decline a matching offer', view: 'Answer the buyer’s matching offer (step 10)' },
+  { group: 'Special actions', key: 'act_bulk', label: 'Bulk change owner', view: 'Select bids on the Bids list and give them a new owner in one step' },
+  { group: 'Special actions', key: 'act_export', label: 'Export to Excel', view: 'Export lists and reports' },
+  { group: 'Special actions', key: 'act_correct', label: 'Correct a finished step', view: 'Change a finished step, with a reason (logged)' },
+  { group: 'Special actions', key: 'tech_assign', label: 'Assign Tech desk items', view: 'Give Tech desk items to an engineer (Tech Manager)' },
+
   { group: 'Admin', key: 'users', label: 'Users & roles', view: 'See users and roles', edit: 'Add users, change roles, create and edit roles' },
+  { group: 'Admin', key: 'settings', label: 'Settings, reminders, integrations', view: 'See the settings page', edit: 'Change settings, integrations and the transit table' },
+  { group: 'Admin', key: 'activity_log', label: 'Activity and permission log', view: 'Who changed which role or user, with before and after' },
 ];
 
 /**
@@ -51,12 +63,15 @@ export const MODULES: ModuleDef[] = [
 export const VISIBILITY = {
   all: 'tenders.view',
   ownOnly: 'tenders.own_only',
+  /** Only Tech desk items assigned to them (plus anything they are part of) */
+  assigned: 'tenders.assigned',
 } as const;
 
 /** Every permission key, e.g. ["tenders.view", "bid_upload.view", "bid_upload.edit", …, "tenders.own_only"] */
 export const ALL_PERMISSIONS: string[] = [
   ...MODULES.flatMap((m) => (m.edit ? [`${m.key}.view`, `${m.key}.edit`] : [`${m.key}.view`])),
   VISIBILITY.ownOnly,
+  VISIBILITY.assigned,
 ];
 
 export type PermissionKey = string;
@@ -89,6 +104,16 @@ export const P = {
   entryPass: { view: 'entry_pass.view' },
   reports: { view: 'reports.view' },
   users: vm('users'),
+  activityLog: { view: 'activity_log.view' },
+  settings: vm('settings'),
+  workflowStrip: { view: 'workflow_strip.view' },
+  actOwner: { view: 'act_owner.view' },
+  actCancel: { view: 'act_cancel.view' },
+  actMatching: { view: 'act_matching.view' },
+  actBulk: { view: 'act_bulk.view' },
+  actExport: { view: 'act_export.view' },
+  actCorrect: { view: 'act_correct.view' },
+  techAssign: { view: 'tech_assign.view' },
 } as const;
 
 /** Which modules' Edit acts on a tender at each step (1–16). Step 10 (result) is automatic. */
@@ -127,29 +152,61 @@ const view = (...keys: string[]) => keys.map((k) => `${k}.view`);
 
 /** Default roles (rebuild brief, Part D). Admin always has everything and can't be edited. */
 export const DEFAULT_ROLES: Record<string, string[]> = {
-  Admin: ALL_PERMISSIONS.filter((k) => k !== VISIBILITY.ownOnly), // sees all tenders
-  // Sales: steps 1, 4, 5, 6 (PM + Sales attendees), 7, 8, 9, 11, 12, 13; customers; competitors.
-  // Sees everything on their tenders except cost price, BOM cost and margin.
+  Admin: ALL_PERMISSIONS.filter((k) => k !== VISIBILITY.ownOnly && k !== VISIBILITY.assigned), // everything, all records
+  // Leadership: sees every bid, order, price and report; edits nothing
+  Management: [
+    VISIBILITY.all,
+    ...view('bid_upload', 'tech_review', 'costing', 'apply', 'prebid', 'tec_team', 'tec_tech', 'tec_competitors', 'tec_outcome', 'final_prices',
+      'supply_orders', 'epbg', 'delivery', 'atp', 'payment', 'customers', 'competitors', 'documents', 'company_docs', 'reports', 'activity_log'),
+  ],
+  // Head of sales: edits every bid and order, sees margin, reassigns bids
+  'Sales Manager': [
+    VISIBILITY.all,
+    ...both('bid_upload', 'apply', 'prebid', 'tec_team', 'tec_competitors', 'tec_outcome', 'final_prices', 'supply_orders', 'delivery', 'atp',
+      'customers', 'competitors', 'company_docs'),
+    ...view('tech_review', 'costing', 'tec_tech', 'epbg', 'payment', 'documents', 'reports', 'entry_pass',
+      'workflow_strip', 'act_owner', 'act_cancel', 'act_matching', 'act_bulk', 'act_export'),
+  ],
+  // Sales: steps 1, 4, 5, 6 (PM + Sales attendees), 7, 8, 9, 11, 13; only bids they own or co-work on.
+  // Never sees cost price, BOM cost or margin.
   Sales: [
     VISIBILITY.ownOnly,
     ...both('bid_upload', 'apply', 'prebid', 'tec_team', 'tec_competitors', 'tec_outcome', 'final_prices',
       'supply_orders', 'delivery', 'atp', 'customers', 'competitors'),
-    ...view('tech_review', 'tec_tech', 'epbg', 'payment', 'documents', 'reports', 'company_docs', 'entry_pass'),
+    ...view('tech_review', 'tec_tech', 'epbg', 'payment', 'documents', 'reports', 'company_docs', 'entry_pass',
+      'workflow_strip', 'act_owner', 'act_cancel', 'act_export'),
   ],
-  // Tech: steps 2, 3, 6 (Tech attendees only), 13. Sees only the tech spec plus bid no., item,
+  // Head of R&D: all feasibility, cost price, TEC and ATP tech work; assigns Tech desk items
+  'Tech Manager': [
+    ...both('tech_review', 'costing', 'tec_tech', 'tec_outcome', 'atp'),
+    ...view('bid_upload', 'supply_orders', 'delivery', 'documents', 'company_docs', 'reports', 'tech_assign'),
+  ],
+  // Tech: steps 2, 3, 6 (Tech attendees only), 14. Sees only the tech spec plus bid no., item,
   // quantity and closing date/time (and the TEC date and place, to attend it).
   Tech: [
     ...both('tech_review', 'costing', 'tec_tech', 'atp'),
   ],
-  // Accounts (new): step 14; sees supply orders and payments
+  // Finance: ePBG, CRAC and invoice, deductions, payment; reads prices and margin
   Accounts: [
     VISIBILITY.all,
-    ...view('supply_orders', 'delivery', 'atp'),
+    ...view('bid_upload', 'costing', 'final_prices', 'supply_orders', 'delivery', 'customers', 'documents', 'reports'),
     ...both('epbg', 'payment', 'company_docs'),
   ],
   // HR (brief v2): employee documents and user records; nothing in the bid flow
   HR: [
-    ...both('employee_docs'),
-    ...view('users', 'entry_pass'),
+    ...both('employee_docs', 'users'),
+    ...view('entry_pass'),
+  ],
+  // Production: reads supply orders and deliverables; edits dispatch and consignments
+  Production: [
+    VISIBILITY.all,
+    ...view('supply_orders', 'documents'),
+    ...both('delivery'),
+  ],
+  // Auditor: read only, time-limited (set "Access until" on the user)
+  Auditor: [
+    VISIBILITY.all,
+    ...view('bid_upload', 'apply', 'prebid', 'tec_team', 'tec_competitors', 'tec_outcome', 'final_prices', 'supply_orders', 'epbg',
+      'delivery', 'atp', 'payment', 'customers', 'competitors', 'documents', 'company_docs', 'reports', 'activity_log'),
   ],
 };

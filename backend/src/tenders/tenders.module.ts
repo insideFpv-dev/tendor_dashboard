@@ -15,7 +15,7 @@ import {
   QualificationDto, QueryDto, QueryReplyDto, RaDto, ReasonDto, RepresentationDto, ReviewDto, TecSalesDto, TecTechDto,
 } from '../flow/flow.dto';
 import { FlowService } from '../flow/flow.service';
-import { CorrectDto, SetOwnerDto, UploadDocumentsDto, UpdateBidFieldsDto } from './dto';
+import { BulkOwnerDto, CorrectDto, CoWorkersDto, SetOwnerDto, TechAssigneeDto, UploadDocumentsDto, UpdateBidFieldsDto } from './dto';
 import { TendersService } from './tenders.service';
 
 const PDF_LIMIT = { limits: { fileSize: 25 * 1024 * 1024 } };
@@ -76,18 +76,41 @@ export class TendersController {
     return this.tenders.deleteDocument(id, docId, u);
   }
 
-  // Admin: correct a finished step, with a reason (kept in the audit log)
+  // Correct a finished step, with a reason (kept in the audit log): the "Correct a finished step" switch
   @Patch(':id/correct')
   @HttpCode(204)
+  @RequirePermissions(P.actCorrect.view)
   correct(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: CorrectDto) {
     return this.tenders.correct(id, u, dto);
   }
 
-  // Admin: reassign the owner
+  // Bids list: new owner for the selected bids (someone left); can switch that person off too
+  @Post('bulk-owner')
+  @RequirePermissions(P.actBulk.view)
+  bulkOwner(@CurrentUser() u: AuthUser, @Body() dto: BulkOwnerDto) {
+    return this.tenders.bulkOwner(u, dto);
+  }
+
+  // Change the owner / co-workers (on bids the user can see; Sales only sees their own)
   @Patch(':id/owner')
-  @RequirePermissions(P.users.edit)
+  @RequirePermissions(P.actOwner.view)
   setOwner(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: SetOwnerDto) {
     return this.tenders.setOwner(id, u, dto.ownerId);
+  }
+
+  @Put(':id/co-workers')
+  @HttpCode(204)
+  @RequirePermissions(P.actOwner.view)
+  setCoWorkers(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: CoWorkersDto) {
+    return this.tenders.setCoWorkers(id, u, dto.userIds);
+  }
+
+  // Tech Manager: give a Tech desk item to an engineer (or take it back with null)
+  @Put(':id/tech-assignee')
+  @HttpCode(204)
+  @RequirePermissions(P.techAssign.view)
+  setTechAssignee(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: TechAssigneeDto) {
+    return this.tenders.setTechAssignee(id, u, dto.userId ?? null);
   }
 
   // Step 1: upload the bid PDF and tech spec
@@ -231,21 +254,21 @@ export class TendersController {
 
   @Post(':id/matching-offer/decision')
   @HttpCode(204)
-  @RequirePermissions(P.finalPrices.edit)
+  @RequirePermissions(P.finalPrices.edit, P.actMatching.view)
   matchingDecision(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: MatchingDecisionDto) {
     return this.flow.matchingDecision(id, u, dto);
   }
 
   @Post(':id/no-bid')
   @HttpCode(204)
-  @RequirePermissions(P.bidUpload.edit)
+  @RequirePermissions(P.bidUpload.edit, P.actCancel.view)
   noBid(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: ReasonDto) {
     return this.flow.noBid(id, u, dto);
   }
 
   @Post(':id/cancel')
   @HttpCode(204)
-  @RequirePermissions(P.bidUpload.edit)
+  @RequirePermissions(P.bidUpload.edit, P.actCancel.view)
   cancel(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: CancelDto) {
     return this.flow.cancel(id, u, dto);
   }

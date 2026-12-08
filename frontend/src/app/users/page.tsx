@@ -2,9 +2,11 @@
 
 import { IconCheck, IconUserPlus, IconX } from '@tabler/icons-react';
 import { useCallback, useEffect, useState } from 'react';
+import { Dialog, Footer } from '@/components/ui';
 import { api } from '@/lib/api';
+import { fromIstInput, toIstInput } from '@/lib/ist';
 import { useAuth } from '@/lib/auth';
-import { initials, type Employee } from '@/lib/types';
+import { fmtDate, initials, type Employee } from '@/lib/types';
 
 interface Role { id: string; name: string }
 
@@ -20,6 +22,7 @@ export default function UsersPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [access, setAccess] = useState<Employee | null>(null);
 
   const load = useCallback(() => {
     api<Employee[]>('/employees').then(setUsers).catch((e) => setError((e as Error).message));
@@ -146,7 +149,7 @@ export default function UsersPage() {
         <div className="tw">
           <table>
             <thead>
-              <tr><th>Name</th><th>Phone</th><th>Role</th><th>Status</th><th /></tr>
+              <tr><th>Name</th><th>Phone</th><th>Role</th><th>Also</th><th>Status</th><th /></tr>
             </thead>
             <tbody>
               {!users && <tr><td colSpan={5} style={{ color: 'var(--muted)' }}>Loading users…</td></tr>}
@@ -182,7 +185,14 @@ export default function UsersPage() {
                         </select>
                       )}
                     </td>
-                    <td><span className={`pill ${active ? 'p-good' : 'p-mute'}`}>{active ? 'Active' : 'Inactive'}</span></td>
+                    <td>
+                      {u.extraRoles?.length ? u.extraRoles.map((r) => r.name).join(', ') : <span className="muted">—</span>}
+                      {!me && canEdit && <button type="button" className="btn ghost sm" style={{ marginLeft: 6 }} onClick={() => setAccess(u)}>Roles &amp; access</button>}
+                    </td>
+                    <td>
+                      <span className={`pill ${active ? 'p-good' : 'p-mute'}`}>{active ? 'Active' : 'Inactive'}</span>
+                      {u.accessUntil && <div className="hint" style={{ color: new Date(u.accessUntil) < new Date() ? 'var(--bad)' : undefined }}>until {fmtDate(u.accessUntil)}</div>}
+                    </td>
                     <td style={{ textAlign: 'right' }}>
                       {!me && canEdit && active && (
                         <button type="button" className="btn ghost sm" style={{ marginRight: 6 }} onClick={() => resetPassword(u)}>
@@ -206,6 +216,50 @@ export default function UsersPage() {
           </table>
         </div>
       </div>
+      {access && <AccessDialog u={access} roles={roles} onClose={() => setAccess(null)} onSaved={(msg) => { setAccess(null); setNotice(msg); load(); }} />}
     </>
+  );
+}
+
+/** Extra roles (widest permission applies) and temporary access with an end date (e.g. Auditor). */
+function AccessDialog({ u, roles, onClose, onSaved }: { u: Employee; roles: Role[]; onClose: () => void; onSaved: (msg: string) => void }) {
+  const [extra, setExtra] = useState<string[]>((u.extraRoles ?? []).map((r) => r.id));
+  const [until, setUntil] = useState(toIstInput(u.accessUntil ?? null, 'date'));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function save() {
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/users/${u.id}`, { method: 'PATCH', body: { extraRoleIds: extra, accessUntil: until ? fromIstInput(until) : null } });
+      onSaved(`${u.name}'s roles and access were updated.`);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog title={`Roles and Access · ${u.name}`} onClose={onClose}>
+      <p className="muted" style={{ marginTop: 0 }}>Main role: <b>{u.role.name}</b>. Extra roles add to it: the widest permission of all roles applies.</p>
+      <ul className="list">
+        {roles.filter((r) => r.id !== u.role.id).map((r) => (
+          <li key={r.id}>
+            <input type="checkbox" aria-label={r.name} checked={extra.includes(r.id)} onChange={(e) => setExtra(e.target.checked ? [...extra, r.id] : extra.filter((x) => x !== r.id))} />
+            <div className="grow"><b>{r.name}</b></div>
+          </li>
+        ))}
+      </ul>
+      <div className="form" style={{ marginTop: 12 }}>
+        <div className="field">
+          <label htmlFor="acc-until">Access until</label>
+          <input id="acc-until" type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
+          <span className="hint">Temporary access (e.g. an auditor): sign-in stops after this date. Leave empty for no end date.</span>
+        </div>
+      </div>
+      <Footer error={error} busy={busy} label="Save" onClick={save}>
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
+      </Footer>
+    </Dialog>
   );
 }

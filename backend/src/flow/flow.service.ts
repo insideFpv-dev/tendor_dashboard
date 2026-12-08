@@ -595,6 +595,7 @@ export class FlowService {
       include: {
         tecAttendees: { select: { userId: true, side: true } },
         prebidAttendees: { select: { userId: true } },
+        coWorkers: { select: { userId: true } },
         competitors: { select: { competitorId: true, competitor: { select: { isOurCompany: true } } } },
         representation: { select: { outcome: true } },
         items: { select: { id: true, qty: true } },
@@ -605,7 +606,7 @@ export class FlowService {
     const visible = canSeeTender({
       currentStep: t.currentStep, state: t.state, ownerId: t.ownerId, createdById: t.createdById, projectManagerId: t.projectManagerId,
       tecAttendeeIds: t.tecAttendees.map((a) => a.userId), prebidAttendeeIds: t.prebidAttendees.map((a) => a.userId),
-      actorIds: actors.map((a) => a.userId),
+      actorIds: actors.map((a) => a.userId), coWorkerIds: t.coWorkers.map((c) => c.userId), techAssigneeId: t.techAssigneeId,
     }, user);
     if (!visible) throw new NotFoundException();
     const blocked = blockedReason(action, factsOf(t), new Date(), FMT);
@@ -616,13 +617,14 @@ export class FlowService {
   /** Visible to the user (no step check): for actions that work on closed bids, like a matching offer. */
   private async loadPlain(id: string, user: AuthUser) {
     const t = await this.prisma.tender.findUnique({
-      where: { id }, include: { tecAttendees: { select: { userId: true } }, prebidAttendees: { select: { userId: true } } },
+      where: { id }, include: { tecAttendees: { select: { userId: true } }, prebidAttendees: { select: { userId: true } }, coWorkers: { select: { userId: true } } },
     });
     if (!t) throw new NotFoundException();
     const actors = await this.prisma.activityLog.findMany({ where: { tenderId: id }, select: { userId: true }, distinct: ['userId'] });
     const visible = canSeeTender({
       currentStep: t.currentStep, state: t.state, ownerId: t.ownerId, createdById: t.createdById, projectManagerId: t.projectManagerId,
       tecAttendeeIds: t.tecAttendees.map((a) => a.userId), prebidAttendeeIds: t.prebidAttendees.map((a) => a.userId), actorIds: actors.map((a) => a.userId),
+      coWorkerIds: t.coWorkers.map((c) => c.userId), techAssigneeId: t.techAssigneeId,
     }, user);
     if (!visible) throw new NotFoundException();
     return t;

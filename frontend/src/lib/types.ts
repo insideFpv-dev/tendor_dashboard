@@ -9,8 +9,13 @@ export interface AuthUser {
   name: string;
   email?: string;
   role: string;
+  realRole?: string;
+  roles?: string[];
   mustChangePassword?: boolean;
+  accessUntil?: string | null;
   permissions: string[];
+  /** Admin is previewing as this role (read-only) */
+  viewAs?: { roleId: string; role: string } | null;
 }
 
 export interface Employee {
@@ -20,6 +25,8 @@ export interface Employee {
   phone?: string | null;
   isActive?: boolean;
   role: { id?: string; name: string };
+  extraRoles?: { id: string; name: string }[];
+  accessUntil?: string | null;
 }
 
 export interface NextAction { step: number; who: string; text: string; blocked: string | null }
@@ -68,6 +75,7 @@ export interface TenderRow {
   representationPending?: boolean | null;
   matchingPending?: boolean | null;
   hasOrder?: boolean;
+  techAssignee?: { id: string; name: string } | null;
 }
 
 export interface TenderDocument {
@@ -155,6 +163,8 @@ export interface Tender extends Omit<TenderRow, 'tec' | 'competitorCount' | 'our
     payment: { receivedOn: string } | null; delivery: { doneAt: string | null } | null; epbg: { id: string } | null;
   } | null;
   activityLogs?: { id: string; action: string; createdAt: string; user: { name: string } | null }[];
+  coWorkers?: { userId: string; user: { id: string; name: string } }[];
+  techAssignee?: { id: string; name: string } | null;
   /** Gate passes: whether each TEC attendee's ID is on file (by user id) */
   entryPass?: Record<string, 'ON_FILE' | 'MISSING'>;
   /** Admin corrections on finished steps (sent to Admin only) */

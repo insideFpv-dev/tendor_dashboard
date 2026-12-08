@@ -131,6 +131,11 @@ model User {
   isActive     Boolean  @default(true)
   mustChangePassword Boolean @default(false) // set for users an admin creates or resets; cleared when they choose their own
   tokenVersion Int      @default(0) // bump to sign the user out everywhere (logout, password change)
+  accessUntil  DateTime? // temporary access (e.g. Auditor): sign-in stops after this
+  extraRoles   UserExtraRole[]
+  coWorkerOn   TenderCoWorker[]
+  techAssigned Tender[]  @relation("TechAssignee")
+  loginCodes   LoginCode[]
   roleId       String
   role         Role     @relation(fields: [roleId], references: [id])
   createdAt    DateTime @default(now())
@@ -161,6 +166,9 @@ model Role {
   name        String           @unique // "Admin", "Sales", "Tech", later custom roles
   description String?
   isSystem    Boolean          @default(false) // Admin/Sales/Tech cannot be deleted
+  twoFactor   Boolean          @default(false) // two-step login (code by email) for users with this role
+  sessionHours Int             @default(8)     // signed out after this many hours
+  extraUsers  UserExtraRole[]
   users       User[]
   permissions RolePermission[]
   createdAt   DateTime         @default(now())
@@ -263,6 +271,10 @@ model Tender {
   // Roles set to "Only their own" see tenders they own or are part of.
   ownerId String?
   owner   User?   @relation("TenderOwner", fields: [ownerId], references: [id])
+  coWorkers      TenderCoWorker[]
+  // Tech desk: the engineer this bid's feasibility / cost price is assigned to (Tech Manager assigns)
+  techAssigneeId String?
+  techAssignee   User?   @relation("TechAssignee", fields: [techAssigneeId], references: [id], onDelete: SetNull)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -944,5 +956,56 @@ model EmployeeDocLog {
   at           DateTime          @default(now())
 
   @@index([employeeId])
+  @@index([at])
+}
+
+
+/// A user's additional roles; the widest permission of all their roles applies
+model UserExtraRole {
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roleId String
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+}
+
+/// Co-workers on a bid (and its supply order): same access as the owner, within their own role
+model TenderCoWorker {
+  tenderId String
+  tender   Tender   @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  addedAt  DateTime @default(now())
+
+  @@id([tenderId, userId])
+}
+
+/// Two-step login: a 6-digit code emailed after the password, valid 10 minutes
+model LoginCode {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ticketHash String    @unique
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+/// Every change to a role or to a user's access, with before and after (read-only; kept at least a year)
+model PermissionLog {
+  id       String   @id @default(cuid())
+  actorId  String
+  action   String   // ROLE_CREATED, ROLE_UPDATED, ROLE_DELETED, USER_ROLES, USER_ACTIVE, USER_ACCESS_UNTIL, USER_CREATED, BULK_OWNER
+  roleId   String?
+  roleName String?
+  userId   String?
+  userName String?
+  before   Json?
+  after    Json?
+  at       DateTime @default(now())
+
   @@index([at])
 }

@@ -43,3 +43,34 @@ export class AttemptLimiter {
   }
   clear(key: string) { this.hits.delete(key); }
 }
+
+/** Name of the httpOnly cookie Admin's "View as role" sets (the role id). */
+export const VIEW_AS_COOKIE = 'tender_view_as';
+
+const SCOPE_KEYS = { all: 'tenders.view', own: 'tenders.own_only', assigned: 'tenders.assigned' };
+/** Widest first: all records → at their steps → assigned to them → own and co-worker */
+const scopeRank = (keys: string[]) =>
+  keys.includes(SCOPE_KEYS.all) ? 3 : keys.includes(SCOPE_KEYS.own) ? 0 : keys.includes(SCOPE_KEYS.assigned) ? 1 : 2;
+
+/**
+ * Several roles → the widest permission of them (brief v2, Part D): every module right of any
+ * role, and the widest record scope. Session hours: the shortest; two-step login: if any role asks.
+ */
+export function mergeRoles(roles: { permissions: string[]; sessionHours: number; twoFactor: boolean }[]) {
+  const best = Math.max(...roles.map((r) => scopeRank(r.permissions)));
+  const keys = new Set(roles.flatMap((r) => r.permissions));
+  for (const k of Object.values(SCOPE_KEYS)) keys.delete(k);
+  if (best === 3) keys.add(SCOPE_KEYS.all);
+  if (best === 1) keys.add(SCOPE_KEYS.assigned);
+  if (best === 0) keys.add(SCOPE_KEYS.own);
+  return {
+    permissions: [...keys],
+    sessionHours: Math.min(...roles.map((r) => r.sessionHours)),
+    twoFactor: roles.some((r) => r.twoFactor),
+  };
+}
+
+/** A 6-digit code for two-step login */
+export function loginCode(random: () => number = Math.random): string {
+  return String(Math.floor(random() * 1_000_000)).padStart(6, '0');
+}

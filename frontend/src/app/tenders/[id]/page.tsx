@@ -52,7 +52,7 @@ export default function TenderPage() {
   const { id } = useParams<{ id: string }>();
   const search = useSearchParams();
   const router = useRouter();
-  const { can, user } = useAuth();
+  const { can } = useAuth();
   const { data: raw, error, reload } = useLoad<Tender>(`/tenders/${id}`);
   const t = tenderDefaults(raw);
   const tabParam = search.get('tab') as Tab | null;
@@ -84,8 +84,8 @@ export default function TenderPage() {
     : open || won ? [won ? 'p-good' : 'p-info', `${stage} · step ${Math.min(t.currentStep, 16)} of ${STEPS_TOTAL}`]
       : [t.state === 'NO_BID' || t.state === 'CANCELLED' ? 'p-mute' : 'p-bad', STATE_LABEL[t.state]];
   const actions = [
-    open && t.currentStep <= 4 && can('bid_upload.edit') && { label: 'Mark as No-bid', run: () => setDialog('nobid') },
-    (open || (won && t.currentStep < 17)) && can('bid_upload.edit') && { label: 'Cancelled by Buyer', run: () => setDialog('cancel') },
+    open && t.currentStep <= 4 && can('bid_upload.edit') && can('act_cancel.view') && { label: 'Mark as No-bid', run: () => setDialog('nobid') },
+    (open || (won && t.currentStep < 17)) && can('bid_upload.edit') && can('act_cancel.view') && { label: 'Cancelled by Buyer', run: () => setDialog('cancel') },
   ].filter(Boolean) as { label: string; run: () => void }[];
 
   return (
@@ -109,7 +109,7 @@ export default function TenderPage() {
         </aside>
         <div className="fv-main">
           <div className="card fv-card">
-            {fullBid && (
+            {can('workflow_strip.view') && (
               <div className="wf" aria-label="Workflow">
                 {t.steps.map((s) => (
                   <button key={s.n} type="button" className={`wf-s ${s.status}${s.n === t.currentStep && (open || won) ? ' cur' : ''}`}
@@ -136,7 +136,7 @@ export default function TenderPage() {
             </div>
           </div>
 
-          {user?.role === 'Admin' && !!t.stepLogs?.length && <Corrections t={t} />}
+          {can('act_correct.view') && !!t.stepLogs?.length && <Corrections t={t} />}
           {!!t.activityLogs?.length && <Activity t={t} />}
         </div>
       </div>
@@ -163,6 +163,7 @@ function ActionsMenu({ actions }: { actions: { label: string; run: () => void }[
 
 /** Left column of the form view: owner, attachments, next deadlines, tags, created. */
 function SideBar({ t, reload, canSee }: { t: Tender; reload: () => void; canSee: (n: number) => boolean }) {
+  const { can } = useAuth();
   const deadlines: [string, string | null][] = [];
   if (t.state === 'OPEN') {
     if (t.prebidDateTime && new Date(t.prebidDateTime) > new Date()) deadlines.push(['Pre-bid', t.prebidDateTime]);
@@ -185,6 +186,8 @@ function SideBar({ t, reload, canSee }: { t: Tender; reload: () => void; canSee:
         <div className="person"><span className="av">{initials(t.owner?.name ?? '?')}</span>{t.owner?.name ?? 'Not set'}</div>
         <OwnerControl tender={t} onDone={reload} />
       </div>
+      <CoWorkers t={t} reload={reload} />
+      {(t.techAssignee || (can('tech_assign.view') && t.state === 'OPEN' && t.currentStep <= 3)) && <TechAssignee t={t} reload={reload} />}
       <div className="fs">
         <div className="fs-l">Item × quantity</div>
         <div>{t.itemCategory ?? '—'} × {t.quantity ?? '—'}</div>
@@ -342,10 +345,10 @@ function stepDetail(s: StepRow, t: Tender): string {
 // ───────────── A step on a tab ─────────────
 
 function StepCard(props: { t: Tender; n: number; reload: () => void; children: React.ReactNode; extra?: React.ReactNode }) {
-  const { user } = useAuth();
+  const { can } = useAuth();
   const s = props.t.steps[props.n - 1]!;
   const [pill, label] = STATUS_PILL[s.status];
-  const admin = user?.role === 'Admin';
+  const admin = can('act_correct.view'); // the Correct a finished step switch
   return (
     <div className={`card stepcard ${s.status}`}>
       <div className="stepcard-h">
@@ -781,8 +784,8 @@ function OwnerControl({ tender, onDone }: { tender: Tender; onDone: () => void }
   const [ownerId, setOwnerId] = useState(tender.owner?.id ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  if (!can('users.edit')) return null;
-  if (!open) return <button type="button" className="btn" onClick={() => setOpen(true)}>Change Owner</button>;
+  if (!can('act_owner.view')) return null;
+  if (!open) return <button type="button" className="btn sm" onClick={() => setOpen(true)}>Change owner</button>;
   async function save() {
     setBusy(true);
     setError('');
@@ -805,6 +808,79 @@ function OwnerControl({ tender, onDone }: { tender: Tender; onDone: () => void }
       <button type="button" className="btn pri" disabled={busy || !ownerId || ownerId === tender.owner?.id} onClick={save}>{busy && <span className="spin" />} Save</button>
       <button type="button" className="btn ghost" onClick={() => setOpen(false)}>Cancel</button>
       {error && <span className="down" style={{ fontSize: 12.5 }}>{error}</span>}
+    </div>
+  );
+}
+
+/** Co-workers: same access as the owner within their own role (brief v2, Part D). */
+function CoWorkers({ t, reload }: { t: Tender; reload: () => void }) {
+  const { can } = useAuth();
+  const people = useEmployees();
+  const [editing, setEditing] = useState(false);
+  const [ids, setIds] = useState<string[]>((t.coWorkers ?? []).map((c) => c.userId));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const list = t.coWorkers ?? [];
+  const canEdit = can('act_owner.view');
+  if (!list.length && !canEdit) return null;
+  async function save() {
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/tenders/${t.id}/co-workers`, { method: 'PUT', body: { userIds: ids } });
+      setEditing(false);
+      reload();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="fs">
+      <div className="fs-l">Co-workers</div>
+      {!editing && (list.length ? list.map((c) => <div key={c.userId} className="person"><span className="av">{initials(c.user.name)}</span>{c.user.name}</div>) : <div className="muted">None</div>)}
+      {editing && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 220, overflow: 'auto' }}>
+          {people.filter((p) => p.id !== (t.owner?.id ?? '') && p.isActive !== false).map((p) => (
+            <label key={p.id} className="row" style={{ gap: 6 }}>
+              <input type="checkbox" checked={ids.includes(p.id)} onChange={(e) => setIds(e.target.checked ? [...ids, p.id] : ids.filter((x) => x !== p.id))} />
+              {p.name} <span className="muted">({p.role.name})</span>
+            </label>
+          ))}
+          {error && <span style={{ color: 'var(--bad)', fontSize: 12.5 }}>{error}</span>}
+          <div className="row"><button type="button" className="btn pri sm" disabled={busy} onClick={save}>Save</button><button type="button" className="btn ghost sm" onClick={() => setEditing(false)}>Cancel</button></div>
+        </div>
+      )}
+      {canEdit && !editing && <button type="button" className="btn sm" onClick={() => setEditing(true)}>{list.length ? 'Change co-workers' : 'Add co-workers'}</button>}
+    </div>
+  );
+}
+
+/** Tech desk assignment (Tech Manager): the engineer who does feasibility and cost price. */
+function TechAssignee({ t, reload }: { t: Tender; reload: () => void }) {
+  const { can } = useAuth();
+  const people = useEmployees();
+  const [error, setError] = useState('');
+  const canEdit = can('tech_assign.view') && t.state === 'OPEN' && t.currentStep <= 3;
+  return (
+    <div className="fs">
+      <div className="fs-l">Assigned in Tech</div>
+      {canEdit ? (
+        <select aria-label="Assigned in Tech" value={t.techAssignee?.id ?? ''} onChange={async (e) => {
+          setError('');
+          try {
+            await api(`/tenders/${t.id}/tech-assignee`, { method: 'PUT', body: { userId: e.target.value || null } });
+            reload();
+          } catch (err) {
+            setError((err as Error).message);
+          }
+        }}>
+          <option value="">Not assigned</option>
+          {people.filter((p) => p.isActive !== false && /tech/i.test(p.role.name)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      ) : <div className="person"><span className="av">{initials(t.techAssignee?.name ?? '?')}</span>{t.techAssignee?.name ?? 'Not assigned'}</div>}
+      {error && <span style={{ color: 'var(--bad)', fontSize: 12.5 }}>{error}</span>}
     </div>
   );
 }

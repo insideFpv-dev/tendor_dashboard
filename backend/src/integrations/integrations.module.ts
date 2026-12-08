@@ -275,7 +275,7 @@ export class SettingsController {
   constructor(private settings: SettingsService, private calendar: CalendarSyncService, private erp: ErpService, private prisma: PrismaService) {}
 
   @Get()
-  @RequirePermissions(P.users.view)
+  @RequirePermissions(P.settings.view)
   async all() {
     return {
       settings: await this.settings.all(),
@@ -286,32 +286,32 @@ export class SettingsController {
   }
 
   @Patch()
-  @RequirePermissions(P.users.edit)
+  @RequirePermissions(P.settings.edit)
   update(@Body() dto: SettingsDto) {
     return this.settings.update(dto.values);
   }
 
   @Post('test/calendar')
-  @RequirePermissions(P.users.edit)
+  @RequirePermissions(P.settings.edit)
   async testCalendar() {
     return { message: await this.calendar.test() };
   }
 
   @Post('calendar/retry')
-  @RequirePermissions(P.users.edit)
+  @RequirePermissions(P.settings.edit)
   retryCalendar() {
     return this.calendar.retryPending();
   }
 
   @Post('test/erp')
-  @RequirePermissions(P.users.edit)
+  @RequirePermissions(P.settings.edit)
   async testErp() {
     return { message: await this.erp.test() };
   }
 
   // Transit days from Surat, one row per city or state (seeded empty; the team fills it in)
   @Post('transit')
-  @RequirePermissions(P.users.edit)
+  @RequirePermissions(P.settings.edit)
   async addTransit(@Body() dto: TransitDto) {
     const key = placeKey(dto.place);
     return this.prisma.transitTime.upsert({ where: { key }, update: { place: dto.place.trim(), days: dto.days }, create: { key, place: dto.place.trim(), days: dto.days } });
@@ -319,7 +319,7 @@ export class SettingsController {
 
   @Delete('transit/:id')
   @HttpCode(204)
-  @RequirePermissions(P.users.edit)
+  @RequirePermissions(P.settings.edit)
   async removeTransit(@Param('id') id: string) {
     await this.prisma.transitTime.delete({ where: { id } }).catch((e: unknown) => {
       if (e instanceof Prisma.PrismaClientKnownRequestError) throw new NotFoundException();
