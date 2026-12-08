@@ -1,6 +1,6 @@
 /**
  * Admin "Correct" on a finished step (audit A16): which fields each step lets Admin change,
- * and when a step counts as finished. Steps are numbered 1–14 (rebuild brief, Part B).
+ * and when a step counts as finished. Steps are numbered 1–16 (rebuild brief, Part B).
  * Lists (attendees, BOM lines, bidders) are corrected by Admin on the step's own form while
  * it is open; here only single values.
  */
@@ -19,7 +19,7 @@ export const DATE_FIELDS = ['bidReleaseDate', 'bidEndDate', 'bidOpeningAt', 'pre
 /** A step is finished when the tender has moved past it, or the tender closed at it. Pre-bid: once recorded. */
 export function isStepFinished(step: number, t: { currentStep: number; state: string; prebidRecorded?: boolean }): boolean {
   if (step === 5) return !!t.prebidRecorded;
-  return step < t.currentStep || (step === t.currentStep && t.state !== 'OPEN' && !(t.state === 'WON' && step >= 11));
+  return step < t.currentStep || (step === t.currentStep && t.state !== 'OPEN' && !((t.state === 'WON' || t.state === 'WON_MATCHED') && step >= 11));
 }
 
 /**

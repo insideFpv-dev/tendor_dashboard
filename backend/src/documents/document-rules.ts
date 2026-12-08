@@ -12,12 +12,16 @@ export const BID_DOCUMENT_TITLES = [
   'Undertakings / declarations',
 ];
 
-/** Who may upload / remove each kind of document, and at which steps (14-step flow). */
+/** Who may upload / remove each kind of document, and at which steps (16-step flow). */
 export const UPLOAD_RULES: Partial<Record<DocumentType, { edit: string; steps: number[]; folder: string }>> = {
   // Step 4: application documents (technical bid, BOQ, EMD, certificates…); more can follow until final bidding
   BID_SUBMISSION: { edit: P.apply.edit, steps: [4, 5, 6, 7, 8, 9], folder: 'bid-submission' },
   // At and after the TEC (minutes, letters, competitor sheets…)
   TEC_DOCUMENT: { edit: P.tecTeam.edit, steps: [6, 7, 8, 9], folder: 'tec' },
+  // Changes the buyer publishes before the bid closes
+  CORRIGENDUM: { edit: P.bidUpload.edit, steps: [1, 2, 3, 4, 5, 6, 7, 8, 9], folder: 'corrigenda' },
+  // Our letter against a disqualification (step 8)
+  REPRESENTATION_LETTER: { edit: P.tecOutcome.edit, steps: [8], folder: 'tec' },
 };
 
 /** Who can see (preview / download) each kind of document: any one of these permissions (Part D). */
@@ -33,6 +37,12 @@ export const VIEW_PERMISSION: Record<DocumentType, string[]> = {
   ACCEPTANCE_LETTER: [P.delivery.view],
   TRAINING_SHEET: [P.delivery.view],
   ATP_CERTIFICATE: [P.atp.view],
+  PERFORMANCE_CERTIFICATE: [P.atp.view, P.supplyOrders.view],
+  EPBG_DOCUMENT: [P.epbg.view],
+  INVOICE_DOCUMENT: [P.payment.view],
+  CORRIGENDUM: [P.bidUpload.view, P.techReview.view],
+  REPRESENTATION_LETTER: [P.tecOutcome.view],
+  BUYER_LETTER: [P.supplyOrders.view],
 };
 
 export const canViewDocument = (type: DocumentType, permissions: string[]) =>
@@ -55,10 +65,10 @@ export const MAX_FILES_PER_UPLOAD = 20;
 /** Which stage a document belongs to (Documents tab and library filter by this). */
 export function stageOf(type: DocumentType): 'BID' | 'TEC' | 'ORDER' | 'DELIVERY' | 'ATP' {
   switch (type) {
-    case 'TEC_DOCUMENT': return 'TEC';
-    case 'ORDER_DOCUMENT': return 'ORDER';
+    case 'TEC_DOCUMENT': case 'REPRESENTATION_LETTER': return 'TEC';
+    case 'ORDER_DOCUMENT': case 'EPBG_DOCUMENT': case 'INVOICE_DOCUMENT': case 'BUYER_LETTER': return 'ORDER';
     case 'DELIVERY_CHALLAN': case 'ACCEPTANCE_LETTER': case 'TRAINING_SHEET': return 'DELIVERY';
-    case 'ATP_CERTIFICATE': return 'ATP';
+    case 'ATP_CERTIFICATE': case 'PERFORMANCE_CERTIFICATE': return 'ATP';
     default: return 'BID';
   }
 }

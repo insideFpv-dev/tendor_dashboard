@@ -6,8 +6,8 @@ export interface BidRow { state: string; currentStep: number }
 
 /** Bids, open, won, lost and the win rate (won out of decided). */
 export function customerStats(bids: BidRow[]) {
-  const won = bids.filter((b) => b.state === 'WON').length;
-  const lost = bids.filter((b) => b.state === 'LOST').length;
+  const won = bids.filter((b) => b.state === 'WON' || b.state === 'WON_MATCHED').length;
+  const lost = bids.filter((b) => b.state === 'LOST' || b.state === 'DISQUALIFIED').length;
   return {
     bids: bids.length,
     open: bids.filter((b) => b.state === 'OPEN').length,

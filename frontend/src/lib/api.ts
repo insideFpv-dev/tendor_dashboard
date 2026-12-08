@@ -39,10 +39,14 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     if (res.status === 403 && message === 'Set your own password first' && typeof window !== 'undefined' && window.location.pathname !== '/set-password') {
       window.location.href = '/set-password';
     }
-    throw new Error(message);
+    // The body travels with the error (e.g. existingId for a duplicate bid, to link to it)
+    throw Object.assign(new Error(message), { status: res.status, data: err as Record<string, unknown> });
   }
   // Many steps reply with an empty body (Nest sends 201 with nothing for a void handler),
   // so read the text first and only parse it when there is something to parse.
   const text = await res.text();
   return (text ? JSON.parse(text) : undefined) as T;
 }
+
+/** Extra data the API sent with an error, e.g. { existingId } for a duplicate bid. */
+export const errorData = (e: unknown): Record<string, unknown> => ((e as { data?: Record<string, unknown> })?.data ?? {});

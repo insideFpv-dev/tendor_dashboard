@@ -20,7 +20,7 @@ export function AddOrderDialog(props: { bids: WonBid[]; tenderId?: string; onClo
   const info = useIntegrations();
   const [tenderId, setTenderId] = useState(props.tenderId ?? (props.bids.length === 1 ? props.bids[0]!.id : ''));
   const bid = props.bids.find((b) => b.id === tenderId) ?? null;
-  const [f, setF] = useState({ orderNo: '', orderDate: '', days: '', city: '', state: '' });
+  const [f, setF] = useState({ orderNo: '', orderDate: '', days: '', city: '', state: '', gem: '', qty: '', value: '', warranty: '' });
   const [file, setFile] = useState<File | null>(null);
   const [bom, setBom] = useState<{ name: string; lines: DeliveryLine[]; link: string | null } | null>(null);
   const [lines, setLines] = useState<DeliveryLine[]>([]);
@@ -47,6 +47,10 @@ export function AddOrderDialog(props: { bids: WonBid[]; tenderId?: string; onClo
     fd.append('daysToDeliver', String(days));
     if (f.city.trim()) fd.append('deliveryCity', f.city.trim());
     if (f.state.trim()) fd.append('deliveryState', f.state.trim());
+    if (f.gem.trim()) fd.append('gemContractNo', f.gem.trim());
+    if (Number(f.qty) > 0) fd.append('quantity', String(Number(f.qty)));
+    if (Number(f.value) > 0) fd.append('orderValue', String(Number(f.value)));
+    if (f.warranty !== '' && Number(f.warranty) >= 0) fd.append('warrantyMonths', String(Number(f.warranty)));
     if (bom) fd.append('erpBomName', bom.name);
     else if (lines.length) fd.append('linesJson', JSON.stringify(lines.map((l) => ({ section: l.section, item: l.item, orderedQty: l.orderedQty }))));
     fd.append('orderDocument', file!);
@@ -74,6 +78,10 @@ export function AddOrderDialog(props: { bids: WonBid[]; tenderId?: string; onClo
               {bid && <span className="hint">{bid.customerName} · {bid.customerAddress ?? 'address not set'} · {bid.itemCategory} × {bid.quantity ?? '—'}</span>}
             </div>
             <Field label="Order number" required value={f.orderNo} onChange={set('orderNo')} maxLength={100} />
+            <Field label="GeM contract no." value={f.gem} onChange={set('gem')} maxLength={100} />
+            <Field label="Order quantity" type="number" inputMode="numeric" min={1} value={f.qty} onChange={set('qty')} hint="Can't be more than the awarded quantity" />
+            <Field label="Order value (₹)" type="number" inputMode="numeric" min={1} value={f.value} onChange={set('value')} hint="ePBG is 5% of this" />
+            <Field label="Warranty (months)" type="number" inputMode="numeric" min={0} max={120} value={f.warranty} onChange={set('warranty')} hint="Counted from completion; reminder 90 days before it ends" />
             <Field label="Order date" required type="date" value={f.orderDate} onChange={set('orderDate')} />
             <Field label="Days to deliver" required type="number" inputMode="numeric" min={1} max={3650} value={f.days} onChange={set('days')} error={errs.days} />
             <div className="field">

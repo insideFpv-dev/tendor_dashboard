@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { Kpi, useLoad } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { fmtShort, STATE_LABEL, type TenderRow } from '@/lib/types';
+import { fmtShort, isWon, STATE_LABEL, type TenderRow } from '@/lib/types';
 
 type Filter = 'active' | 'won' | 'closed' | 'all';
 const DAY = 86_400_000;
@@ -20,11 +20,11 @@ export default function Evaluation() {
   const now = Date.now();
   const active = applied.filter((t) => t.state === 'OPEN');
   const shown = applied
-    .filter((t) => filter === 'all' || (filter === 'active' ? t.state === 'OPEN' : filter === 'won' ? t.state === 'WON' : t.state !== 'OPEN' && t.state !== 'WON'))
+    .filter((t) => filter === 'all' || (filter === 'active' ? t.state === 'OPEN' : filter === 'won' ? isWon(t.state) : t.state !== 'OPEN' && !isWon(t.state)))
     .sort((a, b) => (a.tecDateTime ?? a.bidEndDate ?? '9').localeCompare(b.tecDateTime ?? b.bidEndDate ?? '9'));
   const tecSoon = active.filter((t) => t.tecDateTime && new Date(t.tecDateTime).getTime() - now <= 14 * DAY && new Date(t.tecDateTime).getTime() >= now - DAY);
   const finalWeek = active.filter((t) => t.currentStep === 9 || (t.currentStep >= 6 && t.bidEndDate && new Date(t.bidEndDate).getTime() - now <= 7 * DAY && new Date(t.bidEndDate).getTime() >= now - DAY));
-  const ordersToEnter = applied.filter((t) => t.state === 'WON' && t.currentStep === 11);
+  const ordersToEnter = applied.filter((t) => isWon(t.state) && t.currentStep === 11);
 
   return (
     <>
@@ -65,7 +65,7 @@ export default function Evaluation() {
                     <td>{teamPill(t)}</td>
                     <td>{t.competitorCount ? `${t.competitorCount} entered` : '—'}</td>
                     <td>{t.qualified === true ? <span className="tag good">Qualified</span> : t.qualified === false ? <span className="tag bad">Not qualified</span> : t.tecDateTime ? fmtShort(t.tecDateTime, false) : '—'}</td>
-                    <td>{t.state === 'WON' ? <span className="tag good">L1 · Won</span> : t.ourRank ? `L${t.ourRank}` : '—'}</td>
+                    <td>{isWon(t.state) ? <span className="tag good">L1 · Won</span> : t.ourRank ? `L${t.ourRank}` : '—'}</td>
                     <td>{nextTag(t, can('final_prices.view'))}</td>
                   </tr>
                 ))}
@@ -95,7 +95,7 @@ function teamPill(t: TenderRow) {
 }
 
 function nextTag(t: TenderRow, prices: boolean) {
-  if (t.state === 'WON') return t.currentStep === 11 ? <span className="tag bad">Enter supply order</span> : <span className="tag good">Won</span>;
+  if (isWon(t.state)) return t.currentStep === 11 ? <span className="tag bad">Enter supply order</span> : <span className="tag good">Won</span>;
   if (t.state !== 'OPEN') return <span className="tag">{STATE_LABEL[t.state]}</span>;
   const text = {
     5: 'Pre-bid', 6: 'Pick TEC team', 7: 'Enter competitors', 8: 'Record TEC result', 9: prices ? 'Enter final prices' : 'Final bidding',

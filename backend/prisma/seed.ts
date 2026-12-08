@@ -15,6 +15,20 @@ async function main() {
   //     Custom roles keep their access under the new names (e.g. "quotation" → "4 · Apply on GeM");
   //     the built-in Sales, Tech and Accounts roles are reset to the Part D defaults.
   //     Must run before the old permission names are removed below.
+  // 1a. Rebuild brief v2 (8 Dec): 16 steps. Order steps move up by one (ePBG is the new 12, CRAC and
+  //     invoice the new 15), "paid" becomes 17, and the new ePBG module goes to the roles that need it.
+  const v2 = 'MIGRATION_16_STEPS';
+  if (!(await prisma.setting.findUnique({ where: { key: v2 } }))) {
+    await prisma.$executeRaw`UPDATE "Tender" SET "currentStep" = CASE "currentStep" WHEN 15 THEN 17 WHEN 14 THEN 15 WHEN 13 THEN 14 WHEN 12 THEN 13 ELSE "currentStep" END WHERE "currentStep" >= 12`;
+    const epbg = await prisma.permission.upsert({ where: { key: 'epbg.view' }, update: {}, create: { key: 'epbg.view' } });
+    const epbgEdit = await prisma.permission.upsert({ where: { key: 'epbg.edit' }, update: {}, create: { key: 'epbg.edit' } });
+    for (const [roleName, perms] of [['Sales', [epbg]], ['Accounts', [epbg, epbgEdit]]] as const) {
+      const role = await prisma.role.findUnique({ where: { name: roleName } });
+      if (role) await prisma.rolePermission.createMany({ data: perms.map((p) => ({ roleId: role.id, permissionId: p.id })), skipDuplicates: true });
+    }
+    await prisma.setting.create({ data: { key: v2, value: new Date().toISOString() } });
+  }
+
   const partD = 'MIGRATION_PART_D_MODULES';
   if (!(await prisma.setting.findUnique({ where: { key: partD } }))) {
     const roles = await prisma.role.findMany({ include: { permissions: { include: { permission: true } } } });

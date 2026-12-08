@@ -13,7 +13,7 @@ export default function OrdersPage() {
   return <Suspense><Orders /></Suspense>;
 }
 
-/** Supply orders (steps 11–14): won bids, their orders, delivery, ATP and payment. */
+/** Supply orders (steps 11–16): won bids, their orders, ePBG, delivery, ATP, invoice and payment. */
 function Orders() {
   const { can } = useAuth();
   const router = useRouter();
@@ -30,7 +30,7 @@ function Orders() {
       <div className="ph">
         <div>
           <h1>Supply Orders</h1>
-          <p>Won bids: supply order → delivery → ATP → completed → payment received.</p>
+          <p>Won bids: supply order → ePBG and delivery → ATP → CRAC and invoice → payment → warranty.</p>
         </div>
         {can('supply_orders.edit') && <button type="button" className="btn pri" onClick={() => setAdding('any')}><IconPlus className="i" stroke={2} /> Add Supply Order</button>}
       </div>
@@ -41,7 +41,8 @@ function Orders() {
         <Kpi label="In delivery" value={orders.filter((o) => o.stage === 'DELIVERY' || o.stage === 'SUPPLY_ORDER').length}
           note={`${orders.filter((o) => late(o.deliverByDays)).length} past deliver-by`} tone={orders.some((o) => late(o.deliverByDays)) ? 'bad' : undefined} />
         <Kpi label="Waiting for ATP" value={orders.filter((o) => o.stage === 'ATP').length} />
-        <Kpi label="Payment due" value={orders.filter((o) => o.stage === 'COMPLETED').length} note="Completed, not yet paid" />
+        <Kpi label="Invoice or payment due" value={orders.filter((o) => o.stage === 'COMPLETED' || o.stage === 'INVOICED').length}
+          note={`${orders.filter((o) => o.stage !== 'SUPPLY_ORDER' && o.epbgDone === false).length} without ePBG`} />
       </div>
 
       {data && data.waiting.length > 0 && (
@@ -70,7 +71,7 @@ function Orders() {
         {data && !shown.length ? <div className="empty"><h3>No orders here</h3><div>Orders appear once a won bid’s supply order is entered.</div></div> : (
           <div className="tw">
             <table>
-              <thead><tr><th>Won bid</th><th>Customer · location</th><th>Order</th><th>Deliver by</th><th>Final BOM</th><th>Stage</th><th>Next</th></tr></thead>
+              <thead><tr><th>Won bid</th><th>Customer · location</th><th>Order</th><th>Deliver by</th><th>Qty · lots</th><th>ePBG</th><th>Stage</th><th>Next</th></tr></thead>
               <tbody>
                 {shown.map((o) => (
                   <tr key={o.id} onClick={() => router.push(`/orders/${o.id}`)} style={{ cursor: 'pointer' }}>
@@ -82,7 +83,8 @@ function Orders() {
                       {o.deliverByDays != null && <span className={`sub-line ${o.deliverByDays < 0 ? 'red' : o.deliverByDays <= 7 ? 'amber' : ''}`}>{o.deliverByDays < 0 ? `${-o.deliverByDays} days late` : `${o.deliverByDays} days left`}</span>}
                       {o.dispatchBy && o.dispatchByDays != null && <span className="sub-line">Dispatch by {fmtShort(o.dispatchBy, false)}</span>}
                     </td>
-                    <td>{o.erpBomName ? (o.erpLink ? <a href={o.erpLink} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="mono">{o.erpBomName}</a> : <span className="mono">{o.erpBomName}</span>) : '—'}</td>
+                    <td>{o.quantity ?? o.tender.quantity ?? '—'}{o.lots ? <span className="sub-line">{o.lotsDelivered ?? 0} of {o.lots} lots delivered</span> : null}</td>
+                    <td>{o.stage === 'SUPPLY_ORDER' ? '—' : o.epbgDone ? <span className="pill p-good">Submitted</span> : <span className="pill p-warn">Pending</span>}</td>
                     <td><span className={ORDER_PILL[o.stage]}>{o.stageLabel}</span></td>
                     <td className="wrap">{o.next.text}</td>
                   </tr>

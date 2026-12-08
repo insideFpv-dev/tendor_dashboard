@@ -11,9 +11,10 @@ import { CalendarSyncService } from '../integrations/integrations.module';
 import { nameKey } from '../migration/map-to-14-steps';
 import { canSeeTender } from '../tenders/visibility';
 import {
-  ApplyDto, CompetitorsDto, CostDto, FinalDto, PrebidDto, QualificationDto, ReasonDto, ReviewDto, TecSalesDto, TecTechDto,
+  ApplyDto, BidItemsDto, CancelDto, CompetitorsDto, CorrigendumDto, CostDto, FinalDto, ItemPriceDto, MatchingDecisionDto, MatchingOfferDto,
+  PrebidDto, QualificationDto, QueryDto, QueryReplyDto, RaDto, ReasonDto, RepresentationDto, ReviewDto, TecSalesDto, TecTechDto,
 } from './flow.dto';
-import { Action, blockedReason, FlowFacts, rank, resultOf, STEPS, tecTeamComplete } from './steps';
+import { Action, blockedReason, FlowFacts, isWon, PAID_STEP, rank, resultOf, STEPS, tecTeamComplete } from './steps';
 
 const FMT = { dateTime: fmtIst, date: fmtIstDate, startOfDay: startOfIstDay };
 const clean = (names: string[] = []) => [...new Set(names.map((n) => n.trim()).filter(Boolean))];
@@ -22,6 +23,8 @@ type Loaded = Tender & {
   tecAttendees: { userId: string; side: 'TECH' | 'SALES' }[];
   prebidAttendees: { userId: string }[];
   competitors: { competitorId: string; competitor: { isOurCompany: boolean } }[];
+  representation: { outcome: string } | null;
+  items: { id: string; qty: number }[];
 };
 
 /**
@@ -125,10 +128,13 @@ export class FlowService {
 
   async cost(id: string, user: AuthUser, dto: CostDto) {
     const t = await this.load(id, user, 'cost');
+    // With bid items: cost per unit for each one; the total cost price is worked out from them
+    const total = this.perItem(t, dto.prices, dto.costPrice, 'cost');
     await this.prisma.$transaction([
       this.prisma.bomItem.deleteMany({ where: { tenderId: id } }),
       this.prisma.bomItem.createMany({ data: (dto.items ?? []).map((i) => ({ ...i, tenderId: id })) }),
-      this.prisma.tender.update({ where: { id }, data: { costPrice: dto.costPrice, currentStep: 4, status: 'QUOTATION' } }),
+      ...(dto.prices ?? []).map((p) => this.prisma.bidItem.update({ where: { id: p.itemId }, data: { costPerUnit: p.perUnit } })),
+      this.prisma.tender.update({ where: { id }, data: { costPrice: total, currentStep: 4, status: 'QUOTATION' } }),
     ]);
     await this.done(id, 3, user);
     // No figures to Sales (Part D): only that the step is done
@@ -143,10 +149,12 @@ export class FlowService {
   async apply(id: string, user: AuthUser, dto: ApplyDto) {
     const t = await this.load(id, user, 'apply');
     const docs = await this.prisma.tenderDocument.count({ where: { tenderId: id, type: 'BID_SUBMISSION' } });
-    if (!docs) throw new BadRequestException('Upload the application documents first (technical bid, BOQ, EMD, certificates…)');
-    await this.prisma.tender.update({
-      where: { id }, data: { quotedPrice: dto.quotedPrice, appliedAt: new Date(), currentStep: 6, status: 'TEAM_ASSIGNMENT' },
-    });
+    if (!docs) throw new BadRequestException('Attach the application documents first (technical bid, BOQ, certificates…)');
+    const total = this.perItem(t, dto.prices, dto.quotedPrice, 'quoted');
+    await this.prisma.$transaction([
+      ...(dto.prices ?? []).map((p) => this.prisma.bidItem.update({ where: { id: p.itemId }, data: { quotedPerUnit: p.perUnit } })),
+      this.prisma.tender.update({ where: { id }, data: { quotedPrice: total, appliedAt: new Date(), currentStep: 6, status: 'TEAM_ASSIGNMENT' } }),
+    ]);
     await this.done(id, 4, user);
     await this.notifications.notify({
       target: { roles: ['Admin'], permissions: [P.tecTech.edit] }, actorId: user.id, tenderId: id,
@@ -288,6 +296,7 @@ export class FlowService {
     const given = new Map(dto.bidders.map((b) => [b.competitorId, b.qualified]));
     const missing = rows.filter((r) => r.competitorId !== us.id && !given.has(r.competitorId));
     if (missing.length) throw new BadRequestException('Mark every competitor as qualified or not');
+    const pending = !dto.weQualified && !!dto.representationDeadline;
 
     await this.prisma.$transaction([
       ...rows.map((r) => this.prisma.tenderCompetitor.update({
@@ -297,20 +306,32 @@ export class FlowService {
         where: { id },
         data: dto.weQualified
           ? { qualified: true, disqualifyReason: null, currentStep: 9, status: 'RESULT_AWAITED' }
-          : {
-              qualified: false, disqualifyReason: dto.disqualifyReason, state: 'LOST', status: 'DISQUALIFIED',
-              lostReason: `Disqualified at TEC: ${dto.disqualifyReason}`,
-            },
+          : pending
+            // A representation can still be filed: the bid stays open until its outcome
+            ? { qualified: false, disqualifyReason: dto.disqualifyReason }
+            : {
+                qualified: false, disqualifyReason: dto.disqualifyReason, state: 'DISQUALIFIED', status: 'DISQUALIFIED',
+                lossCategory: 'DISQUALIFIED', lostReason: `Disqualified at TEC: ${dto.disqualifyReason}`,
+              },
       }),
+      this.prisma.representation.deleteMany({ where: { tenderId: id } }),
+      ...(dto.weQualified ? [] : [this.prisma.representation.create({
+        data: {
+          tenderId: id, disqualifiedOn: new Date(), reason: dto.disqualifyReason!, deadline: pending ? new Date(dto.representationDeadline!) : null,
+          outcome: pending ? 'PENDING' : 'NOT_FILED', decidedAt: pending ? null : new Date(),
+        },
+      })]),
     ]);
-    await this.done(id, 8, user, dto.weQualified ? 'QUALIFIED' : 'DISQUALIFIED');
+    if (!pending) await this.done(id, 8, user, dto.weQualified ? 'QUALIFIED' : 'DISQUALIFIED');
     const team = await this.teamIds(id);
     await this.notifications.notify({
       target: { roles: ['Admin'], userIds: [ownerOf(t), ...team] }, actorId: user.id, tenderId: id, email: !dto.weQualified,
       type: dto.weQualified ? 'TEC_QUALIFIED' : 'RESULT_DISQUALIFIED',
       message: dto.weQualified
         ? `${t.bidNo}: we qualified at the TEC. Next: final bidding.`
-        : `${t.bidNo}: not qualified at the TEC (${dto.disqualifyReason}). Closed as lost.`,
+        : pending
+          ? `${t.bidNo}: disqualified at the TEC (${dto.disqualifyReason}). File the representation by ${fmtIst(new Date(dto.representationDeadline!))}.`
+          : `${t.bidNo}: disqualified at the TEC (${dto.disqualifyReason}). Closed.`,
     });
   }
 
@@ -332,7 +353,7 @@ export class FlowService {
         where: { id },
         data: result === 'WON'
           ? { state: 'WON', currentStep: 11, status: 'WON' }
-          : { state: 'LOST', currentStep: 10, status: 'LOST', lostReason: l1 ? `L1 was ${l1.name} at ₹${l1.finalPrice!.toLocaleString('en-IN')}` : 'Another bidder was L1' },
+          : { state: 'LOST', currentStep: 10, status: 'LOST', lossCategory: 'PRICE', lostReason: l1 ? `L1 was ${l1.name} at ₹${l1.finalPrice!.toLocaleString('en-IN')}` : 'Another bidder was L1' },
       }),
     ]);
     await this.done(id, 9, user);
@@ -340,9 +361,199 @@ export class FlowService {
     await this.notifications.notify({
       target: { roles: ['Admin'], userIds: [ownerOf(t), ...(await this.teamIds(id))] }, actorId: user.id, tenderId: id, email: true,
       type: `RESULT_${result}`,
-      message: result === 'WON' ? `${t.bidNo}: Won (insideFPV is L1). Next: the supply order.` : `${t.bidNo}: Lost.`,
+      message: result === 'WON' ? `${t.bidNo}: Won (insideFPV is L1). Next: the supply order.` : `${t.bidNo}: Lost. If the buyer offers a matching quantity (MSE / Make in India), record it on the bid.`,
     });
     return { result, ranked: ranked.map(({ name, rank: r, finalPrice, isUs }) => ({ name, rank: r, finalPrice, isUs })) };
+  }
+
+  // ──────────────── Step 1 · bid items (one row per item: item, unit, qty) ────────────────
+
+  /** Sales sets the items while checking the bid (step 1); Admin can correct them until cost price is entered. */
+  async items(id: string, user: AuthUser, dto: BidItemsDto) {
+    const t = await this.prisma.tender.findUnique({ where: { id }, include: { items: true } });
+    if (!t) throw new NotFoundException();
+    const admin = user.role === 'Admin';
+    if (!(t.state === 'OPEN' && (t.currentStep === 1 || (admin && t.currentStep <= 3)))) {
+      throw new ConflictException('Items can be changed while the bid is being checked (step 1). Admin can correct them until the cost price is entered.');
+    }
+    const keep = new Set(dto.items.map((i) => i.id).filter(Boolean));
+    const total = dto.items.reduce((n, i) => n + i.qty, 0);
+    await this.prisma.$transaction([
+      this.prisma.bidItem.deleteMany({ where: { tenderId: id, id: { notIn: [...keep] as string[] } } }),
+      ...dto.items.map((i, position) => (i.id && t.items.some((x) => x.id === i.id)
+        ? this.prisma.bidItem.update({ where: { id: i.id }, data: { position, item: i.item.trim(), unit: i.unit?.trim() || 'Nos', qty: i.qty } })
+        : this.prisma.bidItem.create({ data: { tenderId: id, position, item: i.item.trim(), unit: i.unit?.trim() || 'Nos', qty: i.qty } }))),
+      // The bid's item and quantity follow the items (first item's name, total quantity)
+      this.prisma.tender.update({ where: { id }, data: { itemCategory: dto.items[0]!.item.trim(), quantity: total } }),
+    ]);
+    await this.log(id, user, 'ITEMS_UPDATED', { items: dto.items.map((i) => `${i.item} × ${i.qty}`) });
+  }
+
+  /** Total of per-unit prices × quantities; every item must have a price. Without items, the total as given. */
+  private perItem(t: Loaded, prices: ItemPriceDto[] | undefined, total: number | undefined, what: 'cost' | 'quoted'): number {
+    if (!t.items.length) {
+      if (!total) throw new BadRequestException(`Enter the ${what === 'cost' ? 'cost' : 'quoted'} price`);
+      return total;
+    }
+    const byId = new Map((prices ?? []).map((p) => [p.itemId, p.perUnit]));
+    const missing = t.items.filter((i) => !(byId.get(i.id)! > 0));
+    if (missing.length) throw new BadRequestException(`Enter the ${what} per unit for every item`);
+    if ((prices ?? []).some((p) => !t.items.some((i) => i.id === p.itemId))) throw new BadRequestException('Unknown item');
+    return Math.round(t.items.reduce((sum, i) => sum + byId.get(i.id)! * i.qty, 0) * 100) / 100;
+  }
+
+  // ──────────────── Corrigenda: a change to the bid on GeM ────────────────
+
+  async corrigendum(id: string, user: AuthUser, dto: CorrigendumDto) {
+    const t = await this.load(id, user, 'corrigendum');
+    const newEnd = dto.newBidEnd ? new Date(dto.newBidEnd) : null;
+    const backToTech = !!dto.specChanged && t.currentStep > 2 && t.currentStep <= 4;
+    await this.prisma.$transaction([
+      this.prisma.corrigendum.create({
+        data: {
+          tenderId: id, issuedOn: new Date(dto.issuedOn), summary: dto.summary.trim(), newBidEnd: newEnd,
+          newBidOpening: dto.newBidOpening ? new Date(dto.newBidOpening) : null, specChanged: !!dto.specChanged, createdById: user.id,
+        },
+      }),
+      this.prisma.tender.update({
+        where: { id },
+        data: {
+          ...(newEnd ? { bidEndDate: newEnd } : {}),
+          ...(dto.newBidOpening ? { bidOpeningAt: new Date(dto.newBidOpening) } : {}),
+          // The spec changed before we applied: Tech checks it again
+          ...(backToTech ? { currentStep: 2, status: 'PENDING_TECH_REVIEW', onHold: false } : {}),
+        },
+      }),
+    ]);
+    // Every deadline follows the new bid end: old bid-close reminders go, new ones are set
+    if (newEnd) {
+      await this.reminders.cancel(id, `Bid ${t.bidNo} closes`);
+      await this.reminders.schedule({
+        tenderId: id, userIds: [ownerOf(t)], date: newEnd,
+        daysBefore: await this.reminders.daysSetting('BID_END_REMINDER_DAYS', '3,1'),
+        message: `Bid ${t.bidNo} closes on ${fmtIst(newEnd)}`,
+      });
+    }
+    await this.calendar.syncTender(id); // invites carry the bid details
+    await this.log(id, user, 'CORRIGENDUM', { summary: dto.summary, newBidEnd: dto.newBidEnd, specChanged: dto.specChanged });
+    await this.notifications.notify({
+      target: { roles: ['Admin'], userIds: [ownerOf(t)], permissions: dto.specChanged ? [P.techReview.edit] : [] }, actorId: user.id, tenderId: id,
+      type: 'CORRIGENDUM',
+      message: `Corrigendum on ${t.bidNo}: ${dto.summary}${newEnd ? `. Bid now closes ${fmtIst(newEnd)}` : ''}${backToTech ? '. The spec changed: back to Tech for feasibility.' : ''}`,
+    });
+  }
+
+  // ──────────────── Step 8 · buyer queries (Tech answers technical points) ────────────────
+
+  async addQuery(id: string, user: AuthUser, dto: QueryDto) {
+    const t = await this.load(id, user, 'query');
+    const receivedAt = new Date(dto.receivedAt);
+    const replyDue = dto.replyDue ? new Date(dto.replyDue) : addDays(receivedAt, 2);
+    const q = await this.prisma.clarificationQuery.create({
+      data: { tenderId: id, receivedAt, question: dto.question.trim(), replyDue, ownerId: dto.ownerId ?? ownerOf(t) },
+    });
+    await this.reminders.schedule({ tenderId: id, userIds: [q.ownerId!], date: replyDue, daysBefore: [1, 0], message: `Reply to the buyer's query on ${t.bidNo} by ${fmtIst(replyDue)}` });
+    await this.log(id, user, 'QUERY_RECEIVED', { question: dto.question });
+    await this.notifications.notify({
+      target: { roles: ['Admin'], userIds: [q.ownerId!] }, actorId: user.id, tenderId: id,
+      type: 'QUERY', message: `Buyer query on ${t.bidNo}, reply by ${fmtIst(replyDue)}: ${dto.question.slice(0, 120)}`,
+    });
+    return { id: q.id };
+  }
+
+  async replyQuery(id: string, queryId: string, user: AuthUser, dto: QueryReplyDto) {
+    await this.load(id, user, 'query');
+    const q = await this.prisma.clarificationQuery.findFirst({ where: { id: queryId, tenderId: id } });
+    if (!q) throw new NotFoundException();
+    await this.prisma.clarificationQuery.update({ where: { id: queryId }, data: { reply: dto.reply.trim(), repliedAt: dto.repliedAt ? new Date(dto.repliedAt) : new Date() } });
+    await this.log(id, user, 'QUERY_REPLIED', { question: q.question });
+  }
+
+  /** Disqualified with a representation: record it being filed, and its outcome. */
+  async representation(id: string, user: AuthUser, dto: RepresentationDto) {
+    const t = await this.load(id, user, 'representation');
+    const rep = await this.prisma.representation.findUniqueOrThrow({ where: { tenderId: id } });
+    const letter = await this.prisma.tenderDocument.findFirst({ where: { tenderId: id, type: 'REPRESENTATION_LETTER' }, orderBy: { uploadedAt: 'desc' } });
+    const filed = dto.filedOn ? { filedOn: new Date(dto.filedOn), filedById: user.id, letterDocId: letter?.id ?? rep.letterDocId } : {};
+    if (dto.outcome === 'PENDING') {
+      await this.prisma.representation.update({ where: { tenderId: id }, data: filed });
+      await this.log(id, user, 'REPRESENTATION_FILED', { filedOn: dto.filedOn });
+      return;
+    }
+    const accepted = dto.outcome === 'ACCEPTED';
+    await this.prisma.$transaction([
+      this.prisma.representation.update({ where: { tenderId: id }, data: { ...filed, outcome: dto.outcome, decidedAt: new Date() } }),
+      this.prisma.tender.update({
+        where: { id },
+        data: accepted
+          ? { qualified: true, disqualifyReason: null, currentStep: 9, status: 'RESULT_AWAITED' }
+          : { state: 'DISQUALIFIED', status: 'DISQUALIFIED', lossCategory: 'DISQUALIFIED', lostReason: `Disqualified at TEC: ${t.disqualifyReason ?? rep.reason}` },
+      }),
+      ...(accepted ? [this.prisma.tenderCompetitor.updateMany({ where: { tenderId: id, competitor: { isOurCompany: true } }, data: { qualified: true } })] : []),
+    ]);
+    await this.done(id, 8, user, accepted ? 'QUALIFIED_ON_REPRESENTATION' : 'DISQUALIFIED');
+    await this.notifications.notify({
+      target: { roles: ['Admin'], userIds: [ownerOf(t), ...(await this.teamIds(id))] }, actorId: user.id, tenderId: id, email: true,
+      type: accepted ? 'REPRESENTATION_ACCEPTED' : 'RESULT_DISQUALIFIED',
+      message: accepted ? `${t.bidNo}: representation accepted, we are qualified. Next: final bidding.` : `${t.bidNo}: representation ${dto.outcome === 'NOT_FILED' ? 'not filed' : 'rejected'}. Disqualified.`,
+    });
+  }
+
+  // ──────────────── Step 9 · reverse auction ────────────────
+
+  async ra(id: string, user: AuthUser, dto: RaDto) {
+    await this.load(id, user, 'ra');
+    const data = { at: dto.at ? new Date(dto.at) : null, madeRa: dto.madeRa ?? null, startPrice: dto.startPrice ?? null, finalPrice: dto.finalPrice ?? null, closingRank: dto.closingRank ?? null };
+    await this.prisma.reverseAuction.upsert({ where: { tenderId: id }, update: data, create: { tenderId: id, ...data } });
+    await this.log(id, user, 'RA_SAVED', { madeRa: dto.madeRa, closingRank: dto.closingRank });
+  }
+
+  // ──────────────── Step 10 · matching offer (L2/L3 with purchase preference) ────────────────
+
+  /** The buyer offers part of the quantity if we match L1: the bid reopens at step 10 until we answer. */
+  async matchingOffer(id: string, user: AuthUser, dto: MatchingOfferDto) {
+    const t = await this.loadPlain(id, user);
+    const us = await this.prisma.tenderCompetitor.findFirst({ where: { tenderId: id, competitor: { isOurCompany: true } } });
+    if (t.state !== 'LOST' || t.lossCategory !== 'PRICE' || !us?.rank || us.rank < 2 || us.rank > 3) {
+      throw new ConflictException('A matching offer applies when insideFPV was L2 or L3 on price.');
+    }
+    if (await this.prisma.matchingOffer.findUnique({ where: { tenderId: id } })) throw new ConflictException('A matching offer is already recorded for this bid');
+    const respondBy = new Date(dto.respondBy);
+    await this.prisma.$transaction([
+      this.prisma.matchingOffer.create({
+        data: { tenderId: id, receivedOn: new Date(dto.receivedOn), preference: dto.preference, priceToMatch: dto.priceToMatch, respondBy },
+      }),
+      this.prisma.tender.update({ where: { id }, data: { state: 'OPEN', currentStep: 10, status: 'RESULT_AWAITED', lossCategory: null } }),
+    ]);
+    await this.reminders.schedule({ tenderId: id, userIds: [ownerOf(t)], date: respondBy, daysBefore: [1, 0], message: `Respond to the matching offer on ${t.bidNo} by ${fmtIst(respondBy)}` });
+    await this.log(id, user, 'MATCHING_OFFER', { preference: dto.preference, priceToMatch: dto.priceToMatch });
+    await this.notifications.notify({
+      target: { roles: ['Admin'], userIds: [ownerOf(t)] }, actorId: user.id, tenderId: id, email: true,
+      type: 'MATCHING_OFFER', message: `${t.bidNo}: matching offer received (${dto.preference === 'MSE' ? 'MSE' : 'Make in India Class-1'}). Respond by ${fmtIst(respondBy)}.`,
+    });
+  }
+
+  async matchingDecision(id: string, user: AuthUser, dto: MatchingDecisionDto) {
+    const t = await this.loadPlain(id, user);
+    const offer = await this.prisma.matchingOffer.findUnique({ where: { tenderId: id } });
+    if (!offer || offer.decision || t.state !== 'OPEN' || t.currentStep !== 10) throw new ConflictException('There is no matching offer waiting for an answer');
+    const accept = dto.decision === 'ACCEPT';
+    if (accept && t.quantity && dto.quantityAwarded! > t.quantity) throw new BadRequestException(`The awarded quantity can't be more than the bid quantity (${t.quantity})`);
+    await this.prisma.$transaction([
+      this.prisma.matchingOffer.update({ where: { tenderId: id }, data: { decision: dto.decision, quantityAwarded: accept ? dto.quantityAwarded : null, decidedAt: new Date(), decidedById: user.id } }),
+      this.prisma.tender.update({
+        where: { id },
+        data: accept
+          ? { state: 'WON_MATCHED', currentStep: 11, status: 'WON', lostReason: null }
+          : { state: 'LOST', status: 'LOST', lossCategory: 'DECLINED_MATCHING', lostReason: 'Declined matching offer' },
+      }),
+    ]);
+    await this.done(id, 10, user, accept ? 'WON_MATCHED' : 'DECLINED_MATCHING');
+    await this.notifications.notify({
+      target: { roles: ['Admin'], userIds: [ownerOf(t), ...(await this.teamIds(id))] }, actorId: user.id, tenderId: id, email: true,
+      type: accept ? 'RESULT_WON_MATCHED' : 'RESULT_LOST',
+      message: accept ? `${t.bidNo}: Won (matched L1) for ${dto.quantityAwarded}. Next: the supply order.` : `${t.bidNo}: matching offer declined. Lost.`,
+    });
   }
 
   // ──────────────── Close early ────────────────
@@ -350,7 +561,7 @@ export class FlowService {
   /** Sales/Admin: not bidding (before applying on GeM), with a reason. */
   async noBid(id: string, user: AuthUser, dto: ReasonDto) {
     const t = await this.load(id, user, 'noBid');
-    await this.prisma.tender.update({ where: { id }, data: { state: 'NO_BID', noBidReason: dto.reason, onHold: false, status: 'NOT_BIDDING' } });
+    await this.prisma.tender.update({ where: { id }, data: { state: 'NO_BID', noBidReason: dto.reason, noBidCategory: dto.category ?? 'OTHER', onHold: false, status: 'NOT_BIDDING' } });
     await this.done(id, t.currentStep, user, 'NO_BID');
     await this.notifications.notify({
       target: { roles: ['Admin'], userIds: [ownerOf(t)] }, actorId: user.id, tenderId: id,
@@ -358,10 +569,13 @@ export class FlowService {
     });
   }
 
-  /** The buyer cancelled the bid. */
-  async cancel(id: string, user: AuthUser, dto: ReasonDto) {
+  /** Cancelled by buyer: a final status (not a loss), at any step. Closes open tasks, reminders and future events. */
+  async cancel(id: string, user: AuthUser, dto: CancelDto) {
     const t = await this.load(id, user, 'cancel');
-    await this.prisma.tender.update({ where: { id }, data: { state: 'CANCELLED', lostReason: `Cancelled: ${dto.reason}` } });
+    await this.prisma.tender.update({
+      where: { id }, data: { state: 'CANCELLED', cancelledOn: dto.cancelledOn ? new Date(dto.cancelledOn) : new Date(), cancelReason: dto.reason, lostReason: `Cancelled: ${dto.reason}` },
+    });
+    await this.prisma.reminder.updateMany({ where: { tenderId: id, isDone: false }, data: { isDone: true } });
     await this.prisma.calendarEvent.updateMany({ where: { OR: [{ tenderId: id }, { supplyOrder: { tenderId: id } }] }, data: { status: 'CANCELLED' } });
     await this.calendar.syncTender(id); // removes the Google events
     await this.done(id, t.currentStep, user, 'CANCELLED');
@@ -381,6 +595,8 @@ export class FlowService {
         tecAttendees: { select: { userId: true, side: true } },
         prebidAttendees: { select: { userId: true } },
         competitors: { select: { competitorId: true, competitor: { select: { isOurCompany: true } } } },
+        representation: { select: { outcome: true } },
+        items: { select: { id: true, qty: true } },
       },
     });
     if (!t) throw new NotFoundException();
@@ -394,6 +610,25 @@ export class FlowService {
     const blocked = blockedReason(action, factsOf(t), new Date(), FMT);
     if (blocked) throw new ConflictException(blocked);
     return t;
+  }
+
+  /** Visible to the user (no step check): for actions that work on closed bids, like a matching offer. */
+  private async loadPlain(id: string, user: AuthUser) {
+    const t = await this.prisma.tender.findUnique({
+      where: { id }, include: { tecAttendees: { select: { userId: true } }, prebidAttendees: { select: { userId: true } } },
+    });
+    if (!t) throw new NotFoundException();
+    const actors = await this.prisma.activityLog.findMany({ where: { tenderId: id }, select: { userId: true }, distinct: ['userId'] });
+    const visible = canSeeTender({
+      currentStep: t.currentStep, state: t.state, ownerId: t.ownerId, createdById: t.createdById, projectManagerId: t.projectManagerId,
+      tecAttendeeIds: t.tecAttendees.map((a) => a.userId), prebidAttendeeIds: t.prebidAttendees.map((a) => a.userId), actorIds: actors.map((a) => a.userId),
+    }, user);
+    if (!visible) throw new NotFoundException();
+    return t;
+  }
+
+  private log(tenderId: string, user: AuthUser, action: string, details: Record<string, unknown>) {
+    return this.prisma.activityLog.create({ data: { tenderId, userId: user.id, action, details: details as Prisma.InputJsonValue } });
   }
 
   /** Step 6 is done once both halves and the date and place are in: move on to step 7. */
@@ -474,6 +709,8 @@ export class FlowService {
 export function factsOf(t: Tender & {
   tecAttendees: { side: string }[];
   competitors: { competitor: { isOurCompany: boolean } }[];
+  representation?: { outcome: string } | null;
+  supplyOrder?: { epbg?: { id: string } | null } | null;
 }): FlowFacts {
   return {
     state: t.state, currentStep: t.currentStep, onHold: t.onHold, bidEndDate: t.bidEndDate,
@@ -484,6 +721,8 @@ export function factsOf(t: Tender & {
     techAttendees: t.tecAttendees.filter((a) => a.side === 'TECH').length + t.tecOtherTech.length,
     competitors: t.competitors.filter((c) => !c.competitor.isOurCompany).length,
     qualified: t.qualified,
+    representationPending: t.representation?.outcome === 'PENDING',
+    epbgDone: !!t.supplyOrder?.epbg,
   };
 }
 

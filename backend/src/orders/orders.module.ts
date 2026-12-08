@@ -6,11 +6,12 @@ import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { DocumentType, Prisma } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, IsArray, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested,
+  ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
 import { AuthUser, CurrentUser, JwtAuthGuard, PermissionsGuard, RequirePermissions } from '../auth/guards';
 import { P } from '../auth/permissions';
 import { daysLeft, deliverBy, dispatchBy } from '../common/calc';
+import { addDays, addMonths } from '../common/dates';
 import { fmtIst, fmtIstDate } from '../common/ist';
 import { PlaceText, RequiredText } from '../common/validation';
 import { ALLOWED_MIME, canViewDocument, MAX_FILE_BYTES, MAX_FILES_PER_UPLOAD, stageOf } from '../documents/document-rules';
@@ -21,7 +22,12 @@ import { NotificationsModule, NotificationsService } from '../notifications/noti
 import { PrismaService } from '../prisma/prisma.module';
 import { RemindersModule, RemindersService } from '../reminders/reminders.module';
 import { canSeeTender, visibilityWhere } from '../tenders/visibility';
-import { atpCountsError, atpMissing, deliveryMissing, orderNext, STAGE_LABEL, STEP_OF_STAGE, transitDaysFor, type Stage } from './order-rules';
+import {
+  atpCountsError, atpMissing, CRAC_DAYS, deliveredQty, deliveryMissing, epbgAmount, orderNext, paymentCheck, scaleForQuantity, STAGE_LABEL, STEP_OF_STAGE,
+  transitDaysFor, type Stage,
+} from './order-rules';
+
+const PAID = 17; // tender step once the payment is in
 
 const MAX_QTY = 1_000_000;
 const MAX_RUPEES = 10_000_000_000_000;
@@ -45,6 +51,48 @@ export class CreateOrderDto {
   @IsOptional() @PlaceText() deliveryState?: string;
   @IsOptional() @IsString() @MaxLength(140) erpBomName?: string;
   @IsOptional() @IsString() linesJson?: string; // [{ section, item, orderedQty }] when not from ERPNext
+  @IsOptional() @IsString() @MaxLength(100) gemContractNo?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(10_000_000) quantity?: number;
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(1) @Max(MAX_RUPEES) orderValue?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(120) warrantyMonths?: number;
+}
+
+export class EpbgDto {
+  @RequiredText(60) number!: string;
+  @RequiredText(120) bank!: string;
+  @IsNumber() @Min(1) @Max(MAX_RUPEES) amount!: number;
+  @IsDateString() submittedOn!: string;
+  @IsDateString() validUntil!: string;
+}
+export class ConsignmentDto {
+  @IsOptional() @IsInt() @Min(1) @Max(1000) lot?: number;
+  @IsOptional() @IsDateString() dispatchDate?: string;
+  @IsInt() @Min(1) @Max(10_000_000) qty!: number;
+  @IsIn(['PLANNED', 'DISPATCHED', 'DELIVERED']) status!: 'PLANNED' | 'DISPATCHED' | 'DELIVERED';
+  @IsOptional() @IsDateString() deliveredOn?: string;
+}
+export class ExtensionDto {
+  @IsDateString() requestedOn!: string;
+  @IsDateString() newDeliverBy!: string;
+  @IsOptional() @IsBoolean() approved?: boolean;
+  @IsOptional() @IsNumber() @Min(0) @Max(100) ldPercent?: number;
+  @IsOptional() @IsString() @MaxLength(1000) note?: string;
+}
+export class QuantityChangeDto {
+  @IsDateString() changedOn!: string;
+  @IsInt() @Min(1) @Max(10_000_000) qtyAfter!: number;
+  @IsOptional() @IsDateString() newDeliverBy?: string;
+}
+export class InvoiceDto {
+  @IsOptional() @IsDateString() cracDate?: string;
+  @RequiredText(60) invoiceNo!: string;
+  @IsDateString() invoiceDate!: string;
+  @IsOptional() @IsDateString() expectedPaymentOn?: string;
+}
+export class DeductionDto {
+  @IsIn(['TDS', 'LD', 'OTHER']) type!: 'TDS' | 'LD' | 'OTHER';
+  @IsNumber() @Min(0) @Max(MAX_RUPEES) amount!: number;
+  @IsOptional() @IsString() @MaxLength(200) note?: string;
 }
 
 export class UpdateOrderDto {
@@ -54,6 +102,9 @@ export class UpdateOrderDto {
   @IsOptional() @PlaceText() deliveryCity?: string;
   @IsOptional() @PlaceText() deliveryState?: string;
   @IsOptional() @IsString() @MaxLength(140) erpBomName?: string;
+  @IsOptional() @IsString() @MaxLength(100) gemContractNo?: string;
+  @IsOptional() @IsNumber() @Min(1) @Max(MAX_RUPEES) orderValue?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(120) warrantyMonths?: number;
 }
 
 export class LinesDto {
@@ -64,10 +115,11 @@ export class BomDto {
   @IsString() @MaxLength(140) erpBomName!: string;
 }
 
-const ORDER_DOC_TYPES = ['ORDER_DOCUMENT', 'DELIVERY_CHALLAN', 'ACCEPTANCE_LETTER', 'TRAINING_SHEET', 'ATP_CERTIFICATE', 'OTHER'] as const;
+const ORDER_DOC_TYPES = ['ORDER_DOCUMENT', 'DELIVERY_CHALLAN', 'ACCEPTANCE_LETTER', 'TRAINING_SHEET', 'ATP_CERTIFICATE', 'PERFORMANCE_CERTIFICATE', 'EPBG_DOCUMENT', 'INVOICE_DOCUMENT', 'BUYER_LETTER', 'OTHER'] as const;
 export class OrderDocsDto {
   @IsIn(ORDER_DOC_TYPES) type!: (typeof ORDER_DOC_TYPES)[number];
   @IsOptional() @IsString() titlesJson?: string;
+  @IsOptional() @IsString() consignmentId?: string; // a challan for one lot
 }
 
 export class AtpDto {
@@ -77,11 +129,14 @@ export class AtpDto {
   @IsArray() @IsString({ each: true }) @MaxLength(80, { each: true }) salesTeam!: string[];
   @IsOptional() @IsInt() @Min(0) @Max(MAX_QTY) dronesTested?: number;
   @IsOptional() @IsInt() @Min(0) @Max(MAX_QTY) dronesPassed?: number;
+  @IsOptional() @IsBoolean() perfCertRequested?: boolean; // performance certificate asked from the buyer
 }
 
 export class PaymentDto {
   @IsDateString() receivedOn!: string;
-  @IsNumber() @Min(1) @Max(MAX_RUPEES) amount!: number;
+  @IsNumber() @Min(1) @Max(MAX_RUPEES) amount!: number; // amount received
+  @IsOptional() @IsNumber() @Min(1) @Max(MAX_RUPEES) amountExpected?: number;
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @ValidateNested({ each: true }) @Type(() => DeductionDto) deductions?: DeductionDto[];
   @Matches(/^[A-Za-z0-9/-]{6,40}$/, { message: 'Enter the bank reference (UTR), 6 to 40 letters and digits' }) bankRef!: string;
 }
 
@@ -92,9 +147,13 @@ const DOC_RULES: Record<(typeof ORDER_DOC_TYPES)[number], { edit: string; stages
   ACCEPTANCE_LETTER: { edit: P.delivery.edit, stages: ['DELIVERY'] },
   TRAINING_SHEET: { edit: P.delivery.edit, stages: ['DELIVERY'] },
   ATP_CERTIFICATE: { edit: P.atp.edit, stages: ['ATP'] },
-  OTHER: { edit: P.supplyOrders.edit, stages: ['SUPPLY_ORDER', 'DELIVERY', 'ATP', 'COMPLETED'] },
+  PERFORMANCE_CERTIFICATE: { edit: P.atp.edit, stages: ['ATP', 'COMPLETED', 'INVOICED', 'PAYMENT_RECEIVED'] },
+  EPBG_DOCUMENT: { edit: P.epbg.edit, stages: ['SUPPLY_ORDER', 'DELIVERY', 'ATP', 'COMPLETED', 'INVOICED', 'PAYMENT_RECEIVED'] },
+  INVOICE_DOCUMENT: { edit: P.payment.edit, stages: ['COMPLETED', 'INVOICED'] },
+  BUYER_LETTER: { edit: P.supplyOrders.edit, stages: ['SUPPLY_ORDER', 'DELIVERY', 'ATP'] },
+  OTHER: { edit: P.supplyOrders.edit, stages: ['SUPPLY_ORDER', 'DELIVERY', 'ATP', 'COMPLETED', 'INVOICED'] },
 };
-const ORDER_VIEWS = [P.supplyOrders.view, P.delivery.view, P.atp.view, P.payment.view];
+const ORDER_VIEWS = [P.supplyOrders.view, P.epbg.view, P.delivery.view, P.atp.view, P.payment.view];
 
 function parseLines(json: string | undefined): { section: string; item: string; orderedQty: number }[] {
   if (!json) return [];
@@ -121,11 +180,17 @@ function parseLines(json: string | undefined): { section: string; item: string; 
 const ORDER_INCLUDE = {
   delivery: { include: { lines: { orderBy: [{ section: 'asc' }, { item: 'asc' }] } } },
   atp: true,
-  payment: { include: { recordedBy: { select: { name: true } } } },
+  payment: { include: { recordedBy: { select: { name: true } }, deductions: true } },
   calendarEvents: { where: { status: 'SCHEDULED' } },
+  epbg: true,
+  consignments: { orderBy: { lot: 'asc' } },
+  extensions: { orderBy: { requestedOn: 'asc' } },
+  quantityChanges: { orderBy: { changedOn: 'asc' } },
+  invoice: true,
   tender: {
     select: {
-      id: true, bidNo: true, customerName: true, customerAddress: true, itemCategory: true, quantity: true, state: true, currentStep: true,
+      id: true, bidNo: true, customerName: true, customerAddress: true, itemCategory: true, quantity: true, state: true, currentStep: true, epbgPercent: true, epbgDuration: true,
+      matchingOffer: { select: { quantityAwarded: true, decision: true } },
       ownerId: true, createdById: true, projectManagerId: true, owner: { select: { id: true, name: true } },
       tecAttendees: { select: { userId: true } }, prebidAttendees: { select: { userId: true } },
       competitors: { where: { competitor: { isOurCompany: true } }, select: { finalPrice: true } },
@@ -156,12 +221,13 @@ export class OrdersService {
         include: {
           delivery: { include: { lines: { select: { orderedQty: true, deliveredQty: true } } } },
           atp: true, payment: { select: { receivedOn: true, amount: true } },
+          consignments: { select: { qty: true, status: true, challanDocId: true } }, epbg: { select: { id: true } },
           documents: { select: { type: true } },
           tender: { select: { id: true, bidNo: true, customerName: true, itemCategory: true, quantity: true, owner: { select: { id: true, name: true } } } },
         },
       }),
       this.prisma.tender.findMany({
-        where: { AND: [{ state: 'WON', currentStep: 11, supplyOrder: null }, visibilityWhere(user)] },
+        where: { AND: [{ state: { in: ['WON', 'WON_MATCHED'] }, currentStep: 11, supplyOrder: null }, visibilityWhere(user)] },
         orderBy: { updatedAt: 'desc' },
         select: { id: true, bidNo: true, customerName: true, customerAddress: true, itemCategory: true, quantity: true, updatedAt: true },
       }),
@@ -179,6 +245,8 @@ export class OrdersService {
           deliverByDays: o.stage === 'DELIVERY' || o.stage === 'SUPPLY_ORDER' ? daysLeft(o.deliverBy, now) : null,
           dispatchByDays: o.stage === 'DELIVERY' || o.stage === 'SUPPLY_ORDER' ? daysLeft(o.dispatchBy, now) : null,
           atpAt: o.atp?.at ?? null, paidOn: o.payment?.receivedOn ?? null,
+          quantity: o.quantity, gemContractNo: o.gemContractNo, epbgDone: !!o.epbg, warrantyEndsOn: o.warrantyEndsOn,
+          lotsDelivered: o.consignments.filter((c) => c.status === 'DELIVERED').length, lots: o.consignments.length,
           next: orderNext(o.stage, facts),
           tender: { ...o.tender, customerName: bidView || user.permissions.includes(P.supplyOrders.view) ? o.tender.customerName : null },
         };
@@ -201,7 +269,16 @@ export class OrdersService {
     return {
       ...o,
       tender: { ...tender, customerName: can(P.supplyOrders.view) || can(P.bidUpload.view) ? tender.customerName : null, customerAddress: can(P.supplyOrders.view) ? tender.customerAddress : null },
-      orderValue: can(P.finalPrices.view) || can(P.payment.view) ? ourFinal : null,
+      // Order value: as on the supply order (else our final price); money roles only
+      orderValue: can(P.finalPrices.view) || can(P.payment.view) || can(P.epbg.view) ? (o.orderValue ?? ourFinal) : null,
+      awardedQty: o.tender.matchingOffer?.decision === 'ACCEPT' ? o.tender.matchingOffer.quantityAwarded : null,
+      deliveredQty: deliveredQty(facts.delivery),
+      epbg: can(P.epbg.view) ? o.epbg : o.epbg ? { submittedOn: o.epbg.submittedOn, validUntil: o.epbg.validUntil } : null,
+      epbgSuggested: (o.orderValue ?? ourFinal) != null ? epbgAmount(Number(o.orderValue ?? ourFinal), Number(o.tender.epbgPercent ?? 5)) : null,
+      epbgValidMonths: o.tender.epbgDuration ?? null,
+      invoice: can(P.payment.view) ? o.invoice : o.invoice ? { invoiceDate: o.invoice.invoiceDate } : null,
+      cracDue: o.atp?.completedAt ? addDays(o.atp.completedAt, CRAC_DAYS) : null,
+      extensions: o.extensions.map((e) => ({ ...e, ldAmount: can(P.payment.view) || can(P.supplyOrders.view) ? e.ldAmount : null })),
       erpLink: this.erp.link(o.erpBomName),
       stageLabel: STAGE_LABEL[o.stage],
       step: STEP_OF_STAGE[o.stage],
@@ -210,7 +287,9 @@ export class OrdersService {
       next: orderNext(o.stage, facts),
       deliveryMissing: o.stage === 'DELIVERY' ? deliveryMissing(facts.delivery) : [],
       atpMissing: o.stage === 'ATP' ? atpMissing(facts.atp) : [],
-      payment: can(P.payment.view) ? o.payment : o.payment ? { receivedOn: o.payment.receivedOn } : null,
+      payment: can(P.payment.view)
+        ? o.payment && { ...o.payment, check: o.payment.amountExpected != null ? paymentCheck(Number(o.payment.amountExpected), o.payment.deductions.map((d) => Number(d.amount)), Number(o.payment.amount)) : null }
+        : o.payment ? { receivedOn: o.payment.receivedOn } : null,
       documents: markDuplicates(docs).filter((d) => canViewDocument(d.type, user.permissions)).map(({ fileUrl: _k, sha256: _h, ...d }) => d),
     };
   }
@@ -220,7 +299,12 @@ export class OrdersService {
   async create(user: AuthUser, dto: CreateOrderDto, file?: Express.Multer.File) {
     const t = await this.prisma.tender.findUnique({ where: { id: dto.tenderId }, include: { supplyOrder: true, tecAttendees: { select: { userId: true } }, prebidAttendees: { select: { userId: true } } } });
     if (!t || !canSeeTender(this.access(t, []), user)) throw new NotFoundException('Bid not found');
-    if (t.state !== 'WON') throw new ConflictException('A supply order can only be added to a won bid');
+    if (t.state !== 'WON' && t.state !== 'WON_MATCHED') throw new ConflictException('A supply order can only be added to a won bid');
+    // A matched-L1 win is limited to the awarded quantity
+    const offer = await this.prisma.matchingOffer.findUnique({ where: { tenderId: t.id } });
+    const cap = t.state === 'WON_MATCHED' ? offer?.quantityAwarded ?? null : null;
+    const quantity = dto.quantity ?? cap ?? t.quantity ?? null;
+    if (cap && quantity && quantity > cap) throw new BadRequestException(`This bid was won on a matching offer for ${cap}; the supply order can't be for more`);
     if (t.supplyOrder) throw new ConflictException(`${t.bidNo} already has a supply order`);
     if (!file) throw new BadRequestException('Attach the supply order PDF');
     if (!isPdf(file.buffer)) throw new BadRequestException(`${file.originalname} is not a PDF`);
@@ -242,6 +326,7 @@ export class OrdersService {
           deliveryCity: dto.deliveryCity?.trim() || null, deliveryState: dto.deliveryState?.trim() || null,
           transitDays: transit, dispatchBy: dispatchBy(by, transit), erpBomName: dto.erpBomName || null,
           stage: 'DELIVERY', createdById: user.id,
+          gemContractNo: dto.gemContractNo?.trim() || null, quantity, orderValue: dto.orderValue ?? null, warrantyMonths: dto.warrantyMonths ?? null,
           delivery: { create: { lines: { create: lines } } },
           atp: { create: {} },
         },
@@ -252,7 +337,7 @@ export class OrdersService {
           fileUrl: key, mimeType: 'application/pdf', size: file.size, sha256: sha256(file.buffer), uploadedById: user.id,
         },
       });
-      await tx.tender.update({ where: { id: t.id }, data: { currentStep: 12, status: 'ORDER_RECEIVED' } });
+      await tx.tender.update({ where: { id: t.id }, data: { currentStep: 13, status: 'ORDER_RECEIVED' } });
       return o;
     });
     await this.done(t.id, 11, user);
@@ -285,6 +370,9 @@ export class OrdersService {
         ...(dto.orderNo ? { orderNo: dto.orderNo.trim() } : {}), orderDate, daysToDeliver: days, deliverBy: by,
         deliveryCity: city, deliveryState: state, transitDays: transit, dispatchBy: dispatchBy(by, transit),
         ...(dto.erpBomName !== undefined ? { erpBomName: dto.erpBomName || null, erpSyncedAt: null, erpError: null } : {}),
+        ...(dto.gemContractNo !== undefined ? { gemContractNo: dto.gemContractNo.trim() || null } : {}),
+        ...(dto.orderValue !== undefined ? { orderValue: dto.orderValue } : {}),
+        ...(dto.warrantyMonths !== undefined ? { warrantyMonths: dto.warrantyMonths } : {}),
       },
     });
     await this.log(o.tender.id, user, 'ORDER_UPDATED', { order: o.orderNo, ...dto });
@@ -299,7 +387,7 @@ export class OrdersService {
     if (!o.orderNo) throw new BadRequestException('Enter the order number first');
     await this.prisma.$transaction([
       this.prisma.supplyOrder.update({ where: { id }, data: { stage: 'DELIVERY' } }),
-      this.prisma.tender.update({ where: { id: o.tender.id }, data: { currentStep: 12 } }),
+      this.prisma.tender.update({ where: { id: o.tender.id }, data: { currentStep: 13 } }),
       ...(o.delivery ? [] : [this.prisma.delivery.create({ data: { supplyOrderId: id } })]),
       ...(o.atp ? [] : [this.prisma.atp.create({ data: { supplyOrderId: id } })]),
     ]);
@@ -349,9 +437,9 @@ export class OrdersService {
     await this.prisma.$transaction([
       this.prisma.delivery.update({ where: { supplyOrderId: id }, data: { doneAt: new Date() } }),
       this.prisma.supplyOrder.update({ where: { id }, data: { stage: 'ATP' } }),
-      this.prisma.tender.update({ where: { id: o.tender.id }, data: { currentStep: 13 } }),
+      this.prisma.tender.update({ where: { id: o.tender.id }, data: { currentStep: 14 } }),
     ]);
-    await this.done(o.tender.id, 12, user);
+    await this.done(o.tender.id, 13, user);
     await this.notifications.notify({
       target: { roles: ['Admin'], userIds: [o.tender.ownerId ?? o.tender.createdById], permissions: [P.atp.edit] }, actorId: user.id, tenderId: o.tender.id,
       type: 'DELIVERY_DONE', message: `Delivery done for supply order ${o.orderNo} (${o.tender.bidNo}). Next: the ATP.`,
@@ -402,45 +490,212 @@ export class OrdersService {
     const cert = await this.prisma.tenderDocument.findFirst({ where: { supplyOrderId: id, type: 'ATP_CERTIFICATE' }, orderBy: { uploadedAt: 'desc' } });
     const facts = this.facts(o, new Set(cert ? ['ATP_CERTIFICATE' as DocumentType] : []));
     if (atpMissing(facts.atp).length) return;
+    const now = new Date();
+    // Warranty starts at ATP acceptance
+    const warrantyEndsOn = o.warrantyMonths ? addMonths(now, o.warrantyMonths) : null;
     await this.prisma.$transaction([
-      this.prisma.atp.update({ where: { supplyOrderId: id }, data: { completedAt: new Date(), certificateDocId: cert!.id } }),
-      this.prisma.supplyOrder.update({ where: { id }, data: { stage: 'COMPLETED' } }),
-      this.prisma.tender.update({ where: { id: o.tender.id }, data: { currentStep: 14 } }),
-    ]);
-    await this.done(o.tender.id, 13, user);
-    await this.notifications.notify({
-      target: { roles: ['Admin'], userIds: [o.tender.ownerId ?? o.tender.createdById], permissions: [P.payment.edit] }, actorId: user.id, tenderId: o.tender.id,
-      email: true, type: 'ORDER_COMPLETED', message: `Supply order ${o.orderNo} (${o.tender.bidNo}) is completed: ATP passed. Next: payment.`,
-    });
-  }
-
-  // ───── step 14 · payment ─────
-
-  async payment(id: string, user: AuthUser, dto: PaymentDto) {
-    const o = await this.load(id, user);
-    if (o.stage !== 'COMPLETED') throw new ConflictException(o.stage === 'PAYMENT_RECEIVED' ? 'The payment is already recorded' : 'Payment opens once the order is completed (ATP certificate attached)');
-    const receivedOn = new Date(dto.receivedOn);
-    if (receivedOn > new Date()) throw new BadRequestException('The payment date can’t be in the future');
-    await this.prisma.$transaction([
-      this.prisma.payment.create({ data: { supplyOrderId: id, receivedOn, amount: dto.amount, bankRef: dto.bankRef.toUpperCase(), recordedById: user.id } }),
-      this.prisma.supplyOrder.update({ where: { id }, data: { stage: 'PAYMENT_RECEIVED' } }),
+      this.prisma.atp.update({ where: { supplyOrderId: id }, data: { completedAt: now, certificateDocId: cert!.id } }),
+      this.prisma.supplyOrder.update({ where: { id }, data: { stage: 'COMPLETED', warrantyEndsOn } }),
       this.prisma.tender.update({ where: { id: o.tender.id }, data: { currentStep: 15 } }),
     ]);
     await this.done(o.tender.id, 14, user);
+    if (warrantyEndsOn) {
+      await this.reminders.schedule({
+        tenderId: o.tender.id, userIds: [o.tender.ownerId ?? o.tender.createdById], date: warrantyEndsOn, daysBefore: [90],
+        message: `Warranty for supply order ${o.orderNo} (${o.tender.bidNo}) ends on ${fmtIstDate(warrantyEndsOn)}`,
+      });
+    }
+    await this.notifications.notify({
+      target: { roles: ['Admin'], userIds: [o.tender.ownerId ?? o.tender.createdById], permissions: [P.payment.edit] }, actorId: user.id, tenderId: o.tender.id,
+      email: true, type: 'ORDER_COMPLETED', message: `Supply order ${o.orderNo} (${o.tender.bidNo}) is completed: ATP passed. Next: CRAC and invoice.`,
+    });
+  }
+
+  // ───── step 15 · CRAC and invoice ─────
+
+  async invoice(id: string, user: AuthUser, dto: InvoiceDto) {
+    const o = await this.load(id, user);
+    if (o.stage !== 'COMPLETED' && o.stage !== 'INVOICED') throw new ConflictException('CRAC and invoice open once the order is completed (ATP certificate attached)');
+    // CRAC: 60 days after acceptance unless the buyer issued it earlier
+    const cracDate = dto.cracDate ? new Date(dto.cracDate) : addDays(o.atp?.completedAt ?? new Date(), CRAC_DAYS);
+    const data = {
+      cracDate, invoiceNo: dto.invoiceNo.trim(), invoiceDate: new Date(dto.invoiceDate),
+      expectedPaymentOn: dto.expectedPaymentOn ? new Date(dto.expectedPaymentOn) : null,
+      docId: (await this.prisma.tenderDocument.findFirst({ where: { supplyOrderId: id, type: 'INVOICE_DOCUMENT' }, orderBy: { uploadedAt: 'desc' } }))?.id ?? null,
+    };
+    const first = o.stage === 'COMPLETED';
+    await this.prisma.$transaction([
+      this.prisma.invoice.upsert({ where: { supplyOrderId: id }, update: data, create: { ...data, supplyOrderId: id, recordedById: user.id } }),
+      ...(first ? [
+        this.prisma.supplyOrder.update({ where: { id }, data: { stage: 'INVOICED' } }),
+        this.prisma.tender.update({ where: { id: o.tender.id }, data: { currentStep: 16 } }),
+      ] : []),
+    ]);
+    if (first) await this.done(o.tender.id, 15, user);
+    else await this.log(o.tender.id, user, 'INVOICE_UPDATED', { invoiceNo: dto.invoiceNo });
+    if (data.expectedPaymentOn) {
+      await this.reminders.schedule({ tenderId: o.tender.id, userIds: [user.id], date: data.expectedPaymentOn, daysBefore: [0], message: `Payment for invoice ${data.invoiceNo} (${o.tender.bidNo}) is expected today` });
+    }
+  }
+
+  // ───── step 16 · payment ─────
+
+  async payment(id: string, user: AuthUser, dto: PaymentDto) {
+    const o = await this.load(id, user);
+    if (o.stage !== 'INVOICED') {
+      throw new ConflictException(o.stage === 'PAYMENT_RECEIVED' ? 'The payment is already recorded' : o.stage === 'COMPLETED' ? 'Record the CRAC and the invoice first' : 'Payment opens once the invoice is raised');
+    }
+    const receivedOn = new Date(dto.receivedOn);
+    if (receivedOn > new Date()) throw new BadRequestException('The payment date can’t be in the future');
+    const expected = dto.amountExpected ?? (o.orderValue != null ? Number(o.orderValue) : null);
+    const check = expected != null ? paymentCheck(expected, (dto.deductions ?? []).map((d) => d.amount), dto.amount) : null;
+    await this.prisma.$transaction([
+      this.prisma.payment.create({
+        data: {
+          supplyOrderId: id, receivedOn, amount: dto.amount, bankRef: dto.bankRef.toUpperCase(), recordedById: user.id, amountExpected: expected,
+          deductions: { create: (dto.deductions ?? []).filter((d) => d.amount > 0).map((d) => ({ type: d.type, amount: d.amount, note: d.note?.trim() || null })) },
+        },
+      }),
+      this.prisma.supplyOrder.update({ where: { id }, data: { stage: 'PAYMENT_RECEIVED' } }),
+      this.prisma.tender.update({ where: { id: o.tender.id }, data: { currentStep: PAID } }),
+    ]);
+    await this.done(o.tender.id, 16, user);
+    if (check && !check.matches) {
+      await this.notifications.notify({
+        target: { roles: ['Admin'], permissions: [P.payment.edit] }, actorId: user.id, tenderId: o.tender.id, email: true, type: 'PAYMENT_MISMATCH',
+        message: `Payment for ${o.orderNo} (${o.tender.bidNo}) differs from expected − deductions by ₹${Math.abs(check.diff).toLocaleString('en-IN')} (${check.diff > 0 ? 'more' : 'less'}).`,
+      });
+    }
     await this.notifications.notify({
       target: { roles: ['Admin'], userIds: [o.tender.ownerId ?? o.tender.createdById] }, actorId: user.id, tenderId: o.tender.id,
       type: 'PAYMENT_RECEIVED', message: `Payment received for supply order ${o.orderNo} (${o.tender.bidNo}) on ${fmtIstDate(receivedOn)}.`,
     });
   }
 
+  // ───── step 12 · ePBG (Accounts; alongside delivery) ─────
+
+  async saveEpbg(id: string, user: AuthUser, dto: EpbgDto) {
+    const o = await this.load(id, user);
+    if (o.stage === 'SUPPLY_ORDER') throw new ConflictException('Confirm the supply order first');
+    const doc = await this.prisma.tenderDocument.findFirst({ where: { supplyOrderId: id, type: 'EPBG_DOCUMENT' }, orderBy: { uploadedAt: 'desc' } });
+    const data = { number: dto.number.trim(), bank: dto.bank.trim(), amount: dto.amount, submittedOn: new Date(dto.submittedOn), validUntil: new Date(dto.validUntil), docId: doc?.id ?? null };
+    const first = !o.epbg;
+    await this.prisma.epbg.upsert({ where: { supplyOrderId: id }, update: data, create: { ...data, supplyOrderId: id, recordedById: user.id } });
+    if (first) await this.done(o.tender.id, 12, user);
+    else await this.log(o.tender.id, user, 'EPBG_UPDATED', { number: dto.number });
+    // Reminder 60 days before the ePBG expires
+    await this.reminders.cancel(o.tender.id, `ePBG ${o.epbg?.number ?? ''}`);
+    await this.reminders.schedule({
+      tenderId: o.tender.id, userIds: [user.id], date: data.validUntil, daysBefore: [60],
+      message: `ePBG ${data.number} for ${o.orderNo} (${o.tender.bidNo}) expires on ${fmtIstDate(data.validUntil)}`,
+    });
+  }
+
+  // ───── step 13 · delivery: lots, extensions, quantity changes ─────
+
+  private openForDelivery(o: { stage: Stage }) {
+    if (o.stage !== 'DELIVERY' && o.stage !== 'SUPPLY_ORDER') throw new ConflictException('The delivery is already done');
+  }
+
+  async addConsignment(id: string, user: AuthUser, dto: ConsignmentDto) {
+    const o = await this.load(id, user);
+    this.openForDelivery(o);
+    const lot = dto.lot ?? (o.consignments.reduce((m, c) => Math.max(m, c.lot), 0) + 1);
+    const c = await this.prisma.consignment.create({
+      data: {
+        supplyOrderId: id, lot, qty: dto.qty, status: dto.status, dispatchDate: dto.dispatchDate ? new Date(dto.dispatchDate) : null,
+        deliveredOn: dto.status === 'DELIVERED' ? (dto.deliveredOn ? new Date(dto.deliveredOn) : new Date()) : null,
+      },
+    });
+    await this.log(o.tender.id, user, 'LOT_ADDED', { order: o.orderNo, lot, qty: dto.qty, status: dto.status });
+    return { id: c.id };
+  }
+
+  async updateConsignment(id: string, cid: string, user: AuthUser, dto: ConsignmentDto) {
+    const o = await this.load(id, user);
+    this.openForDelivery(o);
+    const c = o.consignments.find((x) => x.id === cid);
+    if (!c) throw new NotFoundException();
+    await this.prisma.consignment.update({
+      where: { id: cid },
+      data: {
+        lot: dto.lot ?? c.lot, qty: dto.qty, status: dto.status, dispatchDate: dto.dispatchDate ? new Date(dto.dispatchDate) : c.dispatchDate,
+        deliveredOn: dto.status === 'DELIVERED' ? (dto.deliveredOn ? new Date(dto.deliveredOn) : c.deliveredOn ?? new Date()) : null,
+      },
+    });
+    await this.log(o.tender.id, user, 'LOT_UPDATED', { order: o.orderNo, lot: c.lot, status: dto.status });
+  }
+
+  async deleteConsignment(id: string, cid: string, user: AuthUser) {
+    const o = await this.load(id, user);
+    this.openForDelivery(o);
+    if (!o.consignments.some((x) => x.id === cid)) throw new NotFoundException();
+    await this.prisma.consignment.delete({ where: { id: cid } });
+  }
+
+  /** A request to extend the delivery period; once approved, deliver-by (and dispatch-by) move. LD from the order value. */
+  async saveExtension(id: string, user: AuthUser, dto: ExtensionDto, extId?: string) {
+    const o = await this.load(id, user);
+    this.openForDelivery(o);
+    const newBy = new Date(dto.newDeliverBy);
+    const ldAmount = dto.ldPercent != null && o.orderValue != null ? Math.round(Number(o.orderValue) * dto.ldPercent) / 100 : null;
+    const data = { requestedOn: new Date(dto.requestedOn), newDeliverBy: newBy, approved: dto.approved ?? null, ldPercent: dto.ldPercent ?? null, ldAmount, note: dto.note?.trim() || null };
+    if (extId && !o.extensions.some((e) => e.id === extId)) throw new NotFoundException();
+    await this.prisma.$transaction([
+      extId ? this.prisma.deliveryExtension.update({ where: { id: extId }, data }) : this.prisma.deliveryExtension.create({ data: { ...data, supplyOrderId: id } }),
+      ...(dto.approved ? [this.prisma.supplyOrder.update({ where: { id }, data: { deliverBy: newBy, dispatchBy: dispatchBy(newBy, o.transitDays) } })] : []),
+    ]);
+    await this.log(o.tender.id, user, 'DELIVERY_EXTENSION', { order: o.orderNo, newDeliverBy: dto.newDeliverBy, approved: dto.approved, ldPercent: dto.ldPercent });
+  }
+
+  /**
+   * The buyer changes the quantity within the contract's limit: order value (per unit), ePBG amount (5%),
+   * the deliverables and, if given, deliver-by follow. Logged.
+   */
+  async quantityChange(id: string, user: AuthUser, dto: QuantityChangeDto) {
+    const o = await this.load(id, user);
+    if (o.stage !== 'SUPPLY_ORDER' && o.stage !== 'DELIVERY' && o.stage !== 'ATP') throw new ConflictException('The quantity can be changed until the ATP is done');
+    const before = o.quantity ?? o.tender.quantity;
+    if (!before) throw new BadRequestException('Enter the order quantity first (Edit order)');
+    if (dto.qtyAfter === before) throw new BadRequestException('The quantity is the same');
+    const scaled = scaleForQuantity(before, dto.qtyAfter, o.orderValue != null ? Number(o.orderValue) : null, o.delivery?.lines ?? []);
+    const letter = await this.prisma.tenderDocument.findFirst({ where: { supplyOrderId: id, type: 'BUYER_LETTER' }, orderBy: { uploadedAt: 'desc' } });
+    const newBy = dto.newDeliverBy ? new Date(dto.newDeliverBy) : null;
+    await this.prisma.$transaction([
+      this.prisma.quantityChange.create({
+        data: { supplyOrderId: id, changedOn: new Date(dto.changedOn), qtyBefore: before, qtyAfter: dto.qtyAfter, newDeliverBy: newBy, buyerLetterDocId: letter?.id ?? null, byUserId: user.id },
+      }),
+      this.prisma.supplyOrder.update({
+        where: { id },
+        data: { quantity: dto.qtyAfter, orderValue: scaled.orderValue, ...(newBy ? { deliverBy: newBy, dispatchBy: dispatchBy(newBy, o.transitDays) } : {}) },
+      }),
+      ...(o.delivery?.lines ?? []).map((l, i) => this.prisma.deliveryLine.update({ where: { id: l.id }, data: { orderedQty: scaled.lines[i]! } })),
+      ...(o.epbg && scaled.orderValue != null ? [this.prisma.epbg.update({ where: { supplyOrderId: id }, data: { amount: epbgAmount(scaled.orderValue, Number(o.tender.epbgPercent ?? 5)) } })] : []),
+    ]);
+    await this.log(o.tender.id, user, 'QUANTITY_CHANGED', { order: o.orderNo, before, after: dto.qtyAfter, orderValue: scaled.orderValue });
+    await this.notifications.notify({
+      target: { roles: ['Admin'], userIds: [o.tender.ownerId ?? o.tender.createdById], permissions: [P.epbg.edit] }, actorId: user.id, tenderId: o.tender.id,
+      type: 'QUANTITY_CHANGED', message: `Quantity on ${o.orderNo} (${o.tender.bidNo}) changed from ${before} to ${dto.qtyAfter}.${o.epbg ? ' The ePBG amount was updated.' : ''}`,
+    });
+  }
+
+  /** Step 14: the performance certificate has been asked from the buyer (it is attached when it arrives). */
+  async perfCertRequested(id: string, user: AuthUser) {
+    const o = await this.load(id, user);
+    if (!['ATP', 'COMPLETED', 'INVOICED', 'PAYMENT_RECEIVED'].includes(o.stage)) throw new ConflictException('The performance certificate is asked for at the ATP');
+    await this.prisma.atp.updateMany({ where: { supplyOrderId: id }, data: { perfCertRequestedOn: new Date() } });
+    await this.log(o.tender.id, user, 'PERF_CERT_REQUESTED', { order: o.orderNo });
+  }
+
   // ───── documents ─────
 
-  async uploadDocuments(id: string, user: AuthUser, type: (typeof ORDER_DOC_TYPES)[number], files: Express.Multer.File[], titles: string[]) {
+  async uploadDocuments(id: string, user: AuthUser, type: (typeof ORDER_DOC_TYPES)[number], files: Express.Multer.File[], titles: string[], consignmentId?: string) {
     const rule = DOC_RULES[type];
     if (!user.permissions.includes(rule.edit)) throw new ForbiddenException('You do not have permission for this action');
     const o = await this.load(id, user);
     if (!rule.stages.includes(o.stage)) throw new ConflictException(`These documents can be added at the ${rule.stages.map((s) => STAGE_LABEL[s]).join(' or ')} stage only`);
     if (!files?.length) throw new BadRequestException('Choose at least one file');
+    if (consignmentId && (type !== 'DELIVERY_CHALLAN' || !o.consignments.some((c) => c.id === consignmentId))) throw new BadRequestException('Lot not found');
     for (const f of files) {
       if (!ALLOWED_MIME.includes(f.mimetype)) throw new BadRequestException(`${f.originalname}: use PDF, Word, Excel, JPG, PNG or ZIP`);
       if (f.size > MAX_FILE_BYTES) throw new BadRequestException(`${f.originalname} is larger than 25 MB`);
@@ -469,6 +724,10 @@ export class OrdersService {
       });
     }
     await this.log(o.tender.id, user, 'ORDER_DOCUMENTS', { order: o.orderNo, type, files: saved });
+    if (type === 'DELIVERY_CHALLAN' && consignmentId) {
+      await this.prisma.consignment.update({ where: { id: consignmentId }, data: { challanDocId: lastId } });
+    }
+    if (type === 'PERFORMANCE_CERTIFICATE') await this.prisma.atp.updateMany({ where: { supplyOrderId: id }, data: { perfCertDocId: lastId } });
     if (type === 'ATP_CERTIFICATE') await this.completeIfReady(id, user);
     return { saved: saved.length };
   }
@@ -508,13 +767,19 @@ export class OrdersService {
   }
 
   private facts(
-    o: { delivery: { lines: { orderedQty: number; deliveredQty: number | null }[] } | null; atp: { at: Date | null; location: string | null; dronesTested: number | null; dronesPassed: number | null } | null },
+    o: {
+      delivery: { lines: { orderedQty: number; deliveredQty: number | null }[] } | null;
+      atp: { at: Date | null; location: string | null; dronesTested: number | null; dronesPassed: number | null } | null;
+      consignments?: { qty: number; status: string; challanDocId: string | null }[]; quantity?: number | null;
+    },
     types: Set<DocumentType>,
   ) {
     return {
       delivery: {
         challan: types.has('DELIVERY_CHALLAN'), acceptanceLetter: types.has('ACCEPTANCE_LETTER'), trainingSheet: types.has('TRAINING_SHEET'),
         lines: o.delivery?.lines ?? [],
+        consignments: (o.consignments ?? []).map((c) => ({ qty: c.qty, status: c.status, challan: !!c.challanDocId })),
+        orderQty: o.quantity ?? null,
       },
       atp: {
         at: o.atp?.at ?? null, location: o.atp?.location ?? null, dronesTested: o.atp?.dronesTested ?? null, dronesPassed: o.atp?.dronesPassed ?? null,
@@ -580,7 +845,7 @@ export class OrdersController {
     return this.orders.pullBom(id, u, dto.erpBomName);
   }
 
-  // Step 12
+  // Step 13: deliverables
   @Put(':id/lines')
   @HttpCode(204)
   @RequirePermissions(P.delivery.edit)
@@ -595,7 +860,7 @@ export class OrdersController {
     return this.orders.deliveryDone(id, u);
   }
 
-  // Step 13
+  // Step 14
   @Put(':id/atp')
   @HttpCode(204)
   @RequirePermissions(P.atp.edit)
@@ -603,7 +868,72 @@ export class OrdersController {
     return this.orders.saveAtp(id, u, dto);
   }
 
-  // Step 14
+  // Step 12
+  @Put(':id/epbg')
+  @HttpCode(204)
+  @RequirePermissions(P.epbg.edit)
+  epbg(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: EpbgDto) {
+    return this.orders.saveEpbg(id, u, dto);
+  }
+
+  // Step 13: lots, extensions, quantity changes
+  @Post(':id/consignments')
+  @RequirePermissions(P.delivery.edit)
+  addLot(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: ConsignmentDto) {
+    return this.orders.addConsignment(id, u, dto);
+  }
+
+  @Patch(':id/consignments/:cid')
+  @HttpCode(204)
+  @RequirePermissions(P.delivery.edit)
+  updateLot(@Param('id') id: string, @Param('cid') cid: string, @CurrentUser() u: AuthUser, @Body() dto: ConsignmentDto) {
+    return this.orders.updateConsignment(id, cid, u, dto);
+  }
+
+  @Delete(':id/consignments/:cid')
+  @HttpCode(204)
+  @RequirePermissions(P.delivery.edit)
+  deleteLot(@Param('id') id: string, @Param('cid') cid: string, @CurrentUser() u: AuthUser) {
+    return this.orders.deleteConsignment(id, cid, u);
+  }
+
+  @Post(':id/extensions')
+  @HttpCode(204)
+  @RequirePermissions(P.delivery.edit)
+  addExtension(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: ExtensionDto) {
+    return this.orders.saveExtension(id, u, dto);
+  }
+
+  @Patch(':id/extensions/:eid')
+  @HttpCode(204)
+  @RequirePermissions(P.delivery.edit)
+  updateExtension(@Param('id') id: string, @Param('eid') eid: string, @CurrentUser() u: AuthUser, @Body() dto: ExtensionDto) {
+    return this.orders.saveExtension(id, u, dto, eid);
+  }
+
+  @Post(':id/quantity-changes')
+  @HttpCode(204)
+  @RequirePermissions(P.supplyOrders.edit)
+  quantityChange(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: QuantityChangeDto) {
+    return this.orders.quantityChange(id, u, dto);
+  }
+
+  @Post(':id/perf-cert-requested')
+  @HttpCode(204)
+  @RequirePermissions(P.atp.edit)
+  perfCert(@Param('id') id: string, @CurrentUser() u: AuthUser) {
+    return this.orders.perfCertRequested(id, u);
+  }
+
+  // Step 15
+  @Put(':id/invoice')
+  @HttpCode(204)
+  @RequirePermissions(P.payment.edit)
+  invoice(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: InvoiceDto) {
+    return this.orders.invoice(id, u, dto);
+  }
+
+  // Step 16
   @Post(':id/payment')
   @HttpCode(204)
   @RequirePermissions(P.payment.edit)
@@ -620,7 +950,7 @@ export class OrdersController {
       const v = JSON.parse(dto.titlesJson ?? '[]');
       titles = Array.isArray(v) ? v.map((x) => String(x ?? '')) : [];
     } catch { /* no titles */ }
-    return this.orders.uploadDocuments(id, u, dto.type, files, titles);
+    return this.orders.uploadDocuments(id, u, dto.type, files, titles, dto.consignmentId);
   }
 
   @Delete(':id/documents/:docId')

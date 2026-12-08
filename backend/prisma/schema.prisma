@@ -36,7 +36,13 @@ enum DocumentType {
   DELIVERY_CHALLAN    // step 12
   ACCEPTANCE_LETTER   // step 12 (client's letter, from the Canva format)
   TRAINING_SHEET      // step 12
-  ATP_CERTIFICATE     // step 13: drone acceptance certificate
+  ATP_CERTIFICATE     // step 14: drone acceptance certificate
+  PERFORMANCE_CERTIFICATE // step 14: performance certificate from the buyer
+  EPBG_DOCUMENT       // step 12
+  INVOICE_DOCUMENT    // step 15
+  CORRIGENDUM         // a change to the bid on GeM
+  REPRESENTATION_LETTER // step 8: representation against a disqualification
+  BUYER_LETTER        // quantity change, extension approval
   TEC_DOCUMENT    // uploaded by Sales after the TEC (minutes, letters, competitor sheets…)
   ORDER_DOCUMENT
   OTHER
@@ -49,8 +55,10 @@ enum TenderState {
   OPEN
   NO_BID     // Tech said No at step 2
   WON        // InsideFPV is L1 at step 10
-  LOST       // someone else is L1, or we were disqualified at the TEC
-  CANCELLED  // buyer cancelled the bid
+  WON_MATCHED // we were L2/L3 and accepted the buyer's matching offer (purchase preference)
+  LOST       // someone else is L1
+  DISQUALIFIED // a TEC disqualification stands after any representation
+  CANCELLED  // buyer cancelled the bid (not a loss; left out of the win rate)
 }
 
 enum SpecResult {
@@ -88,7 +96,8 @@ enum OrderStage {
   SUPPLY_ORDER
   DELIVERY
   ATP
-  COMPLETED
+  COMPLETED        // ATP done: waiting for CRAC and invoice (step 15)
+  INVOICED         // invoice raised: waiting for payment (step 16)
   PAYMENT_RECEIVED
 }
 
@@ -272,6 +281,18 @@ model Tender {
   competitors      TenderCompetitor[]
   calendarEvents   CalendarEvent[]
   supplyOrder      SupplyOrder?
+  items            BidItem[]
+  corrigenda       Corrigendum[]
+  queries          ClarificationQuery[]
+  raResult         ReverseAuction?
+  matchingOffer    MatchingOffer?
+  representation   Representation?
+  emdExempt        Boolean   @default(true) // insideFPV is a DPIIT startup: EMD exempt
+  autoExtendDays   Int?      // the bid's auto-extension (e.g. +4 days if fewer than 3 bids)
+  noBidCategory    String?   // NOT_FEASIBLE, LOW_MARGIN, ELIGIBILITY, TIMELINE, OTHER
+  lossCategory     String?   // PRICE, TECHNICAL, DECLINED_MATCHING, DISQUALIFIED, OTHER
+  cancelledOn      DateTime?
+  cancelReason     String?
 
   @@index([status])
   @@index([state, currentStep])
@@ -578,6 +599,16 @@ model SupplyOrder {
   transitDays   Int?       // from the TransitTime table, at the time it was set
   dispatchBy    DateTime?  // deliverBy − transitDays
   erpBomName    String?    // Deliverables BOM in ERPNext (Part F)
+  gemContractNo String?
+  quantity      Int?       // ordered quantity (the awarded quantity for a matched-L1 win)
+  orderValue    Decimal?   @db.Decimal(14, 2)
+  warrantyMonths Int?
+  warrantyEndsOn DateTime? // ATP acceptance + warranty months
+  epbg          Epbg?
+  consignments  Consignment[]
+  extensions    DeliveryExtension[]
+  quantityChanges QuantityChange[]
+  invoice       Invoice?
   erpSyncedAt   DateTime?  // when the bid no. and customer were written onto that BOM
   erpError      String?    // last ERPNext error for this order
   stage         OrderStage @default(SUPPLY_ORDER)
@@ -632,6 +663,8 @@ model Atp {
   dronesPassed     Int?
   certificateDocId String?
   completedAt      DateTime?
+  perfCertRequestedOn DateTime? // performance certificate asked from the buyer
+  perfCertDocId    String?
 }
 
 /// Step 14, recorded by Accounts
@@ -642,6 +675,8 @@ model Payment {
   receivedOn    DateTime
   amount        Decimal     @db.Decimal(14, 2)
   bankRef       String      // UTR
+  amountExpected Decimal?   @db.Decimal(14, 2)
+  deductions    Deduction[]
   recordedById  String
   recordedBy    User        @relation("PaymentRecordedBy", fields: [recordedById], references: [id])
   createdAt     DateTime    @default(now())
@@ -653,4 +688,185 @@ model TransitTime {
   place String // city or state name
   key   String @unique // lower-case place
   days  Int
+}
+
+
+// ───────────── Rebuild brief v2 (8 Dec): 16 steps ─────────────
+
+/// One row per item on the bid: quantities from the bid, prices per unit (cost from Tech, quoted and final from Sales)
+model BidItem {
+  id            String   @id @default(cuid())
+  tenderId      String
+  tender        Tender   @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  position      Int
+  item          String
+  unit          String   @default("Nos")
+  qty           Int
+  costPerUnit   Decimal? @db.Decimal(14, 2) // level 1: never sent to roles without cost view
+  quotedPerUnit Decimal? @db.Decimal(14, 2)
+  finalPerUnit  Decimal? @db.Decimal(14, 2)
+
+  @@index([tenderId])
+}
+
+/// A change to the bid on GeM after release
+model Corrigendum {
+  id            String   @id @default(cuid())
+  tenderId      String
+  tender        Tender   @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  issuedOn      DateTime
+  summary       String
+  newBidEnd     DateTime?
+  newBidOpening DateTime?
+  specChanged   Boolean  @default(false)
+  docId         String?
+  createdById   String
+  createdAt     DateTime @default(now())
+
+  @@index([tenderId])
+}
+
+/// A buyer query during evaluation (reply usually due in 2 days)
+model ClarificationQuery {
+  id         String    @id @default(cuid())
+  tenderId   String
+  tender     Tender    @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  receivedAt DateTime
+  question   String
+  replyDue   DateTime
+  reply      String?
+  repliedAt  DateTime?
+  ownerId    String?   // who answers it (Sales, or Tech for technical points)
+  createdAt  DateTime  @default(now())
+
+  @@index([tenderId])
+}
+
+model ReverseAuction {
+  id          String    @id @default(cuid())
+  tenderId    String    @unique
+  tender      Tender    @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  at          DateTime?
+  madeRa      Boolean?  // we were in the RA (after H1 elimination)
+  startPrice  Decimal?  @db.Decimal(14, 2)
+  finalPrice  Decimal?  @db.Decimal(14, 2)
+  closingRank Int?
+}
+
+/// L2/L3 with purchase preference (MSE / MII Class-1): the buyer offers part of the quantity at L1's price
+model MatchingOffer {
+  id              String    @id @default(cuid())
+  tenderId        String    @unique
+  tender          Tender    @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  receivedOn      DateTime
+  preference      String    // MSE, MII_CLASS1
+  priceToMatch    Decimal   @db.Decimal(14, 2)
+  respondBy       DateTime
+  decision        String?   // ACCEPT, DECLINE
+  quantityAwarded Int?
+  decidedAt       DateTime?
+  decidedById     String?
+}
+
+/// A TEC disqualification and our representation against it
+model Representation {
+  id             String    @id @default(cuid())
+  tenderId       String    @unique
+  tender         Tender    @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  disqualifiedOn DateTime
+  reason         String
+  deadline       DateTime?
+  filedOn        DateTime?
+  filedById      String?
+  letterDocId    String?
+  outcome        String    @default("PENDING") // PENDING, ACCEPTED, REJECTED, NOT_FILED
+  decidedAt      DateTime?
+}
+
+/// Step 12 (Accounts)
+model Epbg {
+  id            String      @id @default(cuid())
+  supplyOrderId String      @unique
+  supplyOrder   SupplyOrder @relation(fields: [supplyOrderId], references: [id], onDelete: Cascade)
+  number        String
+  bank          String
+  amount        Decimal     @db.Decimal(14, 2)
+  submittedOn   DateTime
+  validUntil    DateTime
+  docId         String?
+  recordedById  String
+  createdAt     DateTime    @default(now())
+}
+
+/// Step 13: an order can ship in lots
+model Consignment {
+  id            String      @id @default(cuid())
+  supplyOrderId String
+  supplyOrder   SupplyOrder @relation(fields: [supplyOrderId], references: [id], onDelete: Cascade)
+  lot           Int
+  dispatchDate  DateTime?
+  qty           Int
+  challanDocId  String?
+  status        String      @default("PLANNED") // PLANNED, DISPATCHED, DELIVERED
+  deliveredOn   DateTime?
+
+  @@index([supplyOrderId])
+}
+
+/// A request to extend the delivery period, with liquidated damages if any
+model DeliveryExtension {
+  id            String      @id @default(cuid())
+  supplyOrderId String
+  supplyOrder   SupplyOrder @relation(fields: [supplyOrderId], references: [id], onDelete: Cascade)
+  requestedOn   DateTime
+  newDeliverBy  DateTime
+  approved      Boolean?
+  ldPercent     Decimal?    @db.Decimal(5, 2)
+  ldAmount      Decimal?    @db.Decimal(14, 2)
+  note          String?
+  createdAt     DateTime    @default(now())
+
+  @@index([supplyOrderId])
+}
+
+/// The buyer increases or decreases the quantity within the contract's limit
+model QuantityChange {
+  id               String      @id @default(cuid())
+  supplyOrderId    String
+  supplyOrder      SupplyOrder @relation(fields: [supplyOrderId], references: [id], onDelete: Cascade)
+  changedOn        DateTime
+  qtyBefore        Int
+  qtyAfter         Int
+  buyerLetterDocId String?
+  newDeliverBy     DateTime?
+  byUserId         String
+  createdAt        DateTime    @default(now())
+
+  @@index([supplyOrderId])
+}
+
+/// Step 15 (Accounts)
+model Invoice {
+  id                String      @id @default(cuid())
+  supplyOrderId     String      @unique
+  supplyOrder       SupplyOrder @relation(fields: [supplyOrderId], references: [id], onDelete: Cascade)
+  cracDate          DateTime
+  invoiceNo         String
+  invoiceDate       DateTime
+  expectedPaymentOn DateTime?
+  docId             String?
+  recordedById      String
+  createdAt         DateTime    @default(now())
+}
+
+/// Step 16: what was held back from the payment
+model Deduction {
+  id        String  @id @default(cuid())
+  paymentId String
+  payment   Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  type      String  // TDS, LD, OTHER
+  amount    Decimal @db.Decimal(14, 2)
+  note      String?
+
+  @@index([paymentId])
 }

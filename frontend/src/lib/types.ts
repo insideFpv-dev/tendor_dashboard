@@ -1,6 +1,7 @@
 // Shapes the API returns. Fields a role may not see arrive as null or [] (the API removes them).
 
-export type TenderState = 'OPEN' | 'NO_BID' | 'WON' | 'LOST' | 'CANCELLED';
+export type TenderState = 'OPEN' | 'NO_BID' | 'WON' | 'WON_MATCHED' | 'LOST' | 'DISQUALIFIED' | 'CANCELLED';
+export const isWon = (s: TenderState) => s === 'WON' || s === 'WON_MATCHED';
 export type StepStatus = 'done' | 'now' | 'optional' | 'locked' | 'skipped' | 'closed';
 
 export interface AuthUser {
@@ -65,7 +66,8 @@ export interface TenderRow {
 export interface TenderDocument {
   id: string;
   type: 'BID_DOCUMENT' | 'TECH_SPEC' | 'BID_SUBMISSION' | 'TEC_DOCUMENT' | 'ORDER_DOCUMENT' | 'OTHER'
-    | 'DELIVERY_CHALLAN' | 'ACCEPTANCE_LETTER' | 'TRAINING_SHEET' | 'ATP_CERTIFICATE';
+    | 'DELIVERY_CHALLAN' | 'ACCEPTANCE_LETTER' | 'TRAINING_SHEET' | 'ATP_CERTIFICATE'
+    | 'PERFORMANCE_CERTIFICATE' | 'EPBG_DOCUMENT' | 'INVOICE_DOCUMENT' | 'CORRIGENDUM' | 'REPRESENTATION_LETTER' | 'BUYER_LETTER';
   stage?: 'BID' | 'TEC' | 'ORDER' | 'DELIVERY' | 'ATP';
   title: string | null;
   fileName: string;
@@ -99,6 +101,8 @@ export interface BidderRow {
 
 export interface Contact { id: string; role: 'CO' | 'TWO_IC' | 'PROJECT_OFFICER' | 'OTHER'; name: string; phone: string | null; email: string | null }
 
+export interface BidItem { id: string; position: number; item: string; unit: string; qty: number; costPerUnit: string | null; quotedPerUnit: string | null; finalPerUnit: string | null }
+
 /** GET /tenders/:id */
 export interface Tender extends Omit<TenderRow, 'tec' | 'competitorCount' | 'ourRank' | 'atStepSince'> {
   ownerId: string | null;
@@ -125,25 +129,38 @@ export interface Tender extends Omit<TenderRow, 'tec' | 'competitorCount' | 'our
   bomItems: { description: string; make: string | null; quantity: number; unitCost: string | null }[];
   competitors: BidderRow[];
   steps: StepRow[];
+  emdExempt: boolean;
+  autoExtendDays: number | null;
+  noBidCategory: string | null;
+  lossCategory: string | null;
+  cancelledOn: string | null;
+  cancelReason: string | null;
+  items: BidItem[];
+  corrigenda: { id: string; issuedOn: string; summary: string; newBidEnd: string | null; newBidOpening: string | null; specChanged: boolean }[];
+  queries: { id: string; receivedAt: string; question: string; replyDue: string; reply: string | null; repliedAt: string | null; ownerId: string | null }[] | null;
+  raResult: { at: string | null; madeRa: boolean | null; startPrice: string | null; finalPrice: string | null; closingRank: number | null } | null;
+  matchingOffer: { receivedOn: string; preference: 'MSE' | 'MII_CLASS1'; priceToMatch: string | null; respondBy: string; decision: 'ACCEPT' | 'DECLINE' | null; quantityAwarded: number | null } | null;
+  representation: { disqualifiedOn: string; reason: string; deadline: string | null; filedOn: string | null; outcome: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'NOT_FILED' } | null;
   supplyOrder: {
     id: string; orderNo: string | null; orderDate: string; daysToDeliver: number; deliverBy: string; dispatchBy: string | null;
     deliveryCity: string | null; deliveryState: string | null; stage: OrderStage; erpBomName: string | null;
     atp: { at: string | null; location: string | null; completedAt: string | null } | null;
-    payment: { receivedOn: string } | null; delivery: { doneAt: string | null } | null;
+    payment: { receivedOn: string } | null; delivery: { doneAt: string | null } | null; epbg: { id: string } | null;
   } | null;
+  activityLogs?: { id: string; action: string; createdAt: string; user: { name: string } | null }[];
   /** Admin corrections on finished steps (sent to Admin only) */
   stepLogs?: { id: string; step: number; field: string | null; oldValue: unknown; newValue: unknown; reason: string | null; at: string; byUser: { name: string } }[];
 }
 
-// ── supply orders (steps 11–14) ──
+// ── supply orders (steps 11–16) ──
 
-export type OrderStage = 'SUPPLY_ORDER' | 'DELIVERY' | 'ATP' | 'COMPLETED' | 'PAYMENT_RECEIVED';
+export type OrderStage = 'SUPPLY_ORDER' | 'DELIVERY' | 'ATP' | 'COMPLETED' | 'INVOICED' | 'PAYMENT_RECEIVED';
 export const ORDER_STAGES: { id: OrderStage; label: string }[] = [
-  { id: 'SUPPLY_ORDER', label: 'Supply order' }, { id: 'DELIVERY', label: 'Delivery' }, { id: 'ATP', label: 'ATP' },
-  { id: 'COMPLETED', label: 'Completed' }, { id: 'PAYMENT_RECEIVED', label: 'Payment received' },
+  { id: 'SUPPLY_ORDER', label: 'Supply Order' }, { id: 'DELIVERY', label: 'Delivery' }, { id: 'ATP', label: 'ATP' },
+  { id: 'COMPLETED', label: 'Completed' }, { id: 'INVOICED', label: 'Invoiced' }, { id: 'PAYMENT_RECEIVED', label: 'Paid' },
 ];
 export const ORDER_PILL: Record<OrderStage, string> = {
-  SUPPLY_ORDER: 'pill p-warn', DELIVERY: 'pill p-info', ATP: 'pill p-info', COMPLETED: 'pill p-good', PAYMENT_RECEIVED: 'pill p-good',
+  SUPPLY_ORDER: 'pill p-warn', DELIVERY: 'pill p-info', ATP: 'pill p-info', COMPLETED: 'pill p-good', INVOICED: 'pill p-info', PAYMENT_RECEIVED: 'pill p-good',
 };
 
 export interface OrderRow {
@@ -151,6 +168,7 @@ export interface OrderRow {
   deliveryCity: string | null; deliveryState: string | null; erpBomName: string | null; erpLink: string | null;
   stage: OrderStage; stageLabel: string; deliverByDays: number | null; dispatchByDays: number | null;
   atpAt: string | null; paidOn: string | null; next: { who: string; text: string };
+  quantity?: number | null; gemContractNo?: string | null; epbgDone?: boolean; warrantyEndsOn?: string | null; lotsDelivered?: number; lots?: number;
   tender: { id: string; bidNo: string; customerName: string | null; itemCategory: string | null; quantity: number | null; owner: { id: string; name: string } | null };
 }
 export interface WonBid { id: string; bidNo: string; customerName: string | null; customerAddress: string | null; itemCategory: string | null; quantity: number | null }
@@ -163,10 +181,22 @@ export interface Order {
   stage: OrderStage; stageLabel: string; step: number; deliverByDays: number | null; dispatchByDays: number | null;
   next: { who: string; text: string }; deliveryMissing: string[]; atpMissing: string[];
   orderValue: string | null;
+  quantity: number | null; gemContractNo: string | null; warrantyMonths: number | null; warrantyEndsOn: string | null;
+  awardedQty: number | null; deliveredQty: number | null;
+  epbg: { number?: string; bank?: string; amount?: string; submittedOn: string; validUntil: string; docId?: string | null } | null;
+  epbgSuggested: number | null; epbgValidMonths: number | null;
+  invoice: { cracDate?: string; invoiceNo?: string; invoiceDate: string; expectedPaymentOn?: string | null; docId?: string | null } | null;
+  cracDue: string | null;
+  consignments: { id: string; lot: number; dispatchDate: string | null; qty: number; challanDocId: string | null; status: 'PLANNED' | 'DISPATCHED' | 'DELIVERED'; deliveredOn: string | null }[];
+  extensions: { id: string; requestedOn: string; newDeliverBy: string; approved: boolean | null; ldPercent: string | null; ldAmount: string | null; note: string | null }[];
+  quantityChanges: { id: string; changedOn: string; qtyBefore: number; qtyAfter: number; newDeliverBy: string | null }[];
   tender: { id: string; bidNo: string; customerName: string | null; customerAddress: string | null; itemCategory: string | null; quantity: number | null; state: TenderState; owner: { id: string; name: string } | null };
   delivery: { id: string; doneAt: string | null; lines: DeliveryLine[] } | null;
-  atp: { at: string | null; location: string | null; techTeam: string[]; salesTeam: string[]; dronesTested: number | null; dronesPassed: number | null; completedAt: string | null } | null;
-  payment: { receivedOn: string; amount?: string; bankRef?: string; recordedBy?: { name: string } } | null;
+  atp: { at: string | null; location: string | null; techTeam: string[]; salesTeam: string[]; dronesTested: number | null; dronesPassed: number | null; completedAt: string | null; perfCertRequestedOn?: string | null; perfCertDocId?: string | null } | null;
+  payment: {
+    receivedOn: string; amount?: string; bankRef?: string; recordedBy?: { name: string }; amountExpected?: string | null;
+    deductions?: { type: string; amount: string; note: string | null }[]; check?: { due: number; diff: number; matches: boolean } | null;
+  } | null;
   calendarEvents: { kind: string; googleEventId: string | null; syncError: string | null }[];
   documents: TenderDocument[];
 }
@@ -174,15 +204,20 @@ export interface Order {
 // ── labels ──
 
 export const STATE_LABEL: Record<TenderState, string> = {
-  OPEN: 'Open', NO_BID: 'No-bid', WON: 'Won', LOST: 'Lost', CANCELLED: 'Cancelled',
+  OPEN: 'Open', NO_BID: 'No-bid', WON: 'Won', WON_MATCHED: 'Won (matched L1)', LOST: 'Lost', DISQUALIFIED: 'Disqualified', CANCELLED: 'Cancelled',
 };
 export const STATE_PILL: Record<TenderState, string> = {
-  OPEN: 'pill p-info', NO_BID: 'pill p-mute', WON: 'pill p-good', LOST: 'pill p-bad', CANCELLED: 'pill p-mute',
+  OPEN: 'pill p-info', NO_BID: 'pill p-mute', WON: 'pill p-good', WON_MATCHED: 'pill p-good', LOST: 'pill p-bad', DISQUALIFIED: 'pill p-bad', CANCELLED: 'pill p-mute',
 };
+export const STEPS_TOTAL = 16;
 export const STEP_TITLES = [
-  '', 'Upload bid and tech spec', 'Can we do it?', 'Cost price', 'Apply on GeM', 'Pre-bid', 'TEC team', 'Competitors taking part',
-  'Who qualified at TEC', 'Final bidding', 'Result', 'Supply order', 'Delivery', 'ATP', 'Payment received',
+  '', 'Upload bid and items', 'Feasibility', 'Cost price', 'Apply on GeM', 'Pre-bid', 'TEC team', 'Competitors',
+  'Clarifications and who qualified', 'Reverse auction and final prices', 'Result', 'Supply order', 'ePBG', 'Delivery', 'ATP',
+  'CRAC and invoice', 'Payment received',
 ];
+export const NO_BID_CATEGORY: Record<string, string> = {
+  NOT_FEASIBLE: 'Not feasible', LOW_MARGIN: 'Low margin', ELIGIBILITY: 'Eligibility', TIMELINE: 'Timeline', OTHER: 'Other',
+};
 export const SPEC_LABEL: Record<SpecRow['result'], string> = { MET: 'Met', NOT_MET: 'Not met', DEVIATION: 'Deviation' };
 export const CONTACT_ROLE: Record<Contact['role'], string> = {
   CO: 'Commanding Officer', TWO_IC: '2IC', PROJECT_OFFICER: 'Project officer', OTHER: 'Other',

@@ -16,6 +16,12 @@ export const DOC_LABEL: Record<TenderDocument['type'], string> = {
   ACCEPTANCE_LETTER: 'Acceptance letter',
   TRAINING_SHEET: 'Training attendance sheet',
   ATP_CERTIFICATE: 'Drone acceptance certificate',
+  PERFORMANCE_CERTIFICATE: 'Performance certificate',
+  EPBG_DOCUMENT: 'ePBG',
+  INVOICE_DOCUMENT: 'Invoice',
+  CORRIGENDUM: 'Corrigendum',
+  REPRESENTATION_LETTER: 'Representation letter',
+  BUYER_LETTER: 'Letter from the buyer',
 };
 
 // Same choices as the backend (document-rules.ts)
@@ -164,6 +170,8 @@ export function DocUploader(props: {
   endpoint?: string;
   /** Short label for the drop box, e.g. "Attach the delivery challan" */
   label?: string;
+  /** Extra form fields, e.g. { consignmentId } for a lot's challan */
+  fields?: Record<string, string>;
 }) {
   const [items, setItems] = useState<{ file: File; title: string }[]>([]);
   const [busy, setBusy] = useState(false);
@@ -185,6 +193,7 @@ export function DocUploader(props: {
       const fd = new FormData();
       fd.append('type', props.type);
       fd.append('titlesJson', JSON.stringify(items.map((i) => i.title)));
+      Object.entries(props.fields ?? {}).forEach(([k, v]) => fd.append(k, v));
       items.forEach((i) => fd.append('files', i.file));
       await api(props.endpoint ?? `/tenders/${props.tender.id}/documents`, { body: fd });
       setItems([]);

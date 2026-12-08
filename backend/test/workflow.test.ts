@@ -398,9 +398,10 @@ test('Part D: who edits which step', () => {
   const edits = (r: string) => DEFAULT_ROLES[r]!.filter((k) => k.endsWith('.edit')).map((k) => k.split('.')[0]).sort();
   const stepsOf = (r: string) => Object.entries(STEP_MODULES)
     .filter(([, mods]) => mods.some((m) => DEFAULT_ROLES[r]!.includes(`${m}.edit`))).map(([n]) => Number(n));
-  assert.deepEqual(stepsOf('Sales'), [1, 4, 5, 6, 7, 8, 9, 11, 12, 13]);
-  assert.deepEqual(stepsOf('Tech'), [2, 3, 6, 13]);
-  assert.deepEqual(stepsOf('Accounts'), [14]);
+  // 16 steps (brief v2): ePBG (12), CRAC and invoice (15) and payment (16) are Accounts'
+  assert.deepEqual(stepsOf('Sales'), [1, 4, 5, 6, 7, 8, 9, 11, 13, 14]);
+  assert.deepEqual(stepsOf('Tech'), [2, 3, 6, 14]);
+  assert.deepEqual(stepsOf('Accounts'), [12, 15, 16]);
   assert.ok(edits('Sales').includes('customers') && edits('Sales').includes('competitors'));
   // Step 6 split: Sales the PM, date and Sales attendees; Tech only its attendees
   assert.ok(DEFAULT_ROLES.Sales!.includes('tec_team.edit') && !DEFAULT_ROLES.Sales!.includes('tec_tech.edit'));
@@ -420,14 +421,15 @@ test('Part D: what Tech and Sales can see', () => {
   for (const news of Object.values(LEGACY_KEYS)) for (const k of news) assert.ok(MODULES.some((m) => m.key === k), k);
 });
 
-test('Tech sees tenders at its steps (2, 3, 6, 13) but not others unless involved', () => {
+test('Tech sees tenders at its steps (2, 3, 6, 14) but not others unless involved', () => {
   const techPerms = DEFAULT_ROLES.Tech!;
   assert.equal(scopeOf(techPerms), 'STAGE');
   const see = (over: object, id = 'tech1') => canSeeTender(tender(over as never), { id, permissions: techPerms });
   assert.deepEqual([2, 3, 4, 6, 9].map((n) => see({ currentStep: n })), [true, true, false, true, false]);
   assert.equal(see({ currentStep: 2, state: 'NO_BID' }), false); // closed: only if involved
   assert.equal(see({ currentStep: 9, actorIds: ['tech1'] }), true); // did a step on it
-  assert.equal(see({ currentStep: 13, state: 'WON' }), true); // ATP
+  assert.equal(see({ currentStep: 14, state: 'WON' }), true); // ATP
+  assert.equal(see({ currentStep: 14, state: 'WON_MATCHED' }), true);
 });
 
 test('Part D through the API: Tech gets no bid PDF details, EMD, contacts or prices; Sales no cost', async () => {
@@ -581,7 +583,7 @@ test('My work: tasks by role and step, due dates, waiting on others', async () =
   };
   const tech = ['tech_review.edit', 'costing.edit', 'tec_tech.edit', 'atp.edit'];
   const sales = ['bid_upload.edit', 'apply.edit', 'prebid.edit', 'tec_team.edit', 'tec_competitors.edit', 'tec_outcome.edit', 'final_prices.edit', 'supply_orders.edit', 'delivery.edit', 'atp.edit'];
-  assert.equal(w.tasksFor(base, tech, now)[0]!.text, 'Can we do it?');
+  assert.equal(w.tasksFor(base, tech, now)[0]!.text, 'Feasibility');
   assert.equal(w.tasksFor(base, sales, now).length, 0);
   assert.equal(w.waitingOnOthers(base, 'sales1', sales), true); // Sales owns it, Tech has to act
   // Step 6: both halves pending → Sales and Tech each get theirs
@@ -595,10 +597,32 @@ test('My work: tasks by role and step, due dates, waiting on others', async () =
   const order = { id: 'o1', orderNo: 'SO-1', stage: 'DELIVERY', deliverBy: new Date('2027-03-01'), dispatchBy: new Date('2027-02-25'), atpAt: null, atpLocation: null };
   const won = { ...base, state: 'WON', currentStep: 12, order };
   assert.equal(w.tasksFor(won, sales, now)[0]!.dueLabel, 'Dispatch by');
-  assert.equal(w.tasksFor({ ...won, currentStep: 14, order: { ...order, stage: 'COMPLETED' } }, ['payment.edit'], now)[0]!.step, 14);
+  assert.equal(w.tasksFor({ ...won, currentStep: 15, order: { ...order, stage: 'COMPLETED', epbgDone: true } }, ['payment.edit'], now)[0]!.step, 15);
+  // ePBG (step 12) runs alongside delivery and is Accounts' task until it's recorded
+  assert.equal(w.tasksFor(won, ['epbg.edit'], now)[0]!.step, 12);
+  assert.equal(w.tasksFor({ ...won, order: { ...order, epbgDone: true } }, ['epbg.edit'], now).length, 0);
+  // Matched-L1 wins count as won; a pending representation and a matching offer are Sales tasks
+  assert.equal(w.tasksFor({ ...won, state: 'WON_MATCHED' }, sales, now)[0]!.step, 13);
+  assert.equal(w.tasksFor({ ...base, currentStep: 8, representationDeadline: new Date('2026-12-12') }, ['tec_outcome.edit'], now)[0]!.text, 'Representation: file it and record the outcome');
+  assert.equal(w.tasksFor({ ...base, currentStep: 10, matchingRespondBy: new Date('2026-12-12') }, ['final_prices.edit'], now)[0]!.dueLabel, 'Respond by');
   // Coming up within 14 days
   assert.deepEqual(w.upcoming(s6, now).map((u) => u.kind), ['Bid closes', 'TEC']);
   // Reasons
   assert.equal(w.reasonGroup({ state: 'LOST', noBidReason: null, lostReason: 'L1 was X', qualified: true, techSaidNo: false }), 'Lost on price');
   assert.equal(w.reasonGroup({ state: 'NO_BID', noBidReason: 'x', lostReason: null, qualified: null, techSaidNo: true }), 'No-bid: Tech said no');
+});
+
+test('orders: ePBG, payment check, quantity change, lots (16-step flow)', async () => {
+  const r = await import('../src/orders/order-rules');
+  assert.equal(r.epbgAmount(1_000_000, 5), 50_000);
+  assert.deepEqual(r.paymentCheck(100_000, [2_000, 1_000], 97_000), { due: 97_000, diff: 0, matches: true });
+  assert.equal(r.paymentCheck(100_000, [2_000], 90_000).matches, false);
+  const s = r.scaleForQuantity(10, 12, 1_000_000, [{ orderedQty: 10 }, { orderedQty: 20 }]);
+  assert.equal(s.orderValue, 1_200_000);
+  assert.deepEqual(s.lines, [12, 24]);
+  assert.equal(r.STEP_OF_STAGE.INVOICED, 16);
+  assert.equal(r.STEP_OF_STAGE.PAYMENT_RECEIVED, 17);
+  const w = await import('../src/work/work-rules');
+  assert.equal(w.reasonGroup({ state: 'NO_BID', noBidReason: 'x', lostReason: null, qualified: null, techSaidNo: false, noBidCategory: 'LOW_MARGIN' }), 'No-bid: low margin');
+  assert.equal(w.reasonGroup({ state: 'DISQUALIFIED', noBidReason: null, lostReason: 'x', qualified: false, techSaidNo: false }), 'Disqualified at the TEC');
 });

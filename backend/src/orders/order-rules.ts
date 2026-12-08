@@ -1,23 +1,46 @@
 /**
- * Steps 11–14 (rebuild brief, Part B and the "Done when" checks). Pure, so they're unit-tested.
+ * Steps 11–16 (rebuild brief v2, Part B and the "Done when" checks). Pure, so they're unit-tested.
  *
  * Order stage   ↔ tender step
- *   DELIVERY         12  (the supply order, step 11, is done when the order is saved with its PDF)
- *   ATP              13
- *   COMPLETED        14  (waiting for the payment)
- *   PAYMENT_RECEIVED 15  (everything done)
+ *   DELIVERY         13  (the supply order, step 11, is done when saved with its PDF; ePBG, step 12, runs alongside)
+ *   ATP              14
+ *   COMPLETED        15  (ATP done: CRAC and invoice next)
+ *   INVOICED         16  (waiting for the payment)
+ *   PAYMENT_RECEIVED 17  (everything done; warranty runs until its end date)
  * SUPPLY_ORDER is only for orders carried over from the old screens that still need checking.
  */
 
-export type Stage = 'SUPPLY_ORDER' | 'DELIVERY' | 'ATP' | 'COMPLETED' | 'PAYMENT_RECEIVED';
+export type Stage = 'SUPPLY_ORDER' | 'DELIVERY' | 'ATP' | 'COMPLETED' | 'INVOICED' | 'PAYMENT_RECEIVED';
 
 export const STEP_OF_STAGE: Record<Stage, number> = {
-  SUPPLY_ORDER: 11, DELIVERY: 12, ATP: 13, COMPLETED: 14, PAYMENT_RECEIVED: 15,
+  SUPPLY_ORDER: 11, DELIVERY: 13, ATP: 14, COMPLETED: 15, INVOICED: 16, PAYMENT_RECEIVED: 17,
 };
 
 export const STAGE_LABEL: Record<Stage, string> = {
-  SUPPLY_ORDER: 'Supply order', DELIVERY: 'Delivery', ATP: 'ATP', COMPLETED: 'Completed', PAYMENT_RECEIVED: 'Payment received',
+  SUPPLY_ORDER: 'Supply order', DELIVERY: 'Delivery', ATP: 'ATP', COMPLETED: 'Completed', INVOICED: 'Invoiced', PAYMENT_RECEIVED: 'Payment received',
 };
+
+/** ePBG: 5% of the order value (read from the bid when it says otherwise). */
+export const epbgAmount = (orderValue: number, percent = 5) => Math.round(orderValue * percent) / 100;
+
+/** CRAC is due 60 days after acceptance unless the buyer issues it earlier. */
+export const CRAC_DAYS = 60;
+
+/** Payment: what should arrive = expected − deductions; anything else is flagged. */
+export function paymentCheck(expected: number, deductions: number[], received: number) {
+  const due = Math.round((expected - deductions.reduce((a, b) => a + b, 0)) * 100) / 100;
+  const diff = Math.round((received - due) * 100) / 100;
+  return { due, diff, matches: Math.abs(diff) < 1 };
+}
+
+/** A quantity change scales the order value (per unit) and the deliverables. */
+export function scaleForQuantity(before: number, after: number, orderValue: number | null, lines: { orderedQty: number }[]) {
+  const f = after / before;
+  return {
+    orderValue: orderValue == null ? null : Math.round(orderValue * f * 100) / 100,
+    lines: lines.map((l) => Math.max(0, Math.round(l.orderedQty * f))),
+  };
+}
 
 /** Lower-case, single spaces: the key used to find a place in the transit table. */
 export const placeKey = (s: string | null | undefined) => (s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -35,12 +58,23 @@ export interface DeliveryFacts {
   acceptanceLetter: boolean;
   trainingSheet: boolean;
   lines: { orderedQty: number; deliveredQty: number | null }[];
+  /** Lots: delivered quantity is the sum of delivered lots */
+  consignments?: { qty: number; status: string; challan: boolean }[];
+  orderQty?: number | null;
 }
+
+/** Delivered so far = all delivered lots added up. */
+export const deliveredQty = (d: DeliveryFacts) => (d.consignments ?? []).filter((c) => c.status === 'DELIVERED').reduce((n, c) => n + c.qty, 0);
 
 /** What's still missing before "Mark delivery done" (empty = ready). */
 export function deliveryMissing(d: DeliveryFacts): string[] {
   const missing: string[] = [];
-  if (!d.challan) missing.push('delivery challan');
+  const lots = d.consignments ?? [];
+  if (lots.length) {
+    if (lots.some((c) => c.status !== 'DELIVERED')) missing.push('every lot delivered');
+    if (lots.some((c) => !c.challan)) missing.push('a challan for every lot');
+    if (d.orderQty && deliveredQty(d) < d.orderQty) missing.push(`${d.orderQty - deliveredQty(d)} more delivered (lots add up to ${deliveredQty(d)} of ${d.orderQty})`);
+  } else if (!d.challan) missing.push('delivery challan');
   if (!d.acceptanceLetter) missing.push('acceptance letter');
   if (!d.trainingSheet) missing.push('training attendance sheet');
   if (!d.lines.length) missing.push('the deliverables list');
@@ -81,7 +115,8 @@ export function orderNext(stage: Stage, facts: { delivery?: DeliveryFacts; atp?:
       const m = facts.atp ? atpMissing(facts.atp) : ['ATP date and place'];
       return { who: 'Tech + Sales', text: `ATP: ${m.join(', ')}` };
     }
-    case 'COMPLETED': return { who: 'Accounts', text: 'Record the payment received' };
+    case 'COMPLETED': return { who: 'Accounts', text: 'Record the CRAC and the invoice' };
+    case 'INVOICED': return { who: 'Accounts', text: 'Record the payment received' };
     default: return { who: '—', text: 'Paid' };
   }
 }

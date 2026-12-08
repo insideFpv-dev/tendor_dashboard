@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Delete, Get, HttpCode, Module, Param, Patch, Post, Query,
+  Body, Controller, Delete, ForbiddenException, Get, HttpCode, Module, Param, Patch, Post, Put, Query,
   UploadedFiles, UseGuards, UseInterceptors,
 } from '@nestjs/common';
 import { FileFieldsInterceptor, FilesInterceptor } from '@nestjs/platform-express';
@@ -11,7 +11,8 @@ import { DocumentsModule } from '../documents/documents.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { RemindersModule } from '../reminders/reminders.module';
 import {
-  ApplyDto, CompetitorsDto, CostDto, FinalDto, PrebidDto, QualificationDto, ReasonDto, ReviewDto, TecSalesDto, TecTechDto,
+  ApplyDto, BidItemsDto, CancelDto, CompetitorsDto, CorrigendumDto, CostDto, FinalDto, MatchingDecisionDto, MatchingOfferDto, PrebidDto,
+  QualificationDto, QueryDto, QueryReplyDto, RaDto, ReasonDto, RepresentationDto, ReviewDto, TecSalesDto, TecTechDto,
 } from '../flow/flow.dto';
 import { FlowService } from '../flow/flow.service';
 import { CorrectDto, SetOwnerDto, UploadDocumentsDto, UpdateBidFieldsDto } from './dto';
@@ -31,7 +32,7 @@ export class TendersController {
     @Query('step') step?: string,
   ) {
     // Both filters are optional; anything unknown is ignored rather than refused
-    const states: string[] = ['OPEN', 'NO_BID', 'WON', 'LOST', 'CANCELLED'];
+    const states: string[] = ['OPEN', 'NO_BID', 'WON', 'WON_MATCHED', 'LOST', 'DISQUALIFIED', 'CANCELLED'];
     const n = Number(step);
     return this.tenders.list(u, {
       state: state && states.includes(state) ? state : undefined,
@@ -177,6 +178,64 @@ export class TendersController {
     return this.flow.final(id, u, dto);
   }
 
+  // ───── 16-step additions (brief v2) ─────
+
+  @Put(':id/items')
+  @HttpCode(204)
+  @RequirePermissions(P.bidUpload.edit)
+  items(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: BidItemsDto) {
+    return this.flow.items(id, u, dto);
+  }
+
+  @Post(':id/corrigenda')
+  @HttpCode(204)
+  @RequirePermissions(P.bidUpload.edit)
+  corrigendum(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: CorrigendumDto) {
+    return this.flow.corrigendum(id, u, dto);
+  }
+
+  @Post(':id/queries')
+  @RequirePermissions(P.tecOutcome.edit)
+  addQuery(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: QueryDto) {
+    return this.flow.addQuery(id, u, dto);
+  }
+
+  // Sales replies; Tech can answer technical points too
+  @Patch(':id/queries/:queryId')
+  @HttpCode(204)
+  replyQuery(@Param('id') id: string, @Param('queryId') queryId: string, @CurrentUser() u: AuthUser, @Body() dto: QueryReplyDto) {
+    if (![P.tecOutcome.edit, P.techReview.edit].some((p) => u.permissions.includes(p))) throw new ForbiddenException('You do not have permission for this action');
+    return this.flow.replyQuery(id, queryId, u, dto);
+  }
+
+  @Post(':id/representation')
+  @HttpCode(204)
+  @RequirePermissions(P.tecOutcome.edit)
+  representation(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: RepresentationDto) {
+    return this.flow.representation(id, u, dto);
+  }
+
+  @Put(':id/ra')
+  @HttpCode(204)
+  @RequirePermissions(P.finalPrices.edit)
+  ra(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: RaDto) {
+    return this.flow.ra(id, u, dto);
+  }
+
+  @Post(':id/matching-offer')
+  @HttpCode(204)
+  @RequirePermissions(P.finalPrices.edit)
+  matchingOffer(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: MatchingOfferDto) {
+    return this.flow.matchingOffer(id, u, dto);
+  }
+
+  @Post(':id/matching-offer/decision')
+  @HttpCode(204)
+  @RequirePermissions(P.finalPrices.edit)
+  matchingDecision(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: MatchingDecisionDto) {
+    return this.flow.matchingDecision(id, u, dto);
+  }
+
   @Post(':id/no-bid')
   @HttpCode(204)
   @RequirePermissions(P.bidUpload.edit)
@@ -187,7 +246,7 @@ export class TendersController {
   @Post(':id/cancel')
   @HttpCode(204)
   @RequirePermissions(P.bidUpload.edit)
-  cancel(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: ReasonDto) {
+  cancel(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: CancelDto) {
     return this.flow.cancel(id, u, dto);
   }
 }

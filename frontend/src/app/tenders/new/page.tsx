@@ -4,9 +4,11 @@ import { IconSend, IconUpload } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
-import { api } from '@/lib/api';
+import { ItemsCard } from '@/components/TenderExtras';
+import { api, errorData } from '@/lib/api';
 import { fromIstInput, toIstInput } from '@/lib/ist';
 import { amountError, bidNoError, placeError, rangeError } from '@/lib/rules';
+import type { Tender } from '@/lib/types';
 
 // Step 1 · Sales: upload two PDFs → check the extracted fields → send to Tech
 const FIELDS: { key: string; label: string; type: 'text' | 'number' | 'date' | 'datetime-local' }[] = [
@@ -54,6 +56,15 @@ function NewTender() {
   const [missing, setMissing] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [existingId, setExistingId] = useState<string | null>(null);
+  const [full, setFull] = useState<Tender | null>(null);
+  const fail = (e: unknown) => { setError((e as Error).message); setExistingId((errorData(e).existingId as string | undefined) ?? null); };
+  // The whole bid, for the items table; saving items updates the item and quantity shown here
+  const loadFull = (id: string, syncValues = false) => api<Tender>(`/tenders/${id}`).then((t) => {
+    setFull(t);
+    if (syncValues && t.items.length) setValues((v) => ({ ...v, itemCategory: t.itemCategory ?? '', quantity: t.quantity != null ? String(t.quantity) : '' }));
+  }).catch(() => {});
+  useEffect(() => { if (tenderId) loadFull(tenderId); }, [tenderId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!draftId) return;
@@ -71,6 +82,7 @@ function NewTender() {
     if (!bidDoc || !techSpec) return;
     setBusy(true);
     setError('');
+    setExistingId(null);
     try {
       const fd = new FormData();
       fd.append('bidDocument', bidDoc);
@@ -80,7 +92,7 @@ function NewTender() {
       setMissing(res.missing);
       setValues(toFormValues(res.tender));
     } catch (e) {
-      setError((e as Error).message);
+      fail(e);
     } finally {
       setBusy(false);
     }
@@ -98,7 +110,7 @@ function NewTender() {
       // If it was sent after all (e.g. the reply was lost, or this is a second click), just open it
       const sent = await api<{ currentStep: number }>(`/tenders/${tenderId}`).then((t) => t.currentStep > 1).catch(() => false);
       if (sent) return router.push(`/tenders/${tenderId}`);
-      setError((e as Error).message);
+      fail(e);
       setBusy(false);
     }
   }
@@ -113,7 +125,7 @@ function NewTender() {
         </div>
       </div>
 
-      {error && <div className="alert bad" role="alert">Error: {error}</div>}
+      {error && <div className="alert bad" role="alert">Error: {error}{existingId && <> <Link href={`/tenders/${existingId}`}>Open the existing bid</Link></>}</div>}
 
       <div className="card">
         <h2>1. Upload the bid</h2>
@@ -164,6 +176,7 @@ function NewTender() {
               <span className="hint">Customer name and address come from the Beneficiary: text before the first comma is the name, the rest is the address.</span>
             </div>
           </div>
+          {full && <ItemsCard t={full} reload={() => loadFull(full.id, true)} />}
           <div className="row end" style={{ justifyContent: 'space-between' }}>
             <span style={{ color: 'var(--muted)' }}>Tech is notified and sees the tech spec, item, quantity and closing date only.</span>
             <button type="button" className="btn pri" disabled={busy || !values.bidNo || !values.bidEndDate || FIELDS.some((f) => CHECK[f.key]?.(values[f.key] ?? ''))} onClick={sendToTech}>

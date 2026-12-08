@@ -12,8 +12,8 @@ import { visibilityWhere } from '../tenders/visibility';
 import { byDue, reasonGroup, tasksFor, upcoming, waitingOnOthers, type WorkTender } from './work-rules';
 
 const DAY = 86_400_000;
-const STEP_TITLES = ['', 'Upload', 'Can we do it?', 'Cost price', 'Apply on GeM', 'Pre-bid', 'TEC team', 'Competitors', 'Who qualified',
-  'Final bidding', 'Result', 'Supply order', 'Delivery', 'ATP', 'Payment', 'Paid'];
+const STEP_TITLES = ['', 'Upload', 'Feasibility', 'Cost price', 'Apply on GeM', 'Pre-bid', 'TEC team', 'Competitors', 'Clarifications and who qualified',
+  'RA and final prices', 'Result', 'Supply order', 'ePBG', 'Delivery', 'ATP', 'CRAC and invoice', 'Payment', 'Paid'];
 
 @Injectable()
 export class WorkService {
@@ -31,7 +31,15 @@ export class WorkService {
         tecAttendees: { select: { side: true } },
         techDecisions: { orderBy: { createdAt: 'desc' }, take: 1, select: { decision: true, reviewOn: true } },
         stepLogs: { where: { action: 'DONE' }, orderBy: { at: 'desc' }, take: 1, select: { at: true } },
-        supplyOrder: { select: { id: true, orderNo: true, stage: true, deliverBy: true, dispatchBy: true, atp: { select: { at: true, location: true } } } },
+        supplyOrder: {
+          select: {
+            id: true, orderNo: true, stage: true, deliverBy: true, dispatchBy: true, atp: { select: { at: true, location: true } },
+            epbg: { select: { id: true } }, invoice: { select: { expectedPaymentOn: true } },
+          },
+        },
+        representation: { select: { outcome: true, deadline: true } },
+        matchingOffer: { select: { decision: true, respondBy: true } },
+        queries: { where: { repliedAt: null }, select: { question: true, replyDue: true } },
       },
     });
     const bid = user.permissions.includes(P.bidUpload.view);
@@ -48,7 +56,11 @@ export class WorkService {
       order: t.supplyOrder ? {
         id: t.supplyOrder.id, orderNo: t.supplyOrder.orderNo, stage: t.supplyOrder.stage, deliverBy: t.supplyOrder.deliverBy,
         dispatchBy: t.supplyOrder.dispatchBy, atpAt: t.supplyOrder.atp?.at ?? null, atpLocation: t.supplyOrder.atp?.location ?? null,
+        epbgDone: !!t.supplyOrder.epbg, expectedPaymentOn: t.supplyOrder.invoice?.expectedPaymentOn ?? null,
       } : null,
+      representationDeadline: t.representation?.outcome === 'PENDING' ? (t.representation.deadline ?? t.bidEndDate) : null,
+      matchingRespondBy: t.matchingOffer && !t.matchingOffer.decision ? t.matchingOffer.respondBy : null,
+      openQueries: t.state === 'OPEN' ? t.queries : [],
     }));
   }
 
@@ -56,13 +68,13 @@ export class WorkService {
 
   async myWork(user: AuthUser) {
     const now = new Date();
-    const all = await this.tenders(user, { OR: [{ state: 'OPEN' }, { state: 'WON', currentStep: { lte: 14 } }] });
+    const all = await this.tenders(user, { OR: [{ state: 'OPEN' }, { state: { in: ['WON', 'WON_MATCHED'] }, currentStep: { lte: 16 } }] });
     const tasks = all.flatMap((t) => tasksFor(t, user.permissions, now)).sort(byDue)
       // "locked": can't be done yet (who qualified opens on the TEC day, final prices after the bid closes)
       .map((x) => ({ ...x, daysLeft: daysLeft(x.due, now), locked: !!x.opensOn && now < (x.step === 8 ? startOfIstDay(x.opensOn) : x.opensOn) }));
     const waiting = all.filter((t) => waitingOnOthers(t, user.id, user.permissions)).map((t) => ({
       tenderId: t.id, bidNo: t.bidNo, title: t.customerName ?? t.itemCategory ?? t.bidNo, step: t.currentStep,
-      stepTitle: STEP_TITLES[Math.min(t.currentStep, 15)], since: t.atStepSince, orderId: t.order?.id ?? null,
+      stepTitle: STEP_TITLES[Math.min(t.currentStep, 17)], since: t.atStepSince, orderId: t.order?.id ?? null,
     })).sort((a, b) => a.since.getTime() - b.since.getTime());
     const coming = all.flatMap((t) => upcoming(t, now)).sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, 12);
     const due = (n: number) => tasks.filter((x) => x.daysLeft != null && x.daysLeft <= n).length;
@@ -85,7 +97,7 @@ export class WorkService {
     const inRange = { gte: from, lt: to };
     const rows = await this.prisma.tender.findMany({
       where: {
-        AND: [visibilityWhere(user), { state: { in: ['OPEN', 'WON'] } }, {
+        AND: [visibilityWhere(user), { state: { in: ['OPEN', 'WON', 'WON_MATCHED'] } }, {
           OR: [
             { bidEndDate: inRange }, { bidOpeningAt: inRange }, { prebidDateTime: inRange }, { tecDateTime: inRange },
             { supplyOrder: { OR: [{ deliverBy: inRange }, { dispatchBy: inRange }, { atp: { at: inRange } }] } },
@@ -118,7 +130,7 @@ export class WorkService {
         if (within(t.tecDateTime) && (can(P.tecTeam.view) || can(P.tecTech.view))) events.push({ ...base, kind: 'TEC', at: t.tecDateTime, allDay: false, place: t.tecVenue, google: g(t.calendarEvents[0]) });
       }
       const o = t.supplyOrder;
-      if (o && t.state === 'WON') {
+      if (o && (t.state === 'WON' || t.state === 'WON_MATCHED')) {
         const href = `/orders/${o.id}`;
         const orderTitle = `${title}${o.orderNo ? ` · ${o.orderNo}` : ''}`;
         const pending = o.stage === 'SUPPLY_ORDER' || o.stage === 'DELIVERY';
@@ -175,7 +187,7 @@ export class WorkService {
     const rows = await this.prisma.tender.findMany({
       where: visibilityWhere(user),
       select: {
-        id: true, state: true, currentStep: true, appliedAt: true, quotedPrice: true, costPrice: true, qualified: true, noBidReason: true, lostReason: true,
+        id: true, state: true, currentStep: true, appliedAt: true, quotedPrice: true, costPrice: true, qualified: true, noBidReason: true, lostReason: true, noBidCategory: true, lossCategory: true,
         createdAt: true, bidNo: true, customerName: true,
         techDecisions: { orderBy: { createdAt: 'desc' }, take: 1, select: { decision: true } },
         stepLogs: { where: { action: 'DONE', step: { in: [2, 10] } }, select: { step: true, at: true, newValue: true } },
@@ -184,8 +196,8 @@ export class WorkService {
       },
     });
 
-    const won = rows.filter((t) => t.state === 'WON').length;
-    const lost = rows.filter((t) => t.state === 'LOST').length;
+    const won = rows.filter((t) => t.state === 'WON' || t.state === 'WON_MATCHED').length;
+    const lost = rows.filter((t) => t.state === 'LOST' || t.state === 'DISQUALIFIED').length;
     // Bids submitted (applied) vs won, by month (IST months), last 12
     const monthKey = (d: Date) => { const s = new Date(d.getTime() + 330 * 60_000); return `${s.getUTCFullYear()}-${String(s.getUTCMonth() + 1).padStart(2, '0')}`; };
     const months: string[] = [];
@@ -195,7 +207,7 @@ export class WorkService {
     for (const t of rows) {
       if (t.appliedAt && t.appliedAt >= yearAgo) { const i = idx.get(monthKey(t.appliedAt)); if (i != null) byMonth[i]!.submitted++; }
       const result = t.stepLogs.find((l) => l.step === 10);
-      if (t.state === 'WON' && result && result.at >= yearAgo) { const i = idx.get(monthKey(result.at)); if (i != null) byMonth[i]!.won++; }
+      if ((t.state === 'WON' || t.state === 'WON_MATCHED') && result && result.at >= yearAgo) { const i = idx.get(monthKey(result.at)); if (i != null) byMonth[i]!.won++; }
     }
     // Funnel
     const funnel = [
@@ -212,7 +224,7 @@ export class WorkService {
       if (g) reasons.set(g, (reasons.get(g) ?? 0) + 1);
     }
     const recentReasons = rows
-      .filter((t) => t.state === 'NO_BID' || t.state === 'LOST' || t.state === 'CANCELLED')
+      .filter((t) => t.state === 'NO_BID' || t.state === 'LOST' || t.state === 'DISQUALIFIED' || t.state === 'CANCELLED')
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 10)
       .map((t) => ({
         id: t.id, bidNo: t.bidNo, state: t.state,
@@ -224,7 +236,7 @@ export class WorkService {
     // Average margin on won bids (our final price against the cost price): cost viewers only
     let avgMarginPct: number | null = null;
     if (can(P.costing.view)) {
-      const m = rows.filter((t) => t.state === 'WON').map((t) => margin(t.competitors[0]?.finalPrice ?? t.quotedPrice, t.costPrice)).filter((x): x is { amount: number; pct: number } => !!x);
+      const m = rows.filter((t) => t.state === 'WON' || t.state === 'WON_MATCHED').map((t) => margin(t.competitors[0]?.finalPrice ?? t.quotedPrice, t.costPrice)).filter((x): x is { amount: number; pct: number } => !!x);
       avgMarginPct = m.length ? Math.round((m.reduce((s, x) => s + x.pct, 0) / m.length) * 10) / 10 : null;
     }
     // Days from completion (ATP certificate) to payment

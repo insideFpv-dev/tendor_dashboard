@@ -43,7 +43,7 @@ export class UpdateBidFieldsDto {
 
 // Documents — multipart form: type, titles (JSON array, one per file, same order), files[]
 export class UploadDocumentsDto {
-  @IsIn(['BID_SUBMISSION', 'TEC_DOCUMENT']) type!: 'BID_SUBMISSION' | 'TEC_DOCUMENT';
+  @IsIn(['BID_SUBMISSION', 'TEC_DOCUMENT', 'CORRIGENDUM', 'REPRESENTATION_LETTER']) type!: 'BID_SUBMISSION' | 'TEC_DOCUMENT' | 'CORRIGENDUM' | 'REPRESENTATION_LETTER';
   @IsOptional() @IsString() titlesJson?: string;
 
   titles(): string[] {
@@ -75,7 +75,7 @@ export class CorrectionFieldsDto extends UpdateBidFieldsDto {
   @IsOptional() @RequiredText(1000) disqualifyReason?: string;
 }
 export class CorrectDto {
-  @IsInt() @Min(1) @Max(14) step!: number;
+  @IsInt() @Min(1) @Max(16) step!: number;
   @ValidateNested() @Type(() => CorrectionFieldsDto) changes!: CorrectionFieldsDto;
   @RequiredText(1000) reason!: string;
 }

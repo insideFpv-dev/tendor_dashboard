@@ -91,7 +91,7 @@ export class TendersService {
   /** Counts for the menu badges and board columns: open tenders per step, and closed per state. */
   async counts(user: AuthUser) {
     const [steps, states] = await Promise.all([
-      this.prisma.tender.groupBy({ by: ['currentStep'], where: { AND: [{ state: { in: ['OPEN', 'WON'] } }, visibilityWhere(user)] }, _count: true }),
+      this.prisma.tender.groupBy({ by: ['currentStep'], where: { AND: [{ state: { in: ['OPEN', 'WON', 'WON_MATCHED'] } }, visibilityWhere(user)] }, _count: true }),
       this.prisma.tender.groupBy({ by: ['state'], where: visibilityWhere(user), _count: true }),
     ]);
     return {
@@ -116,8 +116,15 @@ export class TendersService {
         customer: { include: { contacts: true } },
         competitors: { include: { competitor: { select: { id: true, name: true, isOurCompany: true, type: true } } } },
         calendarEvents: { where: { status: 'SCHEDULED' }, orderBy: { start: 'asc' } },
+        items: { orderBy: { position: 'asc' } },
+        corrigenda: { orderBy: { issuedOn: 'desc' } },
+        queries: { orderBy: { receivedAt: 'desc' } },
+        raResult: true,
+        matchingOffer: true,
+        representation: true,
         supplyOrder: {
           select: {
+            epbg: { select: { id: true } },
             id: true, orderNo: true, orderDate: true, daysToDeliver: true, deliverBy: true, dispatchBy: true, deliveryCity: true, deliveryState: true,
             stage: true, erpBomName: true, atp: { select: { at: true, location: true, completedAt: true } }, payment: { select: { receivedOn: true } },
             delivery: { select: { doneAt: true } },
@@ -210,7 +217,7 @@ export class TendersService {
       }));
     }
     await this.log(id, user.id, 'DOCUMENTS_UPLOADED', { type, files: saved.map((d) => d.fileName) });
-    const what = type === 'TEC_DOCUMENT' ? 'TEC document' : 'application document';
+    const what = { TEC_DOCUMENT: 'TEC document', CORRIGENDUM: 'corrigendum file', REPRESENTATION_LETTER: 'representation letter' }[type as string] ?? 'application document';
     await this.notifications.notify({
       target: { roles: ['Admin'], userIds: [ownerOf(t)] }, actorId: user.id, tenderId: id,
       type: 'DOCUMENTS_UPLOADED',
@@ -251,8 +258,10 @@ export class TendersService {
     const [bidHash, specHash] = [sha256(bidDoc.buffer), sha256(techSpec.buffer)];
     if (bidHash === specHash) throw new BadRequestException('The same file was chosen for the bid document and the tech specification.');
     const { fields, missing, rawText } = await this.extraction.extract(bidDoc.buffer);
-    if (fields.bidNo && (await this.prisma.tender.findUnique({ where: { bidNo: fields.bidNo } }))) {
-      throw new ConflictException(`A tender with Bid No ${fields.bidNo} already exists`);
+    const existing = fields.bidNo ? await this.prisma.tender.findUnique({ where: { bidNo: fields.bidNo }, select: { id: true } }) : null;
+    if (existing) {
+      // Refused with a link to the bid that's already there (brief v2)
+      throw new ConflictException({ statusCode: 409, message: `Bid ${fields.bidNo} is already in the dashboard.`, existingId: existing.id });
     }
     const [bidKey, specKey] = await Promise.all([
       this.storage.upload(bidDoc, 'bids'),
@@ -290,7 +299,7 @@ export class TendersService {
     }
     if (dto.bidNo) {
       const other = await this.prisma.tender.findUnique({ where: { bidNo: dto.bidNo } });
-      if (other && other.id !== id) throw new ConflictException(`A tender with Bid No ${dto.bidNo} already exists`);
+      if (other && other.id !== id) throw new ConflictException({ statusCode: 409, message: `Bid ${dto.bidNo} is already in the dashboard.`, existingId: other.id });
     }
     const tender = await this.prisma.tender.update({ where: { id }, data: dto });
     await this.log(id, user.id, 'FIELDS_UPDATED', dto);

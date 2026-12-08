@@ -11,31 +11,42 @@ import { Margin } from '@/components/Margin';
 import {
   ApplyForm, CompetitorsForm, CostForm, FinalForm, PrebidForm, QualificationForm, ReviewForm, TecSalesForm, TecTechForm,
 } from '@/components/StepForms';
-import { Fact, ReasonDialog, useEmployees, useLoad } from '@/components/ui';
+import {
+  CancelDialog, CorrigendaCard, ItemsCard, ItemsTable, MatchingOfferCard, NoBidDialog, QueriesCard, RaCard, RepresentationCard,
+} from '@/components/TenderExtras';
+import { setCrumb } from '@/components/TopBar';
+import { Fact, useEmployees, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
-  daysLeftLabel, fmtDate, fmtDateTime, fmtShort, inr, SPEC_LABEL, STEP_TITLES, type StepRow, type StepStatus, type Tender,
+  fmtDate, fmtDateTime, fmtShort, initials, inr, isWon, NO_BID_CATEGORY, SPEC_LABEL, STATE_LABEL, STATE_PILL, STEP_TITLES, STEPS_TOTAL, waited,
+  type StepRow, type StepStatus, type Tender,
 } from '@/lib/types';
 
-type Tab = 'overview' | 'bid' | 'tec' | 'final' | 'order' | 'docs';
+type Tab = 'details' | 'tech' | 'apply' | 'tec' | 'final' | 'order' | 'docs';
 const TABS: { id: Tab; label: string; steps?: number[] }[] = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'bid', label: 'Bid & Tech', steps: [1, 2, 3, 4] },
+  { id: 'details', label: 'Details', steps: [1] },
+  { id: 'tech', label: 'Tech & Cost', steps: [2, 3] },
+  { id: 'apply', label: 'Application', steps: [4] },
   { id: 'tec', label: 'Pre-bid & TEC', steps: [5, 6, 7, 8] },
   { id: 'final', label: 'Final Bidding', steps: [9, 10] },
-  { id: 'order', label: 'Order & Delivery', steps: [11, 12, 13, 14] },
+  { id: 'order', label: 'Order & Delivery', steps: [11, 12, 13, 14, 15, 16] },
   { id: 'docs', label: 'Documents' },
 ];
+const TAB_OF_STEP = (n: number): Tab => TABS.find((x) => x.steps?.includes(n))?.id ?? 'details';
 /** Module whose View permission shows each step (Part D). */
 const STEP_VIEW: Record<number, string[]> = {
-  1: ['bid_upload.view'], 2: ['tech_review.view'], 3: ['costing.view'], 4: ['apply.view'], 5: ['prebid.view'],
+  1: ['bid_upload.view', 'tech_review.view'], 2: ['tech_review.view'], 3: ['costing.view'], 4: ['apply.view'], 5: ['prebid.view'],
   6: ['tec_team.view', 'tec_tech.view'], 7: ['tec_competitors.view'], 8: ['tec_outcome.view'], 9: ['final_prices.view'], 10: ['final_prices.view'],
-  11: ['supply_orders.view'], 12: ['delivery.view'], 13: ['atp.view'], 14: ['payment.view'],
+  11: ['supply_orders.view'], 12: ['epbg.view'], 13: ['delivery.view'], 14: ['atp.view'], 15: ['payment.view'], 16: ['payment.view'],
 };
 const STATUS_PILL: Record<StepStatus, [string, string]> = {
   done: ['pill p-good', 'Done'], now: ['pill p-info', 'Now'], optional: ['pill p-mute', 'Optional'],
   locked: ['pill p-mute', 'Locked'], skipped: ['pill p-mute', 'Skipped'], closed: ['pill p-bad', 'Closed here'],
+};
+const SHORT: Record<number, string> = {
+  1: 'Upload', 2: 'Feasibility', 3: 'Cost Price', 4: 'Apply', 5: 'Pre-bid', 6: 'TEC Team', 7: 'Competitors', 8: 'Clarifications & Qualified',
+  9: 'RA & Final Prices', 10: 'Result', 11: 'Supply Order', 12: 'ePBG', 13: 'Delivery', 14: 'ATP', 15: 'CRAC & Invoice', 16: 'Payment',
 };
 
 export default function TenderPage() {
@@ -45,12 +56,13 @@ export default function TenderPage() {
   const { can, user } = useAuth();
   const { data: t, error, reload } = useLoad<Tender>(`/tenders/${id}`);
   const tabParam = search.get('tab') as Tab | null;
-  const [tab, setTab] = useState<Tab>(tabParam ?? 'overview');
+  const [tab, setTab] = useState<Tab>(tabParam ?? 'details');
   const [dialog, setDialog] = useState<'nobid' | 'cancel' | null>(null);
 
   // Open on the tab of the current step the first time
   useEffect(() => {
-    if (t && !tabParam) setTab(t.steps.find((s) => s.n === t.currentStep)?.tab ?? 'overview');
+    if (t && !tabParam) setTab(TAB_OF_STEP(Math.min(t.currentStep, 16)));
+    if (t) setCrumb(t.bidNo);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t?.id]);
   function choose(next: Tab) {
@@ -63,132 +75,192 @@ export default function TenderPage() {
 
   const fullBid = can('bid_upload.view'); // Tech: bid no, item, quantity, closing date and the tech spec only
   const open = t.state === 'OPEN';
+  const won = isWon(t.state);
   const canSee = (n: number) => (STEP_VIEW[n] ?? []).some(can);
   const tabs = TABS.filter((x) => !x.steps || x.steps.some(canSee));
   const current = t.steps.find((s) => s.n === t.currentStep);
-  const tone = t.state === 'WON' ? 'won' : t.state === 'OPEN' ? '' : 'lost';
+  const stage = t.currentStep <= 4 ? 'Bid' : t.currentStep <= 10 ? 'Evaluation' : 'Order';
+  const status = won && t.currentStep > 16 ? ['p-good', 'Completed and paid']
+    : open || won ? [won ? 'p-good' : 'p-info', `${stage} · step ${Math.min(t.currentStep, 16)} of ${STEPS_TOTAL}`]
+      : [t.state === 'NO_BID' || t.state === 'CANCELLED' ? 'p-mute' : 'p-bad', STATE_LABEL[t.state]];
+  const actions = [
+    open && t.currentStep <= 4 && can('bid_upload.edit') && { label: 'Mark as No-bid', run: () => setDialog('nobid') },
+    (open || (won && t.currentStep < 17)) && can('bid_upload.edit') && { label: 'Cancelled by Buyer', run: () => setDialog('cancel') },
+  ].filter(Boolean) as { label: string; run: () => void }[];
 
   return (
     <>
-      <div className="ph">
-        <div>
-          <div className="crumb">
-            <Link href={t.currentStep <= 4 && open ? '/bids' : '/evaluation'}>{t.currentStep <= 4 && open ? 'Bids' : 'Evaluation'}</Link>
-            {' / '}<span className="mono">{t.bidNo}</span>
-          </div>
+      <div className="fv-head">
+        <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
           <h1>{fullBid ? (t.customerName ?? 'Customer not set') : (t.itemCategory ?? 'Item not set')}</h1>
-          <p>
-            {[`${t.itemCategory ?? 'Item'} × ${t.quantity ?? '—'}`, fullBid && [t.organisation, t.ministry].filter(Boolean).join(', '), t.owner && `Owner: ${t.owner.name}`]
-              .filter(Boolean).join(' · ')}
-          </p>
+          <span className={`pill ${status[0]}`}>● {status[1]}</span>
+          <span className="mono muted">{t.bidNo}</span>
         </div>
         <div className="row">
-          <span className={`step-tag ${tone}`}>
-            {t.state === 'WON' && t.currentStep > 14 ? 'Completed and paid' : open || t.state === 'WON' ? `Step ${t.currentStep} of 14 · ${current?.title ?? ''}` : t.state === 'NO_BID' ? 'No-bid' : t.state === 'LOST' ? 'Lost' : 'Cancelled'}
-          </span>
-          {open && t.currentStep <= 4 && can('bid_upload.edit') && <button type="button" className="btn" onClick={() => setDialog('nobid')}>Mark as No-bid</button>}
-          {open && can('bid_upload.edit') && <button type="button" className="btn ghost" onClick={() => setDialog('cancel')}>Cancelled by Buyer</button>}
-          <OwnerControl tender={t} onDone={reload} />
+          {actions.length > 0 && <ActionsMenu actions={actions} />}
         </div>
       </div>
 
       <Outcome t={t} />
 
-      <div className="g g4">
-        <div className={`card kpi ${t.urgency === 'red' ? 'kpi-bad' : ''}`}>
-          <div className="l">Bid closes</div>
-          <div className="v sm">{fmtShort(t.bidEndDate)}</div>
-          <div className="d">{t.daysLeft != null ? daysLeftLabel(t.daysLeft) : fmtDate(t.bidEndDate)}</div>
+      <div className="fv">
+        <aside className="fv-side">
+          <SideBar t={t} reload={reload} canSee={canSee} />
+        </aside>
+        <div className="fv-main">
+          <div className="card fv-card">
+            {fullBid && (
+              <div className="wf" aria-label="Workflow">
+                {t.steps.map((s) => (
+                  <button key={s.n} type="button" className={`wf-s ${s.status}${s.n === t.currentStep && (open || won) ? ' cur' : ''}`}
+                    title={`${s.title} · ${s.who} · ${STATUS_PILL[s.status][1]}`} disabled={!canSee(s.n)} onClick={() => choose(TAB_OF_STEP(s.n))}>
+                    {s.n} · {SHORT[s.n]}
+                  </button>
+                ))}
+                {current && (open || won) && <span className="wf-next">Next: {t.next.text}</span>}
+              </div>
+            )}
+            <div className="tabs" role="tablist">
+              {tabs.map((x) => (
+                <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} onClick={() => choose(x.id)}>{x.label}</button>
+              ))}
+            </div>
+            <div className="fv-body">
+              {tab === 'details' && <DetailsTab t={t} reload={reload} canSee={canSee} />}
+              {tab === 'tech' && <TechTab t={t} reload={reload} canSee={canSee} />}
+              {tab === 'apply' && <ApplyTab t={t} reload={reload} />}
+              {tab === 'tec' && <TecTab t={t} reload={reload} canSee={canSee} />}
+              {tab === 'final' && <FinalTab t={t} reload={reload} />}
+              {tab === 'order' && <OrderTab t={t} reload={reload} />}
+              {tab === 'docs' && <DocsTab t={t} reload={reload} />}
+            </div>
+          </div>
+
+          {user?.role === 'Admin' && !!t.stepLogs?.length && <Corrections t={t} />}
+          {!!t.activityLogs?.length && <Activity t={t} />}
         </div>
-        {can('apply.view') ? (
-          <div className="card kpi">
-            <div className="l">Quoted price</div>
-            <div className="v sm">{inr(t.quotedPrice)}</div>
-            <div className="d">{t.quotedPrice && t.quantity ? `${inr(Math.round(Number(t.quotedPrice) / t.quantity))} per unit` : 'Entered at step 4'}</div>
-          </div>
-        ) : (
-          <div className="card kpi"><div className="l">Item × quantity</div><div className="v sm">{t.quantity ?? '—'}</div><div className="d">{t.itemCategory}</div></div>
-        )}
-        {can('costing.view') ? (
-          <div className="card kpi kpi-bad">
-            <div className="l">Cost price (Tech)</div>
-            <div className="v sm">{inr(t.costPrice)}</div>
-            <div className="d"><Margin price={t.quotedPrice} cost={t.costPrice} />{!t.costPrice && 'Entered at step 3'}</div>
-          </div>
-        ) : (
-          <div className="card kpi">
-            <div className="l">TEC</div>
-            <div className="v sm">{t.tecDateTime ? fmtShort(t.tecDateTime) : '—'}</div>
-            <div className="d">{t.tecVenue ?? 'Date and place set at step 6'}</div>
-          </div>
-        )}
-        {fullBid ? (
-          <div className="card kpi">
-            <div className="l">EMD · ePBG</div>
-            <div className="v sm">{inr(t.emdAmount)}</div>
-            <div className="d">{t.epbgPercent ? `ePBG ${Number(t.epbgPercent)}% · ${t.epbgDuration ?? '—'} months` : 'No ePBG'}</div>
-          </div>
-        ) : (
-          <div className="card kpi"><div className="l">Bid no.</div><div className="v sm mono">{t.bidNo}</div></div>
-        )}
       </div>
 
-      <div className="tabs big" role="tablist">
-        {tabs.map((x) => (
-          <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} onClick={() => choose(x.id)}>
-            {x.label}<small>{tabNote(x, t)}</small>
-          </button>
-        ))}
-      </div>
-
-      {tab === 'overview' && <Overview t={t} canSee={canSee} />}
-      {tab === 'bid' && <BidTab t={t} reload={reload} canSee={canSee} />}
-      {tab === 'tec' && <TecTab t={t} reload={reload} canSee={canSee} />}
-      {tab === 'final' && <FinalTab t={t} reload={reload} />}
-      {tab === 'order' && <OrderTab t={t} reload={reload} />}
-      {tab === 'docs' && <DocsTab t={t} reload={reload} />}
-
-      {user?.role === 'Admin' && !!t.stepLogs?.length && <Corrections t={t} />}
-
-      {dialog === 'nobid' && (
-        <ReasonDialog title="Mark as no-bid" intro="The bid closes and stays in the records with your reason." label="Reason" action="Mark as no-bid" danger
-          onClose={() => setDialog(null)} onSubmit={async (reason) => { await api(`/tenders/${t.id}/no-bid`, { body: { reason } }); reload(); }} />
-      )}
-      {dialog === 'cancel' && (
-        <ReasonDialog title="Cancelled by the buyer" intro="Use this when the buyer cancels or withdraws the bid on GeM. Scheduled meetings are cancelled too."
-          label="Reason or corrigendum reference" action="Mark as cancelled" danger
-          onClose={() => setDialog(null)} onSubmit={async (reason) => { await api(`/tenders/${t.id}/cancel`, { body: { reason } }); reload(); }} />
-      )}
+      {dialog === 'nobid' && <NoBidDialog t={t} reload={reload} onClose={() => setDialog(null)} />}
+      {dialog === 'cancel' && <CancelDialog t={t} reload={reload} onClose={() => setDialog(null)} />}
     </>
   );
 }
 
-function tabNote(x: (typeof TABS)[number], t: Tender): string {
-  if (x.id === 'overview') return 'All 14 steps';
-  if (x.id === 'docs') return `${t.documents.length} file${t.documents.length === 1 ? '' : 's'}`;
-  const st = x.steps!.map((n) => t.steps[n - 1]!.status).filter((s) => s !== 'optional');
-  const range = `Steps ${x.steps![0]}–${x.steps![x.steps!.length - 1]}`;
-  const word = st.includes('now') ? 'now' : st.includes('closed') ? 'closed' : st.length && st.every((s) => s === 'done') ? 'done' : st.every((s) => s === 'skipped') ? 'skipped' : 'locked';
-  return `${range} · ${word}`;
+function ActionsMenu({ actions }: { actions: { label: string; run: () => void }[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="menu-wrap">
+      <button type="button" className="btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>Actions ▾</button>
+      {open && (
+        <div className="menu" role="menu" onMouseLeave={() => setOpen(false)}>
+          {actions.map((a) => <button key={a.label} type="button" role="menuitem" onClick={() => { setOpen(false); a.run(); }}>{a.label}</button>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Left column of the form view: owner, attachments, next deadlines, tags, created. */
+function SideBar({ t, reload, canSee }: { t: Tender; reload: () => void; canSee: (n: number) => boolean }) {
+  const deadlines: [string, string | null][] = [];
+  if (t.state === 'OPEN') {
+    if (t.prebidDateTime && new Date(t.prebidDateTime) > new Date()) deadlines.push(['Pre-bid', t.prebidDateTime]);
+    if (t.bidEndDate && new Date(t.bidEndDate) > new Date()) deadlines.push(['Bid closes', t.bidEndDate]);
+    if (t.tecDateTime && new Date(t.tecDateTime) > new Date()) deadlines.push(['TEC', t.tecDateTime]);
+    for (const q of t.queries ?? []) if (!q.repliedAt) deadlines.push(['Query reply', q.replyDue]);
+    if (t.representation?.outcome === 'PENDING' && t.representation.deadline) deadlines.push(['Representation', t.representation.deadline]);
+    if (t.matchingOffer && !t.matchingOffer.decision) deadlines.push(['Matching offer reply', t.matchingOffer.respondBy]);
+  }
+  if (t.supplyOrder && !t.supplyOrder.delivery?.doneAt) deadlines.push(['Deliver by', t.supplyOrder.deliverBy]);
+  deadlines.sort((a, b) => new Date(a[1]!).getTime() - new Date(b[1]!).getTime());
+  const tags = [
+    t.reverseAuction && 'RA', t.emdExempt && 'EMD exempt', t.autoExtendDays && `Auto-extend +${t.autoExtendDays}d`,
+    t.matchingOffer && (t.matchingOffer.preference === 'MSE' ? 'MSE' : 'MII Class-1'), t.onHold && 'On hold',
+  ].filter(Boolean) as string[];
+  return (
+    <>
+      <div className="fs">
+        <div className="fs-l">Owner</div>
+        <div className="person"><span className="av">{initials(t.owner?.name ?? '?')}</span>{t.owner?.name ?? 'Not set'}</div>
+        <OwnerControl tender={t} onDone={reload} />
+      </div>
+      <div className="fs">
+        <div className="fs-l">Item × quantity</div>
+        <div>{t.itemCategory ?? '—'} × {t.quantity ?? '—'}</div>
+      </div>
+      {canSee(4) && t.quotedPrice && (
+        <div className="fs">
+          <div className="fs-l">Quoted price</div>
+          <div>{inr(t.quotedPrice)}{t.costPrice && <Margin price={t.quotedPrice} cost={t.costPrice} />}</div>
+        </div>
+      )}
+      <div className="fs">
+        <div className="fs-l">Attachments · {t.documents.length}</div>
+        {t.documents.slice(0, 5).map((d) => <div key={d.id} className="fs-file">{d.title ?? d.fileName}{d.duplicateOf && <span className="pill p-warn" style={{ marginLeft: 6 }}>Duplicate</span>}</div>)}
+        {t.documents.length > 5 && <div className="hint">+{t.documents.length - 5} more in Documents</div>}
+      </div>
+      {deadlines.length > 0 && (
+        <div className="fs">
+          <div className="fs-l">Next Deadlines</div>
+          {deadlines.slice(0, 5).map(([k, v], i) => {
+            const days = v ? Math.ceil((new Date(v).getTime() - Date.now()) / 86_400_000) : null;
+            return <div key={i}>{k} · <b style={days != null && days <= 2 ? { color: "var(--bad)" } : undefined}>{fmtShort(v)}</b></div>;
+          })}
+        </div>
+      )}
+      {tags.length > 0 && (
+        <div className="fs">
+          <div className="fs-l">Tags</div>
+          <div className="chips">{tags.map((x) => <span key={x} className="tag">{x}</span>)}</div>
+        </div>
+      )}
+      <div className="fs hint">
+        Created {fmtShort(t.createdAt, false)}<br />Modified {waited(t.updatedAt) === 'Today' ? 'today' : `${waited(t.updatedAt)} ago`}
+      </div>
+    </>
+  );
+}
+
+const ACTION_TEXT: Record<string, string> = {
+  CREATED: 'created this bid', STEP_DONE: 'finished a step', DOCUMENTS_UPLOADED: 'uploaded documents', ITEMS_UPDATED: 'updated the items',
+  CORRIGENDUM: 'added a corrigendum', QUERY_RECEIVED: 'added a buyer query', QUERY_REPLIED: 'replied to a query', REPRESENTATION_FILED: 'filed a representation',
+  RA_SAVED: 'saved the reverse auction', MATCHING_OFFER: 'recorded a matching offer', OWNER_CHANGED: 'changed the owner', CANCELLED: 'marked it cancelled by the buyer',
+  NO_BID: 'marked it no-bid', CORRECTED: 'corrected a step',
+};
+function Activity({ t }: { t: Tender }) {
+  return (
+    <div className="card">
+      <h2>Activity</h2>
+      <ul className="act">
+        {t.activityLogs!.map((a) => (
+          <li key={a.id}><b>{a.user?.name ?? 'System'}</b> {ACTION_TEXT[a.action] ?? a.action.toLowerCase().replace(/_/g, ' ')} · <span className="muted">{waited(a.createdAt) === 'Today' ? fmtShort(a.createdAt) : `${waited(a.createdAt)} ago`}</span></li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 function Outcome({ t }: { t: Tender }) {
   if (t.state === 'OPEN') return null;
   const text = {
-    WON: <><b>Won.</b> insideFPV is L1. Next: the supply order.</>,
+    OPEN: null,
+    WON: <><b>Won.</b> insideFPV is L1.{t.currentStep === 11 ? ' Next: the supply order.' : ''}</>,
+    WON_MATCHED: <><b>Won by matching L1.</b> {t.matchingOffer?.quantityAwarded ? `${t.matchingOffer.quantityAwarded} units awarded.` : ''}</>,
     LOST: <><b>Lost.</b> {t.lostReason ?? ''}</>,
-    NO_BID: <><b>No-bid.</b> {t.noBidReason ?? ''}</>,
-    CANCELLED: <><b>Cancelled by the buyer.</b> {t.lostReason?.replace(/^Cancelled: /, '') ?? ''}</>,
+    DISQUALIFIED: <><b>Disqualified.</b> {t.disqualifyReason ?? t.lostReason ?? ''}</>,
+    NO_BID: <><b>No-bid{t.noBidCategory ? ` (${NO_BID_CATEGORY[t.noBidCategory] ?? t.noBidCategory})` : ''}.</b> {t.noBidReason ?? ''}</>,
+    CANCELLED: <><b>Cancelled by the buyer{t.cancelledOn ? ` on ${fmtDate(t.cancelledOn)}` : ''}.</b> {t.cancelReason ?? t.lostReason?.replace(/^Cancelled: /, '') ?? ''}</>,
   }[t.state];
-  return <div className={`alert ${t.state === 'WON' ? 'good' : 'bad'} outcome`} role="status">{text}</div>;
+  return <div className={`alert ${isWon(t.state) ? 'good' : 'bad'} outcome`} role="status">{text}</div>;
 }
 
-// ───────────── Overview: all 14 steps ─────────────
+// ───────────── All 16 steps ─────────────
 
 function Overview({ t, canSee }: { t: Tender; canSee: (n: number) => boolean }) {
   return (
     <div className="card">
-      <h2>All 14 Steps <small>Each step unlocks when the one before it is done</small></h2>
+      <h2>All 16 Steps <small>Each step unlocks when the one before it is done; ePBG runs alongside delivery</small></h2>
       <div className="tw">
         <table className="steps-table">
           <thead><tr><th style={{ width: 40 }}>#</th><th>Step</th><th>Who</th><th>Status</th><th>Details</th></tr></thead>
@@ -246,18 +318,23 @@ function stepDetail(s: StepRow, t: Tender): string {
     }
     case 8:
       if (s.status === 'locked' && t.tecDateTime) return `Unlocks ${fmtShort(t.tecDateTime, false)}`;
+      if (t.representation?.outcome === 'PENDING') return `Disqualified · representation pending${t.representation.deadline ? ` (by ${fmtShort(t.representation.deadline, false)})` : ''}`;
       if (t.qualified === true) return `We qualified · ${t.competitors.filter((c) => !c.isUs && c.qualified).length} competitor(s) qualified`;
       if (t.qualified === false) return `Not qualified · ${t.disqualifyReason ?? ''}`;
       return '';
     case 9:
       if (s.status === 'locked') return t.bidEndDate ? `After the bid closes, ${fmtShort(t.bidEndDate)}` : 'After we qualify';
-      return us?.rank ? `We were L${us.rank} at ${inr(us.finalPrice)}` : '';
-    case 10: return s.status === 'done' ? (t.state === 'WON' ? 'Won' : 'Lost') : 'Won if we are L1';
+      return [t.raResult?.madeRa != null && (t.raResult.madeRa ? `RA: closed L${t.raResult.closingRank ?? '?'}` : 'Not in the RA'), us?.rank && `We were L${us.rank} at ${inr(us.finalPrice)}`].filter(Boolean).join(' · ');
+    case 10:
+      if (t.matchingOffer && !t.matchingOffer.decision) return `Matching offer: answer by ${fmtShort(t.matchingOffer.respondBy, false)}`;
+      return s.status === 'done' ? STATE_LABEL[t.state] : 'Won if we are L1, or L2/L3 matching L1';
     case 11: return t.supplyOrder ? `${t.supplyOrder.orderNo ?? ''} · ${fmtShort(t.supplyOrder.orderDate, false)} · deliver by ${fmtShort(t.supplyOrder.deliverBy, false)}` : 'Order date, days, location, final BOM';
-    case 12: return t.supplyOrder?.delivery?.doneAt ? `Delivered ${fmtShort(t.supplyOrder.delivery.doneAt, false)}` : 'Challan, acceptance letter, training sheet, deliverables';
-    case 13: return t.supplyOrder?.atp?.completedAt ? `Completed ${fmtShort(t.supplyOrder.atp.completedAt, false)}`
+    case 12: return t.supplyOrder?.epbg ? 'ePBG submitted' : 'Accounts submits the ePBG, alongside delivery';
+    case 13: return t.supplyOrder?.delivery?.doneAt ? `Delivered ${fmtShort(t.supplyOrder.delivery.doneAt, false)}` : 'Lots with challans, acceptance letter, training sheet, deliverables';
+    case 14: return t.supplyOrder?.atp?.completedAt ? `Completed ${fmtShort(t.supplyOrder.atp.completedAt, false)}`
       : t.supplyOrder?.atp?.at ? `${fmtShort(t.supplyOrder.atp.at)} · ${t.supplyOrder.atp.location ?? ''}` : 'Drone acceptance certificate → Completed';
-    case 14: return t.supplyOrder?.payment ? `Paid ${fmtShort(t.supplyOrder.payment.receivedOn, false)}` : 'Date money reached the bank';
+    case 15: return t.supplyOrder && ['INVOICED', 'PAYMENT_RECEIVED'].includes(t.supplyOrder.stage) ? 'CRAC received, invoice raised' : 'CRAC from the buyer, then our invoice';
+    case 16: return t.supplyOrder?.payment ? `Paid ${fmtShort(t.supplyOrder.payment.receivedOn, false)}` : 'Amount received, with deductions';
     default: return '';
   }
 }
@@ -324,9 +401,9 @@ function Waiting({ t, n, who }: { t: Tender; n: number; who: string }) {
   return null;
 }
 
-// ───────────── Bid & Tech: steps 1–4 ─────────────
+// ───────────── Details: step 1, items, corrigenda, all steps ─────────────
 
-function BidTab({ t, reload, canSee }: { t: Tender; reload: () => void; canSee: (n: number) => boolean }) {
+function DetailsTab({ t, reload, canSee }: { t: Tender; reload: () => void; canSee: (n: number) => boolean }) {
   const { can } = useAuth();
   const at = (n: number) => t.state === 'OPEN' && t.currentStep === n;
   const spec = t.documents.filter((d) => d.type === 'TECH_SPEC' || d.type === 'BID_DOCUMENT' || d.type === 'OTHER');
@@ -351,11 +428,25 @@ function BidTab({ t, reload, canSee }: { t: Tender; reload: () => void; canSee: 
             </>
           )}
         </dl>
+        <ItemsCard t={t} reload={reload} />
         <div style={{ marginTop: 14 }}><DocList tender={t} docs={spec} empty="No documents" /></div>
         {at(1) && can('bid_upload.edit') && (
           <div className="row end"><Link className="btn pri" href={`/tenders/new?id=${t.id}`}>Check details and send to Tech</Link></div>
         )}
       </StepCard>
+      {canSee(1) && <CorrigendaCard t={t} reload={reload} />}
+      <Overview t={t} canSee={canSee} />
+    </div>
+  );
+}
+
+// ───────────── Tech & Cost: steps 2–3 ─────────────
+
+function TechTab({ t, reload, canSee }: { t: Tender; reload: () => void; canSee: (n: number) => boolean }) {
+  const { can } = useAuth();
+  const at = (n: number) => t.state === 'OPEN' && t.currentStep === n;
+  return (
+    <div className="g">
 
       {canSee(2) && (
         <StepCard t={t} n={2} reload={reload}>
@@ -374,6 +465,7 @@ function BidTab({ t, reload, canSee }: { t: Tender; reload: () => void; canSee: 
           {at(3) && can('costing.edit') ? <CostForm tender={t} onDone={reload} /> : t.costPrice ? (
             <>
               <dl className="facts"><Fact t="Cost price" v={inr(t.costPrice)} /></dl>
+              {t.items.length > 0 && <div style={{ marginTop: 12 }}><ItemsTable t={t} /></div>}
               {t.bomItems.length > 0 && (
                 <div className="tw" style={{ marginTop: 12 }}>
                   <table>
@@ -386,15 +478,27 @@ function BidTab({ t, reload, canSee }: { t: Tender; reload: () => void; canSee: 
           ) : <Waiting t={t} n={3} who="Tech" />}
         </StepCard>
       )}
+    </div>
+  );
+}
 
-      {canSee(4) && (
+// ───────────── Application: step 4 ─────────────
+
+function ApplyTab({ t, reload }: { t: Tender; reload: () => void }) {
+  const { can } = useAuth();
+  const at = (n: number) => t.state === 'OPEN' && t.currentStep === n;
+  return (
+    <div className="g">
+      {(
         <StepCard t={t} n={4} reload={reload}>
           {at(4) && can('apply.edit') ? <ApplyForm tender={t} onDone={reload} /> : t.appliedAt ? (
             <>
               <dl className="facts">
                 <Fact t="Applied on GeM" v={fmtDateTime(t.appliedAt)} />
                 <Fact t="Quoted price" v={<>{inr(t.quotedPrice)}<Margin price={t.quotedPrice} cost={t.costPrice} /></>} />
+                <Fact t="EMD" v={t.emdExempt ? 'Exempt (DPIIT startup)' : inr(t.emdAmount)} />
               </dl>
+              {t.items.length > 0 && <div style={{ marginTop: 12 }}><ItemsTable t={t} /></div>}
               <div style={{ marginTop: 12 }}>
                 <DocList tender={t} docs={t.documents.filter((d) => d.type === 'BID_SUBMISSION')} empty="No application documents"
                   canRemove={can('apply.edit') && t.state === 'OPEN' && t.currentStep <= 9} onChanged={reload} />
@@ -513,7 +617,7 @@ function TecTab({ t, reload, canSee }: { t: Tender; reload: () => void; canSee: 
 
       {canSee(8) && (
         <StepCard t={t} n={8} reload={reload}>
-          {open && t.currentStep === 8 && can('tec_outcome.edit') && !t.next.blocked ? <QualificationForm tender={t} onDone={reload} /> : t.qualified != null ? (
+          {open && t.currentStep === 8 && can('tec_outcome.edit') && !t.next.blocked && !t.representation ? <QualificationForm tender={t} onDone={reload} /> : t.qualified != null ? (
             <>
               <dl className="facts" style={{ marginBottom: 12 }}>
                 <Fact t="insideFPV" v={t.qualified ? <span className="pill p-good">Qualified</span> : <span className="pill p-bad">Not qualified</span>} />
@@ -526,8 +630,11 @@ function TecTab({ t, reload, canSee }: { t: Tender; reload: () => void; canSee: 
               </div>
             </>
           ) : <Waiting t={t} n={8} who="Sales" />}
+          <RepresentationCard t={t} reload={reload} />
         </StepCard>
       )}
+
+      <QueriesCard t={t} reload={reload} />
 
       {(can('tec_team.view') || can('tec_outcome.view')) && (
         <div className="card">
@@ -549,7 +656,7 @@ function FinalTab({ t, reload }: { t: Tender; reload: () => void }) {
   const us = t.competitors.find((c) => c.isUs);
   return (
     <div className="g">
-      <StepCard t={t} n={9} reload={reload}>
+      <StepCard t={t} n={9} reload={reload} extra={<RaCard t={t} reload={reload} />}>
         {t.state === 'OPEN' && t.currentStep === 9 && can('final_prices.edit') && !t.next.blocked ? <FinalForm tender={t} onDone={reload} /> : ranked.length ? (
           <div className="tw">
             <table>
@@ -570,21 +677,22 @@ function FinalTab({ t, reload }: { t: Tender; reload: () => void }) {
       </StepCard>
       <StepCard t={t} n={10} reload={reload}>
         {t.steps[9]!.status === 'done'
-          ? <p style={{ margin: 0 }}>{t.state === 'WON' ? <span className="pill p-good">Won</span> : <span className="pill p-bad">Lost</span>} Decided automatically from L1.</p>
-          : <p className="muted" style={{ margin: 0 }}>Set automatically when the final prices are saved: won if insideFPV is L1.</p>}
+          ? <p style={{ margin: 0 }}><span className={STATE_PILL[t.state]}>{STATE_LABEL[t.state]}</span> {t.state === 'WON_MATCHED' ? 'Won by matching L1 under purchase preference.' : 'Decided automatically from L1.'}</p>
+          : <p className="muted" style={{ margin: 0 }}>Set automatically when the final prices are saved: won if insideFPV is L1. As L2/L3 with MSE or Make in India preference, a matching offer can still win part of the quantity.</p>}
+        <MatchingOfferCard t={t} reload={reload} />
       </StepCard>
     </div>
   );
 }
 
-// ───────────── Order & delivery: steps 11–14 ─────────────
+// ───────────── Order & delivery: steps 11–16 ─────────────
 
 function OrderTab({ t, reload }: { t: Tender; reload: () => void }) {
   const { can } = useAuth();
   const router = useRouter();
   const [adding, setAdding] = useState(false);
   const o = t.supplyOrder;
-  const STAGE: Record<string, string> = { SUPPLY_ORDER: 'Supply order', DELIVERY: 'Delivery', ATP: 'ATP', COMPLETED: 'Completed', PAYMENT_RECEIVED: 'Payment received' };
+  const STAGE: Record<string, string> = { SUPPLY_ORDER: 'Supply order', DELIVERY: 'Delivery', ATP: 'ATP', COMPLETED: 'Completed', INVOICED: 'Invoiced', PAYMENT_RECEIVED: 'Payment received' };
   return (
     <div className="g">
       <div className="card">
@@ -601,7 +709,7 @@ function OrderTab({ t, reload }: { t: Tender; reload: () => void }) {
             <Fact t="Delivery place" v={[o.deliveryCity, o.deliveryState].filter(Boolean).join(', ')} />
             <Fact t="Stage" v={STAGE[o.stage]} />
           </dl>
-        ) : t.state === 'WON' ? (
+        ) : isWon(t.state) ? (
           <>
             <p className="muted" style={{ marginTop: 0 }}>This bid is won and has no supply order yet.</p>
             {can('supply_orders.edit') && <button type="button" className="btn pri" onClick={() => setAdding(true)}>Enter supply order</button>}
@@ -609,7 +717,7 @@ function OrderTab({ t, reload }: { t: Tender; reload: () => void }) {
         ) : <p className="muted" style={{ margin: 0 }}>These steps open once the bid is won.</p>}
       </div>
       <div className="card">
-        <h2>Steps 11–14</h2>
+        <h2>Steps 11–16</h2>
         <ol className="mini-steps">
           {t.steps.slice(10).map((s) => <li key={s.n}><b>{s.n}. {s.title}</b> · {s.who} <span className={STATUS_PILL[s.status][0]}>{STATUS_PILL[s.status][1]}</span>{s.done && <span className="hint"> {s.done.by} · {fmtShort(s.done.at, false)}</span>}</li>)}
         </ol>

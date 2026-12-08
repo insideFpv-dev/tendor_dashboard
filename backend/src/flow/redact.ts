@@ -67,6 +67,21 @@ export function redactTender<T extends Record<string, unknown>>(t: T, permission
   if (!can(P.tecOutcome.view) && !can(P.finalPrices.view)) clear('qualified', 'disqualifyReason');
   // The lost reason names L1's price: final-prices viewers only
   if (!can(P.finalPrices.view) && typeof out.lostReason === 'string' && /₹/.test(out.lostReason)) out.lostReason = 'Lost';
+  // Per-item prices follow the same rules: cost (level 1) for cost viewers, quoted for Apply viewers, final for final-price viewers
+  if (Array.isArray(out.items)) {
+    out.items = (out.items as Record<string, unknown>[]).map((i) => ({
+      ...i,
+      ...(can(P.costing.view) ? {} : { costPerUnit: null }),
+      ...(can(P.apply.view) ? {} : { quotedPerUnit: null }),
+      ...(can(P.finalPrices.view) ? {} : { finalPerUnit: null }),
+    }));
+  }
+  if (!can(P.finalPrices.view)) {
+    if (out.raResult && typeof out.raResult === 'object') out.raResult = { ...(out.raResult as object), startPrice: null, finalPrice: null };
+    if (out.matchingOffer && typeof out.matchingOffer === 'object') out.matchingOffer = { ...(out.matchingOffer as object), priceToMatch: null };
+  }
+  if (!can(P.tecOutcome.view) && !can(P.techReview.view)) clear('queries');
+  if (!can(P.tecOutcome.view) && !can(P.finalPrices.view)) clear('representation');
   // 11 · Supply order
   // (Tech needs the order for the ATP and Accounts for the payment, so any order-step View shows it)
   if (![P.supplyOrders.view, P.delivery.view, P.atp.view, P.payment.view].some(can)) clear('supplyOrder', 'order');

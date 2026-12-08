@@ -8,6 +8,7 @@ import { amountError, futureError, placeError } from '@/lib/rules';
 import { fmtDateTime, inr, SPEC_LABEL, type SpecRow, type Tender } from '@/lib/types';
 import { DocList, DocUploader } from './Documents';
 import { Margin } from './Margin';
+import { usePerItem } from './TenderExtras';
 import { PeoplePicker } from './PeoplePicker';
 import { Choice, Field, Footer, ofRole, useEmployees, useStep } from './ui';
 
@@ -92,6 +93,7 @@ export function CostForm({ tender, onDone }: Props) {
       : [{ description: '', make: '', quantity: '1' }],
   );
   const [costPrice, setCostPrice] = useState(tender.costPrice ?? '');
+  const per = usePerItem(tender, 'costPerUnit');
   const update = (i: number, k: string, v: string) => setItems(items.map((it, j) => (j === i ? { ...it, [k]: v } : it)));
   const lines = items.filter((i) => i.description.trim());
 
@@ -117,14 +119,22 @@ export function CostForm({ tender, onDone }: Props) {
         </table>
       </div>
       <button type="button" className="btn sm" onClick={() => setItems([...items, { description: '', make: '', quantity: '1' }])}><IconPlus className="i" stroke={2} /> Add line</button>
-      <div className="form" style={{ marginTop: 18 }}>
-        <Field label="Cost price (₹)" required type="number" inputMode="numeric" min={1} value={costPrice} onChange={setCostPrice}
-          error={amountError(costPrice)} hint="Total cost to supply the full quantity. Sales does not see this." />
-      </div>
+      {per.has ? (
+        <div style={{ marginTop: 18 }}>
+          <h3 className="sub">Cost per unit, per item</h3>
+          <p className="hint" style={{ margin: '0 0 8px' }}>The total cost price is worked out from these. Sales does not see them.</p>
+          {per.table('Cost')}
+        </div>
+      ) : (
+        <div className="form" style={{ marginTop: 18 }}>
+          <Field label="Cost price (₹)" required type="number" inputMode="numeric" min={1} value={costPrice} onChange={setCostPrice}
+            error={amountError(costPrice)} hint="Total cost to supply the full quantity. Sales does not see this." />
+        </div>
+      )}
       <Footer error={error} busy={busy} label="Save cost price"
-        disabled={!costPrice || !!amountError(costPrice) || lines.some((i) => !(Number(i.quantity) >= 1))}
+        disabled={(per.has ? !per.complete || per.bad : !costPrice || !!amountError(costPrice)) || lines.some((i) => !(Number(i.quantity) >= 1))}
         onClick={() => submit('cost', {
-          costPrice: Number(costPrice),
+          ...(per.has ? { prices: per.body } : { costPrice: Number(costPrice) }),
           items: lines.map((i) => ({ description: i.description.trim(), make: i.make.trim() || undefined, quantity: Number(i.quantity) })),
         })} />
     </>
@@ -136,6 +146,7 @@ export function CostForm({ tender, onDone }: Props) {
 export function ApplyForm({ tender, onDone }: Props) {
   const { submit, error, busy } = useStep(tender.id, onDone);
   const [price, setPrice] = useState(tender.quotedPrice ?? '');
+  const per = usePerItem(tender, 'quotedPerUnit');
   const docs = tender.documents.filter((d) => d.type === 'BID_SUBMISSION');
   return (
     <>
@@ -143,16 +154,25 @@ export function ApplyForm({ tender, onDone }: Props) {
       <p className="hint" style={{ margin: '0 0 8px' }}>Technical bid, BOQ, EMD, OEM authorisation, certificates… More can be added until final bidding.</p>
       <DocList tender={tender} docs={docs} canRemove onChanged={onDone} empty="No documents uploaded yet" />
       <div style={{ marginTop: 10 }}><DocUploader tender={tender} type="BID_SUBMISSION" onDone={onDone} /></div>
-      <div className="form" style={{ marginTop: 18 }}>
-        <div className="field">
-          <Field label="Quoted price (₹)" required type="number" inputMode="numeric" min={1} value={price} onChange={setPrice} error={amountError(price)}
-            hint={tender.quantity && Number(price) > 0 ? `${inr(Math.round(Number(price) / tender.quantity))} per unit` : 'The total price entered on GeM.'} />
-          <Margin price={price} cost={tender.costPrice} />
+      {tender.emdExempt && <div className="alert info" style={{ marginTop: 14 }}>EMD exempt: insideFPV is a DPIIT-recognised startup. Attach the exemption certificate with the documents.</div>}
+      {per.has ? (
+        <div style={{ marginTop: 18 }}>
+          <h3 className="sub">Quoted price per unit, per item</h3>
+          {per.table('Quoted')}
+          <Margin price={String(per.total)} cost={tender.costPrice} />
         </div>
-      </div>
+      ) : (
+        <div className="form" style={{ marginTop: 18 }}>
+          <div className="field">
+            <Field label="Quoted price (₹)" required type="number" inputMode="numeric" min={1} value={price} onChange={setPrice} error={amountError(price)}
+              hint={tender.quantity && Number(price) > 0 ? `${inr(Math.round(Number(price) / tender.quantity))} per unit` : 'The total price entered on GeM.'} />
+            <Margin price={price} cost={tender.costPrice} />
+          </div>
+        </div>
+      )}
       <Footer error={error} busy={busy} label="Mark as applied on GeM" note={!docs.length ? 'Upload at least one document first.' : undefined}
-        disabled={!docs.length || !price || !!amountError(price)}
-        onClick={() => submit('apply', { quotedPrice: Number(price) })} />
+        disabled={!docs.length || (per.has ? !per.complete || per.bad : !price || !!amountError(price))}
+        onClick={() => submit('apply', per.has ? { prices: per.body } : { quotedPrice: Number(price) })} />
     </>
   );
 }
@@ -341,13 +361,16 @@ export function QualificationForm({ tender, onDone }: Props) {
   const others = tender.competitors.filter((c) => !c.isUs);
   const [we, setWe] = useState<'YES' | 'NO' | null>(null);
   const [reason, setReason] = useState('');
+  const [deadline, setDeadline] = useState('');
   const [q, setQ] = useState<Record<string, boolean | undefined>>(Object.fromEntries(others.map((c) => [c.competitorId, c.qualified ?? undefined])));
   const allMarked = others.every((c) => q[c.competitorId] !== undefined);
   return (
     <>
       <div className="form">
         <Choice label="Was insideFPV qualified?" value={we} onChange={setWe} options={[{ value: 'YES', label: 'Yes' }, { value: 'NO', label: 'No' }]} />
-        {we === 'NO' && <Field label="Reason" required value={reason} onChange={setReason} maxLength={1000} hint="Closes the bid as lost." />}
+        {we === 'NO' && <Field label="Reason" required value={reason} onChange={setReason} maxLength={1000} />}
+        {we === 'NO' && <Field label="Representation deadline" type="datetime-local" value={deadline} onChange={setDeadline}
+          hint={deadline ? 'The bid stays open while the representation is pending.' : 'From GeM. Leave empty if there is no window: the bid closes as disqualified.'} />}
       </div>
       <h3 className="sub" style={{ marginTop: 16 }}>Competitors</h3>
       <div className="tw" style={{ margin: '0 -20px 8px' }}>
@@ -371,6 +394,7 @@ export function QualificationForm({ tender, onDone }: Props) {
       <Footer error={error} busy={busy} label="Save TEC result" disabled={!we || !allMarked || (we === 'NO' && reason.trim().length < 3)}
         onClick={() => submit('qualification', {
           weQualified: we === 'YES', disqualifyReason: we === 'NO' ? reason.trim() : undefined,
+          representationDeadline: we === 'NO' ? fromIstInput(deadline) : undefined,
           bidders: others.map((c) => ({ competitorId: c.competitorId, qualified: q[c.competitorId]! })),
         })} />
     </>

@@ -10,7 +10,7 @@ export function scopeOf(permissions: string[]): Scope {
   return 'STAGE';
 }
 
-/** Steps (1–14) this user's role can work on, e.g. Tech → 2, 3, 6, 13. */
+/** Steps (1–16) this user's role can work on, e.g. Tech → 2, 3, 6, 14. */
 export function editableSteps(permissions: string[]): number[] {
   return Object.entries(STEP_MODULES)
     .filter(([, mods]) => mods.some((m) => permissions.includes(`${m}.edit`)))
@@ -41,7 +41,7 @@ export function isInvolved(t: TenderAccessFacts, userId: string): boolean {
 }
 
 /** A tender is "at a step" while open (bid flow) or won (order steps 11–14). */
-const active = (state: string) => state === 'OPEN' || state === 'WON';
+const active = (state: string) => state === 'OPEN' || state === 'WON' || state === 'WON_MATCHED';
 
 export function canSeeTender(t: TenderAccessFacts, user: { id: string; permissions: string[] }): boolean {
   const scope = scopeOf(user.permissions);
@@ -63,6 +63,6 @@ export function visibilityWhere(user: { id: string; permissions: string[] }): Pr
     { activityLogs: { some: { userId: user.id } } },
   ];
   const atMySteps: Prisma.TenderWhereInput[] =
-    scope === 'STAGE' ? [{ currentStep: { in: editableSteps(user.permissions) }, state: { in: ['OPEN', 'WON'] } }] : [];
+    scope === 'STAGE' ? [{ currentStep: { in: editableSteps(user.permissions) }, state: { in: ['OPEN', 'WON', 'WON_MATCHED'] } }] : [];
   return { OR: [...involved, ...atMySteps] };
 }
