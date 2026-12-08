@@ -59,7 +59,8 @@ export default function CompanyDocumentsPage() {
           { key: 'owner', label: 'Owner', render: (d) => <Who name={d.owner?.name} /> },
         ]}
         empty={<><h3>No company documents yet</h3><div>Add Udyam/MSE, DPIIT, Make in India Class-1, ISO, OEM authorisations and turnover statements once; then attach them to any bid.</div></>}
-        below={sel && (
+        onClosePanel={() => setSelected(null)}
+        panel={sel && (
           <div className="card">
             <h2>{sel.title}<StatusPill status={sel.status} daysLeft={sel.daysLeft} /></h2>
             <dl className="facts">

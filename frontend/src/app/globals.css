@@ -710,3 +710,13 @@ dl.kv dt { color: var(--ink); } dl.kv dd { margin: 0; }
 .sp-opt { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .lv-note.bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #FEF6D8; }
 .lv-note.bulk select { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 13px; }
+
+/* Selected row's panel (Tech desk, Customers, Competitors, Documents): slides in from the right */
+.lv-scrim { position: fixed; inset: 0; z-index: 40; background: rgba(15, 23, 42, .25); }
+.lv-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 41; width: min(720px, 100vw); overflow-y: auto; background: var(--bg, #f6f7f9);
+  box-shadow: -12px 0 40px rgba(0, 0, 0, .18); padding: 16px; animation: lv-in .18s ease-out; }
+.lv-panel > .card { margin: 0; }
+.lv-panel > .card > h2:first-child { padding-right: 44px; }
+.lv-panel-x { position: absolute; top: 22px; right: 24px; z-index: 1; }
+@keyframes lv-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (max-width: 560px) { .lv-panel { padding: 0; } .lv-panel > .card { border-radius: 0; border: 0; min-height: 100%; } .lv-panel-x { top: 12px; right: 12px; } }

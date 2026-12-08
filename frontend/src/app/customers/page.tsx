@@ -64,7 +64,8 @@ function Customers() {
           { key: 'won', label: 'Won', num: true, render: (c) => c.won },
         ]}
         empty={<><h3>No customers yet</h3><div>They are added automatically when a bid is sent to Tech, or you can add one.</div></>}
-        below={selected && <CustomerPanel key={selected} id={selected} canEdit={can('customers.edit')} onChanged={reload} onDeleted={() => { setSelected(null); reload(); }} />}
+        onClosePanel={() => setSelected(null)}
+        panel={selected && <CustomerPanel key={selected} id={selected} canEdit={can('customers.edit')} onChanged={reload} onDeleted={() => { setSelected(null); reload(); }} />}
       />
 
       {adding && <CustomerDialog onClose={() => setAdding(false)} onSaved={(id) => { setAdding(false); setSelected(id); reload(); }} />}

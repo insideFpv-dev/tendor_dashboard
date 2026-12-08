@@ -69,7 +69,8 @@ function Competitors() {
         ]}
         note={prices ? 'Gap to us: their average final price against ours on the same bid. Negative means they priced below us.' : undefined}
         empty={<><h3>No competitors yet</h3><div>They are added at step 7 of a bid, or here.</div></>}
-        below={selected && <Panel key={selected} id={selected} all={data ?? []} canEdit={can('competitors.edit')} canView={can('competitors.view')}
+        onClosePanel={() => setSelected(null)}
+        panel={selected && <Panel key={selected} id={selected} all={data ?? []} canEdit={can('competitors.edit')} canView={can('competitors.view')}
           onChanged={reload} onGone={() => { setSelected(null); reload(); }} />}
       />
 

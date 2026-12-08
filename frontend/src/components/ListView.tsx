@@ -6,9 +6,9 @@
  * Pages describe their groups, filters and columns; this does the rest.
  */
 
-import { IconArrowDown, IconArrowUp } from '@tabler/icons-react';
+import { IconArrowDown, IconArrowUp, IconX } from '@tabler/icons-react';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 export interface LvColumn<T> { key: string; label: string; num?: boolean; title?: boolean; render: (r: T) => React.ReactNode }
 export interface LvGroup<T> { key: string; label: string; match: (r: T) => boolean; href?: string }
@@ -43,8 +43,11 @@ export function ListView<T>(props: {
   sort: { label: string; value: (r: T) => string | number | null | undefined; desc?: boolean };
   empty: React.ReactNode;
   note?: React.ReactNode;
-  /** Shown under the table (e.g. a work panel for the selected row) */
+  /** Shown under the table */
   below?: React.ReactNode;
+  /** The selected row's panel: slides in from the right, over the list */
+  panel?: React.ReactNode;
+  onClosePanel?: () => void;
 }) {
   const router = useRouter();
   const all = props.rows ?? [];
@@ -154,7 +157,27 @@ export function ListView<T>(props: {
         </div>
         {props.below}
       </div>
+      {props.panel && <SidePanel onClose={props.onClosePanel}>{props.panel}</SidePanel>}
     </div>
+  );
+}
+
+/** Right-hand panel for the selected row; Esc, ✕ or a click outside closes it. */
+function SidePanel({ children, onClose }: { children: React.ReactNode; onClose?: () => void }) {
+  useEffect(() => {
+    // A pop-up opened from the panel closes first; Esc then closes the panel
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.modal-bg')) onClose?.(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <>
+      <div className="lv-scrim" onClick={onClose} />
+      <aside className="lv-panel" role="dialog" aria-modal="false">
+        {onClose && <button type="button" className="btn ghost sm lv-panel-x" onClick={onClose} aria-label="Close"><IconX className="i" stroke={1.8} /></button>}
+        {children}
+      </aside>
+    </>
   );
 }
 

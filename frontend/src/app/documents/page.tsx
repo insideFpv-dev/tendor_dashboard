@@ -56,7 +56,8 @@ export default function DocumentsPage() {
         ]}
         note={data && data.length >= 500 ? 'Showing the latest 500 files. Use the filters to narrow down.' : undefined}
         empty={<><h3>No documents found</h3><div>Files uploaded on bids and supply orders appear here.</div></>}
-        below={sel && (
+        onClosePanel={() => setSelected(null)}
+        panel={sel && (
           <div className="card">
             <h2><span>{sel.title ?? sel.fileName}</span><Link className="btn sm" href={`/tenders/${sel.tender.id}?tab=docs`}>Open the bid</Link></h2>
             <DocList tender={sel.tender} docs={[sel]} onChanged={() => { setSelected(null); reload(); }} />
