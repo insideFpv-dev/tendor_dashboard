@@ -60,6 +60,7 @@ export default function CompanyDocumentsPage() {
         ]}
         empty={<><h3>No company documents yet</h3><div>Add Udyam/MSE, DPIIT, Make in India Class-1, ISO, OEM authorisations and turnover statements once; then attach them to any bid.</div></>}
         onClosePanel={() => setSelected(null)}
+        backLabel="Company Documents"
         panel={sel && (
           <div className="card">
             <h2>{sel.title}<StatusPill status={sel.status} daysLeft={sel.daysLeft} /></h2>

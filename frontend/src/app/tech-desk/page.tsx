@@ -23,7 +23,7 @@ const taskOf = (t: TenderRow): Task | null =>
 type Row = { t: TenderRow; task: Task; hours: number };
 const H = 3_600_000;
 
-/** Tech's work: feasibility (2), cost price (3), Tech TEC attendees (6). List view; the selected bid opens in a side panel. */
+/** Tech's work: feasibility (2), cost price (3), Tech TEC attendees (6). List view; the selected bid opens in the page. */
 export default function TechDesk() {
   const { can } = useAuth();
   const { data, error, reload } = useLoad<TenderRow[]>('/tenders?state=OPEN');
@@ -85,6 +85,7 @@ export default function TechDesk() {
         ]}
         empty={<><h3>All clear</h3><div>Nothing is waiting for Tech.</div></>}
         onClosePanel={() => setSelected(null)}
+        backLabel="Tech Desk"
         panel={sel && <Work key={sel.t.id} id={sel.t.id} task={sel.task} canReview={can('tech_review.edit')} canCost={can('costing.edit')} canTec={can('tec_tech.edit')} onDone={reload} />}
       />
     </>

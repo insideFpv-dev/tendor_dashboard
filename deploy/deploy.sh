@@ -11,8 +11,10 @@ BACKEND_URL="http://localhost:4010/api/auth/me" # answers 401 when the API is up
 FRONTEND_URL="http://localhost:3010/login"
 LOG="$HOME/tender-deploy.log"
 
-say() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG"; }
+say() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*"; }
 cd "$APP_DIR"
+# Everything this script and the commands it runs print goes to the log too (errors included)
+exec > >(tee -a "$LOG") 2>&1
 
 # Only one deploy at a time (a manual run and an Actions run can't overlap)
 exec 9>"$HOME/.tender-deploy.lock"
@@ -86,7 +88,7 @@ healthy() {
 
 rollback() {
   trap - ERR
-  say "FAILED. Going back to ${PREV:0:7}."
+  say "FAILED at: ${1:-health check}. Going back to ${PREV:0:7}."
   git reset -q --hard "$PREV"
   # Database changes from a new migration stay: migrations only add, so the old version still runs
   if build no && restart && healthy; then
@@ -97,7 +99,7 @@ rollback() {
   exit 1
 }
 
-trap rollback ERR
+trap 'rollback "$BASH_COMMAND (line $LINENO)"' ERR
 build yes
 restart
 healthy || rollback

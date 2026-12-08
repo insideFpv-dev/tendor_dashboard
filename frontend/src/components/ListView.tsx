@@ -6,7 +6,7 @@
  * Pages describe their groups, filters and columns; this does the rest.
  */
 
-import { IconArrowDown, IconArrowUp, IconX } from '@tabler/icons-react';
+import { IconArrowDown, IconArrowLeft, IconArrowUp, IconX } from '@tabler/icons-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -45,9 +45,11 @@ export function ListView<T>(props: {
   note?: React.ReactNode;
   /** Shown under the table */
   below?: React.ReactNode;
-  /** The selected row's panel: slides in from the right, over the list */
+  /** The selected row, opened in the page in place of the list (Back returns to the list as it was) */
   panel?: React.ReactNode;
   onClosePanel?: () => void;
+  /** "Back to …" label, e.g. "Customers" */
+  backLabel?: string;
 }) {
   const router = useRouter();
   const all = props.rows ?? [];
@@ -81,8 +83,12 @@ export function ListView<T>(props: {
   const page = shown.slice(0, pageSize);
   const active = Object.values(f).filter(Boolean).length + (first && group !== `0:${first.key}` ? 1 : 0);
 
+  const open = !!props.panel;
   return (
-    <div className="lv">
+    <>
+    {open && <OpenRecord label={props.backLabel} onBack={props.onClosePanel}>{props.panel}</OpenRecord>}
+    {/* Kept mounted while a record is open, so filters, group and page size are as they were on Back */}
+    <div className="lv" style={open ? { display: 'none' } : undefined}>
       <aside className="lv-side" aria-label="Group by">
         {props.sections.map((s, si) => (
           <div key={s.title} style={{ display: 'contents' }}>
@@ -157,7 +163,38 @@ export function ListView<T>(props: {
         </div>
         {props.below}
       </div>
-      {props.panel && <SidePanel onClose={props.onClosePanel}>{props.panel}</SidePanel>}
+    </div>
+    </>
+  );
+}
+
+/**
+ * A record opened from a list, in the page itself. The browser's Back button and Esc also return
+ * to the list.
+ */
+function OpenRecord({ children, label, onBack }: { children: React.ReactNode; label?: string; onBack?: () => void }) {
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+    window.history.pushState({ lvRecord: true }, '');
+    let popped = false;
+    const onPop = () => { popped = true; onBack?.(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.modal-bg')) window.history.back(); };
+    window.addEventListener('popstate', onPop);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      document.removeEventListener('keydown', onKey);
+      // Closed by the page itself (e.g. the record was deleted): take back the history entry we added
+      if (!popped && window.history.state?.lvRecord) window.history.back();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <div className="lv-record">
+      <button type="button" className="btn ghost sm" onClick={() => window.history.back()}>
+        <IconArrowLeft className="i" stroke={1.8} /> Back{label ? ` to ${label}` : ''}
+      </button>
+      {children}
     </div>
   );
 }

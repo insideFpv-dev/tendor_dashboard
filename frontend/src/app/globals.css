@@ -749,3 +749,7 @@ dl.kv dt { color: var(--ink); } dl.kv dd { margin: 0; }
   content: attr(data-tip); position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 30; white-space: nowrap;
   background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 500; padding: 5px 8px; border-radius: 6px; pointer-events: none; }
 .lv-panel .card.bidpanel { grid-template-columns: 1fr; }
+
+/* A record opened from a list, in the page (Back returns to the list) */
+.lv-record { display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
+.lv-record > .btn { align-self: flex-start; }
