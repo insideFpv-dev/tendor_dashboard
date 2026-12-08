@@ -16,7 +16,7 @@ import {
 } from '@/components/TenderExtras';
 import { setCrumb } from '@/components/TopBar';
 import { Activity } from '@/components/Activity';
-import { announceSaved, Fact, useEmployees, useLoad } from '@/components/ui';
+import { announceSaved, Dialog, Fact, useEmployees, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
@@ -51,12 +51,12 @@ export default function TenderPage() {
   const { id } = useParams<{ id: string }>();
   const search = useSearchParams();
   const router = useRouter();
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const { data: raw, error, reload } = useLoad<Tender>(`/tenders/${id}`);
   const t = tenderDefaults(raw);
   const tabParam = TAB_ALIAS[search.get('tab') ?? ''] ?? null;
   const [tab, setTab] = useState<Tab>(tabParam ?? 'details');
-  const [dialog, setDialog] = useState<'nobid' | 'cancel' | null>(null);
+  const [dialog, setDialog] = useState<'nobid' | 'cancel' | 'delete' | null>(null);
 
   // Open on the tab of the current step the first time
   useEffect(() => {
@@ -97,6 +97,7 @@ export default function TenderPage() {
   const actions = [
     open && t.currentStep <= 4 && can('bid_upload.edit') && can('act_cancel.view') && { label: 'Mark as No-bid', run: () => setDialog('nobid') },
     (open || (won && t.currentStep < 17)) && can('bid_upload.edit') && can('act_cancel.view') && { label: 'Cancelled by Buyer', run: () => setDialog('cancel') },
+    user?.realRole === 'Admin' && !user?.viewAs && { label: 'Delete Bid Permanently', run: () => setDialog('delete') },
   ].filter(Boolean) as { label: string; run: () => void }[];
 
   return (
@@ -155,7 +156,41 @@ export default function TenderPage() {
 
       {dialog === 'nobid' && <NoBidDialog t={t} reload={reload} onClose={() => setDialog(null)} />}
       {dialog === 'cancel' && <CancelDialog t={t} reload={reload} onClose={() => setDialog(null)} />}
+      {dialog === 'delete' && <DeleteBidDialog t={t} onClose={() => setDialog(null)} onDeleted={() => router.replace('/bids')} />}
     </>
+  );
+}
+
+/** Admin only: delete a bid and every file on it. The bid number has to be typed to confirm. */
+function DeleteBidDialog({ t, onClose, onDeleted }: { t: Tender; onClose: () => void; onDeleted: () => void }) {
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  async function go() {
+    setBusy(true);
+    setErr('');
+    try {
+      const r = await api<{ bidNo: string; files: number }>(`/tenders/${t.id}`, { method: 'DELETE' });
+      announceSaved(`Bid ${r.bidNo} deleted with ${r.files} file${r.files === 1 ? '' : 's'}`);
+      onDeleted();
+    } catch (e) {
+      setErr((e as Error).message);
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog title="Delete this bid?" onClose={onClose}>
+      <p style={{ marginTop: 0 }}>This deletes the bid, every step, the supply order and all {t.documents.length} file{t.documents.length === 1 ? '' : 's'} on it. It can&apos;t be undone.</p>
+      <div className="field">
+        <label htmlFor="del-bid">Type the bid number to confirm: <span className="mono">{t.bidNo}</span></label>
+        <input id="del-bid" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
+      </div>
+      {err && <div className="alert bad" role="alert">{err}</div>}
+      <div className="row end" style={{ marginTop: 12 }}>
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
+        <button type="button" className="btn danger" disabled={busy || typed.trim() !== t.bidNo} onClick={go}>{busy ? 'Deleting…' : 'Delete Bid'}</button>
+      </div>
+    </Dialog>
   );
 }
 

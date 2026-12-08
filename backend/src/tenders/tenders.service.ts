@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DocumentType, Prisma, TenderState } from '@prisma/client';
 import { AuthUser } from '../auth/guards';
 import { P } from '../auth/permissions';
@@ -37,6 +37,7 @@ const FLOW_INCLUDE = {
  */
 @Injectable()
 export class TendersService {
+  private readonly logger = new Logger('Tenders');
   constructor(
     private prisma: PrismaService,
     private storage: StorageService,
@@ -331,6 +332,23 @@ export class TendersService {
     if (!doc || !canViewDocument(doc.type, user.permissions)) throw new NotFoundException();
     assertCanDownload(user, download);
     return { url: await this.storage.signedUrl(doc.fileUrl, doc.fileName, download) };
+  }
+
+  /**
+   * Admin only: delete a bid for good, with everything on it (steps, items, competitors, supply order,
+   * notifications) and its stored files. Used to clear test bids. Cannot be undone.
+   */
+  async deleteTender(id: string, user: AuthUser) {
+    if (user.realRole !== 'Admin' || user.viewAs) throw new ForbiddenException('Only Admin can delete a bid');
+    const t = await this.prisma.tender.findUnique({ where: { id }, select: { id: true, bidNo: true, documents: { select: { fileUrl: true } } } });
+    if (!t) throw new NotFoundException();
+    await this.prisma.tender.delete({ where: { id } }); // every related row cascades
+    let files = 0;
+    for (const d of t.documents) {
+      await this.storage.remove(d.fileUrl).then(() => files++).catch(() => {}); // the record is gone either way
+    }
+    this.logger.warn(`Bid ${t.bidNo} (${id}) deleted permanently by ${user.name}, ${files} file(s) removed`);
+    return { id, bidNo: t.bidNo, files };
   }
 
   /** Remove a wrongly uploaded application or TEC document while those steps are still open. */

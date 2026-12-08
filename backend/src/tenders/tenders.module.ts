@@ -71,6 +71,12 @@ export class TendersController {
     return this.tenders.documentLink(id, docId, u, download === '1');
   }
 
+  /** Admin only (checked in the service): delete a bid and its files for good. */
+  @Delete(':id')
+  deleteTender(@Param('id') id: string, @CurrentUser() u: AuthUser) {
+    return this.tenders.deleteTender(id, u);
+  }
+
   @Delete(':id/documents/:docId')
   deleteDocument(@Param('id') id: string, @Param('docId') docId: string, @CurrentUser() u: AuthUser) {
     return this.tenders.deleteDocument(id, docId, u);
