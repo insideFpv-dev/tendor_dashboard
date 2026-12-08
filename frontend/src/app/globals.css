@@ -679,3 +679,7 @@ ul.act { list-style: none; margin: 0; padding: 0 0 0 12px; border-left: 1px soli
 .ev.k-rep { background: #FFF1E6; color: #C2410C; }
 .ev.k-other { background: var(--surface-2); color: #525252; }
 .ev b { font-weight: 600; }
+
+/* A table that bleeds to the card's bottom edge (.tw: margin-bottom -18px) must not when something follows it,
+   or the next row (e.g. "Change items") is pulled up over the table's last line */
+.tw:not(:last-child) { margin-bottom: 0; }

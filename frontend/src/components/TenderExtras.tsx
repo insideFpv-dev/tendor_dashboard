@@ -92,7 +92,7 @@ export function ItemsCard({ t, reload }: Props) {
     <div className="subcard">
       <h3 className="sub">Items on the bid</h3>
       <ItemsTable t={t} />
-      {editable && <div className="row end"><button type="button" className="btn sm" onClick={() => setEditing(true)}>Change items</button></div>}
+      {editable && <div className="row" style={{ justifyContent: "flex-end", marginTop: 12, position: "relative", zIndex: 1 }}><button type="button" className="btn sm" onClick={() => setEditing(true)}>Change items</button></div>}
     </div>
   );
 }
@@ -414,7 +414,7 @@ export function RaCard({ t, reload }: Props) {
           <Fact t="Closing rank" v={ra.closingRank ? `L${ra.closingRank}` : null} />
         </dl>
       ) : <p className="muted" style={{ margin: 0 }}>The bid has a reverse auction; details are entered at step 9.</p>}
-      {canEdit && ra && <div className="row end"><button type="button" className="btn sm" onClick={() => setEditing(true)}>Change</button></div>}
+      {canEdit && ra && <div className="row" style={{ justifyContent: "flex-end", marginTop: 12 }}><button type="button" className="btn sm" onClick={() => setEditing(true)}>Change</button></div>}
     </div>
   );
 }
