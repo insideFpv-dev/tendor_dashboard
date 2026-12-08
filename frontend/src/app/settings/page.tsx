@@ -149,7 +149,7 @@ export default function SettingsPage() {
       <Transit rows={data.transit} edit={edit} onChanged={reload} />
 
       <div className="card">
-        <h2>Setting up the connections</h2>
+        <h2>Setting Up the Connections</h2>
         <details>
           <summary>Google Calendar (service account)</summary>
           <ol className="howto">
@@ -198,7 +198,7 @@ function Transit({ rows, edit, onChanged }: { rows: Data['transit']; edit: boole
   }
   return (
     <div className="card">
-      <h2>Transit days from Surat <small>Dispatch by = deliver by − transit days. A city is used first, then its state.</small></h2>
+      <h2>Transit Days from Surat <small>Dispatch by = deliver by − transit days. A city is used first, then its state.</small></h2>
       <div className="tw">
         <table>
           <thead><tr><th>City or state</th><th className="num">Days</th><th style={{ width: 60 }} /></tr></thead>

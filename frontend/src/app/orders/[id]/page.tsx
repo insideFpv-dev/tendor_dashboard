@@ -58,7 +58,7 @@ export default function OrderPage() {
 
       <div className="g g3">
         <div className="card">
-          <h2>Supply order <small>Step 11</small></h2>
+          <h2>Supply Order <small>Step 11</small></h2>
           <dl className="facts">
             <Fact t="Order no." v={<span className="mono">{o.orderNo}</span>} />
             <Fact t="Order date" v={fmtDate(o.orderDate)} />
@@ -70,7 +70,7 @@ export default function OrderPage() {
           {o.erpError && <div className="alert warn" style={{ marginTop: 10 }}>Bid no. and customer were not written to ERPNext: {o.erpError}</div>}
         </div>
         <div className="card">
-          <h2>From tender</h2>
+          <h2>From Tender</h2>
           <dl className="facts">
             <Fact t="Bid no." v={<Link className="mono" href={`/tenders/${o.tender.id}`}>{o.tender.bidNo}</Link>} />
             <Fact t="Item × quantity" v={`${o.tender.itemCategory ?? '—'} × ${o.tender.quantity ?? '—'}`} />
@@ -87,7 +87,7 @@ export default function OrderPage() {
 
       {(o.stage === 'SUPPLY_ORDER' || docs('ORDER_DOCUMENT').length > 0) && (
         <div className="card">
-          <h2>Supply order documents</h2>
+          <h2>Supply Order Documents</h2>
           <DocList tender={o.tender} docs={docs('ORDER_DOCUMENT')} canRemove={early && can('supply_orders.edit') && docs('ORDER_DOCUMENT').length > 1} onRemove={removeDoc} onChanged={reload} empty="No order PDF yet" />
           {early && can('supply_orders.edit') && <div style={{ marginTop: 10 }}><DocUploader tender={o.tender} type="ORDER_DOCUMENT" endpoint={`/orders/${o.id}/documents`} label="Attach the order PDF or an amendment" onDone={reload} /></div>}
         </div>
@@ -355,7 +355,7 @@ function PaymentSection({ o, reload }: { o: Order; reload: () => void }) {
   return (
     <div className={`card stepcard ${open ? 'now' : o.payment ? 'done' : ''}`}>
       <div className="stepcard-h">
-        <div><div className="eyebrow">Step 14 · Accounts</div><h2 style={{ margin: '2px 0 0' }}>Payment received</h2></div>
+        <div><div className="eyebrow">Step 14 · Accounts</div><h2 style={{ margin: '2px 0 0' }}>Payment Received</h2></div>
         {o.payment ? <span className="pill p-good">Paid {fmtDate(o.payment.receivedOn)}</span> : <span className="pill p-info">{open ? 'Now' : 'Locked'}</span>}
       </div>
       {o.payment ? (

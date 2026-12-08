@@ -41,7 +41,7 @@ export default function ReportsPage() {
 
       <div className="g g21">
         <div className="card">
-          <h2>Bids submitted and won <small>Last 12 months, by month applied / decided</small></h2>
+          <h2>Bids Submitted and Won <small>Last 12 months, by month applied / decided</small></h2>
           <div className="bars" role="img" aria-label="Bids submitted and won per month">
             {r.byMonth.map((m) => {
               const [y, mo] = m.month.split('-');
@@ -59,7 +59,7 @@ export default function ReportsPage() {
           <div className="legend"><span><i className="sw b1" />Submitted (applied on GeM)</span><span><i className="sw b2" />Won</span></div>
         </div>
         <div className="card">
-          <h2>From upload to win</h2>
+          <h2>From Upload to Win</h2>
           {r.funnel.map((f) => (
             <div key={f.label} className="hbar">
               <div className="row" style={{ justifyContent: 'space-between' }}><span>{f.label}</span><b>{f.count}</b></div>
@@ -72,7 +72,7 @@ export default function ReportsPage() {
 
       <div className="g g2">
         <div className="card">
-          <h2>Why we lost or passed</h2>
+          <h2>Why We Lost or Passed</h2>
           {!r.reasons.length && <p className="muted">Nothing lost or passed yet.</p>}
           {r.reasons.map((x) => (
             <div key={x.label} className="hbar">
@@ -82,7 +82,7 @@ export default function ReportsPage() {
           ))}
         </div>
         <div className="card">
-          <h2>Latest reasons</h2>
+          <h2>Latest Reasons</h2>
           <ul className="list">
             {!r.recentReasons.length && <li className="muted">None yet</li>}
             {r.recentReasons.map((x) => (

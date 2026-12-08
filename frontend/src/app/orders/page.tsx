@@ -29,10 +29,10 @@ function Orders() {
     <>
       <div className="ph">
         <div>
-          <h1>Supply orders</h1>
+          <h1>Supply Orders</h1>
           <p>Won bids: supply order → delivery → ATP → completed → payment received.</p>
         </div>
-        {can('supply_orders.edit') && <button type="button" className="btn pri" onClick={() => setAdding('any')}><IconPlus className="i" stroke={2} /> Add supply order</button>}
+        {can('supply_orders.edit') && <button type="button" className="btn pri" onClick={() => setAdding('any')}><IconPlus className="i" stroke={2} /> Add Supply Order</button>}
       </div>
       {error && <div className="alert bad" role="alert">{error}</div>}
 
@@ -46,7 +46,7 @@ function Orders() {
 
       {data && data.waiting.length > 0 && (
         <div className="card">
-          <h2>Won bids waiting for their supply order</h2>
+          <h2>Won Bids Waiting for Their Supply Order</h2>
           <ul className="list">
             {data.waiting.map((b) => (
               <li key={b.id}>

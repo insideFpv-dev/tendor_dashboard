@@ -50,6 +50,7 @@ export interface TenderRow {
   noBidReason: string | null;
   lostReason: string | null;
   createdAt: string;
+  updatedAt: string;
   owner: { id: string; name: string } | null;
   tec: { pm: boolean; sales: number; tech: number };
   competitorCount: number;

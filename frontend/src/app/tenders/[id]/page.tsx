@@ -23,8 +23,8 @@ const TABS: { id: Tab; label: string; steps?: number[] }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'bid', label: 'Bid & Tech', steps: [1, 2, 3, 4] },
   { id: 'tec', label: 'Pre-bid & TEC', steps: [5, 6, 7, 8] },
-  { id: 'final', label: 'Final bidding', steps: [9, 10] },
-  { id: 'order', label: 'Order & delivery', steps: [11, 12, 13, 14] },
+  { id: 'final', label: 'Final Bidding', steps: [9, 10] },
+  { id: 'order', label: 'Order & Delivery', steps: [11, 12, 13, 14] },
   { id: 'docs', label: 'Documents' },
 ];
 /** Module whose View permission shows each step (Part D). */
@@ -86,8 +86,8 @@ export default function TenderPage() {
           <span className={`step-tag ${tone}`}>
             {t.state === 'WON' && t.currentStep > 14 ? 'Completed and paid' : open || t.state === 'WON' ? `Step ${t.currentStep} of 14 · ${current?.title ?? ''}` : t.state === 'NO_BID' ? 'No-bid' : t.state === 'LOST' ? 'Lost' : 'Cancelled'}
           </span>
-          {open && t.currentStep <= 4 && can('bid_upload.edit') && <button type="button" className="btn" onClick={() => setDialog('nobid')}>Mark as no-bid</button>}
-          {open && can('bid_upload.edit') && <button type="button" className="btn ghost" onClick={() => setDialog('cancel')}>Cancelled by buyer</button>}
+          {open && t.currentStep <= 4 && can('bid_upload.edit') && <button type="button" className="btn" onClick={() => setDialog('nobid')}>Mark as No-bid</button>}
+          {open && can('bid_upload.edit') && <button type="button" className="btn ghost" onClick={() => setDialog('cancel')}>Cancelled by Buyer</button>}
           <OwnerControl tender={t} onDone={reload} />
         </div>
       </div>
@@ -188,7 +188,7 @@ function Outcome({ t }: { t: Tender }) {
 function Overview({ t, canSee }: { t: Tender; canSee: (n: number) => boolean }) {
   return (
     <div className="card">
-      <h2>All 14 steps <small>Each step unlocks when the one before it is done</small></h2>
+      <h2>All 14 Steps <small>Each step unlocks when the one before it is done</small></h2>
       <div className="tw">
         <table className="steps-table">
           <thead><tr><th style={{ width: 40 }}>#</th><th>Step</th><th>Who</th><th>Status</th><th>Details</th></tr></thead>
@@ -531,7 +531,7 @@ function TecTab({ t, reload, canSee }: { t: Tender; reload: () => void; canSee: 
 
       {(can('tec_team.view') || can('tec_outcome.view')) && (
         <div className="card">
-          <h2>TEC documents <small>Minutes, letters from the buyer, comparison sheets</small></h2>
+          <h2>TEC Documents <small>Minutes, letters from the buyer, comparison sheets</small></h2>
           <DocList tender={t} docs={t.documents.filter((d) => d.type === 'TEC_DOCUMENT')} empty="No TEC documents yet"
             canRemove={open && t.currentStep >= 6 && t.currentStep <= 9 && can('tec_team.edit')} onChanged={reload} />
           {open && t.currentStep >= 6 && t.currentStep <= 9 && can('tec_team.edit') && <div style={{ marginTop: 10 }}><DocUploader tender={t} type="TEC_DOCUMENT" onDone={reload} /></div>}
@@ -672,7 +672,7 @@ function OwnerControl({ tender, onDone }: { tender: Tender; onDone: () => void }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   if (!can('users.edit')) return null;
-  if (!open) return <button type="button" className="btn" onClick={() => setOpen(true)}>Change owner</button>;
+  if (!open) return <button type="button" className="btn" onClick={() => setOpen(true)}>Change Owner</button>;
   async function save() {
     setBusy(true);
     setError('');

@@ -38,7 +38,7 @@ export default function TechDesk() {
     <>
       <div className="ph">
         <div>
-          <h1>Tech desk</h1>
+          <h1>Tech Desk</h1>
           <p>Can we do it? · cost price · Tech TEC attendees</p>
         </div>
       </div>

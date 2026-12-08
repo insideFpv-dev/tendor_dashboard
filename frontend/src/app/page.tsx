@@ -51,7 +51,7 @@ export default function MyWork() {
 
       <div className="g g21">
         <div className="card">
-          <h2>My tasks <small>{data ? `${data.tasks.length}` : ''}</small></h2>
+          <h2>My Tasks <small>{data ? `${data.tasks.length}` : ''}</small></h2>
           {data && !data.tasks.length ? <div className="empty"><h3>Nothing waiting on you</h3><div>New tasks appear here as bids move to your steps.</div></div> : (
             <ul className="list tasks">
               {(data?.tasks ?? []).map((t, i) => (
@@ -74,7 +74,7 @@ export default function MyWork() {
 
         <div className="g" style={{ alignContent: 'start' }}>
           <div className="card">
-            <h2>Coming up <small>Next 14 days</small></h2>
+            <h2>Coming Up <small>Next 14 days</small></h2>
             <ul className="list">
               {data && !data.upcoming.length && <li className="muted">No dates in the next 14 days</li>}
               {(data?.upcoming ?? []).map((u, i) => (
@@ -89,7 +89,7 @@ export default function MyWork() {
             </ul>
           </div>
           <div className="card">
-            <h2>Waiting on others</h2>
+            <h2>Waiting on Others</h2>
             <ul className="list">
               {data && !data.waiting.length && <li className="muted">None of your bids are waiting on someone else</li>}
               {(data?.waiting ?? []).map((w) => (
