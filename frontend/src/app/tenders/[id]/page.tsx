@@ -23,17 +23,19 @@ import {
   fmtDate, fmtDateTime, fmtShort, initials, inr, isWon, NO_BID_CATEGORY, SPEC_LABEL, STATE_LABEL, STATE_PILL, STEP_TITLES, waited,
   type StepStatus, type Tender, tenderDefaults } from '@/lib/types';
 
-type Tab = 'details' | 'tech' | 'apply' | 'tec' | 'final' | 'order' | 'docs';
-const TABS: { id: Tab; label: string; steps?: number[] }[] = [
-  { id: 'details', label: 'Details', steps: [1] },
-  { id: 'tech', label: 'Tech & Cost', steps: [2, 3] },
-  { id: 'apply', label: 'Application', steps: [4] },
-  { id: 'tec', label: 'Pre-bid & TEC', steps: [5, 6, 7, 8] },
-  { id: 'final', label: 'Final Bidding', steps: [9, 10] },
-  { id: 'order', label: 'Order & Delivery', steps: [11, 12, 13, 14, 15, 16] },
-  { id: 'docs', label: 'Documents' },
+/** One row of tabs: the four phases (with progress), then Details and Documents. */
+type Tab = 'bid' | 'eval' | 'order' | 'money' | 'details' | 'docs';
+const PHASES: { id: Tab; label: string; steps: number[] }[] = [
+  { id: 'bid', label: 'Bid', steps: [1, 2, 3, 4] },
+  { id: 'eval', label: 'Evaluation', steps: [5, 6, 7, 8, 9, 10] },
+  { id: 'order', label: 'Order', steps: [11, 12, 13, 14] },
+  { id: 'money', label: 'Money', steps: [15, 16] },
 ];
-const TAB_OF_STEP = (n: number): Tab => TABS.find((x) => x.steps?.includes(n))?.id ?? 'details';
+const TAB_OF_STEP = (n: number): Tab => (n <= 1 ? 'details' : PHASES.find((x) => x.steps.includes(n))?.id ?? 'details');
+/** Old ?tab= links (emails, My Work, other pages) still open the right tab. */
+const TAB_ALIAS: Record<string, Tab> = {
+  bid: 'bid', tech: 'bid', apply: 'bid', eval: 'eval', tec: 'eval', final: 'eval', order: 'order', money: 'money', details: 'details', docs: 'docs',
+};
 /** Module whose View permission shows each step (Part D). */
 const STEP_VIEW: Record<number, string[]> = {
   1: ['bid_upload.view', 'tech_review.view'], 2: ['tech_review.view'], 3: ['costing.view'], 4: ['apply.view'], 5: ['prebid.view'],
@@ -44,10 +46,6 @@ const STATUS_PILL: Record<StepStatus, [string, string]> = {
   done: ['pill p-good', 'Done'], now: ['pill p-info', 'Now'], optional: ['pill p-mute', 'Optional'],
   locked: ['pill p-mute', 'Locked'], skipped: ['pill p-mute', 'Skipped'], closed: ['pill p-bad', 'Closed here'],
 };
-const SHORT: Record<number, string> = {
-  1: 'Upload', 2: 'Feasibility', 3: 'Cost Price', 4: 'Apply', 5: 'Pre-bid', 6: 'TEC Team', 7: 'Competitors', 8: 'Clarifications & Qualified',
-  9: 'RA & Final Prices', 10: 'Result', 11: 'Supply Order', 12: 'ePBG', 13: 'Delivery', 14: 'ATP', 15: 'CRAC & Invoice', 16: 'Payment',
-};
 
 export default function TenderPage() {
   const { id } = useParams<{ id: string }>();
@@ -56,7 +54,7 @@ export default function TenderPage() {
   const { can } = useAuth();
   const { data: raw, error, reload } = useLoad<Tender>(`/tenders/${id}`);
   const t = tenderDefaults(raw);
-  const tabParam = search.get('tab') as Tab | null;
+  const tabParam = TAB_ALIAS[search.get('tab') ?? ''] ?? null;
   const [tab, setTab] = useState<Tab>(tabParam ?? 'details');
   const [dialog, setDialog] = useState<'nobid' | 'cancel' | null>(null);
 
@@ -91,11 +89,10 @@ export default function TenderPage() {
   const open = t.state === 'OPEN';
   const won = isWon(t.state);
   const canSee = (n: number) => (STEP_VIEW[n] ?? []).some(can);
-  const tabs = TABS.filter((x) => !x.steps || x.steps.some(canSee));
+  const phases = PHASES.filter((x) => x.steps.some(canSee));
   const current = t.steps.find((s) => s.n === t.currentStep);
-  const stage = t.currentStep <= 4 ? 'Bid' : t.currentStep <= 10 ? 'Evaluation' : 'Order';
   const status = won && t.currentStep > 16 ? ['p-good', 'Completed and paid']
-    : open || won ? [won ? 'p-good' : 'p-info', `${stage} · ${current?.title ?? ''}`]
+    : open || won ? [won ? 'p-good' : 'p-info', current?.title ?? '']
       : [t.state === 'NO_BID' || t.state === 'CANCELLED' ? 'p-mute' : 'p-bad', STATE_LABEL[t.state]];
   const actions = [
     open && t.currentStep <= 4 && can('bid_upload.edit') && can('act_cancel.view') && { label: 'Mark as No-bid', run: () => setDialog('nobid') },
@@ -123,29 +120,29 @@ export default function TenderPage() {
         </aside>
         <div className="fv-main">
           <div className="card fv-card">
-            {can('workflow_strip.view') && (
-              <div className="wf" aria-label="Workflow">
-                {t.steps.map((s) => (
-                  <button key={s.n} type="button" className={`wf-s ${s.status}${s.n === t.currentStep && (open || won) ? ' cur' : ''}`}
-                    title={`${s.title} · ${s.who} · ${STATUS_PILL[s.status][1]}`} disabled={!canSee(s.n)} onClick={() => choose(TAB_OF_STEP(s.n))}>
-                    {s.n} · {SHORT[s.n]}
+            <div className="tabs ph-tabs" role="tablist" aria-label="Bid sections">
+              {phases.map((x) => {
+                const steps = t.steps.filter((st) => x.steps.includes(st.n));
+                const done = steps.filter((st) => st.status === 'done' || st.status === 'skipped').length;
+                const state = done === steps.length ? 'done' : (open || won) && x.steps.includes(t.currentStep) ? 'now' : 'later';
+                return (
+                  <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} onClick={() => choose(x.id)}>
+                    <span className={`ph-i ${state}`} aria-hidden="true">{state === 'done' ? '✓' : ''}</span>
+                    {x.label}
+                    <span className={`ph-n${state === 'done' ? ' done' : ''}`}>{done}/{steps.length}</span>
                   </button>
-                ))}
-                {current && (open || won) && <span className="wf-next">Next: {t.next.text}</span>}
-              </div>
-            )}
-            <div className="tabs" role="tablist">
-              {tabs.map((x) => (
-                <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} onClick={() => choose(x.id)}>{x.label}</button>
-              ))}
+                );
+              })}
+              <span className="ph-sep" aria-hidden="true" />
+              {canSee(1) ? <button type="button" role="tab" aria-selected={tab === 'details'} onClick={() => choose('details')}>Details</button> : null}
+              <button type="button" role="tab" aria-selected={tab === 'docs'} onClick={() => choose('docs')}>Documents</button>
             </div>
             <div className="fv-body">
               {tab === 'details' && <DetailsTab t={t} reload={reload} canSee={canSee} />}
-              {tab === 'tech' && <TechTab t={t} reload={reload} canSee={canSee} />}
-              {tab === 'apply' && <ApplyTab t={t} reload={reload} />}
-              {tab === 'tec' && <TecTab t={t} reload={reload} canSee={canSee} />}
-              {tab === 'final' && <FinalTab t={t} reload={reload} />}
-              {tab === 'order' && <OrderTab t={t} reload={reload} />}
+              {tab === 'bid' && <div className="g">{(canSee(2) || canSee(3)) && <TechTab t={t} reload={reload} canSee={canSee} />}{canSee(4) && <ApplyTab t={t} reload={reload} />}</div>}
+              {tab === 'eval' && <div className="g">{[5, 6, 7, 8].some(canSee) && <TecTab t={t} reload={reload} canSee={canSee} />}{canSee(9) && <FinalTab t={t} reload={reload} />}</div>}
+              {tab === 'order' && <OrderTab t={t} reload={reload} from={11} to={14} />}
+              {tab === 'money' && <OrderTab t={t} reload={reload} from={15} to={16} />}
               {tab === 'docs' && <DocsTab t={t} reload={reload} />}
             </div>
           </div>
@@ -611,7 +608,7 @@ function FinalTab({ t, reload }: { t: Tender; reload: () => void }) {
 
 // ───────────── Order & delivery: steps 11–16 ─────────────
 
-function OrderTab({ t, reload }: { t: Tender; reload: () => void }) {
+function OrderTab({ t, reload, from, to }: { t: Tender; reload: () => void; from: number; to: number }) {
   const { can } = useAuth();
   const router = useRouter();
   const [adding, setAdding] = useState(false);
@@ -641,9 +638,9 @@ function OrderTab({ t, reload }: { t: Tender; reload: () => void }) {
         ) : <p className="muted" style={{ margin: 0 }}>These steps open once the bid is won.</p>}
       </div>
       <div className="card">
-        <h2>Order Steps</h2>
+        <h2>{from >= 15 ? 'Money Steps' : 'Order Steps'}</h2>
         <ol className="mini-steps">
-          {t.steps.slice(10).map((s) => <li key={s.n}><b>{s.title}</b> · {s.who} <span className={STATUS_PILL[s.status][0]}>{STATUS_PILL[s.status][1]}</span>{s.done && <span className="hint"> {s.done.by} · {fmtShort(s.done.at, false)}</span>}</li>)}
+          {t.steps.filter((s) => s.n >= from && s.n <= to).map((s) => <li key={s.n}><b>{s.title}</b> · {s.who} <span className={STATUS_PILL[s.status][0]}>{STATUS_PILL[s.status][1]}</span>{s.done && <span className="hint"> {s.done.by} · {fmtShort(s.done.at, false)}</span>}</li>)}
         </ol>
       </div>
       {adding && (
