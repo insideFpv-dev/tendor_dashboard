@@ -40,7 +40,6 @@ export const MODULES: ModuleDef[] = [
   { group: 'Records', key: 'reports', label: 'Reports', view: 'Win rate, pipeline, margins and other reports' },
 
   // Special actions (brief v2, Part D): separate switches per role
-  { group: 'Special actions', key: 'workflow_strip', label: 'See the 16-step workflow strip', view: 'The workflow strip on the bid page (default: Admin, Sales Manager, Sales)' },
   { group: 'Special actions', key: 'act_owner', label: 'Change owner, add or remove team members', view: 'On bids they can edit' },
   { group: 'Special actions', key: 'act_cancel', label: 'Mark No-bid or Cancelled by buyer', view: 'Close a bid early' },
   { group: 'Special actions', key: 'act_matching', label: 'Accept or decline a matching offer', view: 'Answer the buyer’s matching offer after final prices' },
@@ -108,7 +107,6 @@ export const P = {
   users: vm('users'),
   activityLog: { view: 'activity_log.view' },
   settings: vm('settings'),
-  workflowStrip: { view: 'workflow_strip.view' },
   actOwner: { view: 'act_owner.view' },
   actCancel: { view: 'act_cancel.view' },
   actMatching: { view: 'act_matching.view' },
@@ -169,7 +167,7 @@ export const DEFAULT_ROLES: Record<string, string[]> = {
     ...both('bid_upload', 'apply', 'prebid', 'tec_team', 'tec_competitors', 'tec_outcome', 'final_prices', 'supply_orders', 'delivery', 'atp',
       'customers', 'competitors', 'company_docs'),
     ...view('tech_review', 'costing', 'tec_tech', 'epbg', 'payment', 'documents', 'reports', 'entry_pass',
-      'workflow_strip', 'act_owner', 'act_cancel', 'act_matching', 'act_bulk', 'act_export', 'act_download'),
+      'act_owner', 'act_cancel', 'act_matching', 'act_bulk', 'act_export', 'act_download'),
   ],
   // Sales: steps 1, 4, 5, 6 (PM + Sales attendees), 7, 8, 9, 11, 13; only bids they own or co-work on.
   // Never sees cost price, BOM cost or margin.
@@ -178,7 +176,7 @@ export const DEFAULT_ROLES: Record<string, string[]> = {
     ...both('bid_upload', 'apply', 'prebid', 'tec_team', 'tec_competitors', 'tec_outcome', 'final_prices',
       'supply_orders', 'delivery', 'atp', 'customers', 'competitors'),
     ...view('tech_review', 'tec_tech', 'epbg', 'payment', 'documents', 'reports', 'company_docs', 'entry_pass',
-      'workflow_strip', 'act_owner', 'act_cancel', 'act_export', 'act_download'),
+      'act_owner', 'act_cancel', 'act_export', 'act_download'),
   ],
   // Head of R&D: all feasibility, cost price, TEC and ATP tech work; assigns Tech desk items
   'Tech Manager': [

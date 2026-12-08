@@ -98,7 +98,7 @@ async function main() {
   const part4 = 'MIGRATION_PART4_ROLES';
   if (!(await prisma.setting.findUnique({ where: { key: part4 } }))) {
     const grants: [string, string[]][] = [
-      ['Sales', ['workflow_strip.view', 'act_owner.view', 'act_cancel.view', 'act_export.view']],
+      ['Sales', ['act_owner.view', 'act_cancel.view', 'act_export.view']],
       ['Accounts', ['bid_upload.view', 'costing.view', 'final_prices.view', 'customers.view', 'documents.view', 'reports.view']],
       ['HR', ['users.view', 'users.edit']],
     ];

@@ -839,3 +839,28 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 [data-theme=dark] .ph-i.now::after { background: #171717; }
 [data-theme=dark] .ph-tabs button { color: #A3A3A3; }
 [data-theme=dark] .ph-tabs button[aria-selected=true] { color: var(--ink); }
+
+/* Bid page: the facts that were in the left form sidebar sit in one bar under the title (owner, team, item, files,
+   deadlines, tags); the page body gets the full width. */
+.fv.fv-full { grid-template-columns: minmax(0, 1fr); }
+.metabar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 28px; padding: 10px 16px; margin-bottom: 14px; font-size: 13px; }
+.metabar .fs { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 3px 6px; min-width: 0; }
+.metabar .fs-l { flex-basis: 100%; font-size: 11px; color: var(--muted); }
+.metabar .fs-col { display: flex; flex-direction: column; gap: 1px; }
+.metabar .fs-item { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.metabar .fs-end { margin-left: auto; align-self: center; white-space: nowrap; }
+.metabar .person { gap: 5px; }
+.metabar .person .av { width: 22px; height: 22px; font-size: 10px; }
+.metabar .person + .person { margin-left: 4px; }
+.metabar .chips { gap: 4px; }
+.metabar .pill { font-size: 11.5px; }
+.metabar .row { gap: 6px; }
+.linkish { border: 0; background: none; padding: 0; font: inherit; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; text-decoration: underline; text-underline-offset: 2px; }
+.metabar .fs > .linkish:has(.i) { color: var(--ink); text-decoration: none; }
+.linkish:hover { color: var(--ink); }
+.metabar .px { border: 0; background: none; padding: 0 2px; color: var(--muted); cursor: pointer; display: inline-grid; place-items: center; }
+.metabar .px .i { width: 13px; height: 13px; }
+.metabar .px:hover { color: var(--bad); }
+.metabar .ib.add { width: 22px; height: 22px; display: inline-grid; place-items: center; border: 1px dashed #D4D4D4; border-radius: 50%; background: var(--surface); color: var(--muted); cursor: pointer; padding: 0; }
+.metabar .ib.add .i { width: 13px; height: 13px; }
+@media (max-width: 860px) { .metabar { gap: 10px 20px; } .metabar .fs-end { margin-left: 0; } }

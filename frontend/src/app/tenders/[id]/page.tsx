@@ -1,6 +1,6 @@
 'use client';
 
-import { IconPencil, IconPlus, IconX } from '@tabler/icons-react';
+import { IconPaperclip, IconPencil, IconPlus, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -112,12 +112,13 @@ export default function TenderPage() {
         </div>
       </div>
 
+      <div className="card metabar" aria-label="Bid facts">
+        <SideBar t={t} reload={reload} canSee={canSee} onFiles={() => choose('docs')} />
+      </div>
+
       <Outcome t={t} />
 
-      <div className="fv">
-        <aside className="fv-side">
-          <SideBar t={t} reload={reload} canSee={canSee} />
-        </aside>
+      <div className="fv fv-full">
         <div className="fv-main">
           <div className="card fv-card">
             <div className="tabs ph-tabs" role="tablist" aria-label="Bid sections">
@@ -173,7 +174,8 @@ function ActionsMenu({ actions }: { actions: { label: string; run: () => void }[
 }
 
 /** Left column of the form view: owner, attachments, next deadlines, tags, created. */
-function SideBar({ t, reload, canSee }: { t: Tender; reload: () => void; canSee: (n: number) => boolean }) {
+/** Bid facts in one bar under the title (owner, team, item, files, deadlines, tags). */
+function SideBar({ t, reload, canSee, onFiles }: { t: Tender; reload: () => void; canSee: (n: number) => boolean; onFiles: () => void }) {
   const { can } = useAuth();
   const deadlines: [string, string | null][] = [];
   if (t.state === 'OPEN') {
@@ -200,8 +202,8 @@ function SideBar({ t, reload, canSee }: { t: Tender; reload: () => void; canSee:
       <CoWorkers t={t} reload={reload} />
       {(t.techAssignee || (can('tech_assign.view') && t.state === 'OPEN' && t.currentStep <= 3)) && <TechAssignee t={t} reload={reload} />}
       <div className="fs">
-        <div className="fs-l">Item × quantity</div>
-        <div>{t.itemCategory ?? '—'} × {t.quantity ?? '—'}</div>
+        <div className="fs-l">Item × Quantity</div>
+        <div className="fs-item" title={`${t.itemCategory ?? '—'} × ${t.quantity ?? '—'}`}>{t.itemCategory ?? '—'} × {t.quantity ?? '—'}</div>
       </div>
       {canSee(4) && t.quotedPrice && (
         <div className="fs">
@@ -210,17 +212,21 @@ function SideBar({ t, reload, canSee }: { t: Tender; reload: () => void; canSee:
         </div>
       )}
       <div className="fs">
-        <div className="fs-l">Attachments · {t.documents.length}</div>
-        {t.documents.slice(0, 5).map((d) => <div key={d.id} className="fs-file">{d.title ?? d.fileName}{d.duplicateOf && <span className="pill p-warn" style={{ marginLeft: 6 }}>Duplicate</span>}</div>)}
-        {t.documents.length > 5 && <div className="hint">+{t.documents.length - 5} more in Documents</div>}
+        <div className="fs-l">Files</div>
+        <button type="button" className="linkish" onClick={onFiles} title={t.documents.map((d) => d.title ?? d.fileName).join('\n')}>
+          <IconPaperclip className="i" stroke={1.8} />{t.documents.length}
+        </button>
+        {t.documents.some((d) => d.duplicateOf) && <span className="pill p-warn">{t.documents.filter((d) => d.duplicateOf).length} duplicate</span>}
       </div>
       {deadlines.length > 0 && (
         <div className="fs">
           <div className="fs-l">Next Deadlines</div>
-          {deadlines.slice(0, 5).map(([k, v], i) => {
+          <div className="fs-col">
+          {deadlines.slice(0, 3).map(([k, v], i) => {
             const days = v ? Math.ceil((new Date(v).getTime() - Date.now()) / 86_400_000) : null;
             return <div key={i}>{k} · <b style={days != null && days <= 2 ? { color: "var(--bad)" } : undefined}>{fmtShort(v)}</b></div>;
           })}
+          </div>
         </div>
       )}
       {tags.length > 0 && (
@@ -229,8 +235,8 @@ function SideBar({ t, reload, canSee }: { t: Tender; reload: () => void; canSee:
           <div className="chips">{tags.map((x) => <span key={x} className="tag">{x}</span>)}</div>
         </div>
       )}
-      <div className="fs hint">
-        Created {fmtShort(t.createdAt, false)}<br />Modified {waited(t.updatedAt) === 'Today' ? 'today' : `${waited(t.updatedAt)} ago`}
+      <div className="fs hint fs-end" title={`Created ${fmtShort(t.createdAt, false)}`}>
+        Modified {waited(t.updatedAt) === 'Today' ? 'today' : `${waited(t.updatedAt)} ago`}
       </div>
     </>
   );
@@ -701,7 +707,7 @@ function OwnerControl({ tender, onDone }: { tender: Tender; onDone: () => void }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   if (!can('act_owner.view')) return null;
-  if (!open) return <button type="button" className="btn sm" onClick={() => setOpen(true)}>Change owner</button>;
+  if (!open) return <button type="button" className="linkish" onClick={() => setOpen(true)}>Change</button>;
   async function save() {
     setBusy(true);
     setError('');
@@ -758,12 +764,12 @@ function CoWorkers({ t, reload }: { t: Tender; reload: () => void }) {
   const choices = people.filter((p) => p.id !== (t.owner?.id ?? '') && p.isActive !== false && !ids.includes(p.id));
   return (
     <div className="fs">
-      <div className="fs-l">Team members</div>
+      <div className="fs-l">Team</div>
       {list.length ? list.map((c) => (
         <div key={c.userId} className="person">
           <span className="av">{initials(c.user.name)}</span>{c.user.name}
           {canEdit && (
-            <button type="button" className="btn ghost sm" style={{ marginLeft: 'auto' }} disabled={busy} title={`Remove ${c.user.name} from the team`} aria-label={`Remove ${c.user.name}`}
+            <button type="button" className="px" disabled={busy} title={`Remove ${c.user.name} from the team`} aria-label={`Remove ${c.user.name}`}
               onClick={() => save(ids.filter((x) => x !== c.userId), `${c.user.name} removed from the team`)}><IconX className="i" stroke={1.8} /></button>
           )}
         </div>
@@ -778,7 +784,7 @@ function CoWorkers({ t, reload }: { t: Tender; reload: () => void }) {
           <button type="button" className="btn ghost sm" onClick={() => { setAdding(false); setPick(''); }}>Cancel</button>
         </div>
       ) : (
-        <button type="button" className="btn sm" onClick={() => setAdding(true)}><IconPlus className="i" stroke={2} /> Add Team Member</button>
+        <button type="button" className="ib add" title="Add team member" aria-label="Add team member" onClick={() => setAdding(true)}><IconPlus className="i" stroke={2} /></button>
       ))}
       {error && <span style={{ color: 'var(--bad)', fontSize: 12.5 }}>{error}</span>}
     </div>

@@ -44,7 +44,7 @@ function cell(m: ModuleDef, r: Role): [string, string] {
   }
   const own = scope === 'OWN' ? ' own' : '';
   if (m.edit && k.has(`${m.key}.edit`)) return scope === 'ASSIGNED' ? ['Assigned', 'c-asg'] : [`Edit${['customers', 'competitors', 'company_docs'].includes(m.key) ? '' : own}`, own && !['customers', 'competitors', 'company_docs'].includes(m.key) ? 'c-own' : 'c-edit'];
-  if (k.has(`${m.key}.view`)) return m.group === 'Special actions' ? ['✓', 'c-view'] : [`View${['customers', 'competitors', 'company_docs', 'workflow_strip'].includes(m.key) ? '' : own}`, 'c-view'];
+  if (k.has(`${m.key}.view`)) return m.group === 'Special actions' ? ['✓', 'c-view'] : [`View${['customers', 'competitors', 'company_docs'].includes(m.key) ? '' : own}`, 'c-view'];
   return ['—', 'c-none'];
 }
 
