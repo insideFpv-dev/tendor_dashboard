@@ -4,6 +4,7 @@ import { IconArrowDown, IconArrowUp, IconCheck, IconPlus } from '@tabler/icons-r
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { ImportBids } from '@/components/ImportBids';
 import { announceSaved, ReasonDialog, useEmployees, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -39,6 +40,7 @@ export default function BidsPage() {
   const [checked, setChecked] = useState<string[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [noBid, setNoBid] = useState<TenderRow | null>(null);
+  const [importing, setImporting] = useState(false);
 
   const bids = useMemo(() => (data ?? []).filter((t) => t.currentStep <= 4), [data]);
   const inEvaluation = (data ?? []).filter((t) => t.currentStep > 4).length;
@@ -83,6 +85,7 @@ export default function BidsPage() {
           <span className="hint">A bid number can be uploaded only once</span>
         </div>
         <div className="row">
+          {can('act_import.view') && <button type="button" className="btn" onClick={() => setImporting(true)}>Import</button>}
           {can('reports.view') && <Link className="btn" href="/reports">Report</Link>}
           {can('bid_upload.edit') && <Link className="btn pri" href="/tenders/new"><IconPlus className="i" stroke={2} /> Add Bid</Link>}
         </div>
@@ -191,6 +194,7 @@ export default function BidsPage() {
         </>
       )}
 
+      {importing && <ImportBids onClose={() => setImporting(false)} onDone={reload} />}
       {noBid && (
         <ReasonDialog title={`Mark ${noBid.bidNo} as no-bid`} intro="The bid closes and stays in the records with your reason." label="Reason" action="Mark as No-bid" danger
           onClose={() => setNoBid(null)}

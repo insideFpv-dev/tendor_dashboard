@@ -116,7 +116,7 @@ export class BomDto {
   @IsString() @MaxLength(140) erpBomName!: string;
 }
 
-const ORDER_DOC_TYPES = ['ORDER_DOCUMENT', 'DELIVERY_CHALLAN', 'ACCEPTANCE_LETTER', 'TRAINING_SHEET', 'ATP_CERTIFICATE', 'PERFORMANCE_CERTIFICATE', 'EPBG_DOCUMENT', 'INVOICE_DOCUMENT', 'BUYER_LETTER', 'OTHER'] as const;
+const ORDER_DOC_TYPES = ['ORDER_DOCUMENT', 'DELIVERY_CHALLAN', 'ACCEPTANCE_LETTER', 'TRAINING_SHEET', 'ATP_CERTIFICATE', 'ATP_PHOTO', 'PERFORMANCE_CERTIFICATE', 'EPBG_DOCUMENT', 'INVOICE_DOCUMENT', 'BUYER_LETTER', 'OTHER'] as const;
 export class OrderDocsDto {
   @IsIn(ORDER_DOC_TYPES) type!: (typeof ORDER_DOC_TYPES)[number];
   @IsOptional() @IsString() titlesJson?: string;
@@ -131,6 +131,7 @@ export class AtpDto {
   @IsOptional() @IsInt() @Min(0) @Max(MAX_QTY) dronesTested?: number;
   @IsOptional() @IsInt() @Min(0) @Max(MAX_QTY) dronesPassed?: number;
   @IsOptional() @IsBoolean() perfCertRequested?: boolean; // performance certificate asked from the buyer
+  @IsOptional() @IsString() @MaxLength(2000) failureNote?: string; // what failed, if not every drone passed
 }
 
 export class PaymentDto {
@@ -148,6 +149,7 @@ const DOC_RULES: Record<(typeof ORDER_DOC_TYPES)[number], { edit: string; stages
   ACCEPTANCE_LETTER: { edit: P.delivery.edit, stages: ['DELIVERY'] },
   TRAINING_SHEET: { edit: P.delivery.edit, stages: ['DELIVERY'] },
   ATP_CERTIFICATE: { edit: P.atp.edit, stages: ['ATP'] },
+  ATP_PHOTO: { edit: P.atp.edit, stages: ['ATP', 'COMPLETED'] },
   PERFORMANCE_CERTIFICATE: { edit: P.atp.edit, stages: ['ATP', 'COMPLETED', 'INVOICED', 'PAYMENT_RECEIVED'] },
   EPBG_DOCUMENT: { edit: P.epbg.edit, stages: ['SUPPLY_ORDER', 'DELIVERY', 'ATP', 'COMPLETED', 'INVOICED', 'PAYMENT_RECEIVED'] },
   INVOICE_DOCUMENT: { edit: P.payment.edit, stages: ['COMPLETED', 'INVOICED'] },
@@ -228,7 +230,7 @@ export class OrdersService {
         },
       }),
       this.prisma.tender.findMany({
-        where: { AND: [{ state: { in: ['WON', 'WON_MATCHED'] }, currentStep: 11, supplyOrder: null }, visibilityWhere(user)] },
+        where: { AND: [{ state: { in: ['WON', 'WON_MATCHED'] }, currentStep: 11, supplyOrder: null, importBatchId: null }, visibilityWhere(user)] }, // imported past bids are records only
         orderBy: { updatedAt: 'desc' },
         select: { id: true, bidNo: true, customerName: true, customerAddress: true, itemCategory: true, quantity: true, updatedAt: true },
       }),
@@ -352,10 +354,15 @@ export class OrdersService {
     await this.done(t.id, 11, user);
     await this.erp.writeBack(order.id);
     await this.reminders.schedule({
-      tenderId: t.id, userIds: [t.ownerId ?? t.createdById], date: by,
-      daysBefore: await this.reminders.daysSetting('DELIVER_BY_REMINDER_DAYS', '7,1'),
+      tenderId: t.id, userIds: [t.ownerId ?? t.createdById], date: by, event: 'DELIVER_BY',
       message: `Supply order ${order.orderNo} (${t.bidNo}) must be delivered by ${fmtIstDate(by)}`,
     });
+    if (order.dispatchBy) {
+      await this.reminders.schedule({
+        tenderId: t.id, userIds: [t.ownerId ?? t.createdById], date: order.dispatchBy, event: 'DISPATCH_BY',
+        message: `Supply order ${order.orderNo} (${t.bidNo}) must leave Surat by ${fmtIstDate(order.dispatchBy)}`,
+      });
+    }
     await this.notifications.notify({
       target: { roles: ['Admin'], userIds: [t.ownerId ?? t.createdById], permissions: [P.delivery.edit] }, actorId: user.id, tenderId: t.id,
       type: 'SUPPLY_ORDER', message: `Supply order ${order.orderNo} entered for ${t.bidNo}. Deliver by ${fmtIstDate(by)}.`,
@@ -468,8 +475,8 @@ export class OrdersService {
     const changedTime = !o.atp?.at || o.atp.at.getTime() !== at.getTime() || o.atp.location !== dto.location.trim();
     await this.prisma.atp.upsert({
       where: { supplyOrderId: id },
-      update: { at, location: dto.location.trim(), techTeam: clean(dto.techTeam), salesTeam: clean(dto.salesTeam), dronesTested: dto.dronesTested ?? null, dronesPassed: dto.dronesPassed ?? null },
-      create: { supplyOrderId: id, at, location: dto.location.trim(), techTeam: clean(dto.techTeam), salesTeam: clean(dto.salesTeam), dronesTested: dto.dronesTested ?? null, dronesPassed: dto.dronesPassed ?? null },
+      update: { at, location: dto.location.trim(), techTeam: clean(dto.techTeam), salesTeam: clean(dto.salesTeam), dronesTested: dto.dronesTested ?? null, dronesPassed: dto.dronesPassed ?? null, failureNote: dto.failureNote?.trim() || null },
+      create: { supplyOrderId: id, at, location: dto.location.trim(), techTeam: clean(dto.techTeam), salesTeam: clean(dto.salesTeam), dronesTested: dto.dronesTested ?? null, dronesPassed: dto.dronesPassed ?? null, failureNote: dto.failureNote?.trim() || null },
     });
     // On the calendar (and Google Calendar for the group, when switched on)
     const existing = await this.prisma.calendarEvent.findFirst({ where: { supplyOrderId: id, kind: 'ATP', status: 'SCHEDULED' } });
@@ -480,8 +487,7 @@ export class OrdersService {
     await this.log(o.tender.id, user, 'ATP_SAVED', { order: o.orderNo, at: dto.at, location: dto.location });
     if (changedTime && at > new Date()) {
       await this.reminders.schedule({
-        tenderId: o.tender.id, userIds: [o.tender.ownerId ?? o.tender.createdById], date: at,
-        daysBefore: await this.reminders.daysSetting('ATP_REMINDER_DAYS', '1'),
+        tenderId: o.tender.id, userIds: [o.tender.ownerId ?? o.tender.createdById], date: at, event: 'ATP',
         message: `ATP for supply order ${o.orderNo} at ${dto.location.trim()}, ${fmtIst(at)}`,
       });
       await this.notifications.notify({
@@ -510,7 +516,7 @@ export class OrdersService {
     await this.done(o.tender.id, 14, user);
     if (warrantyEndsOn) {
       await this.reminders.schedule({
-        tenderId: o.tender.id, userIds: [o.tender.ownerId ?? o.tender.createdById], date: warrantyEndsOn, daysBefore: [90],
+        tenderId: o.tender.id, userIds: [o.tender.ownerId ?? o.tender.createdById], date: warrantyEndsOn, event: 'WARRANTY_END',
         message: `Warranty for supply order ${o.orderNo} (${o.tender.bidNo}) ends on ${fmtIstDate(warrantyEndsOn)}`,
       });
     }
@@ -543,7 +549,7 @@ export class OrdersService {
     if (first) await this.done(o.tender.id, 15, user);
     else await this.log(o.tender.id, user, 'INVOICE_UPDATED', { invoiceNo: dto.invoiceNo });
     if (data.expectedPaymentOn) {
-      await this.reminders.schedule({ tenderId: o.tender.id, userIds: [user.id], date: data.expectedPaymentOn, daysBefore: [0], message: `Payment for invoice ${data.invoiceNo} (${o.tender.bidNo}) is expected today` });
+      await this.reminders.schedule({ tenderId: o.tender.id, userIds: [user.id], date: data.expectedPaymentOn, event: 'PAYMENT_EXPECTED', message: `Payment for invoice ${data.invoiceNo} (${o.tender.bidNo}) is expected today` });
     }
   }
 
@@ -595,7 +601,7 @@ export class OrdersService {
     // Reminder 60 days before the ePBG expires
     await this.reminders.cancel(o.tender.id, `ePBG ${o.epbg?.number ?? ''}`);
     await this.reminders.schedule({
-      tenderId: o.tender.id, userIds: [user.id], date: data.validUntil, daysBefore: [60],
+      tenderId: o.tender.id, userIds: [user.id], date: data.validUntil, event: 'EPBG_EXPIRY',
       message: `ePBG ${data.number} for ${o.orderNo} (${o.tender.bidNo}) expires on ${fmtIstDate(data.validUntil)}`,
     });
   }

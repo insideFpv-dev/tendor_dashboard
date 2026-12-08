@@ -16,6 +16,7 @@ export const DOC_LABEL: Record<TenderDocument['type'], string> = {
   ACCEPTANCE_LETTER: 'Acceptance letter',
   TRAINING_SHEET: 'Training attendance sheet',
   ATP_CERTIFICATE: 'Drone acceptance certificate',
+  ATP_PHOTO: 'ATP test photo',
   PERFORMANCE_CERTIFICATE: 'Performance certificate',
   EPBG_DOCUMENT: 'ePBG',
   INVOICE_DOCUMENT: 'Invoice',

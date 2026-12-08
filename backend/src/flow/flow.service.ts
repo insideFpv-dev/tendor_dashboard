@@ -60,7 +60,7 @@ export class FlowService {
     });
     await this.reminders.schedule({
       tenderId: id, userIds: [ownerOf(t)], date: t.bidEndDate,
-      daysBefore: await this.reminders.daysSetting('BID_END_REMINDER_DAYS', '3,1'),
+      event: 'BID_CLOSE',
       message: `Bid ${t.bidNo} closes on ${fmtIst(t.bidEndDate)}`,
     });
   }
@@ -197,7 +197,7 @@ export class FlowService {
         message: `You are attending the pre-bid for ${t.bidNo} on ${fmtIst(when)} at ${dto.prebidVenue}`,
       });
       await this.reminders.schedule({
-        tenderId: id, userIds: ids, date: when!, daysBefore: await this.reminders.daysSetting('PREBID_REMINDER_DAYS', '1'),
+        tenderId: id, userIds: ids, date: when!, event: 'PREBID',
         message: `Pre-bid meeting for ${t.bidNo} at ${dto.prebidVenue}`,
       });
     }
@@ -324,6 +324,10 @@ export class FlowService {
       })]),
     ]);
     if (!pending) await this.done(id, 8, user, dto.weQualified ? 'QUALIFIED' : 'DISQUALIFIED');
+    if (pending) {
+      const deadline = new Date(dto.representationDeadline!);
+      await this.reminders.schedule({ tenderId: id, userIds: [ownerOf(t)], date: deadline, event: 'REPRESENTATION', message: `File the representation for ${t.bidNo} by ${fmtIst(deadline)}` });
+    }
     const team = await this.teamIds(id);
     await this.notifications.notify({
       target: { roles: ['Admin'], userIds: [ownerOf(t), ...team] }, actorId: user.id, tenderId: id, email: !dto.weQualified,
@@ -431,7 +435,7 @@ export class FlowService {
       await this.reminders.cancel(id, `Bid ${t.bidNo} closes`);
       await this.reminders.schedule({
         tenderId: id, userIds: [ownerOf(t)], date: newEnd,
-        daysBefore: await this.reminders.daysSetting('BID_END_REMINDER_DAYS', '3,1'),
+        event: 'BID_CLOSE',
         message: `Bid ${t.bidNo} closes on ${fmtIst(newEnd)}`,
       });
     }
@@ -453,7 +457,7 @@ export class FlowService {
     const q = await this.prisma.clarificationQuery.create({
       data: { tenderId: id, receivedAt, question: dto.question.trim(), replyDue, ownerId: dto.ownerId ?? ownerOf(t) },
     });
-    await this.reminders.schedule({ tenderId: id, userIds: [q.ownerId!], date: replyDue, daysBefore: [1, 0], message: `Reply to the buyer's query on ${t.bidNo} by ${fmtIst(replyDue)}` });
+    await this.reminders.schedule({ tenderId: id, userIds: [q.ownerId!], date: replyDue, event: 'CLARIFICATION_DUE', message: `Reply to the buyer's query on ${t.bidNo} by ${fmtIst(replyDue)}` });
     await this.log(id, user, 'QUERY_RECEIVED', { question: dto.question });
     await this.notifications.notify({
       target: { roles: ['Admin'], userIds: [q.ownerId!] }, actorId: user.id, tenderId: id,
@@ -503,9 +507,14 @@ export class FlowService {
   // ──────────────── Step 9 · reverse auction ────────────────
 
   async ra(id: string, user: AuthUser, dto: RaDto) {
-    await this.load(id, user, 'ra');
+    const t = await this.load(id, user, 'ra');
+    const before = await this.prisma.reverseAuction.findUnique({ where: { tenderId: id } });
     const data = { at: dto.at ? new Date(dto.at) : null, madeRa: dto.madeRa ?? null, startPrice: dto.startPrice ?? null, finalPrice: dto.finalPrice ?? null, closingRank: dto.closingRank ?? null };
     await this.prisma.reverseAuction.upsert({ where: { tenderId: id }, update: data, create: { tenderId: id, ...data } });
+    if (data.at && data.at.getTime() !== before?.at?.getTime()) {
+      await this.reminders.cancel(id, `Reverse auction for ${t.bidNo}`);
+      await this.reminders.schedule({ tenderId: id, userIds: [ownerOf(t), ...(await this.teamIds(id))], date: data.at, event: 'RA', message: `Reverse auction for ${t.bidNo} at ${fmtIst(data.at)}` });
+    }
     await this.log(id, user, 'RA_SAVED', { madeRa: dto.madeRa, closingRank: dto.closingRank });
   }
 
@@ -526,7 +535,7 @@ export class FlowService {
       }),
       this.prisma.tender.update({ where: { id }, data: { state: 'OPEN', currentStep: 10, status: 'RESULT_AWAITED', lossCategory: null } }),
     ]);
-    await this.reminders.schedule({ tenderId: id, userIds: [ownerOf(t)], date: respondBy, daysBefore: [1, 0], message: `Respond to the matching offer on ${t.bidNo} by ${fmtIst(respondBy)}` });
+    await this.reminders.schedule({ tenderId: id, userIds: [ownerOf(t)], date: respondBy, event: 'MATCHING_OFFER', message: `Respond to the matching offer on ${t.bidNo} by ${fmtIst(respondBy)}` });
     await this.log(id, user, 'MATCHING_OFFER', { preference: dto.preference, priceToMatch: dto.priceToMatch });
     await this.notifications.notify({
       target: { roles: ['Admin'], userIds: [ownerOf(t)] }, actorId: user.id, tenderId: id, email: true,
@@ -664,7 +673,7 @@ export class FlowService {
   private async remindTec(t: Tender, when: Date, venue: string, userIds: string[]) {
     if (!userIds.length) return;
     await this.reminders.schedule({
-      tenderId: t.id, userIds, date: when, daysBefore: await this.reminders.daysSetting('TEC_REMINDER_DAYS', '1'),
+      tenderId: t.id, userIds, date: when, event: 'TEC',
       message: `TEC for ${t.bidNo} at ${venue}, ${fmtIst(when)}`,
     });
   }

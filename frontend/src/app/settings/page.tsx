@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { placeError } from '@/lib/rules';
 
-interface Setting { key: string; label: string; kind: 'bool' | 'email' | 'days' | 'url' | 'text' | 'field' | 'int'; value: string }
+interface Setting { key: string; label: string; kind: 'bool' | 'email' | 'days' | 'url' | 'text' | 'field' | 'int' | 'time' | 'weekdays'; value: string }
 interface Data {
   settings: Setting[];
   calendar: { configured: boolean; enabled: boolean; sender: string; group: string; pending: number; lastError: string | null };
@@ -15,7 +15,7 @@ interface Data {
   transit: { id: string; place: string; days: number }[];
 }
 
-const GROUPS: { title: string; intro: string; keys: string[]; test?: 'calendar' | 'erp' }[] = [
+const GROUPS: { title: string; intro: string; keys: string[]; test?: 'calendar' | 'erp' | 'summary' }[] = [
   {
     title: 'Google Calendar', test: 'calendar',
     intro: 'TECs and ATPs become calendar invites for the group. Needs a Google Workspace service account with domain-wide delegation, set in backend/.env.',
@@ -28,9 +28,11 @@ const GROUPS: { title: string; intro: string; keys: string[]; test?: 'calendar' 
   },
   { title: 'Canva and links', intro: 'The acceptance letter format, and the dashboard address used in invite links.', keys: ['CANVA_ACCEPTANCE_TEMPLATE_URL', 'APP_URL'] },
   {
-    title: 'Reminders', intro: 'Days before each date when people get a reminder. Several values: separate with commas, e.g. 3,1.',
-    keys: ['BID_END_REMINDER_DAYS', 'PREBID_REMINDER_DAYS', 'TEC_REMINDER_DAYS', 'ATP_REMINDER_DAYS', 'DELIVER_BY_REMINDER_DAYS', 'ON_HOLD_DEFAULT_REMINDER_DAYS'],
+    title: 'Daily Summary Email', test: 'summary',
+    intro: 'Every working day: counts, bids closing in 3 days, items stuck with Tech, this week’s TECs, ATPs and ePBGs, and money. Each person only sees what their role allows; empty emails aren’t sent.',
+    keys: ['DAILY_SUMMARY_ENABLED', 'DAILY_SUMMARY_TIME', 'DAILY_SUMMARY_DAYS', 'DAILY_SUMMARY_ROLES', 'DAILY_SUMMARY_SECTIONS'],
   },
+  { title: 'On Hold', intro: 'When Tech puts a bid on hold without a date.', keys: ['ON_HOLD_DEFAULT_REMINDER_DAYS'] },
 ];
 
 /** Admin: integrations, reminders and the transit table (credentials stay in backend/.env). */
@@ -42,7 +44,7 @@ export default function SettingsPage() {
   const [saveError, setSaveError] = useState('');
   const [busy, setBusy] = useState('');
   const [test, setTest] = useState<Record<string, { ok: boolean; text: string }>>({});
-  const edit = can('users.edit');
+  const edit = can('settings.edit');
 
   useEffect(() => {
     if (data) setValues(Object.fromEntries(data.settings.map((s) => [s.key, s.value])));
@@ -67,10 +69,13 @@ export default function SettingsPage() {
       setBusy('');
     }
   }
-  async function run(kind: 'calendar' | 'erp' | 'retry') {
+  async function run(kind: 'calendar' | 'erp' | 'retry' | 'summary') {
     setBusy(kind);
     try {
-      if (kind === 'retry') {
+      if (kind === 'summary') {
+        const r = await api<{ sent: boolean; empty: boolean }>('/settings/daily-summary/test', { method: 'POST' });
+        setTest({ ...test, summary: { ok: r.sent || r.empty, text: r.empty ? 'Nothing to report for you today, so no email was sent.' : r.sent ? 'Today’s summary was emailed to you.' : 'The email could not be sent (check the email settings in backend/.env).' } });
+      } else if (kind === 'retry') {
         await api('/settings/calendar/retry', { method: 'POST' });
         setTest({ ...test, calendar: { ok: true, text: 'Sent what was waiting. Check below for any error.' } });
         reload();
@@ -122,7 +127,7 @@ export default function SettingsPage() {
               ) : (
                 <div key={k} style={{ marginBottom: 10 }}>
                   <Field label={s.label} value={values[k] ?? ''} onChange={(v) => setValues({ ...values, [k]: v })}
-                    type={s.kind === 'email' ? 'email' : s.kind === 'url' ? 'url' : 'text'} />
+                    type={s.kind === 'email' ? 'email' : s.kind === 'url' ? 'url' : s.kind === 'time' ? 'time' : 'text'} />
                 </div>
               );
             })}
@@ -134,7 +139,7 @@ export default function SettingsPage() {
             {g.test && edit && (
               <div className="row">
                 <button type="button" className="btn sm" disabled={!!busy} onClick={() => run(g.test!)}>
-                  {busy === g.test ? <span className="spin" /> : <IconPlugConnected className="i" stroke={1.8} />} Test connection
+                  {busy === g.test ? <span className="spin" /> : <IconPlugConnected className="i" stroke={1.8} />} {g.test === 'summary' ? 'Send me today’s summary' : 'Test connection'}
                 </button>
                 {g.test === 'calendar' && data.calendar.enabled && data.calendar.pending > 0 && (
                   <button type="button" className="btn sm" disabled={!!busy} onClick={() => run('retry')}>{busy === 'retry' && <span className="spin" />} Send waiting invites</button>
@@ -146,6 +151,7 @@ export default function SettingsPage() {
         ))}
       </div>
 
+      <ReminderRules edit={edit} />
       <Transit rows={data.transit} edit={edit} onChanged={reload} />
 
       <div className="card">
@@ -222,3 +228,77 @@ function Transit({ rows, edit, onChanged }: { rows: Data['transit']; edit: boole
     </div>
   );
 }
+
+interface Rule {
+  event: string; label: string; escalateHint: string | null; canEscalate: boolean; hasOffsets: boolean;
+  offsets: string; recipients: string[]; enabled: boolean; escalateAfterHours: number | null; escalateTo: string[];
+}
+const WHO: Record<string, string> = { DEFAULT: 'People on the bid', ADMIN: 'Admin', MANAGERS: 'Managers', ACCOUNTS: 'Accounts', HR: 'HR' };
+
+/** Settings → Reminders: per event, when (e.g. 3d,1d,6h), who, and escalation (brief v2, Part F 4). */
+function ReminderRules({ edit }: { edit: boolean }) {
+  const { data, error, reload } = useLoad<Rule[]>('/settings/reminders');
+  const [rows, setRows] = useState<Rule[]>([]);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState('');
+  useEffect(() => { if (data) setRows(data); }, [data]);
+  const set = (i: number, patch: Partial<Rule>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const dirty = (r: Rule) => JSON.stringify(r) !== JSON.stringify(data?.find((d) => d.event === r.event));
+  const badOffsets = (s: string) => s.trim() !== '' && !/^\s*\d{1,3}\s*[dhDH]\s*(,\s*\d{1,3}\s*[dhDH]\s*)*$/.test(s);
+  async function save(r: Rule) {
+    setBusy(r.event);
+    setMsg(null);
+    try {
+      await api(`/settings/reminders/${r.event}`, { method: 'PUT', body: { offsets: r.offsets, recipients: r.recipients, enabled: r.enabled, escalateAfterHours: r.canEscalate ? r.escalateAfterHours : null, escalateTo: r.escalateTo } });
+      setMsg({ ok: true, text: `${r.label}: saved. New reminders follow it; ones already scheduled keep their time.` });
+      reload();
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy('');
+    }
+  }
+  const chips = (list: string[], on: (v: string[]) => void, disabled: boolean) => (
+    <div className="chips">
+      {Object.entries(WHO).map(([k, l]) => (
+        <label key={k} className="row" style={{ gap: 4, fontSize: 12.5 }}>
+          <input type="checkbox" disabled={disabled} checked={list.includes(k)} onChange={(e) => on(e.target.checked ? [...list, k] : list.filter((x) => x !== k))} /> {l}
+        </label>
+      ))}
+    </div>
+  );
+  return (
+    <div className="card" style={{ padding: 0 }}>
+      <h2 style={{ padding: '14px 18px 0' }}>Reminders <small>In the app and by email. When: days (d) or hours (h) before, e.g. 3d,1d,6h</small></h2>
+      {error && <div className="alert bad">{error}</div>}
+      {msg && <div className={`alert ${msg.ok ? 'good' : 'bad'}`} style={{ margin: '0 18px 10px' }}>{msg.text}</div>}
+      <div style={{ overflowX: 'auto' }}>
+        <table className="lv-table">
+          <thead><tr><th>Event</th><th style={{ width: 60 }}>On</th><th style={{ width: 150 }}>When</th><th>Who</th><th>Escalation</th><th /></tr></thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={r.event}>
+                <td className="title" style={{ whiteSpace: 'normal' }}>{r.label}</td>
+                <td><input type="checkbox" aria-label={`${r.label} on`} disabled={!edit} checked={r.enabled} onChange={(e) => set(i, { enabled: e.target.checked })} /></td>
+                <td>{r.hasOffsets ? (
+                  <input aria-label={`${r.label}: when`} disabled={!edit} value={r.offsets} onChange={(e) => set(i, { offsets: e.target.value })}
+                    style={{ width: 130, borderColor: badOffsets(r.offsets) ? 'var(--bad)' : undefined }} />
+                ) : <span className="muted">—</span>}</td>
+                <td>{r.hasOffsets ? chips(r.recipients, (v) => set(i, { recipients: v }), !edit) : <span className="muted">—</span>}</td>
+                <td style={{ whiteSpace: 'normal' }}>{r.canEscalate ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <span><input type="number" min={1} max={720} aria-label={`${r.label}: escalate after`} disabled={!edit} value={r.escalateAfterHours ?? ''} style={{ width: 64 }}
+                      onChange={(e) => set(i, { escalateAfterHours: e.target.value ? Number(e.target.value) : null })} /> <span className="hint">{r.escalateHint}</span></span>
+                    {chips(r.escalateTo, (v) => set(i, { escalateTo: v }), !edit)}
+                  </div>
+                ) : <span className="muted">—</span>}</td>
+                <td>{edit && dirty(r) && <button type="button" className="btn pri sm" disabled={busy === r.event || badOffsets(r.offsets)} onClick={() => save(r)}>Save</button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+

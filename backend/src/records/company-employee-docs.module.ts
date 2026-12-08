@@ -26,6 +26,8 @@ import { contentMatches, sha256 } from '../documents/file-checks';
 import { MailService } from '../mail/mail.module';
 import { NotificationsModule, NotificationsService } from '../notifications/notifications.module';
 import { PrismaService } from '../prisma/prisma.module';
+import { RemindersModule, RemindersService } from '../reminders/reminders.module';
+import { parseOffsets } from '../reminders/reminder-rules';
 import { TendersModule } from '../tenders/tenders.module';
 import { TendersService } from '../tenders/tenders.service';
 import {
@@ -92,6 +94,7 @@ export class CompanyDocsService {
   private readonly logger = new Logger('CompanyDocs');
   constructor(
     private prisma: PrismaService, private storage: StorageService, private tenders: TendersService, private notifications: NotificationsService,
+    private reminders: RemindersService,
   ) {}
 
   async list() {
@@ -195,11 +198,14 @@ export class CompanyDocsService {
   async remindExpiring() {
     try {
       const now = new Date();
-      const soon = new Date(now.getTime() + 30 * 86_400_000);
-      const company = await this.prisma.companyDocument.findMany({ where: { validUntil: { gte: now, lte: soon }, expiryNotifiedAt: null } });
+      // How early: the longest offset of the "Company document expires" rule (Settings → Reminders; default 30 days)
+      const rule = await this.reminders.rule('COMPANY_DOC_EXPIRY');
+      const lead = rule.enabled && rule.offsets.trim() ? Math.max(...parseOffsets(rule.offsets)) : 0;
+      const soon = new Date(now.getTime() + Math.max(lead, 30 * 86_400_000));
+      const company = rule.enabled ? await this.prisma.companyDocument.findMany({ where: { validUntil: { gte: now, lte: new Date(now.getTime() + lead) }, expiryNotifiedAt: null } }) : [];
       for (const d of company) {
         await this.notifications.notify({
-          target: { roles: ['Admin'], permissions: [P.companyDocs.edit], userIds: d.ownerId ? [d.ownerId] : [] }, actorId: 'system', email: true,
+          target: { permissions: [P.companyDocs.edit], userIds: await this.reminders.usersFor(rule.recipients, d.ownerId ? [d.ownerId] : []) }, actorId: 'system', email: true,
           type: 'COMPANY_DOC_EXPIRING', message: `Company document "${d.title}" expires on ${fmtIstDate(d.validUntil!)}. Upload the renewed one before it is needed on a bid.`,
         });
         await this.prisma.companyDocument.update({ where: { id: d.id }, data: { expiryNotifiedAt: now } });
@@ -486,7 +492,7 @@ export class EmployeeDocsController {
 }
 
 @Module({
-  imports: [DocumentsModule, NotificationsModule, TendersModule],
+  imports: [DocumentsModule, NotificationsModule, TendersModule, RemindersModule],
   controllers: [CompanyDocsController, TenderCompanyDocsController, EmployeeDocsController],
   providers: [CompanyDocsService, EmployeeDocsService],
 })

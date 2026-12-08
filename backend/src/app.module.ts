@@ -9,6 +9,8 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { OrdersModule } from './orders/orders.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { CompanyEmployeeDocsModule } from './records/company-employee-docs.module';
+import { DailySummaryModule } from './summary/daily-summary.module';
+import { ImportsModule } from './imports/imports.module';
 import { RecordsModule } from './records/records.module';
 import { RemindersModule } from './reminders/reminders.module';
 import { TendersModule } from './tenders/tenders.module';
@@ -30,6 +32,8 @@ import { WorkModule } from './work/work.module';
     TendersModule,
     RecordsModule,
     CompanyEmployeeDocsModule,
+    DailySummaryModule,
+    ImportsModule,
     OrdersModule,
     WorkModule,
   ],

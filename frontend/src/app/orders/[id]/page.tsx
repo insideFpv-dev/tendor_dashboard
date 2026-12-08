@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { LinesEditor } from '@/components/AddOrder';
+import { AtpFiles, OfflineStrip, sendOrKeep } from '@/components/AtpOnSite';
 import { DocList, DocUploader } from '@/components/Documents';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { EntryPassTable } from '@/components/TenderExtras';
@@ -580,6 +581,7 @@ function AtpSection({ o, reload, removeDoc, google }: { o: Order; reload: () => 
   const [salesOthers, setSalesOthers] = useState<string[]>([]);
   const [tested, setTested] = useState(a?.dronesTested != null ? String(a.dronesTested) : '');
   const [passed, setPassed] = useState(a?.dronesPassed != null ? String(a.dronesPassed) : '');
+  const [failure, setFailure] = useState(a?.failureNote ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -589,21 +591,22 @@ function AtpSection({ o, reload, removeDoc, google }: { o: Order; reload: () => 
   }, [employees, a]);
   const nameOf = (id: string) => employees.find((e) => e.id === id)?.name ?? '';
   const countsErr = tested !== '' && passed !== '' && Number(passed) > Number(tested) ? 'Drones passed can’t be more than drones tested' : '';
+  const someFailed = tested !== '' && passed !== '' && Number(passed) < Number(tested);
 
   async function save() {
     setBusy(true);
     setError('');
     try {
-      await api(`/orders/${o.id}/atp`, {
-        method: 'PUT',
-        body: {
+      const r = await sendOrKeep({
+        orderId: o.id, label: 'ATP details', path: `/orders/${o.id}/atp`, method: 'PUT',
+        json: {
           at: fromIstInput(when), location: place.trim(),
           techTeam: [...techIds.map(nameOf), ...techOthers], salesTeam: [...salesIds.map(nameOf), ...salesOthers],
           dronesTested: tested === '' ? undefined : Number(tested), dronesPassed: passed === '' ? undefined : Number(passed),
+          failureNote: someFailed ? failure.trim() : undefined,
         },
       });
-      announceSaved('ATP saved');
-      reload();
+      if (r === 'sent') { announceSaved('ATP saved'); reload(); } else announceSaved('ATP kept on this phone; it is sent when online');
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -621,6 +624,7 @@ function AtpSection({ o, reload, removeDoc, google }: { o: Order; reload: () => 
           {a?.completedAt ? <span className="pill p-good">Completed {fmtDate(a.completedAt)}</span> : <span className="pill p-info">{open ? 'Now' : 'Locked'}</span>}
         </div>
       </div>
+      {can('atp.edit') && <OfflineStrip orderId={o.id} reload={reload} />}
       {!open && !a?.at && <p className="muted" style={{ margin: 0 }}>Opens once the delivery is done.</p>}
       {editable ? (
         <>
@@ -633,9 +637,11 @@ function AtpSection({ o, reload, removeDoc, google }: { o: Order; reload: () => 
               placeholder="Type a name and press Enter, or pick from Sales" emptyText="Type a name and press Enter" />
             <Field label="Drones tested" type="number" inputMode="numeric" min={0} value={tested} onChange={setTested} error={rangeError(tested, 0, 1_000_000)} hint="After the ATP" />
             <Field label="Drones passed" type="number" inputMode="numeric" min={0} value={passed} onChange={setPassed} error={countsErr || rangeError(passed, 0, 1_000_000)} />
+            {someFailed && <Field label="What failed" full textarea required value={failure} onChange={setFailure} maxLength={2000}
+              hint={`${Number(tested) - Number(passed)} not passed: which drones, what went wrong, what happens next`} />}
           </div>
           <Footer error={error} busy={busy} label="Save ATP" note={a?.at ? undefined : 'The group gets a calendar invite when the Google Calendar sync is on.'}
-            disabled={!when || !place.trim() || !!placeError(place) || !!countsErr || techIds.length + techOthers.length + salesIds.length + salesOthers.length === 0}
+            disabled={!when || !place.trim() || !!placeError(place) || !!countsErr || (someFailed && !failure.trim()) || techIds.length + techOthers.length + salesIds.length + salesOthers.length === 0}
             onClick={save} />
         </>
       ) : a?.at ? (
@@ -645,16 +651,12 @@ function AtpSection({ o, reload, removeDoc, google }: { o: Order; reload: () => 
           <Fact t="Tech team" v={a.techTeam.join(', ')} />
           <Fact t="Sales team" v={a.salesTeam.join(', ')} />
           <Fact t="Drones tested · passed" v={a.dronesTested != null ? `${a.dronesTested} · ${a.dronesPassed ?? '—'}` : null} />
+          {a.failureNote && <Fact t="What failed" v={a.failureNote} />}
         </dl>
       ) : null}
 
-      {(open || o.documents.some((d) => d.type === 'ATP_CERTIFICATE')) && (
-        <>
-          <h3 className="sub" style={{ marginTop: 18 }}>Drone acceptance certificate</h3>
-          <DocList tender={o.tender} docs={o.documents.filter((d) => d.type === 'ATP_CERTIFICATE')} canRemove={editable} onRemove={removeDoc} onChanged={reload} empty="Not attached yet" />
-          {editable && <div style={{ marginTop: 10 }}><DocUploader tender={o.tender} type="ATP_CERTIFICATE" endpoint={`/orders/${o.id}/documents`} label="Attach the drone acceptance certificate" onDone={reload} /></div>}
-          {open && <p className="hint">{o.atpMissing.length ? `Completed once these are in: ${o.atpMissing.join(', ')}.` : ''}</p>}
-        </>
+      {(open || o.documents.some((d) => d.type === 'ATP_CERTIFICATE' || d.type === 'ATP_PHOTO')) && (
+        <AtpFiles o={o} editable={editable} canPhoto={(open || o.stage === 'COMPLETED') && can('atp.edit')} reload={reload} removeDoc={removeDoc} />
       )}
       {a && (a.techTeam.length + a.salesTeam.length > 0) && (
         <EntryPassTable supplyOrderId={o.id} people={[...a.techTeam.map((n) => ({ n, side: 'Tech' })), ...a.salesTeam.map((n) => ({ n, side: 'Sales' }))].map(({ n, side }) => ({

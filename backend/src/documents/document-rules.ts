@@ -38,6 +38,7 @@ export const VIEW_PERMISSION: Record<DocumentType, string[]> = {
   TRAINING_SHEET: [P.delivery.view],
   ATP_CERTIFICATE: [P.atp.view],
   PERFORMANCE_CERTIFICATE: [P.atp.view, P.supplyOrders.view],
+  ATP_PHOTO: [P.atp.view],
   EPBG_DOCUMENT: [P.epbg.view],
   INVOICE_DOCUMENT: [P.payment.view],
   CORRIGENDUM: [P.bidUpload.view, P.techReview.view],
@@ -68,7 +69,7 @@ export function stageOf(type: DocumentType): 'BID' | 'TEC' | 'ORDER' | 'DELIVERY
     case 'TEC_DOCUMENT': case 'REPRESENTATION_LETTER': return 'TEC';
     case 'ORDER_DOCUMENT': case 'EPBG_DOCUMENT': case 'INVOICE_DOCUMENT': case 'BUYER_LETTER': return 'ORDER';
     case 'DELIVERY_CHALLAN': case 'ACCEPTANCE_LETTER': case 'TRAINING_SHEET': return 'DELIVERY';
-    case 'ATP_CERTIFICATE': case 'PERFORMANCE_CERTIFICATE': return 'ATP';
+    case 'ATP_CERTIFICATE': case 'PERFORMANCE_CERTIFICATE': case 'ATP_PHOTO': return 'ATP';
     default: return 'BID';
   }
 }

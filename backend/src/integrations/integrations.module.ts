@@ -14,7 +14,7 @@ import { googleCredentials, GoogleCalendarClient } from './google-calendar';
 
 // ───────────────────────── Settings (Admin) ─────────────────────────
 
-type Kind = 'bool' | 'email' | 'days' | 'url' | 'text' | 'field' | 'int';
+type Kind = 'bool' | 'email' | 'days' | 'url' | 'text' | 'field' | 'int' | 'time' | 'weekdays';
 /** Every setting the Settings page can change, with its default. Credentials are NOT here: they stay in .env. */
 export const SETTINGS: Record<string, { def: string; kind: Kind; label: string }> = {
   CALENDAR_SYNC_ENABLED: { def: 'false', kind: 'bool', label: 'Send TEC and ATP invites to Google Calendar' },
@@ -27,12 +27,14 @@ export const SETTINGS: Record<string, { def: string; kind: Kind; label: string }
   ERP_CUSTOMER_FIELD: { def: 'custom_customer', kind: 'field', label: 'Customer field on BOM' },
   CANVA_ACCEPTANCE_TEMPLATE_URL: { def: '', kind: 'url', label: 'Acceptance letter format in Canva' },
   APP_URL: { def: 'http://localhost:3010', kind: 'url', label: 'Dashboard address (for links in invites)' },
-  BID_END_REMINDER_DAYS: { def: '3,1', kind: 'days', label: 'Remind before the bid closes (days)' },
-  PREBID_REMINDER_DAYS: { def: '1', kind: 'days', label: 'Remind before a pre-bid (days)' },
-  TEC_REMINDER_DAYS: { def: '1', kind: 'days', label: 'Remind before a TEC (days)' },
-  ATP_REMINDER_DAYS: { def: '1', kind: 'days', label: 'Remind before an ATP (days)' },
-  DELIVER_BY_REMINDER_DAYS: { def: '7,1', kind: 'days', label: 'Remind before deliver-by (days)' },
+  // Reminder timings now live in Settings → Reminders (reminder rules)
   ON_HOLD_DEFAULT_REMINDER_DAYS: { def: '3', kind: 'int', label: 'On hold: review after (days)' },
+  // Daily summary email (brief v2, Part F 5)
+  DAILY_SUMMARY_ENABLED: { def: 'true', kind: 'bool', label: 'Send the daily summary email' },
+  DAILY_SUMMARY_TIME: { def: '08:00', kind: 'time', label: 'Daily summary: time (IST)' },
+  DAILY_SUMMARY_DAYS: { def: '1,2,3,4,5,6', kind: 'weekdays', label: 'Daily summary: days (1 = Monday … 7 = Sunday)' },
+  DAILY_SUMMARY_ROLES: { def: 'Admin,Management,Sales Manager,Tech Manager', kind: 'text', label: 'Daily summary: roles that get it (comma-separated)' },
+  DAILY_SUMMARY_SECTIONS: { def: 'closing,tech,week,money', kind: 'text', label: 'Daily summary: sections (closing, tech, week, money)' },
 };
 
 export function settingError(kind: Kind, v: string): string | null {
@@ -41,6 +43,8 @@ export function settingError(kind: Kind, v: string): string | null {
   if (kind === 'days') return /^\d{1,3}(,\d{1,3})*$/.test(v.replace(/\s/g, '')) ? null : 'must be days separated by commas, e.g. 3,1';
   if (kind === 'int') return /^\d{1,3}$/.test(v) ? null : 'must be a number of days';
   if (kind === 'url') return v === '' || /^https?:\/\/\S+$/.test(v) ? null : 'must be a web address starting with http:// or https://';
+  if (kind === 'time') return /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? null : 'must be a time like 08:00';
+  if (kind === 'weekdays') return /^[1-7](,[1-7])*$/.test(v.replace(/\s/g, '')) ? null : 'must be days 1–7 separated by commas';
   if (kind === 'field') return /^[a-z][a-z0-9_]{1,60}$/.test(v) ? null : 'must be a field name like custom_section';
   return v.length <= 500 ? null : 'is too long';
 }
@@ -66,7 +70,7 @@ export class SettingsService {
     for (const [key, raw] of Object.entries(values)) {
       const s = SETTINGS[key];
       if (!s) { errors.push(`${key} is not a setting`); continue; }
-      const v = String(raw ?? '').trim().replace(s.kind === 'days' ? /\s/g : /^$/, '');
+      const v = String(raw ?? '').trim().replace(s.kind === 'days' || s.kind === 'weekdays' ? /\s/g : /^$/, '');
       const err = settingError(s.kind, v);
       if (err) errors.push(`${s.label} ${err}`);
       else clean.push([key, v]);

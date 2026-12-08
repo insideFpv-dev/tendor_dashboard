@@ -23,7 +23,7 @@ export class WorkService {
   /** Tenders the user can see, shaped for the work rules. */
   private async tenders(user: AuthUser, where: Prisma.TenderWhereInput = {}): Promise<WorkTender[]> {
     const rows = await this.prisma.tender.findMany({
-      where: { AND: [where, visibilityWhere(user)] },
+      where: { AND: [where, visibilityWhere(user), { importBatchId: null }] }, // imported past bids have no tasks
       select: {
         id: true, bidNo: true, customerName: true, itemCategory: true, quantity: true, state: true, currentStep: true, onHold: true,
         ownerId: true, createdById: true, bidEndDate: true, bidOpeningAt: true, prebidDateTime: true, prebidVenue: true,

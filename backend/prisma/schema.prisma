@@ -37,6 +37,7 @@ enum DocumentType {
   ACCEPTANCE_LETTER   // step 12 (client's letter, from the Canva format)
   TRAINING_SHEET      // step 12
   ATP_CERTIFICATE     // step 14: drone acceptance certificate
+  ATP_PHOTO           // step 14: test photos taken on site
   PERFORMANCE_CERTIFICATE // step 14: performance certificate from the buyer
   EPBG_DOCUMENT       // step 12
   INVOICE_DOCUMENT    // step 15
@@ -275,6 +276,9 @@ model Tender {
   // Tech desk: the engineer this bid's feasibility / cost price is assigned to (Tech Manager assigns)
   techAssigneeId String?
   techAssignee   User?   @relation("TechAssignee", fields: [techAssigneeId], references: [id], onDelete: SetNull)
+  // Imported past bid: a closed record (no tasks, reminders or invites); undo removes it
+  importBatchId  String?
+  importBatch    ImportBatch? @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -680,6 +684,7 @@ model Atp {
   completedAt      DateTime?
   perfCertRequestedOn DateTime? // performance certificate asked from the buyer
   perfCertDocId    String?
+  failureNote      String?   // what failed, if not every drone passed
 }
 
 /// Step 14, recorded by Accounts
@@ -752,6 +757,7 @@ model ClarificationQuery {
   reply      String?
   repliedAt  DateTime?
   ownerId    String?   // who answers it (Sales, or Tech for technical points)
+  escalatedAt DateTime? // still unanswered close to the due time: owner and Admin were told
   createdAt  DateTime  @default(now())
 
   @@index([tenderId])
@@ -1008,4 +1014,32 @@ model PermissionLog {
   at       DateTime @default(now())
 
   @@index([at])
+}
+
+
+/// Reminder rules (Settings → Reminders): when to remind before each kind of date, who, and escalation
+model ReminderRule {
+  event              String   @id   // BID_CLOSE, CLARIFICATION_DUE, TEC, … (see reminder-rules.ts)
+  offsets            String          // "3d,1d,6h"
+  recipients         String[] @default([])  // DEFAULT, ADMIN, MANAGERS, ACCOUNTS, HR
+  enabled            Boolean  @default(true)
+  escalateAfterHours Int?
+  escalateTo         String[] @default([])
+  updatedAt          DateTime @updatedAt
+}
+
+/// One import of past bids from Excel; can be undone for 7 days
+model ImportBatch {
+  id           String    @id @default(cuid())
+  byId         String
+  fileName     String
+  rows         Int
+  created      Int
+  skipped      Int
+  errors       Int
+  customerIds  String[]  @default([]) // customers this import created
+  competitorIds String[] @default([]) // competitors this import created
+  createdAt    DateTime  @default(now())
+  undoneAt     DateTime?
+  tenders      Tender[]
 }

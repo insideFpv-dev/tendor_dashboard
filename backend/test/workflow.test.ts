@@ -682,3 +682,56 @@ test('roles: several roles give the widest access; co-workers and Tech desk assi
   assert.equal(canSeeTender(t, tech('other')), false); // not assigned, even though it's at their step
   assert.equal(canSeeTender(t, { id: 'mgr', permissions: ['tech_review.edit'] }), true); // Tech Manager: at their steps
 });
+
+test('reminder rules: offsets in days and hours', async () => {
+  const r = await import('../src/reminders/reminder-rules');
+  assert.deepEqual(r.parseOffsets('3d,1d,6h'), [72, 24, 6].map((h) => h * 3_600_000));
+  assert.equal(r.offsetsError('3d, 1d, 6h'), '');
+  assert.match(r.offsetsError('3 days'), /isn't an offset/);
+  const close = new Date('2026-12-18T08:30:00Z');
+  const times = r.remindTimes(close, '3d,1d,6h', new Date('2026-12-16T00:00:00Z'));
+  assert.deepEqual(times.map((t) => t.toISOString()), ['2026-12-17T08:30:00.000Z', '2026-12-18T02:30:00.000Z']); // 3 days before is past
+  assert.equal(r.daysToOffsets('7, 1'), '7d,1d');
+});
+
+test('import past bids: columns, dates, results, duplicates; xlsx round trip', async () => {
+  const ir = await import('../src/imports/import-rules');
+  const x = await import('../src/imports/xlsx');
+  const header = ['Bid No', 'Customer', 'Item', 'Qty', 'Bid Closes', 'Quoted Price', 'Result', 'L1 Price', 'L1 Bidder'];
+  const m = ir.suggestMapping(header);
+  assert.equal(m.bidNo, 0);
+  assert.equal(m.result, 6);
+  assert.equal(m.l1Bidder, 8);
+  assert.equal(ir.parseResult('Won'), 'WON');
+  assert.equal(ir.parseResult('won (matched L1)'), 'WON_MATCHED');
+  assert.equal(ir.parseResult('No Bid'), 'NO_BID');
+  assert.equal(ir.parseResult('maybe'), null);
+  assert.equal(ir.parseMoney('₹ 45,00,000'), 4500000);
+  assert.ok(Number.isNaN(ir.parseMoney('abc') as number));
+  assert.equal(ir.parseDate('18-12-2025')!.toISOString(), '2025-12-17T18:30:00.000Z'); // midnight IST
+  assert.equal(ir.parseDate('18 Dec 2025 14:00')!.toISOString(), '2025-12-18T08:30:00.000Z');
+  assert.equal(ir.parseDate('46009')!.toISOString().slice(0, 10), '2025-12-17'); // Excel serial for 18 Dec 2025, as IST midnight
+  assert.equal(ir.parseDate('soon'), undefined);
+  const rows = [header,
+    ['GEM/2025/B/1', '3 NAGA Regt', 'FPV Drone', '50', '18-12-2025', '4500000', 'Lost', '4200000', 'ABC Drones'],
+    ['GEM/2025/B/2', '', '', '', '', '', 'Won', '', ''],
+    ['GEM/2025/B/1', '', '', '', '', '', 'Lost', '', ''],
+    ['GEM/2025/B/3', '', '', 'ten', '', '', 'Lost', '', ''],
+    ['GEM/2025/B/4', '', '', '', '', '', 'Lost', '', ''],
+  ];
+  const checked = ir.checkRows(rows, m, new Set(['gem/2025/b/4']));
+  assert.deepEqual(checked.map((c) => c.status), ['ready', 'ready', 'duplicate', 'error', 'duplicate']);
+  const buf = x.writeXlsx(header, [rows[1]!]);
+  assert.deepEqual(x.readXlsx(buf), [header, rows[1]]);
+  assert.deepEqual(x.readCsv('Bid No;Result\n"GEM/1";"Won"\n'), [['Bid No', 'Result'], ['GEM/1', 'Won']]);
+});
+
+test('daily summary: empty sections are left out, all empty means no email', async () => {
+  const { summaryText } = await import('../src/summary/summary-text');
+  assert.equal(summaryText('Asha Rao', '8 Dec 2026', { counts: [{ label: 'closing in 3 days', n: 0 }], sections: [{ title: 'Bids closing in 3 days', lines: [] }] }, 'http://x'), null);
+  const t = summaryText('Asha Rao', '8 Dec 2026', { counts: [{ label: 'closing in 3 days', n: 1 }, { label: 'payments overdue', n: 0 }], sections: [{ title: 'Bids closing in 3 days', lines: [{ text: '3 NAGA · GEM/1', href: '/tenders/t1' }] }, { title: 'Money', lines: [] }] }, 'http://x')!;
+  assert.match(t, /Good morning Asha/);
+  assert.match(t, /1 closing in 3 days\./);
+  assert.ok(!t.includes('payments overdue') && !t.includes('MONEY'));
+  assert.match(t, /http:\/\/x\/tenders\/t1/);
+});

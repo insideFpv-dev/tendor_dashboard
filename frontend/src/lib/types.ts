@@ -81,7 +81,7 @@ export interface TenderRow {
 export interface TenderDocument {
   id: string;
   type: 'BID_DOCUMENT' | 'TECH_SPEC' | 'BID_SUBMISSION' | 'TEC_DOCUMENT' | 'ORDER_DOCUMENT' | 'OTHER'
-    | 'DELIVERY_CHALLAN' | 'ACCEPTANCE_LETTER' | 'TRAINING_SHEET' | 'ATP_CERTIFICATE'
+    | 'DELIVERY_CHALLAN' | 'ACCEPTANCE_LETTER' | 'TRAINING_SHEET' | 'ATP_CERTIFICATE' | 'ATP_PHOTO'
     | 'PERFORMANCE_CERTIFICATE' | 'EPBG_DOCUMENT' | 'INVOICE_DOCUMENT' | 'CORRIGENDUM' | 'REPRESENTATION_LETTER' | 'BUYER_LETTER';
   stage?: 'BID' | 'TEC' | 'ORDER' | 'DELIVERY' | 'ATP';
   title: string | null;
@@ -211,7 +211,7 @@ export interface Order {
   quantityChanges: { id: string; changedOn: string; qtyBefore: number; qtyAfter: number; newDeliverBy: string | null }[];
   tender: { id: string; bidNo: string; customerName: string | null; customerAddress: string | null; itemCategory: string | null; quantity: number | null; state: TenderState; owner: { id: string; name: string } | null };
   delivery: { id: string; doneAt: string | null; lines: DeliveryLine[] } | null;
-  atp: { at: string | null; location: string | null; techTeam: string[]; salesTeam: string[]; dronesTested: number | null; dronesPassed: number | null; completedAt: string | null; perfCertRequestedOn?: string | null; perfCertDocId?: string | null } | null;
+  atp: { at: string | null; location: string | null; techTeam: string[]; salesTeam: string[]; dronesTested: number | null; dronesPassed: number | null; failureNote?: string | null; completedAt: string | null; perfCertRequestedOn?: string | null; perfCertDocId?: string | null } | null;
   payment: {
     receivedOn: string; amount?: string; bankRef?: string; recordedBy?: { name: string }; amountExpected?: string | null;
     deductions?: { type: string; amount: string; note: string | null }[]; check?: { due: number; diff: number; matches: boolean } | null;

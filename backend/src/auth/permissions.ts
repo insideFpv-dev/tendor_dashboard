@@ -47,6 +47,7 @@ export const MODULES: ModuleDef[] = [
   { group: 'Special actions', key: 'act_bulk', label: 'Bulk change owner', view: 'Select bids on the Bids list and give them a new owner in one step' },
   { group: 'Special actions', key: 'act_export', label: 'Export to Excel', view: 'Export lists and reports' },
   { group: 'Special actions', key: 'act_correct', label: 'Correct a finished step', view: 'Change a finished step, with a reason (logged)' },
+  { group: 'Special actions', key: 'act_import', label: 'Import past bids', view: 'Import past bids from Excel, and undo an import within 7 days' },
   { group: 'Special actions', key: 'tech_assign', label: 'Assign Tech desk items', view: 'Give Tech desk items to an engineer (Tech Manager)' },
 
   { group: 'Admin', key: 'users', label: 'Users & roles', view: 'See users and roles', edit: 'Add users, change roles, create and edit roles' },
@@ -114,6 +115,7 @@ export const P = {
   actExport: { view: 'act_export.view' },
   actCorrect: { view: 'act_correct.view' },
   techAssign: { view: 'tech_assign.view' },
+  actImport: { view: 'act_import.view' },
 } as const;
 
 /** Which modules' Edit acts on a tender at each step (1–16). Step 10 (result) is automatic. */

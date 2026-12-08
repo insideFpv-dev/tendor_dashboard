@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { ALL_PERMISSIONS, DEFAULT_ROLES, LEGACY_KEYS, MODULES } from '../src/auth/permissions';
+import { daysToOffsets, DEFAULT_RULES } from '../src/reminders/reminder-rules';
 
 const prisma = new PrismaClient();
 
@@ -109,6 +110,18 @@ async function main() {
     }
     await prisma.role.updateMany({ where: { name: { in: ['Admin', 'Accounts', 'HR'] } }, data: { twoFactor: true } });
     await prisma.setting.create({ data: { key: part4, value: new Date().toISOString() } });
+  }
+
+  // 2a2. Brief v2 part 5, once: reminder rules. Day settings someone changed carry over (as "Nd").
+  const part5 = 'MIGRATION_PART5_REMINDER_RULES';
+  if (!(await prisma.setting.findUnique({ where: { key: part5 } }))) {
+    const carry: [string, string, string][] = [['BID_END_REMINDER_DAYS', 'BID_CLOSE', ',6h'], ['PREBID_REMINDER_DAYS', 'PREBID', ''], ['TEC_REMINDER_DAYS', 'TEC', ''], ['ATP_REMINDER_DAYS', 'ATP', ''], ['DELIVER_BY_REMINDER_DAYS', 'DELIVER_BY', '']];
+    for (const [key, event, extra] of carry) {
+      const row = await prisma.setting.findUnique({ where: { key } });
+      const d = DEFAULT_RULES.find((r) => r.event === event)!;
+      if (row?.value) await prisma.reminderRule.upsert({ where: { event }, update: {}, create: { event, offsets: daysToOffsets(row.value) + extra, recipients: d.recipients, escalateAfterHours: d.escalateAfterHours, escalateTo: d.escalateTo } });
+    }
+    await prisma.setting.create({ data: { key: part5, value: new Date().toISOString() } });
   }
 
   // 2b. One-time change (Dec 2026): Tech no longer sees the full bid details or the bid PDF,
