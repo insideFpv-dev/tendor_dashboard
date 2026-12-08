@@ -14,7 +14,7 @@ import { useAuth } from '@/lib/auth';
 import { useIntegrations, transitFor } from '@/lib/integrations';
 import { addDaysIst, addMonthsIst, fmtDate, fmtDateTime, fromIstInput, toIstInput } from '@/lib/ist';
 import { amountError, placeError, rangeError } from '@/lib/rules';
-import { inr, ORDER_PILL, type DeliveryLine, type Employee, type Order, type TenderDocument } from '@/lib/types';
+import { inr, ORDER_PILL, type DeliveryLine, type Employee, type Order, type TenderDocument, orderDefaults } from '@/lib/types';
 
 type OTab = 'details' | 'epbg' | 'delivery' | 'atp' | 'payment';
 const OTAB_OF_STAGE: Record<string, OTab> = { SUPPLY_ORDER: 'details', DELIVERY: 'delivery', ATP: 'atp', COMPLETED: 'payment', INVOICED: 'payment', PAYMENT_RECEIVED: 'payment' };
@@ -23,7 +23,8 @@ const OTAB_OF_STAGE: Record<string, OTab> = { SUPPLY_ORDER: 'details', DELIVERY:
 export default function OrderPage() {
   const { id } = useParams<{ id: string }>();
   const { can } = useAuth();
-  const { data: o, error, reload } = useLoad<Order>(`/orders/${id}`);
+  const { data: raw, error, reload } = useLoad<Order>(`/orders/${id}`);
+  const o = orderDefaults(raw);
   const info = useIntegrations();
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState<OTab | null>(null);

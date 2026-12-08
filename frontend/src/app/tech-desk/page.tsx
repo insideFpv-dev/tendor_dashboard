@@ -8,7 +8,7 @@ import { DocList } from '@/components/Documents';
 import { CostForm, ReviewForm, TecTechForm } from '@/components/StepForms';
 import { Kpi, useLoad } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { fmtDateTime, fmtShort, waited, type Tender, type TenderRow } from '@/lib/types';
+import { fmtDateTime, fmtShort, waited, type Tender, type TenderRow, tenderDefaults } from '@/lib/types';
 
 type Task = 'review' | 'hold' | 'cost' | 'tec';
 const TASK: Record<Task, [string, string]> = {
@@ -86,7 +86,8 @@ export default function TechDesk() {
 }
 
 function Work({ id, task, canReview, canCost, canTec, onDone }: { id: string; task: Task; canReview: boolean; canCost: boolean; canTec: boolean; onDone: () => void }) {
-  const { data: t, reload } = useLoad<Tender>(`/tenders/${id}`);
+  const { data: raw, reload } = useLoad<Tender>(`/tenders/${id}`);
+  const t = tenderDefaults(raw);
   const router = useRouter();
   // After a decision, cost price or attendees are saved, open the tender to show the result
   // (instead of leaving Tech on a queue that may now be empty). If it didn't go through, stay here.

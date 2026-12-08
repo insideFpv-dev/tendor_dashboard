@@ -239,3 +239,9 @@ export const waited = (since: string | null | undefined) => {
 };
 export const daysLeftLabel = (d: number | null) =>
   d == null ? '' : d < 0 ? 'Closed' : d === 0 ? 'Closes today' : `${d}d left`;
+
+/** Fills lists the page expects, so an older API (not yet migrated/rebuilt) can't crash the page. */
+export const tenderDefaults = (t: Tender | null): Tender | null =>
+  t && { ...t, items: t.items ?? [], corrigenda: t.corrigenda ?? [], documents: t.documents ?? [], competitors: t.competitors ?? [], steps: t.steps ?? [] };
+export const orderDefaults = (o: Order | null): Order | null =>
+  o && { ...o, consignments: o.consignments ?? [], extensions: o.extensions ?? [], quantityChanges: o.quantityChanges ?? [], documents: o.documents ?? [], calendarEvents: o.calendarEvents ?? [] };

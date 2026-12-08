@@ -20,8 +20,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
   fmtDate, fmtDateTime, fmtShort, initials, inr, isWon, NO_BID_CATEGORY, SPEC_LABEL, STATE_LABEL, STATE_PILL, STEP_TITLES, STEPS_TOTAL, waited,
-  type StepRow, type StepStatus, type Tender,
-} from '@/lib/types';
+  type StepRow, type StepStatus, type Tender, tenderDefaults } from '@/lib/types';
 
 type Tab = 'details' | 'tech' | 'apply' | 'tec' | 'final' | 'order' | 'docs';
 const TABS: { id: Tab; label: string; steps?: number[] }[] = [
@@ -54,7 +53,8 @@ export default function TenderPage() {
   const search = useSearchParams();
   const router = useRouter();
   const { can, user } = useAuth();
-  const { data: t, error, reload } = useLoad<Tender>(`/tenders/${id}`);
+  const { data: raw, error, reload } = useLoad<Tender>(`/tenders/${id}`);
+  const t = tenderDefaults(raw);
   const tabParam = search.get('tab') as Tab | null;
   const [tab, setTab] = useState<Tab>(tabParam ?? 'details');
   const [dialog, setDialog] = useState<'nobid' | 'cancel' | null>(null);

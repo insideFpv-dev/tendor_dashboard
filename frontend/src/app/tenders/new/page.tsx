@@ -8,7 +8,7 @@ import { ItemsCard } from '@/components/TenderExtras';
 import { api, errorData } from '@/lib/api';
 import { fromIstInput, toIstInput } from '@/lib/ist';
 import { amountError, bidNoError, placeError, rangeError } from '@/lib/rules';
-import type { Tender } from '@/lib/types';
+import { tenderDefaults, type Tender } from '@/lib/types';
 
 // Step 1 · Sales: upload two PDFs → check the extracted fields → send to Tech
 const FIELDS: { key: string; label: string; type: 'text' | 'number' | 'date' | 'datetime-local' }[] = [
@@ -61,8 +61,8 @@ function NewTender() {
   const fail = (e: unknown) => { setError((e as Error).message); setExistingId((errorData(e).existingId as string | undefined) ?? null); };
   // The whole bid, for the items table; saving items updates the item and quantity shown here
   const loadFull = (id: string, syncValues = false) => api<Tender>(`/tenders/${id}`).then((t) => {
-    setFull(t);
-    if (syncValues && t.items.length) setValues((v) => ({ ...v, itemCategory: t.itemCategory ?? '', quantity: t.quantity != null ? String(t.quantity) : '' }));
+    setFull(tenderDefaults(t));
+    if (syncValues && t.items?.length) setValues((v) => ({ ...v, itemCategory: t.itemCategory ?? '', quantity: t.quantity != null ? String(t.quantity) : '' }));
   }).catch(() => {});
   useEffect(() => { if (tenderId) loadFull(tenderId); }, [tenderId]); // eslint-disable-line react-hooks/exhaustive-deps
 
