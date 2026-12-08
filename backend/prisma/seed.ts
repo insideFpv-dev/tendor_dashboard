@@ -77,7 +77,11 @@ async function main() {
   // 2. System roles. Admin always gets everything. Sales/Tech get their defaults only when they
   //    have no permissions yet (first run, or after the old names were removed), so changes
   //    Admin made on the Roles page are kept when the seed runs again.
+  //    Built-in roles Admin deleted on the Roles page stay deleted (never Admin).
+  const deletedRow = await prisma.setting.findUnique({ where: { key: 'DELETED_ROLES' } });
+  const deletedRoles = new Set<string>(deletedRow ? (JSON.parse(deletedRow.value) as string[]) : []);
   for (const [name, keys] of Object.entries(DEFAULT_ROLES)) {
+    if (name !== 'Admin' && deletedRoles.has(name)) continue;
     const role = await prisma.role.upsert({
       where: { name },
       update: {},

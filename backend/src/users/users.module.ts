@@ -11,6 +11,9 @@ import { AuthUser, CurrentUser, JwtAuthGuard, PermissionsGuard, RequirePermissio
 import { ALL_PERMISSIONS, MODULES, P, VISIBILITY } from '../auth/permissions';
 import { PrismaService } from '../prisma/prisma.module';
 
+/** Setting holding the names of built-in roles Admin deleted, so the seed does not create them again. */
+export const DELETED_ROLES_KEY = 'DELETED_ROLES';
+
 class CreateUserDto {
   @IsString() name!: string;
   @IsEmail() email!: string;
@@ -207,6 +210,9 @@ export class UsersService {
     if (await this.prisma.role.findUnique({ where: { name: dto.name } })) {
       throw new BadRequestException(`A role called "${dto.name}" already exists`);
     }
+    // Re-creating a deleted built-in role by name: the seed may manage it again
+    const del = await this.prisma.setting.findUnique({ where: { key: DELETED_ROLES_KEY } });
+    if (del) await this.prisma.setting.update({ where: { key: DELETED_ROLES_KEY }, data: { value: JSON.stringify((JSON.parse(del.value) as string[]).filter((n) => n !== dto.name)) } });
     const role = await this.prisma.role.create({ data: { name: dto.name, description: dto.description, twoFactor: dto.twoFactor ?? false, sessionHours: dto.sessionHours ?? 8 } });
     await this.setPermissions(role.id, dto.permissionKeys);
     await this.plog(actor, 'ROLE_CREATED', { roleId: role.id, roleName: role.name, after: { permissions: await this.keysOf(role.id), twoFactor: role.twoFactor, sessionHours: role.sessionHours } });
@@ -245,12 +251,19 @@ export class UsersService {
     this.onlyAdmin(actor);
     const role = await this.prisma.role.findUnique({ where: { id }, include: { _count: { select: { users: true, extraUsers: true } } } });
     if (!role) throw new NotFoundException();
-    if (role.isSystem) throw new BadRequestException('Built-in roles cannot be deleted');
+    if (role.name === 'Admin') throw new BadRequestException('The Admin role cannot be deleted');
     if (role._count.users > 0) {
-      throw new BadRequestException(`Move the ${role._count.users} user(s) in this role to another role first`);
+      throw new BadRequestException(`${role._count.users} user${role._count.users === 1 ? ' has' : 's have'} this as their main role. Give them another role on Users first.`);
     }
     const before = { permissions: await this.keysOf(id) };
-    await this.prisma.role.delete({ where: { id } });
+    await this.prisma.role.delete({ where: { id } }); // extra-role links cascade
+    // A deleted built-in role must not come back on the next deploy (the seed creates missing built-in roles)
+    if (role.isSystem) {
+      const row = await this.prisma.setting.findUnique({ where: { key: DELETED_ROLES_KEY } });
+      const names = new Set<string>(row ? (JSON.parse(row.value) as string[]) : []);
+      names.add(role.name);
+      await this.prisma.setting.upsert({ where: { key: DELETED_ROLES_KEY }, update: { value: JSON.stringify([...names]) }, create: { key: DELETED_ROLES_KEY, value: JSON.stringify([...names]) } });
+    }
     await this.plog(actor, 'ROLE_DELETED', { roleId: id, roleName: role.name, before });
     return { id };
   }
