@@ -251,7 +251,7 @@ export const CONTACT_ROLE: Record<Contact['role'], string> = {
 /** Indian format: ₹23,45,67,890; negatives as −₹22,000 */
 export const inr = (v: string | number | null | undefined) =>
   v == null || v === '' ? '—' : `${Number(v) < 0 ? '−' : ''}₹${Math.abs(Number(v)).toLocaleString('en-IN')}`;
-// One date format everywhere, always in IST, 24-hour: "18 Dec 2026" / "18 Dec 2026, 14:00 IST"
+// One date format everywhere, always in IST, 24-hour: "18 Dec 2026" / "18 Dec 2026 14:00 IST"
 export { fmtDate, fmtDateTime, fmtShort } from './ist';
 export const initials = (name: string) =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');

@@ -19,11 +19,11 @@ export function fmtDate(v: string | Date | null | undefined): string {
   return `${p.d} ${MONTHS[p.m]} ${p.y}`;
 }
 
-/** "18 Dec 2026, 14:00 IST" (24-hour) — the one date-time format used everywhere. */
+/** "18 Dec 2026 14:00 IST" (24-hour) — the one date-time format used everywhere. */
 export function fmtDateTime(v: string | Date | null | undefined): string {
   if (!v) return '—';
   const p = parts(v);
-  return `${p.d} ${MONTHS[p.m]} ${p.y}, ${pad(p.h)}:${pad(p.min)} IST`;
+  return `${p.d} ${MONTHS[p.m]} ${p.y} ${pad(p.h)}:${pad(p.min)} IST`;
 }
 
 /** API value → what a <input type="date"> or "datetime-local"> should show, in IST. */
@@ -52,12 +52,12 @@ export function addMonthsIst(iso: string, months: number): string {
   return new Date(s.getTime() - IST_OFFSET_MS).toISOString();
 }
 
-/** "14 Dec, 14:00" (24-hour) — compact, for cards and tables (still IST). Date only when there is no time. */
+/** "14 Dec 14:00" (24-hour) — compact, for cards and tables (still IST). Date only when there is no time. */
 export function fmtShort(v: string | Date | null | undefined, withTime = true): string {
   if (!v) return '—';
   const p = parts(v);
   if (!withTime) return `${p.d} ${MONTHS[p.m]}`;
-  return `${p.d} ${MONTHS[p.m]}, ${pad(p.h)}:${pad(p.min)}`;
+  return `${p.d} ${MONTHS[p.m]} ${pad(p.h)}:${pad(p.min)}`;
 }
 
 /** Adds whole days (same as the backend's addDays). Takes and returns UTC ISO. */

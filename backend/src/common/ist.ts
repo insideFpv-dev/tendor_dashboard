@@ -19,11 +19,11 @@ export function fmtIstDate(v: Date | string | null | undefined): string {
   return `${p.d} ${MONTHS[p.m]} ${p.y}`;
 }
 
-/** "18 Dec 2026, 14:00 IST" (24-hour) — the one date-time format used everywhere. */
+/** "18 Dec 2026 14:00 IST" (24-hour) — the one date-time format used everywhere. */
 export function fmtIst(v: Date | string | null | undefined): string {
   if (!v) return '—';
   const p = istParts(new Date(v));
-  return `${p.d} ${MONTHS[p.m]} ${p.y}, ${String(p.h).padStart(2, '0')}:${String(p.min).padStart(2, '0')} IST`;
+  return `${p.d} ${MONTHS[p.m]} ${p.y} ${String(p.h).padStart(2, '0')}:${String(p.min).padStart(2, '0')} IST`;
 }
 
 /** Midnight IST at the start of the IST day containing `v` (as a UTC Date). */

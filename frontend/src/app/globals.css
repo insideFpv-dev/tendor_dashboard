@@ -1143,3 +1143,4 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 .so-sec-h { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .so-sec-h h3 { font-size: 14px; font-weight: 650; margin: 0; }
 .so-sec-h .hint { font-size: 12px; }
+.bids-table td:nth-child(7) { white-space: nowrap; }
