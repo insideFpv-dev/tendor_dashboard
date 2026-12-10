@@ -280,7 +280,6 @@ function BidCard({ t, on, stage, onClick }: { t: TenderRow; on: boolean; stage: 
   if (t.currentStep === 2 && !t.onHold) tags.push([`Waiting ${waited(t.atStepSince).toLowerCase()}`, 'tag bad']);
   tags.push([stage, 'tag']);
   if (t.currentStep === 4 && t.quotedPrice) tags.push(['Quoted', 'tag good']);
-  if (t.reverseAuction) tags.push(['RA', 'tag']);
   return (
     <button type="button" className={`kc bidcard ${on ? 'on' : ''} ${t.atRisk ? 'risk' : ''}`} onClick={onClick} aria-pressed={on}>
       <span className="meta"><span className="mono">{t.bidNo}</span>{t.daysLeft != null && <span className={`left ${t.urgency}`}>{daysLeftLabel(t.daysLeft)}</span>}</span>

@@ -121,8 +121,7 @@ export default function TenderPage() {
       : won ? [`${STATE_LABEL[t.state]} · ${current?.title ?? ''}`, 'good']
         : [STATE_LABEL[t.state], t.state === 'NO_BID' || t.state === 'CANCELLED' ? '' : 'bad'];
   const tags = [
-    t.reverseAuction && 'RA', t.emdExempt && 'EMD exempt', t.autoExtendDays && `Auto-extend +${t.autoExtendDays}d`,
-    t.matchingOffer && (t.matchingOffer.preference === 'MSE' ? 'MSE' : 'MII Class-1'), t.onHold && 'On hold',
+    t.onHold && 'On hold',
   ].filter(Boolean) as string[];
   const actions = [
     open && t.currentStep <= 4 && can('bid_upload.edit') && can('act_cancel.view') && { label: 'Mark as No-bid', run: () => setDialog('nobid') },
