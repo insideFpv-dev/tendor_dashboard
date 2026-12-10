@@ -1101,3 +1101,10 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 .bp-correct:has(.correct-box) { display: block; }
 [data-theme=dark] .bp-editbar { background: rgba(250, 204, 21, .1); border-color: transparent; color: #FACC15; }
 [data-theme=dark] .bp-editbar .linkish { color: #FACC15; }
+
+/* Corrections (Admin): a table on the bid page, old value struck through */
+.bp-corr { margin-top: 24px; }
+.bp-corr h2 { display: flex; align-items: center; }
+.bp-old { color: var(--muted); text-decoration: line-through; text-decoration-color: #D9293980; }
+.bp-table td.nw { white-space: nowrap; }
+.bp-table .bp-task .av { width: 26px; height: 26px; }

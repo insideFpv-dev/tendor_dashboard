@@ -8,7 +8,7 @@ const ACTION_TEXT: Record<string, string> = {
   CORRIGENDUM: 'added a corrigendum', QUERY_RECEIVED: 'added a buyer query', QUERY_REPLIED: 'replied to a query', REPRESENTATION_FILED: 'filed a representation',
   RA_SAVED: 'saved the reverse auction', MATCHING_OFFER: 'recorded a matching offer', OWNER_CHANGED: 'changed the owner',
   CO_WORKERS_CHANGED: 'changed the team members', TECH_ASSIGNED: 'assigned the Tech desk work', CANCELLED: 'marked it cancelled by the buyer',
-  NO_BID: 'marked it no-bid', CORRECTED: 'corrected a step',
+  NO_BID: 'marked it no-bid', CORRECTED: 'corrected a step', STEP_CORRECTED: 'corrected a finished step',
   // Supply order
   ORDER_UPDATED: 'updated the supply order', ORDER_DOCUMENTS: 'uploaded order documents', DOCUMENT_REMOVED: 'removed a document',
   DELIVERY_QUANTITIES: 'updated the delivered quantities', LOT_ADDED: 'added a delivery lot', LOT_UPDATED: 'updated a delivery lot',
@@ -18,7 +18,11 @@ const ACTION_TEXT: Record<string, string> = {
 
 const text = (a: ActivityRow) => {
   const d = (a.details ?? {}) as { step?: number; title?: string };
-  if (a.action === 'STEP_DONE') return d.title ? `finished ${d.title.charAt(0).toLowerCase()}${d.title.slice(1)}` : 'finished a step';
+  if (a.action === 'STEP_DONE') {
+    if (!d.title) return 'finished a step';
+    const keep = /^[A-Z]{2}|^e[A-Z]/.test(d.title); // TEC team, ATP, CRAC…, ePBG
+    return `finished ${keep ? d.title : d.title.charAt(0).toLowerCase() + d.title.slice(1)}`;
+  }
   return ACTION_TEXT[a.action] ?? a.action.toLowerCase().replace(/_/g, ' ');
 };
 

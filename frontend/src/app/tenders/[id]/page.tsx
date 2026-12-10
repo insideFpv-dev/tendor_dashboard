@@ -976,20 +976,32 @@ function DocsTab({ t, reload }: { t: Tender; reload: () => void }) {
 
 // ───────────── Admin: correction log ─────────────
 
+/** Admin only: every correction to a finished step, as a table (what changed, from, to, why, who). */
 function Corrections({ t }: { t: Tender }) {
+  const logs = t.stepLogs!;
   return (
-    <div className="card">
-      <h2>Corrections <small>Admin only</small></h2>
-      <ul className="tl">
-        {t.stepLogs!.map((l) => (
-          <li key={l.id}>
-            <b>{STEP_TITLES[l.step] ?? 'Step'} · {fieldLabel(l.field ?? '')}: {showValue(l.field ?? '', l.oldValue)} → {showValue(l.field ?? '', l.newValue)}</b>
-            {l.reason && <div style={{ marginTop: 4 }}>{l.reason}</div>}
-            <span>{l.byUser.name}, {fmtDateTime(l.at)}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <section className="bp-corr">
+      <div className="bp-sh">
+        <h2>Corrections <span className="bp-chip">Admin only</span></h2>
+        <span className="muted" style={{ fontSize: 12 }}>{logs.length} change{logs.length === 1 ? '' : 's'}</span>
+      </div>
+      <div className="bp-tw">
+        <table className="bp-table">
+          <thead><tr><th>What changed</th><th>From</th><th>To</th><th>Reason</th><th>By</th></tr></thead>
+          <tbody>
+            {logs.map((l) => (
+              <tr key={l.id}>
+                <td><b>{fieldLabel(l.field ?? '')}</b><small className="bp-why">{STEP_TITLES[l.step] ?? 'Step'}</small></td>
+                <td className="bp-old">{showValue(l.field ?? '', l.oldValue)}</td>
+                <td><b>{showValue(l.field ?? '', l.newValue)}</b></td>
+                <td>{l.reason ?? <span className="muted">—</span>}</td>
+                <td className="nw"><div className="bp-task"><Av name={l.byUser.name} /><div><b>{l.byUser.name}</b><small>{fmtShort(l.at)}</small></div></div></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 
