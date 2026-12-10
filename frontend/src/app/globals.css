@@ -1268,8 +1268,9 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 .bp-pane .bp-table tr.click:hover td { background: #F7F8F9; }
 .bp-pane .bp-table tr.click:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 [data-theme=dark] .bp-pane .bp-table tr.click:hover td { background: #222; }
-@container (max-width: 820px) { .bp-pane .bp-table col.c-who { width: 0; } }
-@container (max-width: 600px) { .bp-pane .bp-table col.c-dept { width: 0; } }
+/* Narrow tables hide Assignee (then Department) cells; hide their columns too, or the fixed layout shifts the cells left */
+@container (max-width: 820px) { .bp-pane .bp-table col.c-who { display: none; } }
+@container (max-width: 600px) { .bp-pane .bp-table col.c-dept { display: none; } }
 
 /* Final BOM list: fixed columns, every cell starts on the same line */
 .fb-table { table-layout: fixed; }
