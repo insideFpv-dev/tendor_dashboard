@@ -468,7 +468,19 @@ function DeliveryTab({ o, reload, removeDoc, canva, erpOn }: { o: Order; reload:
                   <td>{c.deliveredOn ? fmtDate(c.deliveredOn) : c.dispatchDate ? <>{fmtDate(c.dispatchDate)}<small className="bp-why">dispatch</small></> : '—'}</td>
                   <td>{c.challanDocId ? (challans.find((d) => d.id === c.challanDocId)?.fileName ?? 'Attached') : '—'}</td>
                   <td><Status ok={c.status === 'DELIVERED' ? true : null} text={LOT_LABEL[c.status]} /></td>
-                  {editable && <td className="r"><button type="button" className="linkish" onClick={() => setLot(c)}>Edit ↗</button></td>}
+                  {editable && (
+                    <td className="r">
+                      <span className="docact">
+                        {c.status !== 'DELIVERED' && (
+                          <button type="button" className="btn sm" disabled={busy} title="Set this lot to Delivered, delivered today"
+                            onClick={() => run(() => api(`/orders/${o.id}/consignments/${c.id}`, { method: 'PATCH', body: { lot: c.lot, qty: c.qty, status: 'DELIVERED', dispatchDate: c.dispatchDate } }), `Lot ${c.lot} delivered`)}>
+                            <IconCheck className="i" stroke={2} /> Mark delivered
+                          </button>
+                        )}
+                        <button type="button" className="linkish" onClick={() => setLot(c)}>Edit ↗</button>
+                      </span>
+                    </td>
+                  )}
                 </tr>
               )) : <tr><td colSpan={editable ? 6 : 5} className="so-empty">No consignments yet. Add a lot to record a delivery.</td></tr>}
             </tbody>
@@ -476,13 +488,13 @@ function DeliveryTab({ o, reload, removeDoc, canva, erpOn }: { o: Order; reload:
               <tfoot>
                 <tr>
                   <td><b>Total</b></td>
-                  <td colSpan={editable ? 5 : 4}><b>{inLots} / {total} units</b><span className="muted"> · {delivered} delivered{dispatched ? ` · ${dispatched} dispatched` : ''}{planned ? ` · ${planned} planned` : ''}{notInLot ? ` · ${notInLot} not in a lot` : ''}</span></td>
+                  <td colSpan={editable ? 5 : 4}><b>{inLots} / {total} units in lots</b><span className="muted"> · {delivered} delivered{dispatched ? ` · ${dispatched} dispatched` : ''}{planned ? ` · ${planned} planned` : ''}{notInLot ? ` · ${notInLot} not in a lot` : ''}</span></td>
                 </tr>
               </tfoot>
             )}
           </table>
         </div>
-        <p className="hint">Delivered lots count toward delivery progress. Lots together cannot go over the order quantity.</p>
+        <p className="hint">Only lots marked Delivered count toward delivery progress. Lots together cannot go over the order quantity.</p>
       </Sec>
 
       <Sec title="Delivery Documents" sub={`${docsDone}/4 done · attach one or more files under each`}>
