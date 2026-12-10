@@ -623,7 +623,7 @@ function StepDrawer({ t, id, reload, canSee, onClose }: { t: Tender; id: DrawerI
       <section className={`bp-drawer${typeof id === 'number' && WIDE.has(id) ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby="bp-dt">
         <header className="bp-dh">
           <div>
-            <div className="bp-eyebrow">{phase?.label ?? 'Bid'}{s ? ` · ${s.who}` : ''}</div>
+            <div className="bp-eyebrow">{phase?.label ?? 'Bid'}{s ? ` · ${DEPT[s.n] ?? s.who}` : ''}</div>
             <h2 id="bp-dt">{title}</h2>
             {s && <div className="bp-dsub"><span className={`bp-st ${cls}`}><i />{st}</span>{s.done && <span className="muted">{s.done.by} · {fmtDateTime(s.done.at)}</span>}</div>}
           </div>
@@ -631,7 +631,7 @@ function StepDrawer({ t, id, reload, canSee, onClose }: { t: Tender; id: DrawerI
         </header>
         <div className="bp-db">
           {typeof id === 'number' ? <StepBody t={t} n={id} reload={reload} canSee={canSee} /> : id === 'queries' ? <QueriesCard t={t} reload={reload} /> : <TecDocs t={t} reload={reload} />}
-          {s && admin && canCorrectStep(s.n) && (s.status === 'done' || s.status === 'closed') && <CorrectStep tender={t} step={s.n} onDone={reload} />}
+          {s && admin && canCorrectStep(s.n) && (s.status === 'done' || s.status === 'closed') && <div className="bp-correct"><CorrectStep tender={t} step={s.n} onDone={reload} /></div>}
         </div>
         <footer className="bp-df"><button type="button" className="btn" onClick={onClose}>Close</button></footer>
       </section>
@@ -777,23 +777,53 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
       return (
         <Editable canEdit={open && can('tec_competitors.edit')} hasValue={others.length > 0}
           form={<CompetitorsForm tender={t} onDone={reload} />}
+          changeLabel="Edit competitors"
           summary={others.length ? (
-            <div className="chips">{others.map((c) => <Link key={c.competitorId} className="chip" href={`/competitors?id=${c.competitorId}`}>{c.competitor.name}</Link>)}</div>
+            <section className="bp-sec">
+              <h3>{others.length} competitor{others.length === 1 ? '' : 's'} at the TEC</h3>
+              <div className="bp-tw">
+                <table className="bp-table">
+                  <thead><tr><th>Company</th><th className="r">Profile</th></tr></thead>
+                  <tbody>
+                    {others.map((c) => (
+                      <tr key={c.competitorId}>
+                        <td><div className="bp-task"><Av name={c.competitor.name} /><b>{c.competitor.name}</b></div></td>
+                        <td className="r"><Link className="linkish" href={`/competitors?id=${c.competitorId}`}>View ↗</Link></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           ) : <Waiting t={t} n={7} who="Sales" />} />
       );
     case 8:
       return (
         <>
           {at(8) && can('tec_outcome.edit') && !t.next.blocked && !t.representation ? <QualificationForm tender={t} onDone={reload} /> : t.qualified != null ? (
-            <>
-              <dl className="facts" style={{ marginBottom: 12 }}>
-                <Fact t="insideFPV" v={t.qualified ? <span className="pill p-good">Qualified</span> : <span className="pill p-bad">Not qualified</span>} />
-                {t.qualified === false && <Fact t="Reason" v={t.disqualifyReason} />}
-              </dl>
-              <div className="chips">
-                {others.map((c) => <span key={c.competitorId} className={`pill ${c.qualified ? 'p-good' : 'p-mute'}`}>{c.competitor.name}: {c.qualified ? 'qualified' : 'not qualified'}</span>)}
+            <section className="bp-sec">
+              <h3>TEC result</h3>
+              <div className="bp-tw">
+                <table className="bp-table">
+                  <thead><tr><th>Bidder</th><th>Result</th></tr></thead>
+                  <tbody>
+                    <tr>
+                      <td><div className="bp-task"><Av name="inside FPV" /><b>insideFPV<span className="bp-chip">Us</span></b></div></td>
+                      <td>
+                        <span className={`bp-st ${t.qualified ? 'good' : 'bad'}`}><i />{t.qualified ? 'Qualified' : 'Not qualified'}</span>
+                        {t.qualified === false && t.disqualifyReason && <small className="bp-why">{t.disqualifyReason}</small>}
+                      </td>
+                    </tr>
+                    {others.map((c) => (
+                      <tr key={c.competitorId}>
+                        <td><div className="bp-task"><Av name={c.competitor.name} /><Link className="bp-name" href={`/competitors?id=${c.competitorId}`}>{c.competitor.name}</Link></div></td>
+                        <td><span className={`bp-st ${c.qualified ? 'good' : c.qualified === false ? 'bad' : ''}`}><i />{c.qualified ? 'Qualified' : c.qualified === false ? 'Not qualified' : 'Not recorded'}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            </>
+            </section>
           ) : <Waiting t={t} n={8} who="Sales" />}
           <RepresentationCard t={t} reload={reload} />
         </>
@@ -859,8 +889,10 @@ function Editable(props: { canEdit: boolean; form: React.ReactNode; summary: Rea
   if (props.canEdit && (!props.hasValue || editing)) {
     return (
       <>
+        {props.hasValue && (
+          <div className="bp-editbar"><span>Editing</span><button type="button" className="linkish" onClick={() => setEditing(false)}>Cancel</button></div>
+        )}
         {props.form}
-        {props.hasValue && <button type="button" className="btn ghost sm" onClick={() => setEditing(false)}>Cancel changes</button>}
       </>
     );
   }
@@ -868,7 +900,7 @@ function Editable(props: { canEdit: boolean; form: React.ReactNode; summary: Rea
     <>
       {props.summary}
       {props.canEdit && props.hasValue && (
-        <div className="row end"><button type="button" className="btn sm" onClick={() => setEditing(true)}><IconPencil className="i" stroke={1.8} /> {props.changeLabel ?? 'Change'}</button></div>
+        <div className="bp-actions"><button type="button" className="btn sm" onClick={() => setEditing(true)}><IconPencil className="i" stroke={1.8} /> {props.changeLabel ?? 'Change'}</button></div>
       )}
     </>
   );
