@@ -10,15 +10,15 @@ const DAY = 86_400_000;
 
 /** Where an applied bid stands, as one coloured label (brief v2 mockup 03). */
 function stage(t: TenderRow): [string, string] {
-  if (isWon(t.state)) return t.hasOrder ? ['Won', 'st-green'] : ['Won · no order', 'st-red'];
+  if (isWon(t.state)) return t.hasOrder ? ['Won', 'st-green'] : ['Won · no SO', 'st-red'];
   if (t.state === 'LOST') return ['Lost', 'st-grey'];
   if (t.state === 'DISQUALIFIED') return ['Disqualified', 'st-grey'];
-  if (t.state === 'CANCELLED') return ['Cancelled by buyer', 'st-grey'];
+  if (t.state === 'CANCELLED') return ['Cancelled', 'st-grey'];
   if (t.state === 'NO_BID') return ['No-bid', 'st-grey'];
-  if (t.representationPending) return ['Representation', 'st-orange'];
-  if (t.matchingPending) return ['Matching offer', 'st-purple'];
-  if (t.openQueries) return ['Clarification due', 'st-red'];
-  return ({ 4: ['Applied', 'st-grey'], 5: ['Pre-bid', 'st-orange'], 6: ['TEC team', 'st-orange'], 7: ['Competitors', 'st-blue'], 8: ['TEC result', 'st-blue'], 9: ['Reverse auction', 'st-purple'], 10: ['Result', 'st-purple'] } as Record<number, [string, string]>)[t.currentStep] ?? ['In progress', 'st-grey'];
+  if (t.representationPending) return ['Represent.', 'st-orange'];
+  if (t.matchingPending) return ['Matching', 'st-purple'];
+  if (t.openQueries) return ['Query due', 'st-red'];
+  return ({ 4: ['Applied', 'st-grey'], 5: ['Pre-bid', 'st-orange'], 6: ['TEC team', 'st-orange'], 7: ['Competitors', 'st-blue'], 8: ['TEC result', 'st-blue'], 9: ['RA', 'st-purple'], 10: ['Result', 'st-purple'] } as Record<number, [string, string]>)[t.currentStep] ?? ['In progress', 'st-grey'];
 }
 const LOSS: Record<string, string> = { PRICE: 'Priced Above L1', DISQUALIFIED: 'Disqualified at TEC', DECLINED_MATCHING: 'Declined Matching Offer' };
 
@@ -36,6 +36,7 @@ export default function Evaluation() {
       <ListHead title="Evaluation" sub="Applied bids: pre-bid, TEC, clarifications, final bidding, result" />
       {error && <div className="alert bad" role="alert">{error}</div>}
 
+      <div className="ev-list">
       <ListView<TenderRow>
         rows={applied}
         rowKey={(t) => t.id}
@@ -64,13 +65,14 @@ export default function Evaluation() {
           { key: 'pre', label: 'Pre-bid', render: prebid },
           { key: 'tec', label: 'TEC', render: (t) => (t.qualified === false ? 'Disqualified' : t.currentStep > 8 || t.qualified === true ? 'Done' : t.tecDateTime ? fmtShort(t.tecDateTime, false) : '—') },
           { key: 'close', label: 'Bid Closes', render: (t) => (t.bidEndDate && new Date(t.bidEndDate).getTime() < now ? 'Closed' : fmtShort(t.bidEndDate)) },
-          { key: 'comp', label: 'Comp.', num: true, render: (t) => t.competitorCount || '—' },
-          { key: 'rank', label: 'Rank', num: true, render: (t) => (t.ourRank ? `L${t.ourRank}` : '—') },
+          { key: 'comp', label: 'Comp.', render: (t) => t.competitorCount || '—' },
+          { key: 'rank', label: 'Rank', render: (t) => (t.ourRank ? `L${t.ourRank}` : '—') },
           { key: 'next', label: 'Next', render: (t) => nextTag(t, can('final_prices.view')) },
           { key: 'who', label: 'Assigned', render: (t) => <Who name={t.owner?.name} /> },
         ]}
         empty={<><h3>Nothing here</h3><div>Bids appear here once they are applied on GeM.</div></>}
       />
+      </div>
     </>
   );
 }
@@ -83,10 +85,10 @@ function prebid(t: TenderRow) {
 }
 
 function nextTag(t: TenderRow, prices: boolean) {
-  if (isWon(t.state)) return !t.hasOrder ? <span className="tag bad">Enter supply order</span> : <span className="tag good">Order entered</span>;
+  if (isWon(t.state)) return !t.hasOrder ? <span className="tag bad">Enter SO</span> : <span className="tag good">SO entered</span>;
   if (t.state !== 'OPEN') return <span className="tag">{STATE_LABEL[t.state]}</span>;
   const text = {
-    5: 'Pre-bid', 6: 'Pick TEC team', 7: 'Enter competitors', 8: 'Record TEC result', 9: prices ? 'RA and final prices' : 'Final bidding', 10: 'Matching offer',
+    5: 'Pre-bid', 6: 'TEC team', 7: 'Competitors', 8: 'TEC result', 9: prices ? 'RA & prices' : 'Final bidding', 10: 'Matching offer',
   }[t.currentStep] ?? t.next.text;
-  return <span className={`tag ${t.next.blocked ? '' : 'warn'}`} title={t.next.blocked ?? undefined}>{text}{t.next.blocked ? ' (locked)' : ''}</span>;
+  return <span className={`tag ${t.next.blocked ? '' : 'warn'}`} title={t.next.blocked ?? undefined}>{text}{t.next.blocked ? ' · locked' : ''}</span>;
 }

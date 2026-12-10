@@ -1484,3 +1484,6 @@ ul.act.corr li { line-height: 1.5; }
 .ap-layout { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr); gap: 20px; align-items: start; }
 .ap-layout > aside { position: sticky; top: 0; }
 @media (max-width: 900px) { .ap-layout { grid-template-columns: 1fr; } .ap-layout > aside { position: static; } }
+/* Evaluation list: short labels, one line per cell, every column left-aligned */
+.ev-list .lv-table td, .ev-list .lv-table th { white-space: nowrap; text-align: left; vertical-align: middle; }
+.ev-list .lv-table td .tag, .ev-list .lv-table td .st { white-space: nowrap; }
