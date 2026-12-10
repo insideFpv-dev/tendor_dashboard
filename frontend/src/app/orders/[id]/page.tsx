@@ -75,7 +75,7 @@ export default function OrderPage() {
       <div className="fv-head">
         <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
           <h1>{o.tender.customerName ?? `${o.tender.itemCategory} × ${o.quantity ?? o.tender.quantity ?? '—'}`}</h1>
-          <span className={ORDER_PILL[o.stage]}>● {o.stageLabel}{o.stage === 'DELIVERY' && lots > 1 && lotNow ? ` · lot ${lotNow.lot} of ${lots}` : ''}</span>
+          <span className={ORDER_PILL[o.stage]}>{o.stageLabel}{o.stage === 'DELIVERY' && lots > 1 && lotNow ? ` · lot ${lotNow.lot} of ${lots}` : ''}</span>
           <span className="mono muted">{o.orderNo ?? 'New order'}</span>
         </div>
         <div className="row">
@@ -270,7 +270,7 @@ function LotsCard({ o, reload }: { o: Order; reload: () => void }) {
                 <tr key={c.id}>
                   <td className="muted">{i + 1}</td><td>{c.lot}</td><td>{c.dispatchDate ? fmtDate(c.dispatchDate) : '—'}</td><td className="num">{c.qty}</td>
                   <td>{c.challanDocId ? (challans.find((d) => d.id === c.challanDocId)?.fileName ?? 'Attached') : '—'}</td>
-                  <td><span className={`pill ${LOT_PILL[c.status]}`}>● {LOT_LABEL[c.status]}{c.deliveredOn ? ` ${fmtDate(c.deliveredOn)}` : ''}</span></td>
+                  <td><span className={`pill ${LOT_PILL[c.status]}`}>{LOT_LABEL[c.status]}{c.deliveredOn ? ` ${fmtDate(c.deliveredOn)}` : ''}</span></td>
                   {editable && <td><button type="button" className="btn sm" onClick={() => setEdit(c)}>Edit</button></td>}
                 </tr>
               ))}

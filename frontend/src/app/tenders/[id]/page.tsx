@@ -105,7 +105,7 @@ export default function TenderPage() {
       <div className="fv-head">
         <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
           <h1>{fullBid ? (t.customerName ?? 'Customer not set') : (t.itemCategory ?? 'Item not set')}</h1>
-          <span className={`pill ${status[0]}`}>● {status[1]}</span>
+          <span className={`pill ${status[0]}`}>{status[1]}</span>
           <span className="mono muted">{t.bidNo}</span>
         </div>
         <div className="row">
