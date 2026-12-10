@@ -741,22 +741,31 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
         </>
       ) : <Waiting t={t} n={3} who="Tech" />;
     case 4:
-      return at(4) && can('apply.edit') ? <ApplyForm tender={t} onDone={reload} /> : t.appliedAt ? (
-        <>
-          <dl className="facts">
-            <Fact t="Applied on GeM" v={fmtDateTime(t.appliedAt)} />
-            <Fact t="Quoted price" v={<>{inr(t.quotedPrice)}<Margin price={t.quotedPrice} cost={t.costPrice} /></>} />
-            <Fact t="EMD" v={t.emdExempt ? 'Exempt (DPIIT startup)' : inr(t.emdAmount)} />
-          </dl>
-          {t.items.length > 0 && <div style={{ marginTop: 12 }}><ItemsTable t={t} /></div>}
-          <div style={{ marginTop: 12 }}>
-            <DocList tender={t} docs={t.documents.filter((d) => d.type === 'BID_SUBMISSION')} empty="No application documents"
-              canRemove={can('apply.edit') && open && t.currentStep <= 9} onChanged={reload} />
-            {can('apply.edit') && open && t.currentStep <= 9 && <div style={{ marginTop: 10 }}><DocUploader tender={t} type="BID_SUBMISSION" onDone={reload} /></div>}
-          </div>
-          <CompanyDocsOnBid t={t} editable={can('apply.edit') && open && t.currentStep >= 4 && t.currentStep <= 9} />
-        </>
-      ) : <Waiting t={t} n={4} who="Sales" />;
+      return at(4) && can('apply.edit') ? <ApplyForm tender={t} onDone={reload} /> : t.appliedAt ? (() => {
+        const more = can('apply.edit') && open && t.currentStep <= 9;
+        const sub = t.documents.filter((d) => d.type === 'BID_SUBMISSION');
+        return (
+          <>
+            <div className="ap-panel ap-sum">
+              <div className="ap-ph"><h3>Application Summary</h3><span className="bp-st good"><i />Applied {fmtDateTime(t.appliedAt)}</span></div>
+              <div className="ap-big"><span className="muted">Quoted price</span><b>{t.quotedPrice ? inr(t.quotedPrice) : '—'}</b>
+                <small>{t.quantity && t.quotedPrice ? `${inr(Math.round(Number(t.quotedPrice) / t.quantity))} per unit · ` : ''}<Margin price={t.quotedPrice} cost={t.costPrice} /></small></div>
+              <div className="ap-stat"><span className="muted">Application documents</span><b>{sub.length}</b></div>
+              <div className="ap-stat"><span className="muted">EMD</span><b>{t.emdExempt ? 'Exempt (DPIIT startup)' : inr(t.emdAmount)}</b></div>
+              {t.items.length > 0 && <div style={{ marginTop: 12 }}><ItemsTable t={t} /></div>}
+            </div>
+            <div className="ap-panel">
+              <div className="ap-ph">
+                <div><h3>Application Documents</h3><p>{more ? 'More can be added until final bidding.' : 'As submitted on GeM.'}</p></div>
+                <span className="muted" style={{ fontSize: 12 }}>{sub.length} file{sub.length === 1 ? '' : 's'}</span>
+              </div>
+              <DocList tender={t} docs={sub} empty="No application documents" canRemove={more} onChanged={reload} />
+              {more && <div style={{ marginTop: 10 }}><DocUploader tender={t} type="BID_SUBMISSION" label="Choose files or drag and drop" onDone={reload} /></div>}
+            </div>
+            <CompanyDocsOnBid t={t} editable={can('apply.edit') && open && t.currentStep >= 4 && t.currentStep <= 9} panel />
+          </>
+        );
+      })() : <Waiting t={t} n={4} who="Sales" />;
     case 5: {
       const beforeClose = !t.bidEndDate || new Date() < new Date(t.bidEndDate);
       return (

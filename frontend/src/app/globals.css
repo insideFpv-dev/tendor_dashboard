@@ -1469,3 +1469,8 @@ ul.act.corr li { line-height: 1.5; }
 .ap-checks .ok i { background: #E7F3EB; border-color: #CDE6D6; color: #26734D; }
 [data-theme=dark] .ap-sum { background: #1E1E1E; } [data-theme=dark] .ap-note { background: #262626; color: #A3A3A3; }
 .req-star { color: #BB303D; }
+.ap-big { padding: 4px 0 12px; border-bottom: 1px solid var(--line); }
+.ap-big span { display: block; font-size: 12px; }
+.ap-big b { display: block; font-size: 24px; font-weight: 650; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
+.ap-big small { display: block; font-size: 12px; color: var(--muted); }
+.ap-ph .bp-st { white-space: nowrap; font-size: 12px; }
