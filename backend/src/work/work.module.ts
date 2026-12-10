@@ -36,11 +36,14 @@ export class WorkService {
           select: {
             id: true, orderNo: true, stage: true, deliverBy: true, dispatchBy: true, atp: { select: { at: true, location: true } },
             epbg: { select: { id: true } }, invoice: { select: { expectedPaymentOn: true } },
+            delivery: { select: { doneAt: true, _count: { select: { lines: true } } } },
           },
         },
         representation: { select: { outcome: true, deadline: true } },
         matchingOffer: { select: { decision: true, respondBy: true } },
         queries: { where: { repliedAt: null }, select: { question: true, replyDue: true } },
+        raResult: { select: { closingRank: true } },
+        _count: { select: { finalBomLines: true } },
       },
     });
     const bid = user.permissions.includes(P.bidUpload.view);
@@ -62,6 +65,11 @@ export class WorkService {
       representationDeadline: t.representation?.outcome === 'PENDING' ? (t.representation.deadline ?? t.bidEndDate) : null,
       matchingRespondBy: t.matchingOffer && !t.matchingOffer.decision ? t.matchingOffer.respondBy : null,
       openQueries: t.state === 'OPEN' ? t.queries : [],
+      finalBom: {
+        open: t.raResult?.closingRank === 1 || t.state === 'WON' || t.state === 'WON_MATCHED' || !!t.supplyOrder,
+        items: t._count.finalBomLines + (t.supplyOrder?.delivery?._count.lines ?? 0),
+        deliveryDone: !!t.supplyOrder?.delivery?.doneAt,
+      },
     }));
   }
 

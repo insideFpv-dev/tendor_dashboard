@@ -7,6 +7,7 @@ import { IntegrationsModule } from './integrations/integrations.module';
 import { MailModule } from './mail/mail.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { OrdersModule } from './orders/orders.module';
+import { FinalBomModule } from './orders/final-bom.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { CompanyEmployeeDocsModule } from './records/company-employee-docs.module';
 import { DailySummaryModule } from './summary/daily-summary.module';
@@ -35,6 +36,7 @@ import { WorkModule } from './work/work.module';
     DailySummaryModule,
     ImportsModule,
     OrdersModule,
+    FinalBomModule,
     WorkModule,
   ],
 })

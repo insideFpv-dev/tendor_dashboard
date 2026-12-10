@@ -5,6 +5,8 @@
 
 export interface WorkTender {
   id: string;
+  /** Final BOM: open (L1 in the RA, won, or a supply order) and how many lines it has; deliveryDone = can't change any more */
+  finalBom?: { open: boolean; items: number; deliveryDone: boolean };
   bidNo: string;
   customerName: string | null;
   itemCategory: string | null;
@@ -80,6 +82,10 @@ export function tasksFor(t: WorkTender, perms: string[], now = new Date()): Task
     if (s === 10 && t.matchingRespondBy) add(10, 'final_prices', 'Respond to the matching offer', t.matchingRespondBy, 'Respond by', tender('final'));
     // Buyer queries waiting for a reply (any step while open)
     for (const q of t.openQueries ?? []) add(8, 'tec_outcome', `Reply to the buyer's query: ${q.question.slice(0, 60)}`, q.replyDue, 'Reply due', tender('tec'));
+  }
+  // Final BOM: from L1 in the reverse auction or the supply order, whichever is first, until it's entered
+  if (t.finalBom?.open && !t.finalBom.items && !t.finalBom.deliveryDone && (t.state === 'OPEN' || t.state === 'WON' || t.state === 'WON_MATCHED')) {
+    add(11, 'final_bom', 'Enter the Final BOM', t.order?.deliverBy ?? null, t.order ? 'Deliver by' : '', `/final-bom?bid=${t.id}`);
   }
   if (t.state === 'WON' || t.state === 'WON_MATCHED') {
     if (s === 11 && !t.order) add(11, 'supply_orders', 'Enter the supply order', null, '', `/orders?new=${t.id}`);

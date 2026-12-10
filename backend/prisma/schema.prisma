@@ -303,6 +303,7 @@ model Tender {
   corrigenda       Corrigendum[]
   queries          ClarificationQuery[]
   raResult         ReverseAuction?
+  finalBomLines    FinalBomLine[]
   companyDocs      TenderCompanyDocument[]
   matchingOffer    MatchingOffer?
   representation   Representation?
@@ -1042,4 +1043,19 @@ model ImportBatch {
   createdAt    DateTime  @default(now())
   undoneAt     DateTime?
   tenders      Tender[]
+}
+
+/// Final BOM: the deliverables, by section. Opens once insideFPV is L1 in the reverse auction or the
+/// bid is won / has a supply order, whichever comes first. Copied into the delivery lines when the
+/// supply order is entered; after that, saving it updates the delivery's ordered quantities too.
+model FinalBomLine {
+  id         String @id @default(cuid())
+  tenderId   String
+  tender     Tender @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  section    String
+  item       String
+  orderedQty Int
+  position   Int    @default(0)
+
+  @@index([tenderId])
 }

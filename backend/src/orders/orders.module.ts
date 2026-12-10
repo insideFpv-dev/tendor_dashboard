@@ -341,6 +341,11 @@ export class OrdersService {
       const bom = await this.erp.bom(dto.erpBomName, user);
       lines = bom.lines;
     }
+    // The Final BOM may already be in (it opens at L1 in the reverse auction): it becomes the delivery list
+    if (!lines.length) {
+      lines = (await this.prisma.finalBomLine.findMany({ where: { tenderId: t.id }, orderBy: { position: 'asc' } }))
+        .map((l) => ({ section: l.section, item: l.item, orderedQty: l.orderedQty }));
+    }
     const orderDate = new Date(dto.orderDate);
     const by = deliverBy(orderDate, dto.daysToDeliver);
     const transit = transitDaysFor(await this.prisma.transitTime.findMany(), dto.deliveryCity, dto.deliveryState);
@@ -455,6 +460,13 @@ export class OrdersService {
         data: dto.lines.map((l) => ({
           deliveryId, section: l.section.trim().toUpperCase(), item: l.item.trim(), orderedQty: l.orderedQty, deliveredQty: l.deliveredQty ?? null,
         })),
+      }),
+    ]);
+    // Keep the Final BOM the same list (sections, items, ordered quantities)
+    await this.prisma.$transaction([
+      this.prisma.finalBomLine.deleteMany({ where: { tenderId: o.tender.id } }),
+      this.prisma.finalBomLine.createMany({
+        data: dto.lines.map((l, i) => ({ tenderId: o.tender.id, section: l.section.trim().toUpperCase(), item: l.item.trim(), orderedQty: l.orderedQty, position: i })),
       }),
     ]);
     await this.log(o.tender.id, user, 'DELIVERY_QUANTITIES', { order: o.orderNo, lines: dto.lines.length });
@@ -885,14 +897,6 @@ export class OrdersController {
   @RequirePermissions(P.supplyOrders.edit)
   pullBom(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: BomDto) {
     return this.orders.pullBom(id, u, dto.erpBomName);
-  }
-
-  /** Final BOM page (Sales): the deliverables by section; delivered quantities already entered are kept. */
-  @Put(':id/final-bom')
-  @HttpCode(204)
-  @RequirePermissions(P.supplyOrders.edit)
-  finalBom(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: LinesDto) {
-    return this.orders.saveLines(id, u, dto);
   }
 
   // Step 13: deliverables

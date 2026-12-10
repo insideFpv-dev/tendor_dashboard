@@ -758,3 +758,18 @@ test('supply order PDF: GeM contract fields are read for the Add supply order fo
   assert.equal(parseDate('03-Oct-2025'), '2025-10-03');
   assert.deepEqual(parseSupplyOrder(''), {});
 });
+
+test('Final BOM task: shows once open (L1 in RA or supply order) and empty, for Final BOM editors only', async () => {
+  const { tasksFor } = await import('../src/work/work-rules');
+  const base = {
+    id: 't1', bidNo: 'B', customerName: 'C', itemCategory: 'I', quantity: 1, state: 'OPEN', currentStep: 9, onHold: false, ownerId: 'u', createdById: 'u',
+    bidEndDate: null, bidOpeningAt: null, prebidDateTime: null, prebidVenue: null, prebidRecorded: true, tecDateTime: null, tecVenue: null,
+    tecSalesDone: true, tecTechDone: true, reviewOn: null, atStepSince: new Date(), order: null, representationDeadline: null, matchingRespondBy: null, openQueries: [],
+  } as never as Parameters<typeof tasksFor>[0];
+  const edit = ['final_bom.edit'];
+  assert.equal(tasksFor({ ...base, finalBom: { open: false, items: 0, deliveryDone: false } }, edit).length, 0);
+  assert.equal(tasksFor({ ...base, finalBom: { open: true, items: 0, deliveryDone: false } }, edit)[0]!.text, 'Enter the Final BOM');
+  assert.equal(tasksFor({ ...base, finalBom: { open: true, items: 3, deliveryDone: false } }, edit).length, 0);
+  assert.equal(tasksFor({ ...base, finalBom: { open: true, items: 0, deliveryDone: true } }, edit).length, 0);
+  assert.equal(tasksFor({ ...base, finalBom: { open: true, items: 0, deliveryDone: false } }, ['final_bom.view']).length, 0);
+});

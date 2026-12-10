@@ -136,7 +136,7 @@ export function AddOrderDialog(props: { bids: WonBid[]; tenderId?: string; onClo
           </div>
           </section>
 
-          <p className="hint" style={{ marginTop: 10 }}>The Final BOM is entered after saving, under Final BOM in the menu.</p>
+          <p className="hint" style={{ marginTop: 10 }}>The Final BOM (menu: Final BOM) goes into this order; if it was entered after L1 in the reverse auction, it is copied in.</p>
 
           {error && <div className="alert bad" role="alert" style={{ marginTop: 12 }}>{error}</div>}
           <div className="row end">

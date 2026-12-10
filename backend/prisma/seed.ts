@@ -128,6 +128,24 @@ async function main() {
     await prisma.setting.create({ data: { key: part5, value: new Date().toISOString() } });
   }
 
+  // 2a2b. Once: Final BOM became its own module (Dec 2026). Sales and Sales Manager enter it; the
+  //       roles that read supply orders can see it. Admin gets every permission anyway.
+  const fb = 'MIGRATION_FINAL_BOM_MODULE';
+  if (!(await prisma.setting.findUnique({ where: { key: fb } }))) {
+    const grants: [string, string[]][] = [
+      ['Sales', ['final_bom.view', 'final_bom.edit']], ['Sales Manager', ['final_bom.view', 'final_bom.edit']],
+      ['Management', ['final_bom.view']], ['Tech Manager', ['final_bom.view']], ['Accounts', ['final_bom.view']],
+      ['Production', ['final_bom.view']], ['Auditor', ['final_bom.view']],
+    ];
+    for (const [roleName, keys] of grants) {
+      const role = await prisma.role.findUnique({ where: { name: roleName } });
+      if (!role) continue;
+      const perms = await prisma.permission.findMany({ where: { key: { in: keys } } });
+      await prisma.rolePermission.createMany({ data: perms.map((x) => ({ roleId: role.id, permissionId: x.id })), skipDuplicates: true });
+    }
+    await prisma.setting.create({ data: { key: fb, value: new Date().toISOString() } });
+  }
+
   // 2a3. Once: "Download files" became its own switch. Roles that saved files before keep it;
   //      Tech, Tech Manager, Production and Auditor can only preview (Admin can tick it on the Roles page).
   const dl = 'MIGRATION_DOWNLOAD_SWITCH';

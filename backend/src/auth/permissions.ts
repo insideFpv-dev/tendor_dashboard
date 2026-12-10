@@ -26,6 +26,7 @@ export const MODULES: ModuleDef[] = [
   { group: 'Bid flow', key: 'final_prices', label: 'Reverse Auction and Final Prices', view: 'RA, final prices, L1/L2/L3, the result and matching offers', edit: 'Enter the RA and final prices; respond to a matching offer' },
 
   { group: 'Orders', key: 'supply_orders', label: 'Supply Order', view: 'Supply orders and their stage', edit: 'Enter the supply order (order no., date, days to deliver, location, final BOM)' },
+  { group: 'Orders', key: 'final_bom', label: 'Final BOM', view: 'The deliverables by section, from L1 in the reverse auction or the supply order', edit: 'Enter and change the Final BOM and its file' },
   { group: 'Orders', key: 'epbg', label: 'ePBG', view: 'ePBG number, bank, amount and validity', edit: 'Record the ePBG' },
   { group: 'Orders', key: 'delivery', label: 'Delivery', view: 'Consignments, delivery documents and quantities', edit: 'Record lots and challans, acceptance letter, training sheet, delivered quantities, extensions and quantity changes' },
   { group: 'Orders', key: 'atp', label: 'ATP', view: 'Acceptance test details and performance certificate', edit: 'Enter the ATP, attach the drone acceptance certificate, ask for the performance certificate' },
@@ -93,6 +94,7 @@ export const P = {
   tecOutcome: vm('tec_outcome'),
   finalPrices: vm('final_prices'),
   supplyOrders: vm('supply_orders'),
+  finalBom: vm('final_bom'),
   epbg: vm('epbg'),
   delivery: vm('delivery'),
   atp: vm('atp'),
@@ -159,12 +161,12 @@ export const DEFAULT_ROLES: Record<string, string[]> = {
   Management: [
     VISIBILITY.all,
     ...view('bid_upload', 'tech_review', 'costing', 'apply', 'prebid', 'tec_team', 'tec_tech', 'tec_competitors', 'tec_outcome', 'final_prices',
-      'supply_orders', 'epbg', 'delivery', 'atp', 'payment', 'customers', 'competitors', 'documents', 'company_docs', 'reports', 'activity_log', 'act_download'),
+      'supply_orders', 'final_bom', 'epbg', 'delivery', 'atp', 'payment', 'customers', 'competitors', 'documents', 'company_docs', 'reports', 'activity_log', 'act_download'),
   ],
   // Head of sales: edits every bid and order, sees margin, reassigns bids
   'Sales Manager': [
     VISIBILITY.all,
-    ...both('bid_upload', 'apply', 'prebid', 'tec_team', 'tec_competitors', 'tec_outcome', 'final_prices', 'supply_orders', 'delivery', 'atp',
+    ...both('bid_upload', 'apply', 'prebid', 'tec_team', 'tec_competitors', 'tec_outcome', 'final_prices', 'supply_orders', 'final_bom', 'delivery', 'atp',
       'customers', 'competitors', 'company_docs'),
     ...view('tech_review', 'costing', 'tec_tech', 'epbg', 'payment', 'documents', 'reports', 'entry_pass',
       'act_owner', 'act_cancel', 'act_matching', 'act_bulk', 'act_export', 'act_download'),
@@ -174,14 +176,14 @@ export const DEFAULT_ROLES: Record<string, string[]> = {
   Sales: [
     VISIBILITY.ownOnly,
     ...both('bid_upload', 'apply', 'prebid', 'tec_team', 'tec_competitors', 'tec_outcome', 'final_prices',
-      'supply_orders', 'delivery', 'atp', 'customers', 'competitors'),
+      'supply_orders', 'final_bom', 'delivery', 'atp', 'customers', 'competitors'),
     ...view('tech_review', 'tec_tech', 'epbg', 'payment', 'documents', 'reports', 'company_docs', 'entry_pass',
       'act_owner', 'act_cancel', 'act_export', 'act_download'),
   ],
   // Head of R&D: all feasibility, cost price, TEC and ATP tech work; assigns Tech desk items
   'Tech Manager': [
     ...both('tech_review', 'costing', 'tec_tech', 'tec_outcome', 'atp'),
-    ...view('bid_upload', 'supply_orders', 'delivery', 'documents', 'company_docs', 'reports', 'tech_assign'),
+    ...view('bid_upload', 'supply_orders', 'final_bom', 'delivery', 'documents', 'company_docs', 'reports', 'tech_assign'),
   ],
   // Tech: steps 2, 3, 6 (Tech attendees only), 14. Sees only the tech spec plus bid no., item,
   // quantity and closing date/time (and the TEC date and place, to attend it).
@@ -191,7 +193,7 @@ export const DEFAULT_ROLES: Record<string, string[]> = {
   // Finance: ePBG, CRAC and invoice, deductions, payment; reads prices and margin
   Accounts: [
     VISIBILITY.all,
-    ...view('bid_upload', 'costing', 'final_prices', 'supply_orders', 'delivery', 'customers', 'documents', 'reports', 'act_download'),
+    ...view('bid_upload', 'costing', 'final_prices', 'supply_orders', 'final_bom', 'delivery', 'customers', 'documents', 'reports', 'act_download'),
     ...both('epbg', 'payment', 'company_docs'),
   ],
   // HR (brief v2): employee documents and user records; nothing in the bid flow
@@ -202,13 +204,13 @@ export const DEFAULT_ROLES: Record<string, string[]> = {
   // Production: reads supply orders and deliverables; edits dispatch and consignments
   Production: [
     VISIBILITY.all,
-    ...view('supply_orders', 'documents'),
+    ...view('supply_orders', 'final_bom', 'documents'),
     ...both('delivery'),
   ],
   // Auditor: read only, time-limited (set "Access until" on the user)
   Auditor: [
     VISIBILITY.all,
-    ...view('bid_upload', 'apply', 'prebid', 'tec_team', 'tec_competitors', 'tec_outcome', 'final_prices', 'supply_orders', 'epbg',
+    ...view('bid_upload', 'apply', 'prebid', 'tec_team', 'tec_competitors', 'tec_outcome', 'final_prices', 'supply_orders', 'final_bom', 'epbg',
       'delivery', 'atp', 'payment', 'customers', 'competitors', 'documents', 'company_docs', 'reports', 'activity_log'),
   ],
 };
