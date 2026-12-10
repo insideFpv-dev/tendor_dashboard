@@ -59,7 +59,7 @@ export function ListView<T>(props: {
   const [card, setCard] = useState<string | null>(null);
   const [f, setF] = useState<Record<string, string>>({});
   const [asc, setAsc] = useState(!props.sort.desc);
-  const [pageSize, setPageSize] = useState(20);
+  const [pageSize, setPageSize] = useState(50);
   const [checked, setChecked] = useState<string[]>([]);
 
   const activeCard = props.cards.find((c) => c.key === card) ?? null;
@@ -149,7 +149,7 @@ export function ListView<T>(props: {
           )}
           <div className="lv-foot">
             <div className="seg" role="group" aria-label="Rows per page">
-              {[20, 100, 500, 2500].map((n) => <button key={n} type="button" aria-pressed={pageSize === n} onClick={() => setPageSize(n)}>{n}</button>)}
+              {[50, 100, 500, 2500].map((n) => <button key={n} type="button" aria-pressed={pageSize === n} onClick={() => setPageSize(n)}>{n}</button>)}
             </div>
             <span className="muted">{page.length} of {shown.length}</span>
           </div>

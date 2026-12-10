@@ -50,7 +50,7 @@ export default function BidsPage() {
   const [card, setCard] = useState<string | null>(null);
   const [f, setF] = useState({ bidNo: '', customer: '', stage: '', owner: '' });
   const [asc, setAsc] = useState(true);
-  const [pageSize, setPageSize] = useState(20);
+  const [pageSize, setPageSize] = useState(50);
   const [checked, setChecked] = useState<string[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [noBid, setNoBid] = useState<TenderRow | null>(null);
@@ -204,7 +204,7 @@ export default function BidsPage() {
             )}
             <div className="lv-foot">
               <div className="seg" role="group" aria-label="Rows per page">
-                {[20, 100, 500, 2500].map((n) => <button key={n} type="button" aria-pressed={pageSize === n} onClick={() => setPageSize(n)}>{n}</button>)}
+                {[50, 100, 500, 2500].map((n) => <button key={n} type="button" aria-pressed={pageSize === n} onClick={() => setPageSize(n)}>{n}</button>)}
               </div>
               <span className="muted">{page.length} of {shown.length}</span>
             </div>
