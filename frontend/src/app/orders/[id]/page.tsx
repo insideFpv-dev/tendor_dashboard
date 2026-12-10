@@ -58,7 +58,7 @@ export default function OrderPage() {
     { id: 'atp', label: 'ATP', show: can('atp.view'), done: !!o.atp?.completedAt },
     { id: 'invoice', label: 'CRAC & Invoice', show: can('payment.view'), done: invoiced && !!o.cracOn && o.documents.some((d) => d.type === 'CRAC_CERTIFICATE') && o.documents.some((d) => d.type === 'INVOICE_DOCUMENT') },
     { id: 'payment', label: 'Payment Received', show: can('payment.view'), done: o.stage === 'PAYMENT_RECEIVED' || !!o.settlement?.settled },
-    { id: 'warranty', label: 'Warranty', show: true, done: warrantyOver },
+    { id: 'warranty', label: 'Warranty', show: true, done: warrantyOver && !!o.atp?.perfCertReceivedOn && o.documents.some((d) => d.type === 'PERFORMANCE_CERTIFICATE') },
   ];
   const shown = tabs.filter((x) => x.show);
   const fallback = OTAB_OF_STAGE[o.stage] ?? 'details';
@@ -567,20 +567,141 @@ function Deliverables({ o, reload, editable, erpOn }: { o: Order; reload: () => 
 
 // ───────────── Warranty tab ─────────────
 
+const addMonthsIso = (iso: string, n: number) => {
+  const d = new Date(`${iso}T00:00:00Z`); const day = d.getUTCDate();
+  d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n);
+  d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
+  return d.toISOString().slice(0, 10);
+};
+const minusDaysIso = (iso: string, n: number) => new Date(new Date(`${iso}T00:00:00Z`).getTime() - n * DAY).toISOString().slice(0, 10);
+
+/** Warranty: validity with its 90-day expiry reminder, and the buyer's performance certificate (asked, received, attached). */
 function WarrantyTab({ o, reload, removeDoc }: { o: Order; reload: () => void; removeDoc: (d: TenderDocument) => Promise<void> }) {
-  const ends = o.warrantyEndsOn ? new Date(o.warrantyEndsOn) : null;
-  const left = ends ? Math.ceil((ends.getTime() - Date.now()) / DAY) : null;
+  const { can } = useAuth();
+  const started = ['COMPLETED', 'INVOICED', 'PAYMENT_RECEIVED'].includes(o.stage);
+  const canW = started && can('supply_orders.edit');
+  const canC = !!o.atp && ['ATP', 'COMPLETED', 'INVOICED', 'PAYMENT_RECEIVED'].includes(o.stage) && can('atp.edit');
+  const [dlg, setDlg] = useState<'warranty' | 'request' | 'cert' | null>(null);
+  const a = o.atp;
+  const files = o.documents.filter((d) => d.type === 'PERFORMANCE_CERTIFICATE');
+  const start = o.warrantyStartsOn ?? a?.completedAt ?? null;
+  const ends = o.warrantyEndsOn;
+  const today = toIstInput(new Date().toISOString(), 'date');
+  const endIso = ends ? toIstInput(ends, 'date') : null;
+  const reminder = endIso ? minusDaysIso(endIso, 90) : null;
+  const left = endIso ? Math.round((new Date(`${endIso}T00:00:00Z`).getTime() - new Date(`${today}T00:00:00Z`).getTime()) / DAY) : null;
+  const w: [string, boolean | null] = !o.warrantyMonths || !endIso ? ['Not recorded', null] : start && toIstInput(start, 'date') > today ? ['Scheduled', null] : left! <= 0 ? ['Expired', false] : left! <= 90 ? ['Expiring soon', null] : ['Active', true];
+  const received = !!a?.perfCertReceivedOn && files.length > 0;
+  const c: [string, boolean | null] = received ? ['Received', true] : a?.perfCertRequestedOn ? ['Requested', null] : ['Not asked yet', null];
+  const fact = (l: string, v: React.ReactNode) => <div key={l} className="so-fact"><span>{l}</span><b>{v}</b></div>;
+  const step = (n: number, label: string, done: boolean, cur: boolean) => <span className={`wt-step${done ? ' done' : cur ? ' cur' : ''}`}><i>{done ? '✓' : n}</i>{label}</span>;
   return (
     <>
-      <Sec title="Warranty" sub="Counted from completion; a reminder goes 90 days before it ends">
-        <div className="so-grid">
-          {([['Warranty', o.warrantyMonths ? `${o.warrantyMonths} months` : 'Not recorded'], ['Starts', o.atp?.completedAt ? fmtDate(o.atp.completedAt) : 'At completion'],
-            ['Ends', ends ? fmtDate(o.warrantyEndsOn!) : '—'], ['Status', left == null ? '—' : left < 0 ? 'Ended' : `${left} days left`]] as [string, string][])
-            .map(([l, v]) => <div key={l} className="so-fact"><span>{l}</span><b>{v}</b></div>)}
-        </div>
-      </Sec>
-      {o.atp?.completedAt && <PerfCert o={o} reload={reload} removeDoc={removeDoc} />}
+      <div className="so-banner">
+        <div><div className="bp-eyebrow">Post-delivery</div><b>Warranty</b><span className="muted">Warranty validity and the buyer-issued performance certificate.</span></div>
+        <Status ok={received && w[0] === 'Expired' ? true : null} text={received && w[0] === 'Expired' ? 'Records complete' : 'Tracking'} />
+      </div>
+      <div className="so-metrics">
+        <div><label>Warranty duration</label><strong className="sm">{o.warrantyMonths ? `${o.warrantyMonths} months` : 'Not recorded'}</strong><small>From completion</small></div>
+        <div><label>Warranty starts</label><strong className="sm">{start ? fmtDate(start) : '—'}</strong><small>{o.warrantyStartsOn ? 'Recorded start' : 'ATP completion by default'}</small></div>
+        <div><label>Warranty ends</label><strong className="sm">{ends ? fmtDate(ends) : '—'}</strong><small>{left == null ? 'Awaiting warranty duration' : left > 0 ? `${left} days remaining` : left === 0 ? 'Expires today' : 'Warranty period over'}</small></div>
+        <div><label>Performance certificate</label><strong className="sm">{c[0]}</strong><small>{files.length ? `${files.length} attachment${files.length === 1 ? '' : 's'}` : 'Needed for future bids'}</small></div>
+      </div>
+      <div className="so-two">
+        <Sec title="Warranty Details" sub="Contractual warranty period and expiry tracking" action={<Status ok={w[1]} text={w[0]} />}>
+          <div className="so-grid two">{fact('Warranty duration', o.warrantyMonths ? `${o.warrantyMonths} months` : 'Not recorded')}{fact('Start date', start ? fmtDate(start) : '—')}{fact('Expiry date', ends ? fmtDate(ends) : '—')}{fact('Reminder date', reminder ? fmtDate(reminder) : '—')}</div>
+          <div className="so-notice" style={{ borderLeftColor: '#9CA4AD', background: '#F7F8F9', color: 'var(--muted)' }}>
+            <b style={{ color: 'var(--text)' }}>Expiry reminder</b><br />
+            {reminder ? `The owner gets a reminder on ${fmtDate(reminder)} (90 days before expiry)${reminder <= today ? ' · reminder window reached' : ''}.` : 'A reminder goes 90 days before the warranty ends.'}
+          </div>
+          {o.warrantyNote && <p className="hint">{o.warrantyNote}</p>}
+          {canW && <div className="row end" style={{ marginTop: 12 }}><button type="button" className="btn pri" onClick={() => setDlg('warranty')}>{o.warrantyMonths ? 'Edit warranty' : 'Record warranty'}<Arr up /></button></div>}
+          {!started && <p className="hint">The warranty starts once the ATP is done.</p>}
+        </Sec>
+        <Sec title="Performance Certificate" sub="Buyer-issued evidence for future bids (past performance)" action={<Status ok={c[1]} text={c[0]} />}>
+          <div className="wt-line">
+            {step(1, 'Requested', !!a?.perfCertRequestedOn, !a?.perfCertRequestedOn)}<span className="wt-con" />
+            {step(2, 'Received', !!a?.perfCertReceivedOn, !!a?.perfCertRequestedOn && !a?.perfCertReceivedOn)}<span className="wt-con" />
+            {step(3, 'Attached', files.length > 0, !!a?.perfCertReceivedOn && !files.length)}
+          </div>
+          <div className="so-grid two">
+            {fact('Requested on', a?.perfCertRequestedOn ? fmtDate(a.perfCertRequestedOn) : '—')}{fact('Next follow-up', a?.perfCertFollowUpOn ? fmtDate(a.perfCertFollowUpOn) : '—')}
+            {fact('Received on', a?.perfCertReceivedOn ? fmtDate(a.perfCertReceivedOn) : '—')}{fact('Documents', `${files.length} attached`)}
+          </div>
+          {a?.perfCertNote && <p className="hint">{a.perfCertNote}</p>}
+          <div className="bp-tw" style={{ marginTop: 12 }}>
+            {files.length ? files.map((d) => (
+              <div key={d.id} className="so-doc">
+                <span className="so-file">{(d.fileName.split('.').pop() ?? '').slice(0, 4).toUpperCase()}</span>
+                <div><b>{d.title ?? d.fileName}</b><small className="bp-why">{d.size ? `${Math.max(1, Math.round(d.size / 1024))} KB · ` : ''}{fmtDateTime(d.uploadedAt)}</small></div>
+                <DocActions tender={o.tender} doc={d} />
+              </div>
+            )) : <div className="so-empty"><b style={{ display: 'block', color: 'var(--text)' }}>No certificate attached</b>Attach the buyer-issued performance certificate when it comes.</div>}
+          </div>
+          {canC && (
+            <div className="row end" style={{ marginTop: 12 }}>
+              <button type="button" className="btn" onClick={() => setDlg('request')}>{a?.perfCertRequestedOn || a?.perfCertReceivedOn ? 'Edit request / follow-up' : 'Mark as requested'}</button>
+              <button type="button" className="btn pri" onClick={() => setDlg('cert')}>{files.length ? 'Manage certificate' : <><IconPlus className="i" stroke={2} /> Attach certificate</>}</button>
+            </div>
+          )}
+        </Sec>
+      </div>
+      {dlg === 'warranty' && <WarrantyDialog o={o} start={start} reload={reload} onClose={() => setDlg(null)} />}
+      {dlg === 'request' && <PerfRequestDialog o={o} reload={reload} onClose={() => setDlg(null)} />}
+      {dlg === 'cert' && <FilesDialog o={o} title="Performance Certificate" type="PERFORMANCE_CERTIFICATE" editable={canC} reload={reload} removeDoc={removeDoc} onClose={() => setDlg(null)}
+        extra={<p className="hint" style={{ marginTop: 0 }}>Attaching it marks the certificate received today, unless a received date is already recorded under “Edit request / follow-up”.</p>} />}
     </>
+  );
+}
+
+function WarrantyDialog({ o, start, reload, onClose }: { o: Order; start: string | null; reload: () => void; onClose: () => void }) {
+  const [f, setF] = useState({ months: o.warrantyMonths ? String(o.warrantyMonths) : '', startsOn: toIstInput(start, 'date'), note: o.warrantyNote ?? '' });
+  const { busy, error, run } = useRun(reload);
+  const m = Number(f.months);
+  const ok = Number.isInteger(m) && m >= 1 && m <= 600 && !!f.startsOn;
+  const end = ok ? addMonthsIso(f.startsOn, m) : null;
+  return (
+    <Dialog title={o.warrantyMonths ? 'Edit Warranty' : 'Record Warranty'} onClose={onClose}>
+      <div className="form">
+        <Field label="Warranty duration (months)" required type="number" min={1} max={600} value={f.months} onChange={(v) => setF({ ...f, months: v })} />
+        <Field label="Warranty starts on" required type="date" value={f.startsOn} onChange={(v) => setF({ ...f, startsOn: v })} hint={o.atp?.completedAt ? `ATP completed ${fmtDate(o.atp.completedAt)}. Change only if the contract says so.` : undefined} />
+        <Field label="Remarks / contractual reference" full textarea value={f.note} onChange={(v) => setF({ ...f, note: v })} maxLength={500} />
+      </div>
+      <div className="bp-tw so-sum" style={{ margin: '12px 0' }}>
+        <div><span>Calculated expiry</span><b>{end ? fmtDate(end) : '—'}</b></div>
+        <div><span>Reminder (90 days before expiry)</span><b>{end ? fmtDate(minusDaysIso(end, 90)) : '—'}</b></div>
+      </div>
+      <Footer error={error} busy={busy} label="Save warranty" disabled={!ok}
+        onClick={async () => { if (await run(() => api(`/orders/${o.id}/warranty`, { method: 'PUT', body: { months: m, startsOn: fromIstInput(f.startsOn), note: f.note.trim() || undefined } }), 'Warranty saved')) onClose(); }} />
+    </Dialog>
+  );
+}
+
+function PerfRequestDialog({ o, reload, onClose }: { o: Order; reload: () => void; onClose: () => void }) {
+  const a = o.atp;
+  const today = toIstInput(new Date().toISOString(), 'date');
+  const [f, setF] = useState({
+    requestedOn: toIstInput(a?.perfCertRequestedOn ?? null, 'date') || today, followUpOn: toIstInput(a?.perfCertFollowUpOn ?? null, 'date'),
+    receivedOn: toIstInput(a?.perfCertReceivedOn ?? null, 'date'), note: a?.perfCertNote ?? '',
+  });
+  const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
+  const { busy, error, run } = useRun(reload);
+  const err = f.requestedOn > today ? 'request' : f.followUpOn && f.followUpOn < f.requestedOn ? 'follow' : f.receivedOn && (f.receivedOn > today || f.receivedOn < f.requestedOn) ? 'received' : '';
+  return (
+    <Dialog title="Performance Certificate Request" onClose={onClose}>
+      <div className="form">
+        <Field label="Asked from the buyer on" required type="date" value={f.requestedOn} onChange={set('requestedOn')} error={err === 'request' ? 'Cannot be in the future' : ''} />
+        <Field label="Next follow-up" type="date" value={f.followUpOn} onChange={set('followUpOn')} error={err === 'follow' ? 'Cannot be before the request' : ''} hint="You get a reminder that day." />
+        <Field label="Received on" type="date" value={f.receivedOn} onChange={set('receivedOn')} error={err === 'received' ? 'Between the request and today' : ''} hint="Leave empty until it comes." />
+        <Field label="Remarks" full textarea value={f.note} onChange={set('note')} maxLength={500} />
+      </div>
+      <p className="hint">This records the request only; nothing is sent to the buyer.</p>
+      <Footer error={error} busy={busy} label="Save request" disabled={!f.requestedOn || !!err}
+        onClick={async () => {
+          const ok = await run(() => api(`/orders/${o.id}/perf-cert`, { method: 'PUT', body: { requestedOn: fromIstInput(f.requestedOn), followUpOn: fromIstInput(f.followUpOn), receivedOn: fromIstInput(f.receivedOn), note: f.note.trim() || undefined } }), 'Saved');
+          if (ok) onClose();
+        }} />
+    </Dialog>
   );
 }
 
@@ -886,29 +1007,6 @@ function AtpDialog({ o, reload, onClose }: { o: Order; reload: () => void; onClo
   );
 }
 
-/** After the ATP: ask the buyer for the performance certificate and attach it when it comes. */
-function PerfCert({ o, reload, removeDoc }: { o: Order; reload: () => void; removeDoc: (d: TenderDocument) => Promise<void> }) {
-  const { can } = useAuth();
-  const editable = can('atp.edit');
-  const files = o.documents.filter((d) => d.type === 'PERFORMANCE_CERTIFICATE');
-  const { busy, error, run } = useRun(reload);
-  return (
-    <div className="subcard">
-      <h3 className="sub">Performance certificate <span className="hint">· Needed for future bids (past performance)</span></h3>
-      <p style={{ margin: '0 0 8px' }}>
-        {files.length ? <span className="pill p-good">Received</span> : o.atp?.perfCertRequestedOn ? <span className="pill p-warn">Asked on {fmtDate(o.atp.perfCertRequestedOn)}</span> : <span className="pill p-mute">Not asked yet</span>}
-      </p>
-      <DocList tender={o.tender} docs={files} canRemove={editable} onRemove={removeDoc} onChanged={reload} empty="Not attached yet" />
-      {error && <div className="alert bad" style={{ marginTop: 8 }}>{error}</div>}
-      {editable && (
-        <div className="row" style={{ marginTop: 10, alignItems: 'flex-start' }}>
-          {!o.atp?.perfCertRequestedOn && !files.length && <button type="button" className="btn sm" disabled={busy} onClick={() => run(() => api(`/orders/${o.id}/perf-cert-requested`, { method: 'POST' }), 'Marked as asked')}>Mark as asked from the buyer</button>}
-          <div className="grow"><DocUploader tender={o.tender} type="PERFORMANCE_CERTIFICATE" endpoint={`/orders/${o.id}/documents`} label="Attach the performance certificate" onDone={reload} /></div>
-        </div>
-      )}
-    </div>
-  );
-}
 
 // ───────────── Step 15 · CRAC and invoice (Accounts) ─────────────
 

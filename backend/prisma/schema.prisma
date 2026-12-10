@@ -626,7 +626,9 @@ model SupplyOrder {
   quantity      Int?       // ordered quantity (the awarded quantity for a matched-L1 win)
   orderValue    Decimal?   @db.Decimal(14, 2)
   warrantyMonths Int?
-  warrantyEndsOn DateTime? // ATP acceptance + warranty months
+  warrantyEndsOn DateTime? // warranty start + warranty months
+  warrantyStartsOn DateTime? // default: ATP acceptance (completion)
+  warrantyNote   String?   // remarks / contractual reference
   cracExpectedOn DateTime? // planned CRAC date (default: ATP acceptance + 60 days)
   cracOn         DateTime? // actual CRAC date, once the buyer issues it
   cracNumber     String?   // CRAC certificate reference
@@ -690,6 +692,9 @@ model Atp {
   certificateDocId String?
   completedAt      DateTime?
   perfCertRequestedOn DateTime? // performance certificate asked from the buyer
+  perfCertFollowUpOn  DateTime? // next follow-up with the buyer
+  perfCertReceivedOn  DateTime? // when the buyer issued it
+  perfCertNote        String?
   perfCertDocId    String?
   failureNote      String?   // what failed, if not every drone passed
 }

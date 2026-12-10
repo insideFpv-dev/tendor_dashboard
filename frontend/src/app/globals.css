@@ -1381,3 +1381,9 @@ td.r > .linkish, td.r > a.linkish, td.r > button.linkish { justify-content: flex
 .so-ded { display: grid; grid-template-columns: 1.2fr 1fr 1fr 34px; gap: 8px; margin-bottom: 10px; align-items: center; }
 .so-ded select, .so-ded input { height: 34px; padding: 6px 8px; font-size: 12.5px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); min-width: 0; }
 .so-ded .note { grid-column: 1 / 4; }
+.wt-line { display: flex; align-items: center; gap: 6px; margin: 2px 0 12px; }
+.wt-step { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.wt-step i { width: 18px; height: 18px; border: 1px solid var(--line); border-radius: 50%; font-style: normal; display: grid; place-items: center; font-size: 11px; }
+.wt-step.done { color: #26734D; } .wt-step.done i { background: #E7F3EB; border-color: #E7F3EB; }
+.wt-step.cur { color: #9C7025; } .wt-step.cur i { border-color: #9C7025; }
+.wt-con { flex: 1; height: 1px; background: var(--line); min-width: 14px; }

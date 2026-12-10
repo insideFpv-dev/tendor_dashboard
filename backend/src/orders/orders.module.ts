@@ -92,6 +92,17 @@ export class InvoiceDto {
   @IsOptional() @IsDateString() expectedPaymentOn?: string;
   @IsOptional() @IsNumber() @Min(1) @Max(MAX_RUPEES) amount?: number;
 }
+export class WarrantyDto {
+  @Type(() => Number) @IsInt() @Min(1) @Max(600) months!: number;
+  @IsDateString() startsOn!: string;
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
+}
+export class PerfCertDto {
+  @IsOptional() @IsDateString() requestedOn?: string;
+  @IsOptional() @IsDateString() followUpOn?: string;
+  @IsOptional() @IsDateString() receivedOn?: string;
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
+}
 export class DeductionStatusDto {
   @IsIn(['PENDING', 'ACCEPTED']) status!: 'PENDING' | 'ACCEPTED';
 }
@@ -566,9 +577,10 @@ export class OrdersService {
     const now = new Date();
     // Warranty starts at ATP acceptance
     const warrantyEndsOn = o.warrantyMonths ? addMonths(now, o.warrantyMonths) : null;
+    const warrantyStartsOn = now;
     await this.prisma.$transaction([
       this.prisma.atp.update({ where: { supplyOrderId: id }, data: { completedAt: now, certificateDocId: cert!.id } }),
-      this.prisma.supplyOrder.update({ where: { id }, data: { stage: 'COMPLETED', warrantyEndsOn } }),
+      this.prisma.supplyOrder.update({ where: { id }, data: { stage: 'COMPLETED', warrantyEndsOn, warrantyStartsOn } }),
       this.prisma.tender.update({ where: { id: o.tender.id }, data: { currentStep: 15 } }),
     ]);
     await this.done(o.tender.id, 14, user);
@@ -825,6 +837,42 @@ export class OrdersService {
   }
 
   /** Step 14: the performance certificate has been asked from the buyer (it is attached when it arrives). */
+  /** Warranty: duration, start (default: ATP acceptance) and remarks; the end date and its reminder follow. */
+  async saveWarranty(id: string, user: AuthUser, dto: WarrantyDto) {
+    const o = await this.load(id, user);
+    if (!['COMPLETED', 'INVOICED', 'PAYMENT_RECEIVED'].includes(o.stage)) throw new ConflictException('The warranty starts once the ATP is done');
+    const startsOn = new Date(dto.startsOn);
+    const endsOn = addMonths(startsOn, dto.months);
+    await this.prisma.supplyOrder.update({ where: { id }, data: { warrantyMonths: dto.months, warrantyStartsOn: startsOn, warrantyEndsOn: endsOn, warrantyNote: dto.note?.trim() || null } });
+    await this.reminders.cancel(o.tender.id, `Warranty for supply order ${o.orderNo}`);
+    await this.reminders.schedule({
+      tenderId: o.tender.id, userIds: [o.tender.ownerId ?? o.tender.createdById], date: endsOn, event: 'WARRANTY_END',
+      message: `Warranty for supply order ${o.orderNo} (${o.tender.bidNo}) ends on ${fmtIstDate(endsOn)}`,
+    });
+    await this.log(o.tender.id, user, 'WARRANTY_SAVED', { order: o.orderNo, months: dto.months, endsOn: fmtIstDate(endsOn) });
+  }
+
+  /** Performance certificate: asked on, next follow-up, received on and remarks. */
+  async savePerfCert(id: string, user: AuthUser, dto: PerfCertDto) {
+    const o = await this.load(id, user);
+    if (!o.atp || !['ATP', 'COMPLETED', 'INVOICED', 'PAYMENT_RECEIVED'].includes(o.stage)) throw new ConflictException('The performance certificate is asked for after the ATP');
+    const tomorrow = Date.now() + 86_400_000;
+    const at = (s?: string) => (s ? new Date(s) : null);
+    const requestedOn = at(dto.requestedOn), followUpOn = at(dto.followUpOn), receivedOn = at(dto.receivedOn);
+    if ((requestedOn && requestedOn.getTime() > tomorrow) || (receivedOn && receivedOn.getTime() > tomorrow)) throw new BadRequestException('Request and receipt dates cannot be in the future');
+    if (requestedOn && followUpOn && followUpOn < requestedOn) throw new BadRequestException('The follow-up cannot be before the request');
+    if (requestedOn && receivedOn && receivedOn < requestedOn) throw new BadRequestException('It cannot be received before it was asked for');
+    await this.prisma.atp.update({
+      where: { supplyOrderId: id },
+      data: { perfCertRequestedOn: requestedOn, perfCertFollowUpOn: receivedOn ? null : followUpOn, perfCertReceivedOn: receivedOn, perfCertNote: dto.note?.trim() || null },
+    });
+    await this.reminders.cancel(o.tender.id, `Follow up the performance certificate for ${o.orderNo}`);
+    if (followUpOn && !receivedOn && followUpOn.getTime() > Date.now()) {
+      await this.reminders.schedule({ tenderId: o.tender.id, userIds: [user.id], date: followUpOn, message: `Follow up the performance certificate for ${o.orderNo} (${o.tender.bidNo}) with the buyer` });
+    }
+    await this.log(o.tender.id, user, 'PERF_CERT_SAVED', { order: o.orderNo, requestedOn: dto.requestedOn ?? null, receivedOn: dto.receivedOn ?? null });
+  }
+
   async perfCertRequested(id: string, user: AuthUser) {
     const o = await this.load(id, user);
     if (!['ATP', 'COMPLETED', 'INVOICED', 'PAYMENT_RECEIVED'].includes(o.stage)) throw new ConflictException('The performance certificate is asked for at the ATP');
@@ -878,7 +926,11 @@ export class OrdersService {
       const p = o.payments.find((x) => x.id === paymentId)!;
       await this.prisma.payment.update({ where: { id: paymentId }, data: { docIds: [...new Set([...(p.docIds ?? []), ...ids])] } });
     }
-    if (type === 'PERFORMANCE_CERTIFICATE') await this.prisma.atp.updateMany({ where: { supplyOrderId: id }, data: { perfCertDocId: lastId } });
+    if (type === 'PERFORMANCE_CERTIFICATE') {
+      await this.prisma.atp.updateMany({ where: { supplyOrderId: id }, data: { perfCertDocId: lastId } });
+      // Attaching it means it was received (today, unless a date was recorded)
+      await this.prisma.atp.updateMany({ where: { supplyOrderId: id, perfCertReceivedOn: null }, data: { perfCertReceivedOn: new Date(), perfCertFollowUpOn: null } });
+    }
     if (type === 'ATP_CERTIFICATE' || type === 'TRAINING_SHEET') await this.completeIfReady(id, user);
     return { saved: saved.length };
   }
@@ -1085,6 +1137,20 @@ export class OrdersController {
   @RequirePermissions(P.supplyOrders.edit)
   quantityChange(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: QuantityChangeDto) {
     return this.orders.quantityChange(id, u, dto);
+  }
+
+  @Put(':id/warranty')
+  @HttpCode(204)
+  @RequirePermissions(P.supplyOrders.edit)
+  warranty(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: WarrantyDto) {
+    return this.orders.saveWarranty(id, u, dto);
+  }
+
+  @Put(':id/perf-cert')
+  @HttpCode(204)
+  @RequirePermissions(P.atp.edit)
+  perfCertSave(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: PerfCertDto) {
+    return this.orders.savePerfCert(id, u, dto);
   }
 
   @Post(':id/perf-cert-requested')

@@ -203,7 +203,7 @@ export interface Order {
   stage: OrderStage; stageLabel: string; step: number; deliverByDays: number | null; dispatchByDays: number | null;
   next: { who: string; text: string }; deliveryMissing: string[]; atpMissing: string[];
   orderValue: string | null;
-  quantity: number | null; gemContractNo: string | null; warrantyMonths: number | null; warrantyEndsOn: string | null;
+  quantity: number | null; gemContractNo: string | null; warrantyMonths: number | null; warrantyEndsOn: string | null; warrantyStartsOn?: string | null; warrantyNote?: string | null;
   awardedQty: number | null; deliveredQty: number | null;
   epbg: { number?: string; bank?: string; amount?: string; submittedOn: string; validUntil: string; docId?: string | null } | null;
   epbgSuggested: number | null; epbgValidMonths: number | null;
@@ -217,7 +217,7 @@ export interface Order {
   quantityChanges: { id: string; changedOn: string; qtyBefore: number; qtyAfter: number; newDeliverBy: string | null }[];
   tender: { id: string; bidNo: string; customerName: string | null; customerAddress: string | null; itemCategory: string | null; quantity: number | null; state: TenderState; owner: { id: string; name: string } | null };
   delivery: { id: string; doneAt: string | null; lines: DeliveryLine[] } | null;
-  atp: { at: string | null; location: string | null; techTeam: string[]; salesTeam: string[]; dronesTested: number | null; dronesPassed: number | null; failureNote?: string | null; completedAt: string | null; perfCertRequestedOn?: string | null; perfCertDocId?: string | null } | null;
+  atp: { at: string | null; location: string | null; techTeam: string[]; salesTeam: string[]; dronesTested: number | null; dronesPassed: number | null; failureNote?: string | null; completedAt: string | null; perfCertRequestedOn?: string | null; perfCertDocId?: string | null; perfCertFollowUpOn?: string | null; perfCertReceivedOn?: string | null; perfCertNote?: string | null } | null;
   payments: PaymentRec[];
   settlement: { cash: number; accepted: number; pending: number; balance: number | null; settled: boolean } | null;
   invoiceTotal: number | null;
