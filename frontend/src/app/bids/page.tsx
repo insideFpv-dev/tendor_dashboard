@@ -22,6 +22,12 @@ const PHASES = [
   { key: 'order', label: 'Order', steps: [11, 12, 13, 14], cls: 'st-orange' },
   { key: 'money', label: 'Money', steps: [15, 16], cls: 'st-green' },
 ] as const;
+/** Two letters for an avatar: first letters of the first two words, or the first two letters of one word. */
+const ini2 = (name: string) => {
+  const w = name.trim().split(/\s+/).filter(Boolean);
+  return (w.length > 1 ? w[0]![0]! + w[1]![0]! : (w[0] ?? '?').slice(0, 2)).toUpperCase();
+};
+
 /** Short step names so the stage fits on one line in the list. */
 const SHORT: Record<number, string> = {
   5: 'Pre-bid', 6: 'TEC team', 7: 'Competitors', 8: 'Qualification', 9: 'RA & final prices', 10: 'Result',
@@ -63,12 +69,17 @@ export default function BidsPage() {
 
   const bids = useMemo(() => data ?? [], [data]);
   // Owner or co-worker (brief v2 Part C 17): everyone on a bid's team, for the filter
-  const team = (t: TenderRow) => [...(t.owner ? [t.owner] : []), ...(t.coWorkers ?? []).map((c) => c.user)];
+  const team = (t: TenderRow) => {
+    const pm = t.projectManagerId && nameOf(t.projectManagerId) ? [{ id: t.projectManagerId, name: nameOf(t.projectManagerId)! }] : [];
+    const all = [...(t.owner ? [t.owner] : []), ...pm, ...(t.coWorkers ?? []).map((c) => c.user)];
+    return all.filter((p, i) => all.findIndex((x) => x.id === p.id) === i);
+  };
   const owners = useMemo(() => {
     const m = new Map<string, { name: string; n: number }>();
     for (const t of bids) for (const p of team(t)) m.set(p.id, { name: p.name, n: (m.get(p.id)?.n ?? 0) + 1 });
     return [...m.entries()].sort((a, b) => b[1].n - a[1].n);
-  }, [bids]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bids, people]);
   // Number cards above the table (brief v2, 8 Dec): no left group-by panel
   const cards: LvCard<TenderRow>[] = [
     { key: 'bid', label: 'Bid', match: (t) => phaseKey(t) === 'bid', tone: 'warn', note: (m) => `${m.filter((t) => t.currentStep === 2 && !t.onHold).length} waiting on Tech · ${m.filter((t) => t.atRisk).length} at risk` },
@@ -81,7 +92,8 @@ export default function BidsPage() {
   const has = (v: string | null | undefined, q: string) => !q.trim() || !!v?.toLowerCase().includes(q.trim().toLowerCase());
   const shown = bids
     .filter(cardFn)
-    .filter((t) => has(t.bidNo, f.bidNo) && has(t.customerName, f.customer))
+    .filter((t) => has(t.bidNo, f.bidNo) && (!f.customer.trim() || has(t.customerName, f.customer) || has(t.itemCategory, f.customer)
+      || team(t).some((p) => has(p.name, f.customer))))
     .filter((t) => !f.stage || (f.stage === 'closed' ? phaseKey(t) === 'closed' : live(t) && t.currentStep === Number(f.stage)))
     .filter((t) => !f.owner || team(t).some((p) => p.id === (f.owner === 'me' ? user?.id : f.owner)))
     .sort((a, b) => (asc ? 1 : -1) * (a.bidEndDate ?? '9').localeCompare(b.bidEndDate ?? '9'));
@@ -115,7 +127,7 @@ export default function BidsPage() {
           <div className="card lv-main">
             <div className="lv-filters">
               <input aria-label="Bid No" placeholder="Bid No" value={f.bidNo} onChange={(e) => setF({ ...f, bidNo: e.target.value })} />
-              <input aria-label="Customer" placeholder="Customer" value={f.customer} onChange={(e) => setF({ ...f, customer: e.target.value })} />
+              <input aria-label="Customer, item or person" placeholder="Customer, item or person" value={f.customer} onChange={(e) => setF({ ...f, customer: e.target.value })} />
               <select aria-label="Stage" value={f.stage} onChange={(e) => setF({ ...f, stage: e.target.value })}>
                 <option value="">Stage</option>
                 {PHASES.map((ph) => (
@@ -181,8 +193,8 @@ export default function BidsPage() {
                       </td>
                       <td>
                         {inCharge(t) ? (
-                          <span className="pm" title={t.projectManagerId ? 'Project manager' : 'Owner (no project manager yet)'}>
-                            <span className="av sm">{initials(inCharge(t)!)}</span>{inCharge(t)}
+                          <span className="pm" title={`${inCharge(t)} · ${nameOf(t.projectManagerId) ? 'project manager' : 'owner, no project manager yet'}`} aria-label={inCharge(t)!}>
+                            <span className="av sm">{ini2(inCharge(t)!)}</span>
                           </span>
                         ) : <span className="muted">—</span>}
                       </td>
