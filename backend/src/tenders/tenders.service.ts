@@ -455,7 +455,7 @@ export class TendersService {
   async rereadSpecs(id: string, user: AuthUser) {
     this.assertSpecsAccess(user);
     await this.loadVisible(id, user);
-    const doc = await this.prisma.tenderDocument.findFirst({ where: { tenderId: id, type: 'TECH_SPEC' }, orderBy: { createdAt: 'desc' } });
+    const doc = await this.prisma.tenderDocument.findFirst({ where: { tenderId: id, type: 'TECH_SPEC' }, orderBy: { uploadedAt: 'desc' } });
     if (!doc) throw new BadRequestException('This bid has no tech specification');
     this.queueSpecs(id, await this.storage.read(doc.fileUrl));
     return { specsStatus: 'READING' };

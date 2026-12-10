@@ -56,7 +56,8 @@ fi
 
 PREV="$DEPLOY_PREV"
 NEW="$(git rev-parse HEAD)"
-changed() { [ "$PREV" != "$NEW" ] && ! git diff --quiet "$PREV" "$NEW" -- "$@"; }
+# Paths are from the top of the repo (git -C), whatever folder the build step is in
+changed() { [ "$PREV" != "$NEW" ] && ! git -C "$APP_DIR" diff --quiet "$PREV" "$NEW" -- "$@"; }
 
 # ── 2. Build ──
 # Every step checks itself (|| return 1): during a roll-back `set -e` is off, and a failed

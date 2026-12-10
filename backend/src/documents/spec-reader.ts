@@ -25,7 +25,8 @@ async function pdfImages(pdf: Buffer): Promise<{ data: Buffer; raw?: { width: nu
   const { PDFDocument, PDFName, PDFRawStream, PDFNumber } = await import('pdf-lib');
   const doc = await PDFDocument.load(pdf, { ignoreEncryption: true, updateMetadata: false });
   const out: { data: Buffer; raw?: { width: number; height: number; channels: 1 | 3 } }[] = [];
-  const num = (v: unknown) => (v instanceof PDFNumber ? v.asNumber() : Number(String(v)));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const num = (v: any): number => (v instanceof PDFNumber ? v.asNumber() : Number(String(v)));
   for (const [, obj] of doc.context.enumerateIndirectObjects()) {
     if (!(obj instanceof PDFRawStream)) continue;
     const d = obj.dict;
