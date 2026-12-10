@@ -1499,3 +1499,34 @@ ul.act.corr li { line-height: 1.5; }
 .ev-list .lv-table th, .ev-list .lv-table td { padding-left: 16px; padding-right: 16px; }
 .ev-list .lv-table th:first-child, .ev-list .lv-table td:first-child { padding-right: 4px; }
 .lv-main > .lv-noscroll > .lv-table, .lv-main > .lv-scroll { flex: none; min-width: 0; }
+
+/* ───────── Sign-in (Tender Dashboard login design) ───────── */
+.auth2 { display: grid; grid-template-columns: min(107.3vh, calc(100vw - 460px)) 1fr; min-height: 100vh; background: #ECEDF0; position: relative; overflow: hidden; }
+.auth2-hero { background: #1D2738 url(/brand/login-hero.jpg) left center / cover no-repeat; }
+.auth2-side { display: grid; place-items: center; padding: 32px; position: relative; }
+.auth2-side::after { content: ''; position: absolute; right: 0; bottom: 0; width: 70px; height: 220px; background: #E3101D; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.auth2-card { position: relative; z-index: 1; width: min(520px, 100%); background: rgba(255, 255, 255, .78); backdrop-filter: blur(8px); border-radius: 26px; box-shadow: 0 24px 60px rgba(20, 24, 31, .12); padding: 56px 56px 40px; display: flex; flex-direction: column; gap: 6px; }
+.auth2-logo { display: none; width: 150px; height: auto; margin-bottom: 8px; }
+.auth2-card h1 { font-size: 34px; letter-spacing: -1px; font-weight: 800; margin: 0; color: #111; }
+.auth2-sub { margin: 0 0 18px; color: #4B4F57; font-size: 15px; }
+.auth2-f { display: flex; flex-direction: column; gap: 7px; margin-bottom: 14px; }
+.auth2-f label { font-weight: 650; font-size: 14px; color: #2A2D33; }
+.auth2-in { display: flex; align-items: center; gap: 10px; background: #E9EAED; border-radius: 12px; padding: 0 14px; height: 52px; border: 1px solid transparent; }
+.auth2-in:focus-within { border-color: #9A9DA4; background: #F2F3F5; }
+.auth2-in .i { width: 20px; height: 20px; color: #4B4F57; flex: none; }
+.auth2-in input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 15px; color: #111; outline: none; height: 100%; }
+.auth2-eye { border: 0; background: none; padding: 4px; cursor: pointer; display: grid; place-items: center; border-radius: 6px; }
+.auth2-eye:hover { background: rgba(0, 0, 0, .06); }
+.auth2-go { margin-top: 10px; height: 54px; border: 0; border-radius: 12px; background: linear-gradient(180deg, #F01422 0%, #C40B16 100%); color: #fff; font: inherit; font-size: 17px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; box-shadow: 0 6px 16px rgba(225, 16, 29, .25); }
+.auth2-go:hover { filter: brightness(1.05); }
+.auth2-go:disabled { opacity: .6; cursor: default; }
+.auth2-go .i { width: 20px; height: 20px; }
+.auth2-link { align-self: center; margin-top: 18px; color: #2A2D33; font-size: 14px; background: none; border: 0; cursor: pointer; text-decoration: none; }
+.auth2-link:hover { text-decoration: underline; }
+.auth2-note { text-align: center; color: #85888F; font-size: 12px; margin: 4px 0 0; }
+@media (max-width: 900px) {
+  .auth2 { grid-template-columns: 1fr; }
+  .auth2-hero { display: none; }
+  .auth2-logo { display: block; }
+  .auth2-card { padding: 36px 26px 28px; }
+}

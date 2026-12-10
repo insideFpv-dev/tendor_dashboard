@@ -1,10 +1,11 @@
 'use client';
 
+import { IconArrowRight, IconEye, IconEyeOff, IconLock, IconMail, IconShieldLock } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 
-/** Harbor auth page: accent-coloured panel on the left, sign-in form on the right. */
+/** Sign-in: the drone hero on the left, the sign-in card on the light side (Tender Dashboard login design). */
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -36,48 +37,52 @@ export default function LoginPage() {
     }
   }
 
+  const [show, setShow] = useState(false);
   return (
-    <div className="auth">
-      <div className="art">
-        {/* No logo or name on the red panel: the full logo is on the right */}
-        <span />
-        <div>
-          <h2>Every bid, from GeM to payment.</h2>
-          <p>Sales, Tech and Accounts work each step together, and everyone knows what’s next.</p>
-        </div>
-        <small style={{ opacity: 0.7 }}>insideFPV</small>
-      </div>
-      <div className="fm">
-        <form className="box" onSubmit={submit}>
-          <img className="auth-logo" src="/brand/insidefpv-logo.png" alt="insideFPV" width={180} height={53} />
-          <h1 style={{ fontSize: 26 }}>{step2 ? 'Enter your code' : 'Welcome back'}</h1>
-          <p style={{ color: 'var(--muted)', margin: 0 }}>{step2 ? `We emailed a 6-digit code to ${step2.sentTo}. It expires in 10 minutes.` : 'Sign in to your account.'}</p>
-          {error && <div className="alert bad" role="alert">Error: {error}</div>}
+    <div className="auth2">
+      {/* Drone hero with the headline (Every Tender, From GeM to Payment); the form sits on the light side */}
+      <div className="auth2-hero" role="img" aria-label="insideFPV · Every tender, from GeM to payment" />
+      <div className="auth2-side">
+        <form className="auth2-card" onSubmit={submit}>
+          <img className="auth2-logo" src="/brand/insidefpv-logo.png" alt="insideFPV" width={150} height={44} />
+          <h1>{step2 ? 'Enter your code' : 'Tender Dashboard'}</h1>
+          <p className="auth2-sub">{step2 ? `We emailed a 6-digit code to ${step2.sentTo}. It expires in 10 minutes.` : 'Sign in to your InsideFPV account.'}</p>
+          {error && <div className="alert bad" role="alert">{error}</div>}
           {step2 ? (
-            <div className="field">
+            <div className="auth2-f">
               <label htmlFor="lc">Sign-in code</label>
-              <input id="lc" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required autoFocus
-                placeholder="123456" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} style={{ letterSpacing: 4, fontSize: 18 }} />
+              <div className="auth2-in">
+                <IconShieldLock className="i" stroke={1.6} />
+                <input id="lc" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required autoFocus
+                  placeholder="123456" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} style={{ letterSpacing: 4 }} />
+              </div>
             </div>
           ) : <>
-          <div className="field">
-            <label htmlFor="le">Email</label>
-            <input id="le" type="email" placeholder="name@insidefpv.com" autoComplete="username" required
-              value={email} onChange={(e) => setEmail(e.target.value)} />
-          </div>
-          <div className="field">
-            <label htmlFor="lp">Password</label>
-            <input id="lp" type="password" placeholder="Your password" autoComplete="current-password" required
-              value={password} onChange={(e) => setPassword(e.target.value)} />
-          </div>
+            <div className="auth2-f">
+              <label htmlFor="le">Email</label>
+              <div className="auth2-in">
+                <IconMail className="i" stroke={1.6} />
+                <input id="le" type="email" placeholder="name@insidefpv.com" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+              </div>
+            </div>
+            <div className="auth2-f">
+              <label htmlFor="lp">Password</label>
+              <div className="auth2-in">
+                <IconLock className="i" stroke={1.6} />
+                <input id="lp" type={show ? 'text' : 'password'} placeholder="Your password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+                <button type="button" className="auth2-eye" aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show} onClick={() => setShow(!show)}>
+                  {show ? <IconEye className="i" stroke={1.6} /> : <IconEyeOff className="i" stroke={1.6} />}
+                </button>
+              </div>
+            </div>
           </>}
-          <button className="btn pri" type="submit" style={{ justifyContent: 'center' }} disabled={busy || (!!step2 && code.length !== 6)}>
-            {busy && <span className="spin" />} {busy ? 'Signing in…' : step2 ? 'Verify and sign in' : 'Sign in'}
+          <button className="auth2-go" type="submit" disabled={busy || (!!step2 && code.length !== 6)}>
+            {busy ? <><span className="spin" /> Signing in…</> : <>{step2 ? 'Verify and sign in' : 'Sign in'} <IconArrowRight className="i" stroke={2} /></>}
           </button>
-          {step2 && <button type="button" className="btn ghost" onClick={() => { setStep2(null); setCode(''); setError(''); }}>Back</button>}
-          <p style={{ color: 'var(--muted)', margin: 0 }}>
-            <Link href="/forgot-password">Forgot your password?</Link> · Accounts are created by your admin.
-          </p>
+          {step2
+            ? <button type="button" className="auth2-link" onClick={() => { setStep2(null); setCode(''); setError(''); }}>Back</button>
+            : <Link className="auth2-link" href="/forgot-password">Forgot your password?</Link>}
+          <p className="auth2-note">Accounts are created by your admin.</p>
         </form>
       </div>
     </div>
