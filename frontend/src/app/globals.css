@@ -1570,7 +1570,7 @@ ul.act.corr li { line-height: 1.5; }
 .fs-sh { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 12px; }
 .fs-sh h3 { font-size: 16px; font-weight: 650; letter-spacing: -.2px; margin: 0; }
 .fs-sh .muted { font-size: 12px; }
-.fs-table { border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.fs-table, .bp-db .fs-table { margin: 0 !important; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
 .fs-table table { table-layout: fixed; width: 100%; }
 .fs-table th { background: var(--surface-2); font-size: 12px; padding: 12px 15px; }
 .fs-table td { padding: 15px; vertical-align: middle; }
