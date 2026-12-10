@@ -623,22 +623,23 @@ function PickCompanyDocs({ t, attached, onClose, onDone }: { t: Tender; attached
 export interface PassPerson { userId: string | null; name: string; side?: string; status: 'ON_FILE' | 'MISSING' | 'UNKNOWN' }
 
 /** "ID for entry pass" per attendee, and Send IDs to the buyer (Sales can send but never open them). */
-export function EntryPassTable({ people, tenderId, supplyOrderId }: { people: PassPerson[]; tenderId?: string; supplyOrderId?: string }) {
+export function EntryPassTable({ people, tenderId, supplyOrderId, bare }: { people: PassPerson[]; tenderId?: string; supplyOrderId?: string; bare?: boolean }) {
   const { can } = useAuth();
   const [sending, setSending] = useState(false);
   if (!people.length) return null;
   const canSend = can('entry_pass.view') || can('employee_docs.edit');
-  const pill = { ON_FILE: ['ID on file', 'st-green'], MISSING: ['ID missing', 'st-red'], UNKNOWN: ['No login: not tracked', 'st-grey'] } as const;
-  return (
-    <div className="subcard">
-      <h3 className="sub">ID for Entry Pass <span className="hint">· Units ask for attendee IDs for gate passes. IDs come from Employee documents.</span></h3>
-      <div className="tw">
-        <table>
-          <thead><tr><th style={{ width: 40 }}>No.</th>{people.some((p) => p.side) && <th>Side</th>}<th>Person</th><th>ID for Entry Pass</th></tr></thead>
+  const pill = { ON_FILE: ['Aadhaar on file', 'st-green'], MISSING: ['Aadhaar missing', 'st-red'], UNKNOWN: ['No login: not tracked', 'st-grey'] } as const;
+  const sides = people.some((p) => p.side);
+  const body = (
+    <>
+      <div className="bp-tw">
+        <table className="bp-table ep-table">
+          <colgroup><col className="c-no" />{sides && <col className="c-side" />}<col /><col className="c-id" /></colgroup>
+          <thead><tr><th>No.</th>{sides && <th>Side</th>}<th>Person</th><th>Aadhaar</th></tr></thead>
           <tbody>
             {people.map((p, i) => (
               <tr key={`${p.userId ?? p.name}-${i}`}>
-                <td className="muted">{i + 1}</td>{people.some((x) => x.side) && <td>{p.side ?? ''}</td>}<td>{p.name}</td>
+                <td className="muted">{i + 1}</td>{sides && <td>{p.side ?? ''}</td>}<td>{p.name}</td>
                 <td><span className={`st ${pill[p.status][1]}`}>{pill[p.status][0]}</span></td>
               </tr>
             ))}
@@ -647,10 +648,17 @@ export function EntryPassTable({ people, tenderId, supplyOrderId }: { people: Pa
       </div>
       {canSend && people.some((p) => p.status === 'ON_FILE') && (
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 10 }}>
-          <button type="button" className="btn sm" onClick={() => setSending(true)}>Send IDs to buyer</button>
+          <button type="button" className="btn sm" onClick={() => setSending(true)}>Send Aadhaar to buyer</button>
         </div>
       )}
       {sending && <SendIdsDialog people={people} tenderId={tenderId} supplyOrderId={supplyOrderId} onClose={() => setSending(false)} />}
+    </>
+  );
+  if (bare) return body;
+  return (
+    <div className="subcard">
+      <h3 className="sub">Aadhaar for Entry Pass <span className="hint">· Units ask for attendees&apos; Aadhaar for gate passes. It comes from Employee documents.</span></h3>
+      {body}
     </div>
   );
 }
@@ -669,7 +677,7 @@ function SendIdsDialog({ people, tenderId, supplyOrderId, onClose }: { people: P
     setError('');
     try {
       setResult(await api<{ sent: string[]; missing: string[] }>('/employee-documents/send', { body: { tenderId, supplyOrderId, userIds: ids, to: to.trim(), note: note.trim() || undefined } }));
-      announceSaved('IDs sent');
+      announceSaved('Aadhaar sent');
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -677,11 +685,11 @@ function SendIdsDialog({ people, tenderId, supplyOrderId, onClose }: { people: P
     }
   }
   return (
-    <Dialog title="Send IDs to Buyer" onClose={onClose}>
+    <Dialog title="Send Aadhaar to Buyer" onClose={onClose}>
       {result ? (
         <>
           <div className="alert good">Sent to {to}: {result.sent.join(', ')}.</div>
-          {result.missing.length > 0 && <div className="alert warn" style={{ marginTop: 8 }}>No ID on file for: {result.missing.join(', ')}.</div>}
+          {result.missing.length > 0 && <div className="alert warn" style={{ marginTop: 8 }}>No Aadhaar on file for: {result.missing.join(', ')}.</div>}
           <div className="row end"><button type="button" className="btn pri" onClick={onClose}>Done</button></div>
         </>
       ) : (
@@ -699,7 +707,7 @@ function SendIdsDialog({ people, tenderId, supplyOrderId, onClose }: { people: P
             <Field label="Buyer's email" required type="email" full value={to} onChange={setTo} error={emailErr} maxLength={200} />
             <Field label="Note (optional)" full textarea value={note} onChange={setNote} maxLength={1000} />
           </div>
-          <Footer error={error} busy={busy} label="Send IDs" disabled={!ids.length || !to.trim() || !!emailErr} onClick={send}>
+          <Footer error={error} busy={busy} label="Send Aadhaar" disabled={!ids.length || !to.trim() || !!emailErr} onClick={send}>
             <button type="button" className="btn" onClick={onClose}>Cancel</button>
           </Footer>
         </>

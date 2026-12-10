@@ -725,7 +725,6 @@ function AtpSection({ o, reload, removeDoc, google, canva }: { o: Order; reload:
   const certs = o.documents.filter((d) => d.type === 'ATP_CERTIFICATE' || d.type === 'ACCEPTANCE_LETTER');
   const training = o.documents.filter((d) => d.type === 'TRAINING_SHEET');
   const { busy, error, run } = useRun(reload);
-  const photos = o.documents.filter((d) => d.type === 'ATP_PHOTO');
   const meeting = !!a?.at && !!a.location;
   const counts = a?.dronesTested != null && a?.dronesPassed != null;
   const done = !!a?.completedAt;
@@ -786,16 +785,12 @@ function AtpSection({ o, reload, removeDoc, google, canva }: { o: Order; reload:
               )) : <div className="so-empty">No sheet attached yet.</div>}
             </div>
           </Sec>
-          <Sec title="Test Photos" sub={`Optional · ${photos.length} photo${photos.length === 1 ? '' : 's'}`}
-            action={editable ? <button type="button" className="btn sm" onClick={() => setDlg('files')}><IconPlus className="i" stroke={2} /> Add photos</button> : undefined}>
-            {photos.length ? <DocList tender={o.tender} docs={photos} onChanged={reload} /> : <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>No photos yet.</p>}
-          </Sec>
         </div>
       </div>
 
       {a && (a.techTeam.length + a.salesTeam.length > 0) && (
-        <Sec title="Entry Passes" sub="Who goes to the site">
-          <EntryPassTable supplyOrderId={o.id} people={[...a.techTeam.map((n) => ({ n, side: 'Tech' })), ...a.salesTeam.map((n) => ({ n, side: 'Sales' }))].map(({ n, side }) => ({
+        <Sec title="Aadhaar for Entry Pass" sub="Units ask for attendees' Aadhaar for gate passes. It comes from Employee documents.">
+          <EntryPassTable bare supplyOrderId={o.id} people={[...a.techTeam.map((n) => ({ n, side: 'Tech' })), ...a.salesTeam.map((n) => ({ n, side: 'Sales' }))].map(({ n, side }) => ({
             name: n, side, userId: o.entryPass?.[n]?.userId ?? null, status: o.entryPass?.[n]?.status ?? 'UNKNOWN',
           }))} />
         </Sec>
@@ -815,8 +810,8 @@ function AtpSection({ o, reload, removeDoc, google, canva }: { o: Order; reload:
       {dlg === 'details' && <AtpDialog o={o} reload={reload} onClose={() => setDlg(null)} />}
       {dlg === 'training' && <FilesDialog o={o} title="Training Attendance Sheet" type="TRAINING_SHEET" editable={editable} reload={reload} removeDoc={removeDoc} onClose={() => setDlg(null)} />}
       {dlg === 'files' && (
-        <Dialog title="Certificate and Photos" onClose={() => setDlg(null)}>
-          <AtpFiles o={o} editable={editable} canPhoto={editable} reload={reload} removeDoc={removeDoc} />
+        <Dialog title="Drone Acceptance Certificate" onClose={() => setDlg(null)}>
+          <AtpFiles o={o} editable={editable} canPhoto={editable} photos={false} reload={reload} removeDoc={removeDoc} />
         </Dialog>
       )}
     </>

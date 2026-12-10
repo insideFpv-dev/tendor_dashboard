@@ -12,7 +12,8 @@ export type CompanyDocType = (typeof COMPANY_DOC_TYPES)[number];
 export const EMPLOYEE_DOC_TYPES = ['AADHAAR', 'COMPANY_ID', 'POLICE_VERIFICATION'] as const;
 export type EmployeeDocType = (typeof EMPLOYEE_DOC_TYPES)[number];
 /** Documents that count as an ID for a defence unit's gate pass */
-export const ENTRY_PASS_TYPES: EmployeeDocType[] = ['AADHAAR', 'COMPANY_ID'];
+/** Units ask for the Aadhaar for gate passes */
+export const ENTRY_PASS_TYPES: EmployeeDocType[] = ['AADHAAR'];
 
 export type DocStatus = 'VALID' | 'EXPIRING' | 'EXPIRED' | 'NO_EXPIRY';
 
@@ -37,7 +38,7 @@ export function maskAadhaar(input: string): string | null {
   return `XXXX XXXX ${digits.slice(8)}`;
 }
 
-/** ID on file for a gate pass: an Aadhaar or company ID that hasn't expired. */
+/** ID on file for a gate pass: an Aadhaar that hasn't expired. */
 export function hasEntryPassId(docs: { type: string; validUntil: Date | null }[], now = new Date()): boolean {
   return docs.some((d) => (ENTRY_PASS_TYPES as string[]).includes(d.type) && docStatus(d.validUntil, now).status !== 'EXPIRED');
 }

@@ -360,7 +360,7 @@ export class EmployeeDocsService {
       const ext = d.fileName.includes('.') ? d.fileName.slice(d.fileName.lastIndexOf('.')) : '';
       files.push({ filename: `${d.user.name} - ${EMPLOYEE_DOC_LABEL[d.type as EmployeeDocType]}${ext}`, content: decrypt(await this.storage.read(d.fileUrl), key), contentType: d.mimeType ?? undefined });
     }
-    if (!files.length) throw new BadRequestException('None of these people has an ID on file. HR can add them under Employee documents.');
+    if (!files.length) throw new BadRequestException('None of these people has an Aadhaar on file. HR can add them under Employee documents.');
     const names = chosen.filter(Boolean).map((d) => d!.user.name);
     const ok = await this.mail.send(dto.to, `insideFPV: attendee IDs for the ${label}`,
       `Please find attached the identity documents of our attendees for the ${label}:\n${names.map((n) => `• ${n}`).join('\n')}\n${dto.note ? `\n${dto.note}\n` : ''}\nRegards,\ninsideFPV`, files);

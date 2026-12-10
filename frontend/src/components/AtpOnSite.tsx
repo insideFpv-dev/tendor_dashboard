@@ -117,8 +117,10 @@ function PickButton({ icon, label, accept, capture, multiple, disabled, onPick }
 }
 
 /** Test photos and the certificate, taken on site. */
-export function AtpFiles({ o, editable, canPhoto, reload, removeDoc }: {
+export function AtpFiles({ o, editable, canPhoto, reload, removeDoc, photos: showPhotos = true }: {
   o: Order; editable: boolean; canPhoto: boolean; reload: () => void; removeDoc: (d: TenderDocument) => Promise<void>;
+  /** Test photos section (off on the order page) */
+  photos?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -144,6 +146,8 @@ export function AtpFiles({ o, editable, canPhoto, reload, removeDoc }: {
 
   return (
     <>
+      {showPhotos && (
+        <>
       <h3 className="sub" style={{ marginTop: 18 }}>Test photos <span className="hint">· Optional</span></h3>
       <DocList tender={o.tender} docs={photos} canRemove={canPhoto} onRemove={removeDoc} onChanged={reload} empty="No photos yet" />
       {canPhoto && (
@@ -151,6 +155,9 @@ export function AtpFiles({ o, editable, canPhoto, reload, removeDoc }: {
           <PickButton icon={<IconCamera className="i" stroke={1.8} />} label="Take photos" accept="image/*" capture multiple disabled={busy} onPick={(f) => send('ATP_PHOTO', f, 'photo')} />
           <PickButton icon={<IconFileText className="i" stroke={1.8} />} label="Choose from gallery" accept="image/*" multiple disabled={busy} onPick={(f) => send('ATP_PHOTO', f, 'photo')} />
         </div>
+      )}
+
+        </>
       )}
 
       <h3 className="sub" style={{ marginTop: 18 }}>Drone acceptance certificate</h3>

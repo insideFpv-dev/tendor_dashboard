@@ -663,6 +663,7 @@ test('company and employee documents: status, Aadhaar masking, encryption, entry
   assert.equal(r.hasEntryPassId([{ type: 'AADHAAR', validUntil: null }], now), true);
   assert.equal(r.hasEntryPassId([{ type: 'POLICE_VERIFICATION', validUntil: null }], now), false);
   assert.equal(r.hasEntryPassId([{ type: 'COMPANY_ID', validUntil: new Date(now.getTime() - day) }], now), false);
+  assert.equal(r.hasEntryPassId([{ type: 'COMPANY_ID', validUntil: null }], now), false);
 });
 
 test('roles: several roles give the widest access; co-workers and Tech desk assignment', async () => {
