@@ -926,3 +926,8 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 @media (max-width: 1000px) { .sp-layout { grid-template-columns: minmax(0, 1fr); } }
 [data-theme=dark] .sp-table th, [data-theme=dark] .sp-table tbody tr:hover { background: #1E1E1E; }
 [data-theme=dark] .sp-card { box-shadow: 0 0 0 1px #2A2A2A; }
+
+/* Sidebar text is never cut with "…" (10 Dec): the brand and menu names show in full at any
+   font or zoom; a name too long for 208 px wraps to a second line instead */
+.sb-head .brand span, .sb-head .brand small { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.nav a > span:not(.nbadge) { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
