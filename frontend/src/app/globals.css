@@ -1387,3 +1387,15 @@ td.r > .linkish, td.r > a.linkish, td.r > button.linkish { justify-content: flex
 .wt-step.done { color: #26734D; } .wt-step.done i { background: #E7F3EB; border-color: #E7F3EB; }
 .wt-step.cur { color: #9C7025; } .wt-step.cur i { border-color: #9C7025; }
 .wt-con { flex: 1; height: 1px; background: var(--line); min-width: 14px; }
+
+/* Activity and Corrections side by side, same compact size; corrections in amber so they don't mix */
+.bp-logs { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-top: 24px; align-items: start; }
+.bp-logs .bp-activity, .bp-logs .bp-corr { margin-top: 0; }
+.bp-logs .card { box-shadow: none; }
+.bp-corr.card { border-color: #EAD9B8; background: #FFFCF6; }
+.bp-corr h2 { display: flex; align-items: center; gap: 8px; }
+.bp-corr-tag { font-size: 11px; font-weight: 550; color: #8A6424; background: #FAF1E2; border-radius: 4px; padding: 2px 7px; }
+ul.act.corr { border-left-color: #D9B46A; }
+ul.act.corr li { line-height: 1.5; }
+.corr-meta { display: block; font-size: 11.5px; color: var(--muted); }
+[data-theme=dark] .bp-corr.card { background: #221D14; border-color: #4A3D25; }

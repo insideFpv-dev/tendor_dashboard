@@ -166,8 +166,12 @@ export default function TenderPage() {
       {phase && <PhasePane t={t} reload={reload} phase={phase} canSee={canSee} onOpen={setDrawer} />}
       {tab === 'docs' && <div className="bp-pane"><DocsTab t={t} reload={reload} /></div>}
 
-      {can('act_correct.view') && !!t.stepLogs?.length && <Corrections t={t} />}
-      {!!t.activityLogs?.length && <div className="bp-activity"><Activity logs={t.activityLogs!.slice(0, 5)} /></div>}
+      {((can('act_correct.view') && !!t.stepLogs?.length) || !!t.activityLogs?.length) && (
+        <div className="bp-logs">
+          {!!t.activityLogs?.length && <div className="bp-activity"><Activity logs={t.activityLogs!.slice(0, 5)} /></div>}
+          {can('act_correct.view') && !!t.stepLogs?.length && <Corrections t={t} />}
+        </div>
+      )}
 
       {drawer != null && <StepDrawer t={t} id={drawer} reload={reload} canSee={canSee} onClose={() => setDrawer(null)} />}
       {dialog === 'nobid' && <NoBidDialog t={t} reload={reload} onClose={() => setDialog(null)} />}
@@ -989,32 +993,25 @@ function DocsTab({ t, reload }: { t: Tender; reload: () => void }) {
 
 // ───────────── Admin: correction log ─────────────
 
-/** Admin only: every correction to a finished step, as a table (what changed, from, to, why, who). */
+/** Admin only: every correction to a finished step, as a compact log beside Activity (amber, so it isn't mixed up with it). */
 function Corrections({ t }: { t: Tender }) {
   const logs = t.stepLogs!;
+  const [all, setAll] = useState(false);
+  const shown = all ? logs : logs.slice(0, 5);
   return (
-    <section className="bp-corr">
-      <div className="bp-sh">
-        <h2>Corrections <span className="bp-chip">Admin only</span></h2>
-        <span className="muted" style={{ fontSize: 12 }}>{logs.length} change{logs.length === 1 ? '' : 's'}</span>
-      </div>
-      <div className="bp-tw">
-        <table className="bp-table">
-          <thead><tr><th>What changed</th><th>From</th><th>To</th><th>Reason</th><th>By</th></tr></thead>
-          <tbody>
-            {logs.map((l) => (
-              <tr key={l.id}>
-                <td><b>{fieldLabel(l.field ?? '')}</b><small className="bp-why">{STEP_TITLES[l.step] ?? 'Step'}</small></td>
-                <td className="bp-old">{showValue(l.field ?? '', l.oldValue)}</td>
-                <td><b>{showValue(l.field ?? '', l.newValue)}</b></td>
-                <td>{l.reason ?? <span className="muted">—</span>}</td>
-                <td className="nw"><div className="bp-task"><Av name={l.byUser.name} /><div><b>{l.byUser.name}</b><small>{fmtShort(l.at)}</small></div></div></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <div className="card bp-corr">
+      <h2>Corrections <span className="bp-corr-tag">Admin only</span><span className="muted" style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 400 }}>{logs.length} change{logs.length === 1 ? '' : 's'}</span></h2>
+      <ul className="act corr">
+        {shown.map((l) => (
+          <li key={l.id}>
+            <b>{fieldLabel(l.field ?? '')}</b> <span className="muted">({STEP_TITLES[l.step] ?? 'Step'})</span>{' '}
+            <s className="muted">{showValue(l.field ?? '', l.oldValue)}</s> → <b>{showValue(l.field ?? '', l.newValue)}</b>
+            <span className="corr-meta">{l.byUser.name} · {fmtShort(l.at)}{l.reason ? <> · “{l.reason}”</> : null}</span>
+          </li>
+        ))}
+      </ul>
+      {logs.length > 5 && <button type="button" className="linkish" style={{ marginTop: 8 }} onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${logs.length}`}</button>}
+    </div>
   );
 }
 
