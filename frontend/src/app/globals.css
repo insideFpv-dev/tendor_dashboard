@@ -1270,3 +1270,24 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 [data-theme=dark] .bp-pane .bp-table tr.click:hover td { background: #222; }
 @container (max-width: 820px) { .bp-pane .bp-table col.c-who { width: 0; } }
 @container (max-width: 600px) { .bp-pane .bp-table col.c-dept { width: 0; } }
+
+/* Final BOM list: fixed columns, every cell starts on the same line */
+.fb-table { table-layout: fixed; }
+.fb-table col.c-bid { width: 17%; }
+.fb-table col.c-cust { width: 13%; }
+.fb-table col.c-qty { width: 70px; }
+.fb-table col.c-so { width: 19%; }
+.fb-table col.c-bom { width: 17%; }
+.fb-table col.c-act { width: 96px; }
+.fb-table th, .fb-table td { vertical-align: top; padding-left: 14px; padding-right: 14px; }
+.fb-table td { padding-top: 13px; padding-bottom: 13px; font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+.fb-table td:nth-child(3) { max-width: none; }
+.fb-table td:nth-child(4) { font-variant-numeric: tabular-nums; }
+.fb-table a.fb-bid, .fb-table a.fb-so { display: block; font-size: 12.5px; font-weight: 600; color: var(--text); text-decoration: none; line-height: 20px; }
+.fb-table a.fb-bid:hover, .fb-table a.fb-so:hover { text-decoration: underline; }
+.fb-table .ph-of { display: block; font-size: 11.5px; line-height: 16px; margin-top: 1px; color: var(--muted); }
+.fb-table .st { display: inline-flex; align-items: center; height: 22px; line-height: 22px; margin-top: -1px; white-space: nowrap; }
+.fb-table td.r .linkish { font-size: 13px; line-height: 20px; }
+.lv-filters .seg { height: 40px; align-self: center; }
+.lv-filters input.fb-q { height: 40px; }
+.lv-filters .seg { box-sizing: border-box; } .lv-filters .seg button { display: inline-flex; align-items: center; gap: 6px; }

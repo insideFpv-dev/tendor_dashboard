@@ -66,21 +66,24 @@ function FinalBom() {
           <div className="empty"><h3>Nothing here yet</h3><div>A bid appears here once insideFPV is L1 in the reverse auction or it has a supply order.</div></div>
         ) : (
           <table className="lv-table fb-table">
+            <colgroup><col className="c-bid" /><col className="c-cust" /><col /><col className="c-qty" /><col className="c-so" /><col className="c-bom" /><col className="c-act" /></colgroup>
             <thead><tr><th>Bid</th><th>Customer</th><th>Item</th><th>Qty</th><th>Supply Order</th><th>Final BOM</th><th className="r">Action</th></tr></thead>
             <tbody>
               {rows.map((o) => (
                 <tr key={o.tenderId} onClick={() => setOpen(o.tenderId)}>
-                  <td className="title"><Link className="mono" href={`/tenders/${o.tenderId}`} onClick={(e) => e.stopPropagation()}>{o.bidNo}</Link><small className="ph-of">{o.openedBy}</small></td>
+                  <td className="title"><Link className="mono fb-bid" href={`/tenders/${o.tenderId}`} onClick={(e) => e.stopPropagation()}>{o.bidNo}</Link><small className="ph-of">{o.openedBy}</small></td>
                   <td>{o.customerName ?? '—'}</td>
                   <td>{o.itemCategory ?? '—'}</td>
                   <td>{o.quantity ?? '—'}</td>
-                  <td>{o.order ? <><Link href={`/orders/${o.order.id}`} onClick={(e) => e.stopPropagation()}>{o.order.orderNo ?? 'Order'}</Link><small className="ph-of">Deliver by {fmtShort(o.order.deliverBy, false)}</small></>
+                  <td>{o.order ? <><Link className="mono fb-so" href={`/orders/${o.order.id}`} onClick={(e) => e.stopPropagation()}>{o.order.orderNo ?? 'Order'}</Link><small className="ph-of">Deliver by {fmtShort(o.order.deliverBy, false)}</small></>
                     : <span className="muted">Not yet</span>}</td>
                   <td>{o.bom.items ? <span className="st st-green">{o.bom.sections} section{o.bom.sections === 1 ? '' : 's'} · {o.bom.items} item{o.bom.items === 1 ? '' : 's'}</span>
                     : <span className="st st-orange">Pending</span>}
                     {o.erpBomName && <small className="ph-of">ERPNext: {o.erpBomName}</small>}</td>
-                  <td className="r"><button type="button" className="linkish strong" onClick={(e) => { e.stopPropagation(); setOpen(o.tenderId); }}>
-                    {o.bom.items || o.locked || !can('final_bom.edit') ? 'View →' : 'Enter →'}</button></td>
+                  <td className="r">{(() => {
+                    const enter = !(o.bom.items || o.locked || !can('final_bom.edit'));
+                    return <button type="button" className={`linkish${enter ? ' strong' : ''}`} onClick={(e) => { e.stopPropagation(); setOpen(o.tenderId); }}>{enter ? 'Enter →' : 'View ↗'}</button>;
+                  })()}</td>
                 </tr>
               ))}
             </tbody>
