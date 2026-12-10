@@ -6,7 +6,7 @@ import {
 } from '@tabler/icons-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { api, PUBLIC_PATHS } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { usePopover } from '@/lib/popover';
@@ -47,12 +47,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // Sidebar: on a phone it slides in over the page (.nav-open); on a laptop ☰ collapses it to a
   // 60 px strip of icons (.sb-collapsed), remembered per user (brief v2, 8 Dec).
-  const [collapsed, setCollapsed] = useState(false);
-  const [mobile, setMobile] = useState(false);
+  // Starts as the page was drawn: the script in layout.tsx sets the class before the first paint,
+  // so the sidebar never opens and snaps shut when a page loads.
+  const [collapsed, setCollapsed] = useState(() => typeof document !== 'undefined' && document.documentElement.classList.contains('sb-collapsed'));
+  const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(MOBILE).matches);
   const sidebarKey = `${SIDEBAR_KEY}:${user?.id ?? 'anon'}`;
   useEffect(() => {
-    try { setCollapsed(localStorage.getItem(sidebarKey) === 'hidden'); } catch {}
-  }, [sidebarKey]);
+    if (!user) return; // wait for the user; never fall back to "open" in between
+    try {
+      const v = localStorage.getItem(sidebarKey);
+      if (v) setCollapsed(v === 'hidden');
+    } catch {}
+  }, [sidebarKey, user]);
   useEffect(() => {
     const mq = window.matchMedia(MOBILE);
     const update = () => setMobile(mq.matches);
@@ -60,9 +66,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     mq.addEventListener('change', update);
     return () => mq.removeEventListener('change', update);
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.body.classList.toggle('nav-open', mobile && navOpen);
-    document.body.classList.toggle('sb-collapsed', !mobile && collapsed);
+    document.documentElement.classList.toggle('sb-collapsed', !mobile && collapsed);
   }, [navOpen, collapsed, mobile]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setNavOpen(false);
@@ -73,7 +79,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   function setSidebar(show: boolean) {
     if (mobile) return setNavOpen(show);
     setCollapsed(!show);
-    try { localStorage.setItem(sidebarKey, show ? 'shown' : 'hidden'); } catch {}
+    try {
+      localStorage.setItem(sidebarKey, show ? 'shown' : 'hidden');
+      localStorage.setItem(SIDEBAR_KEY, show ? 'shown' : 'hidden'); // last choice on this browser, read before the first paint
+    } catch {}
   }
   useEffect(() => {
     setNavOpen(false);

@@ -756,14 +756,13 @@ dl.kv dt { color: var(--ink); } dl.kv dd { margin: 0; }
 .sb-head .brand span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 861px) {
   .tb .burger { display: none; }
-  .app { transition: grid-template-columns .15s; }
-  body.sb-collapsed .app { grid-template-columns: 60px 1fr; }
-  body.sb-collapsed .sb { padding-left: 8px; padding-right: 8px; overflow-x: hidden; }
-  body.sb-collapsed .sb .brand, body.sb-collapsed .sb .lbl, body.sb-collapsed .sb .foot { display: none; }
-  body.sb-collapsed .sb-head { justify-content: center; }
-  body.sb-collapsed .nav a { justify-content: center; padding-left: 0; padding-right: 0; }
-  body.sb-collapsed .nav a > span:not(.nbadge) { display: none; }
-  body.sb-collapsed .nav a .nbadge { position: absolute; top: 2px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
+  html.sb-collapsed .app { grid-template-columns: 60px 1fr; }
+  html.sb-collapsed .sb { padding-left: 8px; padding-right: 8px; overflow-x: hidden; }
+  html.sb-collapsed .sb .brand, html.sb-collapsed .sb .lbl, html.sb-collapsed .sb .foot { display: none; }
+  html.sb-collapsed .sb-head { justify-content: center; }
+  html.sb-collapsed .nav a { justify-content: center; padding-left: 0; padding-right: 0; }
+  html.sb-collapsed .nav a > span:not(.nbadge) { display: none; }
+  html.sb-collapsed .nav a .nbadge { position: absolute; top: 2px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
 }
 
 /* List pages (brief v2, 8 Dec): number cards above a full-width table; no left group-by panel */

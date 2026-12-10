@@ -11,7 +11,11 @@ export const metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* Collapsed sidebar from the first paint, so it doesn't open and close on every page load */}
+        <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('sidebar-tender')==='hidden'&&!matchMedia('(max-width: 860px)').matches)document.documentElement.classList.add('sb-collapsed')}catch(e){}" }} />
+      </head>
       <body data-app="tender">
         <AuthProvider>
           <AppShell>{children}</AppShell>
