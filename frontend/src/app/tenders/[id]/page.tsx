@@ -499,7 +499,7 @@ function Decisions({ t }: { t: Tender }) {
   return (
     <ul className="tl">
       {t.techDecisions.map((d, i) => (
-        <li key={i}>
+        <li key={i} className={d.decision === 'YES' ? 'tl-yes' : 'tl-no'}>
           <b><span className={`pill ${label[d.decision][1]}`}>{label[d.decision][0]}</span></b>
           {d.reason && <div style={{ marginTop: 4 }}>{d.reason}</div>}
           <span>{d.decidedBy.name}, {fmtDateTime(d.createdAt)}{d.reviewOn ? ` · review on ${fmtDate(d.reviewOn)}` : ''}</span>

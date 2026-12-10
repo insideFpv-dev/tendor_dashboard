@@ -930,3 +930,7 @@ body, button, input, select, textarea { font-family: var(--f-body); }
    font or zoom; a name too long for 208 px wraps to a second line instead */
 .sb-head .brand span, .sb-head .brand small { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .nav a > span:not(.nbadge) { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
+
+/* Feasibility decisions: the timeline dot is green for Yes, red for No or On hold */
+.tl li.tl-yes::before { background: var(--good); border-color: var(--good); }
+.tl li.tl-no::before { background: var(--bad); border-color: var(--bad); }
