@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { ListHead, ListView, Who } from '@/components/ListView';
+import { ListHead, ListView } from '@/components/ListView';
 import { useLoad } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { fmtShort, isWon, STATE_LABEL, STEP_TITLES, type TenderRow } from '@/lib/types';
@@ -68,7 +68,7 @@ export default function Evaluation() {
           { key: 'comp', label: 'Comp.', render: (t) => t.competitorCount || '—' },
           { key: 'rank', label: 'Rank', render: (t) => (t.ourRank ? `L${t.ourRank}` : '—') },
           { key: 'next', label: 'Next', render: (t) => nextTag(t, can('final_prices.view')) },
-          { key: 'who', label: 'Assigned', render: (t) => <Who name={t.owner?.name} /> },
+          { key: 'who', label: 'PM', render: (t) => (t.owner ? <span className="av sm" title={t.owner.name}>{t.owner.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}</span> : '—') },
         ]}
         empty={<><h3>Nothing here</h3><div>Bids appear here once they are applied on GeM.</div></>}
       />
