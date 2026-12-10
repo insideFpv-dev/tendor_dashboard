@@ -1,6 +1,6 @@
 'use client';
 
-import { IconPaperclip, IconPencil, IconPlus, IconX } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCircleCheck, IconCircleX, IconNote, IconPaperclip, IconPencil, IconPlus, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -885,7 +885,7 @@ function SpecTable({ t }: { t: Tender }) {
             <tr key={i}>
               <td className="wrap">{r.text}</td>
               <td><span className={`pill ${r.result === 'MET' ? 'p-good' : r.result === 'DEVIATION' ? 'p-warn' : 'p-bad'}`}>{SPEC_LABEL[r.result]}</span></td>
-              <td className="wrap muted">{r.note ?? ''}</td>
+              <td className="wrap">{r.note ? <span className="spec-note"><IconNote size={15} stroke={1.8} />{r.note}</span> : <span className="muted">—</span>}</td>
             </tr>
           ))}
         </tbody>
@@ -894,19 +894,29 @@ function SpecTable({ t }: { t: Tender }) {
   );
 }
 
+/** Tech's decision(s) as clear boxes: ✓ Yes (green), ✗ No (red), ⚠ On hold (orange), with who and when. */
 function Decisions({ t }: { t: Tender }) {
   if (!t.techDecisions.length) return null;
-  const label = { YES: ['Yes', 'p-good'], NO: ['No', 'p-bad'], ON_HOLD: ['On hold', 'p-warn'] } as const;
+  const look = {
+    YES: ['Yes', 'good', <IconCircleCheck key="i" size={18} stroke={1.8} />],
+    NO: ['No', 'bad', <IconCircleX key="i" size={18} stroke={1.8} />],
+    ON_HOLD: ['On hold', 'warn', <IconAlertTriangle key="i" size={18} stroke={1.8} />],
+  } as const;
   return (
-    <ul className="tl">
-      {t.techDecisions.map((d, i) => (
-        <li key={i} className={d.decision === 'YES' ? 'tl-yes' : 'tl-no'}>
-          <b><span className={`pill ${label[d.decision][1]}`}>{label[d.decision][0]}</span></b>
-          {d.reason && <div style={{ marginTop: 4 }}>{d.reason}</div>}
-          <span>{d.decidedBy.name}, {fmtDateTime(d.createdAt)}{d.reviewOn ? ` · review on ${fmtDate(d.reviewOn)}` : ''}</span>
-        </li>
-      ))}
-    </ul>
+    <div className="decs">
+      {t.techDecisions.map((d, i) => {
+        const [word, cls, icon] = look[d.decision];
+        return (
+          <div key={i} className={`dec ${cls}`}>
+            <span className="dec-ic">{icon}</span>
+            <div>
+              <div><b>{word}</b> — {d.decision === 'YES' ? 'Verified' : 'Decided'} by {d.decidedBy.name} on {fmtDateTime(d.createdAt)}</div>
+              {(d.reason || d.reviewOn) && <div className="dec-s">{d.reason}{d.reviewOn ? `${d.reason ? ' · ' : ''}Review on ${fmtDate(d.reviewOn)}` : ''}</div>}
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 

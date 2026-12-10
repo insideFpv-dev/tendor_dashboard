@@ -931,10 +931,6 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 .sb-head .brand span, .sb-head .brand small { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .nav a > span:not(.nbadge) { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
 
-/* Feasibility decisions: the timeline dot is green for Yes, red for No or On hold */
-.tl li.tl-yes::before { background: var(--good); border-color: var(--good); }
-.tl li.tl-no::before { background: var(--bad); border-color: var(--bad); }
-
 /* ───────── Bid page, after the v8 workspace prototype: plain white page, title, status line, one row of facts,
    phase tabs with counts, a "Next action" strip, an activities table, and a drawer for each activity. ───────── */
 .bp { background: var(--surface); border-radius: 10px; box-shadow: 0 0 0 1px var(--line); padding: 22px 26px 26px; }
@@ -1062,3 +1058,14 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 
 /* Sidebar active item as in the prototype: dark grey with a thin red bar on the left */
 .nav a[aria-current=page] { background: #303030 !important; color: #FFFFFF !important; box-shadow: inset 3px 0 #E52B3D; }
+
+/* Feasibility: Tech's decision as a clear box, and a note in the Note column (10 Dec) */
+.decs { display: flex; flex-direction: column; gap: 8px; }
+.dec { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--card-line); border-radius: 8px; background: var(--surface); font-size: 13px; }
+.dec-ic { display: inline-flex; flex: none; margin-top: 1px; }
+.dec.good { border-color: color-mix(in srgb, var(--good) 35%, transparent); } .dec.good .dec-ic, .dec.good b { color: var(--good); }
+.dec.bad { border-color: color-mix(in srgb, var(--bad) 35%, transparent); } .dec.bad .dec-ic, .dec.bad b { color: var(--bad); }
+.dec.warn { border-color: color-mix(in srgb, var(--warn) 35%, transparent); } .dec.warn .dec-ic, .dec.warn b { color: var(--warn); }
+.dec-s { margin-top: 2px; color: var(--muted); font-size: 12.5px; }
+.spec-note { display: inline-flex; align-items: flex-start; gap: 6px; padding: 4px 8px; border-radius: 6px; background: var(--info-bg); color: var(--ink); }
+.spec-note svg { flex: none; margin-top: 1px; color: var(--info); }
