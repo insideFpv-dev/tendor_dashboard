@@ -38,6 +38,7 @@ export default function Evaluation() {
 
       <div className="ev-list">
       <ListView<TenderRow>
+        scrollX
         rows={applied}
         rowKey={(t) => t.id}
         href={(t) => `/tenders/${t.id}`}

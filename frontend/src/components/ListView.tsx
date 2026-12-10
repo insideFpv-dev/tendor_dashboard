@@ -53,6 +53,8 @@ export function ListView<T>(props: {
   onClosePanel?: () => void;
   /** "Back to …" label, e.g. "Customers" */
   backLabel?: string;
+  /** Wide tables: scroll sideways inside the card instead of squeezing the columns */
+  scrollX?: boolean;
 }) {
   const router = useRouter();
   const all = props.rows ?? [];
@@ -122,6 +124,7 @@ export function ListView<T>(props: {
             </div>
           )}
           {props.rows && !shown.length ? <div className="empty">{props.empty}</div> : (
+            <div className={props.scrollX ? 'lv-scroll' : 'lv-noscroll'}>
             <table className="lv-table">
               <thead>
                 <tr>
@@ -146,6 +149,7 @@ export function ListView<T>(props: {
                 })}
               </tbody>
             </table>
+            </div>
           )}
           <div className="lv-foot">
             <div className="seg" role="group" aria-label="Rows per page">

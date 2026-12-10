@@ -1487,4 +1487,15 @@ ul.act.corr li { line-height: 1.5; }
 /* Evaluation list: short labels, one line per cell, every column left-aligned */
 .ev-list .lv-table td, .ev-list .lv-table th { white-space: nowrap; text-align: left; vertical-align: middle; }
 .ev-list .lv-table td .tag, .ev-list .lv-table td .st { white-space: nowrap; }
-.ev-list .lv-table th, .ev-list .lv-table td { padding-left: 10px; padding-right: 10px; }
+
+/* Lists with scrollX: sideways scroll inside the card; header not sticky there (it would stick to the scroll box) */
+.lv-noscroll { display: contents; }
+.lv-scroll { overflow-x: auto; width: 100%; }
+.lv-scroll .lv-table { width: 100%; min-width: max-content; }
+.lv-main .lv-scroll .lv-table thead th { position: static; box-shadow: inset 0 -1px 0 var(--line); }
+.lv-scroll::-webkit-scrollbar { height: 8px; }
+.lv-scroll::-webkit-scrollbar-thumb { background: #D5D7DB; border-radius: 4px; }
+/* Evaluation: more room between columns */
+.ev-list .lv-table th, .ev-list .lv-table td { padding-left: 16px; padding-right: 16px; }
+.ev-list .lv-table th:first-child, .ev-list .lv-table td:first-child { padding-right: 4px; }
+.lv-main > .lv-noscroll > .lv-table, .lv-main > .lv-scroll { flex: none; min-width: 0; }
