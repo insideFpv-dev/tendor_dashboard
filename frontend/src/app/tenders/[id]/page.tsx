@@ -274,7 +274,7 @@ function BidFacts({ t, reload, canSee, onFiles }: { t: Tender; reload: () => voi
       {canSee(4) && t.quotedPrice && t.costPrice && can('costing.view') && (
         <div className="bp-f">
           <label>Bid Margin</label>
-          <b><Margin price={t.quotedPrice} cost={t.costPrice} /></b>
+          <b><Margin price={t.quotedPrice} cost={t.costPrice} bare /></b>
           <small>Restricted · cost access</small>
         </div>
       )}
