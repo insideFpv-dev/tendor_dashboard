@@ -56,7 +56,7 @@ export default function OrderPage() {
     { id: 'epbg', label: 'ePBG', show: can('epbg.view'), done: !!o.epbg && o.documents.some((d) => d.type === 'EPBG_DOCUMENT') },
     { id: 'delivery', label: 'Delivery', show: can('delivery.view'), done: !!o.delivery?.doneAt },
     { id: 'atp', label: 'ATP', show: can('atp.view'), done: !!o.atp?.completedAt },
-    { id: 'invoice', label: 'CRAC & Invoice', show: can('payment.view'), done: invoiced },
+    { id: 'invoice', label: 'CRAC & Invoice', show: can('payment.view'), done: invoiced && !!o.cracOn && o.documents.some((d) => d.type === 'CRAC_CERTIFICATE') && o.documents.some((d) => d.type === 'INVOICE_DOCUMENT') },
     { id: 'payment', label: 'Payment Received', show: can('payment.view'), done: o.stage === 'PAYMENT_RECEIVED' },
     { id: 'warranty', label: 'Warranty', show: true, done: warrantyOver },
   ];
@@ -914,53 +914,124 @@ function PerfCert({ o, reload, removeDoc }: { o: Order; reload: () => void; remo
 
 function InvoiceSection({ o, reload, removeDoc }: { o: Order; reload: () => void; removeDoc: (d: TenderDocument) => Promise<void> }) {
   const { can } = useAuth();
-  const open = o.stage === 'COMPLETED';
-  const editable = (open || o.stage === 'INVOICED') && can('payment.edit');
+  const open = ['COMPLETED', 'INVOICED', 'PAYMENT_RECEIVED'].includes(o.stage);
+  const editable = open && can('payment.edit');
   const inv = o.invoice;
+  const [dlg, setDlg] = useState<'crac' | 'invoice' | 'cracdoc' | 'invoicedoc' | null>(null);
+  const cracFiles = o.documents.filter((d) => d.type === 'CRAC_CERTIFICATE');
+  const invFiles = o.documents.filter((d) => d.type === 'INVOICE_DOCUMENT');
+  const expected = o.cracExpectedOn ?? o.cracDue;
+  const done = !!o.cracOn && cracFiles.length > 0 && !!inv?.invoiceNo && !!inv?.invoiceDate && invFiles.length > 0;
+  const next = !o.cracOn ? 'crac' : !cracFiles.length ? 'cracdoc' : !inv ? 'invoice' : !invFiles.length ? 'invoicedoc' : 'invoice';
+  const pending = [!o.cracOn && 'Actual CRAC date pending', !cracFiles.length && 'CRAC certificate pending', !inv && 'Invoice details pending', !invFiles.length && 'Invoice PDF pending'].filter(Boolean) as string[];
+  const files = (list: TenderDocument[], key: 'cracdoc' | 'invoicedoc', label: string) => (
+    <>
+      <div className="so-sh" style={{ marginTop: 16 }}>
+        <div><h2 style={{ fontSize: 13 }}>{label}</h2><p>{list.length} attachment{list.length === 1 ? '' : 's'}</p></div>
+        {editable && <button type="button" className="btn sm" onClick={() => setDlg(key)}>{list.length ? 'Manage files' : <><IconPlus className="i" stroke={2} /> Attach files</>}</button>}
+      </div>
+      <div className="bp-tw">
+        {list.length ? list.map((d) => (
+          <div key={d.id} className="so-doc">
+            <span className="so-file">{(d.fileName.split('.').pop() ?? '').slice(0, 4).toUpperCase()}</span>
+            <div><b>{d.title ?? d.fileName}</b><small className="bp-why">{d.size ? `${Math.max(1, Math.round(d.size / 1024))} KB · ` : ''}{d.uploadedBy?.name ?? '—'} · {fmtDateTime(d.uploadedAt)}</small></div>
+            <DocActions tender={o.tender} doc={d} />
+          </div>
+        )) : <div className="so-empty">No files attached yet.</div>}
+      </div>
+    </>
+  );
+  const facts = (rows: [string, React.ReactNode][]) => <div className="so-grid two">{rows.map(([l, v]) => <div key={l} className="so-fact"><span>{l}</span><b>{v}</b></div>)}</div>;
+  return (
+    <>
+      <div className="so-banner">
+        <div>
+          <div className="bp-eyebrow">Accounts</div>
+          <b>CRAC &amp; Invoice</b>
+          <span className="muted">{open ? 'Acceptance record, invoicing and payment follow-up.' : 'Opens once the order is completed (ATP done).'}</span>
+        </div>
+        <Status ok={done ? true : null} text={done ? 'Completed' : 'Pending'} />
+        {editable && <button type="button" className="btn pri" onClick={() => setDlg(next)}>{done ? 'Edit invoice' : 'Next action'}<Arr /></button>}
+      </div>
+
+      <div className="so-metrics">
+        <div><label>Expected CRAC date</label><strong className="sm">{expected ? fmtDate(expected) : '—'}</strong><small>{o.cracExpectedOn ? 'Planned' : expected ? 'ATP + 60 days' : 'After ATP'}</small></div>
+        <div><label>Actual CRAC date</label><strong className="sm">{o.cracOn ? fmtDate(o.cracOn) : '—'}</strong><small>{o.cracOn ? 'Recorded' : 'Awaiting acceptance'}</small></div>
+        <div><label>Invoice value</label><strong className="sm">{inv?.amount != null ? inr(inv.amount) : '—'}</strong><small>{inv?.amount != null ? 'Invoiced amount' : o.orderValue ? `Order value ${inr(o.orderValue)}` : 'Not recorded'}</small></div>
+        <div><label>Expected payment</label><strong className="sm">{inv?.expectedPaymentOn ? fmtDate(inv.expectedPaymentOn) : '—'}</strong><small>{inv?.expectedPaymentOn ? 'Reminder date' : 'Not scheduled'}</small></div>
+      </div>
+
+      <div className="so-two">
+        <Sec title="Consignee Receipt & Acceptance (CRAC)" sub="The actual date is recorded separately from the expected date"
+          action={editable ? <button type="button" className="btn sm" onClick={() => setDlg('crac')}>{o.cracOn || o.cracNumber || o.cracExpectedOn ? 'Edit' : 'Enter details'}<Arr up /></button> : undefined}>
+          {facts([['CRAC number', o.cracNumber ? <span className="mono" key="n">{o.cracNumber}</span> : 'Not recorded'], ['Actual CRAC date', o.cracOn ? fmtDate(o.cracOn) : 'Not received']])}
+          {files(cracFiles, 'cracdoc', 'CRAC Certificate')}
+        </Sec>
+        <Sec title="Invoice Details" sub="Invoice and when payment is expected"
+          action={editable ? <button type="button" className="btn sm" onClick={() => setDlg('invoice')}>{inv ? 'Edit' : 'Enter details'}<Arr up /></button> : undefined}>
+          {facts([['Invoice number', inv?.invoiceNo ? <span className="mono" key="i">{inv.invoiceNo}</span> : 'Not recorded'], ['Invoice date', inv ? fmtDate(inv.invoiceDate) : 'Not recorded']])}
+          {files(invFiles, 'invoicedoc', 'Invoice PDF')}
+        </Sec>
+      </div>
+
+      <div className="so-foot">
+        <div><b>{done ? '✓ CRAC & Invoice completed' : 'Completion checklist'}</b><span className="muted">{done ? 'Acceptance and invoice records complete.' : pending.join(' · ')}</span></div>
+        <Status ok={done ? true : null} text={done ? 'Completed' : 'Pending'} />
+      </div>
+
+      {dlg === 'crac' && <CracDialog o={o} reload={reload} onClose={() => setDlg(null)} />}
+      {dlg === 'invoice' && <InvoiceDialog o={o} reload={reload} onClose={() => setDlg(null)} />}
+      {dlg === 'cracdoc' && <FilesDialog o={o} title="CRAC Certificate" type="CRAC_CERTIFICATE" editable={editable} reload={reload} removeDoc={removeDoc} onClose={() => setDlg(null)} />}
+      {dlg === 'invoicedoc' && <FilesDialog o={o} title="Invoice PDF" type="INVOICE_DOCUMENT" editable={editable} reload={reload} removeDoc={removeDoc} onClose={() => setDlg(null)} />}
+    </>
+  );
+}
+
+function CracDialog({ o, reload, onClose }: { o: Order; reload: () => void; onClose: () => void }) {
   const [f, setF] = useState({
-    cracDate: toIstInput(inv?.cracDate ?? null, 'date'), invoiceNo: inv?.invoiceNo ?? '', invoiceDate: toIstInput(inv?.invoiceDate ?? null, 'date'),
-    expectedPaymentOn: toIstInput(inv?.expectedPaymentOn ?? null, 'date'),
+    expectedOn: toIstInput(o.cracExpectedOn ?? o.cracDue ?? null, 'date'), actualOn: toIstInput(o.cracOn ?? null, 'date'), number: o.cracNumber ?? '',
   });
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
   const { busy, error, run } = useRun(reload);
-  const files = o.documents.filter((d) => d.type === 'INVOICE_DOCUMENT');
+  const future = !!f.actualOn && f.actualOn > toIstInput(new Date().toISOString(), 'date');
   return (
-    <div className={`stepcard ${open ? 'now' : inv ? 'done' : ''}`}>
-      <div className="stepcard-h">
-        <div><div className="eyebrow">Accounts</div><h2 style={{ margin: '2px 0 0' }}>CRAC and Invoice</h2></div>
-        {inv ? <span className="pill p-good">Invoiced {fmtDate(inv.invoiceDate)}</span> : <span className="pill p-info">{open ? 'Now' : 'Locked'}</span>}
+    <Dialog title="CRAC Details" onClose={onClose}>
+      <div className="form">
+        <Field label="Expected CRAC date" type="date" value={f.expectedOn} onChange={set('expectedOn')} hint="Planning date; the buyer usually issues it within 60 days of the ATP." />
+        <Field label="Actual CRAC date" type="date" value={f.actualOn} onChange={set('actualOn')} error={future ? 'Cannot be in the future' : ''} hint="Leave empty until the buyer issues the CRAC." />
+        <Field label="CRAC number" value={f.number} onChange={set('number')} maxLength={80} placeholder="Certificate reference" />
       </div>
-      {!open && !inv && <p className="muted" style={{ margin: 0 }}>Opens once the order is completed (ATP certificate attached).</p>}
-      {open && editable ? (
-        <>
-          {o.cracDue && <p className="hint" style={{ marginTop: 0 }}>The buyer usually issues the CRAC (consignee receipt and acceptance) within 60 days of completion: by {fmtDate(o.cracDue)}.</p>}
-          <div className="form">
-            <Field label="CRAC date" type="date" value={f.cracDate} onChange={set('cracDate')} hint="Leave empty for 60 days after completion." />
-            <Field label="Invoice no." required value={f.invoiceNo} onChange={set('invoiceNo')} maxLength={60} />
-            <Field label="Invoice date" required type="date" value={f.invoiceDate} onChange={set('invoiceDate')} />
-            <Field label="Payment expected on" type="date" value={f.expectedPaymentOn} onChange={set('expectedPaymentOn')} hint="You get a reminder that day." />
-          </div>
-          <div className="subcard">
-            <h3 className="sub">Invoice PDF</h3>
-            <DocList tender={o.tender} docs={files} canRemove onRemove={removeDoc} onChanged={reload} empty="Not attached yet" />
-            <div style={{ marginTop: 10 }}><DocUploader tender={o.tender} type="INVOICE_DOCUMENT" endpoint={`/orders/${o.id}/documents`} label="Attach the invoice" onDone={reload} /></div>
-          </div>
-          <Footer error={error} busy={busy} label="Save CRAC and invoice" disabled={!f.invoiceNo.trim() || !f.invoiceDate}
-            onClick={() => run(() => api(`/orders/${o.id}/invoice`, { method: 'PUT', body: { cracDate: fromIstInput(f.cracDate), invoiceNo: f.invoiceNo.trim(), invoiceDate: fromIstInput(f.invoiceDate), expectedPaymentOn: fromIstInput(f.expectedPaymentOn) } }), 'Invoice saved')} />
-        </>
-      ) : inv ? (
-        <>
-          <dl className="facts">
-            <Fact t="CRAC date" v={inv.cracDate ? fmtDate(inv.cracDate) : null} />
-            <Fact t="Invoice no." v={inv.invoiceNo ? <span className="mono">{inv.invoiceNo}</span> : null} />
-            <Fact t="Invoice date" v={fmtDate(inv.invoiceDate)} />
-            <Fact t="Payment expected" v={inv.expectedPaymentOn ? fmtDate(inv.expectedPaymentOn) : null} />
-          </dl>
-          {files.length > 0 && <div style={{ marginTop: 12 }}><DocList tender={o.tender} docs={files} canRemove={editable} onRemove={removeDoc} onChanged={reload} /></div>}
-          {editable && <div style={{ marginTop: 10 }}><DocUploader tender={o.tender} type="INVOICE_DOCUMENT" endpoint={`/orders/${o.id}/documents`} label="Attach the invoice" onDone={reload} /></div>}
-        </>
-      ) : null}
-    </div>
+      <Footer error={error} busy={busy} label="Save CRAC" disabled={future}
+        onClick={async () => { if (await run(() => api(`/orders/${o.id}/crac`, { method: 'PUT', body: { expectedOn: fromIstInput(f.expectedOn), actualOn: fromIstInput(f.actualOn), number: f.number.trim() || undefined } }), 'CRAC saved')) onClose(); }} />
+    </Dialog>
+  );
+}
+
+function InvoiceDialog({ o, reload, onClose }: { o: Order; reload: () => void; onClose: () => void }) {
+  const inv = o.invoice;
+  const [f, setF] = useState({
+    invoiceNo: inv?.invoiceNo ?? '', invoiceDate: toIstInput(inv?.invoiceDate ?? null, 'date'),
+    amount: inv?.amount != null ? String(Number(inv.amount)) : '', expectedPaymentOn: toIstInput(inv?.expectedPaymentOn ?? null, 'date'),
+  });
+  const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
+  const { busy, error, run } = useRun(reload);
+  const payErr = f.expectedPaymentOn && f.invoiceDate && f.expectedPaymentOn < f.invoiceDate ? 'Cannot be before the invoice date' : '';
+  return (
+    <Dialog title="Invoice Details" onClose={onClose}>
+      <div className="form">
+        <Field label="Invoice number" required value={f.invoiceNo} onChange={set('invoiceNo')} maxLength={60} />
+        <Field label="Invoice date" required type="date" value={f.invoiceDate} onChange={set('invoiceDate')} />
+        <Field label="Invoice amount (₹)" type="number" min={1} value={f.amount} onChange={set('amount')} error={f.amount ? amountError(f.amount) : ''} hint={o.orderValue ? `Order value ${inr(o.orderValue)}` : undefined} />
+        <Field label="Payment expected on" type="date" value={f.expectedPaymentOn} onChange={set('expectedPaymentOn')} error={payErr} hint="You get a reminder that day." />
+      </div>
+      <Footer error={error} busy={busy} label="Save invoice" disabled={!f.invoiceNo.trim() || !f.invoiceDate || !!payErr || (!!f.amount && !!amountError(f.amount))}
+        onClick={async () => {
+          const ok = await run(() => api(`/orders/${o.id}/invoice`, { method: 'PUT', body: {
+            invoiceNo: f.invoiceNo.trim(), invoiceDate: fromIstInput(f.invoiceDate), expectedPaymentOn: fromIstInput(f.expectedPaymentOn), amount: f.amount ? Number(f.amount) : undefined,
+          } }), 'Invoice saved');
+          if (ok) onClose();
+        }} />
+    </Dialog>
   );
 }
 

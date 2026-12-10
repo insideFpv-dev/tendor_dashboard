@@ -41,6 +41,7 @@ enum DocumentType {
   PERFORMANCE_CERTIFICATE // step 14: performance certificate from the buyer
   EPBG_DOCUMENT       // step 12
   INVOICE_DOCUMENT    // step 15
+  CRAC_CERTIFICATE    // step 15: consignee receipt and acceptance certificate from the buyer
   CORRIGENDUM         // a change to the bid on GeM
   REPRESENTATION_LETTER // step 8: representation against a disqualification
   BUYER_LETTER        // quantity change, extension approval
@@ -625,6 +626,9 @@ model SupplyOrder {
   orderValue    Decimal?   @db.Decimal(14, 2)
   warrantyMonths Int?
   warrantyEndsOn DateTime? // ATP acceptance + warranty months
+  cracExpectedOn DateTime? // planned CRAC date (default: ATP acceptance + 60 days)
+  cracOn         DateTime? // actual CRAC date, once the buyer issues it
+  cracNumber     String?   // CRAC certificate reference
   epbg          Epbg?
   consignments  Consignment[]
   extensions    DeliveryExtension[]
@@ -877,6 +881,7 @@ model Invoice {
   invoiceNo         String
   invoiceDate       DateTime
   expectedPaymentOn DateTime?
+  amount            Decimal?  @db.Decimal(14, 2) // actual invoiced amount
   docId             String?
   recordedById      String
   createdAt         DateTime    @default(now())

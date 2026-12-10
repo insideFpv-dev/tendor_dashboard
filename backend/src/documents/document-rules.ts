@@ -54,6 +54,7 @@ export const VIEW_PERMISSION: Record<DocumentType, string[]> = {
   ATP_PHOTO: [P.atp.view],
   EPBG_DOCUMENT: [P.epbg.view],
   INVOICE_DOCUMENT: [P.payment.view],
+  CRAC_CERTIFICATE: [P.payment.view],
   CORRIGENDUM: [P.bidUpload.view, P.techReview.view],
   REPRESENTATION_LETTER: [P.tecOutcome.view],
   BUYER_LETTER: [P.supplyOrders.view],
@@ -80,7 +81,7 @@ export const MAX_FILES_PER_UPLOAD = 20;
 export function stageOf(type: DocumentType): 'BID' | 'TEC' | 'ORDER' | 'DELIVERY' | 'ATP' {
   switch (type) {
     case 'TEC_DOCUMENT': case 'REPRESENTATION_LETTER': return 'TEC';
-    case 'ORDER_DOCUMENT': case 'EPBG_DOCUMENT': case 'INVOICE_DOCUMENT': case 'BUYER_LETTER': return 'ORDER';
+    case 'ORDER_DOCUMENT': case 'EPBG_DOCUMENT': case 'INVOICE_DOCUMENT': case 'CRAC_CERTIFICATE': case 'BUYER_LETTER': return 'ORDER';
     case 'DELIVERY_CHALLAN': case 'ACCEPTANCE_LETTER': case 'TRAINING_SHEET': return 'DELIVERY';
     case 'ATP_CERTIFICATE': case 'PERFORMANCE_CERTIFICATE': case 'ATP_PHOTO': return 'ATP';
     default: return 'BID';

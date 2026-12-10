@@ -84,7 +84,7 @@ export interface TenderDocument {
   id: string;
   type: 'BID_DOCUMENT' | 'TECH_SPEC' | 'BID_SUBMISSION' | 'TEC_DOCUMENT' | 'ORDER_DOCUMENT' | 'OTHER'
     | 'DELIVERY_CHALLAN' | 'ACCEPTANCE_LETTER' | 'TRAINING_SHEET' | 'ATP_CERTIFICATE' | 'ATP_PHOTO'
-    | 'PERFORMANCE_CERTIFICATE' | 'EPBG_DOCUMENT' | 'INVOICE_DOCUMENT' | 'CORRIGENDUM' | 'REPRESENTATION_LETTER' | 'BUYER_LETTER';
+    | 'PERFORMANCE_CERTIFICATE' | 'EPBG_DOCUMENT' | 'INVOICE_DOCUMENT' | 'CRAC_CERTIFICATE' | 'CORRIGENDUM' | 'REPRESENTATION_LETTER' | 'BUYER_LETTER';
   stage?: 'BID' | 'TEC' | 'ORDER' | 'DELIVERY' | 'ATP';
   title: string | null;
   fileName: string;
@@ -207,8 +207,11 @@ export interface Order {
   awardedQty: number | null; deliveredQty: number | null;
   epbg: { number?: string; bank?: string; amount?: string; submittedOn: string; validUntil: string; docId?: string | null } | null;
   epbgSuggested: number | null; epbgValidMonths: number | null;
-  invoice: { cracDate?: string; invoiceNo?: string; invoiceDate: string; expectedPaymentOn?: string | null; docId?: string | null } | null;
+  invoice: { cracDate?: string; invoiceNo?: string; invoiceDate: string; expectedPaymentOn?: string | null; docId?: string | null; amount?: string | number | null } | null;
   cracDue: string | null;
+  cracExpectedOn?: string | null;
+  cracOn?: string | null;
+  cracNumber?: string | null;
   consignments: { id: string; lot: number; dispatchDate: string | null; qty: number; challanDocId: string | null; status: 'PLANNED' | 'DISPATCHED' | 'DELIVERED'; deliveredOn: string | null }[];
   extensions: { id: string; requestedOn: string; newDeliverBy: string; approved: boolean | null; ldPercent: string | null; ldAmount: string | null; note: string | null }[];
   quantityChanges: { id: string; changedOn: string; qtyBefore: number; qtyAfter: number; newDeliverBy: string | null }[];

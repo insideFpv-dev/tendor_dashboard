@@ -15,7 +15,7 @@ type LibDoc = TenderDocument & {
 const STAGES: [string, string][] = [['BID', 'Bid'], ['TEC', 'TEC'], ['ORDER', 'Order'], ['DELIVERY', 'Delivery'], ['ATP', 'ATP']];
 const TYPE_TONE: Partial<Record<TenderDocument['type'], string>> = {
   BID_DOCUMENT: 'st-blue', TECH_SPEC: 'st-orange', ORDER_DOCUMENT: 'st-purple', DELIVERY_CHALLAN: 'st-green', ACCEPTANCE_LETTER: 'st-green',
-  ATP_CERTIFICATE: 'st-green', PERFORMANCE_CERTIFICATE: 'st-green', EPBG_DOCUMENT: 'st-purple', INVOICE_DOCUMENT: 'st-purple', CORRIGENDUM: 'st-orange',
+  ATP_CERTIFICATE: 'st-green', PERFORMANCE_CERTIFICATE: 'st-green', EPBG_DOCUMENT: 'st-purple', INVOICE_DOCUMENT: 'st-purple', CRAC_CERTIFICATE: 'st-purple', CORRIGENDUM: 'st-orange',
 };
 const kb = (n: number | null) => (n == null ? '—' : n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 

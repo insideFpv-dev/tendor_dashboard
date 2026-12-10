@@ -21,6 +21,7 @@ export const DOC_LABEL: Record<TenderDocument['type'], string> = {
   PERFORMANCE_CERTIFICATE: 'Performance certificate',
   EPBG_DOCUMENT: 'ePBG',
   INVOICE_DOCUMENT: 'Invoice',
+  CRAC_CERTIFICATE: 'CRAC certificate',
   CORRIGENDUM: 'Corrigendum',
   REPRESENTATION_LETTER: 'Representation letter',
   BUYER_LETTER: 'Letter from the buyer',

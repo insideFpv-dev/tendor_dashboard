@@ -90,6 +90,12 @@ export class InvoiceDto {
   @RequiredText(60) invoiceNo!: string;
   @IsDateString() invoiceDate!: string;
   @IsOptional() @IsDateString() expectedPaymentOn?: string;
+  @IsOptional() @IsNumber() @Min(1) @Max(MAX_RUPEES) amount?: number;
+}
+export class CracDto {
+  @IsOptional() @IsDateString() expectedOn?: string;
+  @IsOptional() @IsDateString() actualOn?: string;
+  @IsOptional() @IsString() @MaxLength(80) number?: string;
 }
 export class DeductionDto {
   @IsIn(['TDS', 'LD', 'OTHER']) type!: 'TDS' | 'LD' | 'OTHER';
@@ -117,7 +123,7 @@ export class BomDto {
   @IsString() @MaxLength(140) erpBomName!: string;
 }
 
-const ORDER_DOC_TYPES = ['ORDER_DOCUMENT', 'DELIVERY_CHALLAN', 'ACCEPTANCE_LETTER', 'TRAINING_SHEET', 'ATP_CERTIFICATE', 'ATP_PHOTO', 'PERFORMANCE_CERTIFICATE', 'EPBG_DOCUMENT', 'INVOICE_DOCUMENT', 'BUYER_LETTER', 'OTHER'] as const;
+const ORDER_DOC_TYPES = ['ORDER_DOCUMENT', 'DELIVERY_CHALLAN', 'ACCEPTANCE_LETTER', 'TRAINING_SHEET', 'ATP_CERTIFICATE', 'ATP_PHOTO', 'PERFORMANCE_CERTIFICATE', 'EPBG_DOCUMENT', 'INVOICE_DOCUMENT', 'CRAC_CERTIFICATE', 'BUYER_LETTER', 'OTHER'] as const;
 export class OrderDocsDto {
   @IsIn(ORDER_DOC_TYPES) type!: (typeof ORDER_DOC_TYPES)[number];
   @IsOptional() @IsString() titlesJson?: string;
@@ -155,7 +161,8 @@ const DOC_RULES: Record<(typeof ORDER_DOC_TYPES)[number], { edit: string; stages
   ATP_PHOTO: { edit: P.atp.edit, stages: ['DELIVERY', 'ATP', 'COMPLETED'] },
   PERFORMANCE_CERTIFICATE: { edit: P.atp.edit, stages: ['ATP', 'COMPLETED', 'INVOICED', 'PAYMENT_RECEIVED'] },
   EPBG_DOCUMENT: { edit: P.epbg.edit, stages: ['SUPPLY_ORDER', 'DELIVERY', 'ATP', 'COMPLETED', 'INVOICED', 'PAYMENT_RECEIVED'] },
-  INVOICE_DOCUMENT: { edit: P.payment.edit, stages: ['COMPLETED', 'INVOICED'] },
+  INVOICE_DOCUMENT: { edit: P.payment.edit, stages: ['COMPLETED', 'INVOICED', 'PAYMENT_RECEIVED'] },
+  CRAC_CERTIFICATE: { edit: P.payment.edit, stages: ['COMPLETED', 'INVOICED', 'PAYMENT_RECEIVED'] },
   BUYER_LETTER: { edit: P.supplyOrders.edit, stages: ['SUPPLY_ORDER', 'DELIVERY', 'ATP'] },
   OTHER: { edit: P.supplyOrders.edit, stages: ['SUPPLY_ORDER', 'DELIVERY', 'ATP', 'COMPLETED', 'INVOICED'] },
 };
@@ -573,12 +580,13 @@ export class OrdersService {
 
   async invoice(id: string, user: AuthUser, dto: InvoiceDto) {
     const o = await this.load(id, user);
-    if (o.stage !== 'COMPLETED' && o.stage !== 'INVOICED') throw new ConflictException('CRAC and invoice open once the order is completed (ATP certificate attached)');
-    // CRAC: 60 days after acceptance unless the buyer issued it earlier
-    const cracDate = dto.cracDate ? new Date(dto.cracDate) : addDays(o.atp?.completedAt ?? new Date(), CRAC_DAYS);
+    if (o.stage !== 'COMPLETED' && o.stage !== 'INVOICED' && o.stage !== 'PAYMENT_RECEIVED') throw new ConflictException('CRAC and invoice open once the order is completed (ATP certificate attached)');
+    if (dto.expectedPaymentOn && dto.expectedPaymentOn < dto.invoiceDate) throw new BadRequestException('The expected payment date cannot be before the invoice date');
+    // CRAC: the recorded CRAC (actual, else expected), else 60 days after acceptance
+    const cracDate = dto.cracDate ? new Date(dto.cracDate) : o.cracOn ?? o.cracExpectedOn ?? addDays(o.atp?.completedAt ?? new Date(), CRAC_DAYS);
     const data = {
       cracDate, invoiceNo: dto.invoiceNo.trim(), invoiceDate: new Date(dto.invoiceDate),
-      expectedPaymentOn: dto.expectedPaymentOn ? new Date(dto.expectedPaymentOn) : null,
+      expectedPaymentOn: dto.expectedPaymentOn ? new Date(dto.expectedPaymentOn) : null, amount: dto.amount ?? null,
       docId: (await this.prisma.tenderDocument.findFirst({ where: { supplyOrderId: id, type: 'INVOICE_DOCUMENT' }, orderBy: { uploadedAt: 'desc' } }))?.id ?? null,
     };
     const first = o.stage === 'COMPLETED';
@@ -594,6 +602,21 @@ export class OrdersService {
     if (data.expectedPaymentOn) {
       await this.reminders.schedule({ tenderId: o.tender.id, userIds: [user.id], date: data.expectedPaymentOn, event: 'PAYMENT_EXPECTED', message: `Payment for invoice ${data.invoiceNo} (${o.tender.bidNo}) is expected today` });
     }
+  }
+
+  /** CRAC on its own: planned date, actual date (when the buyer issues it) and reference. */
+  async saveCrac(id: string, user: AuthUser, dto: CracDto) {
+    const o = await this.load(id, user);
+    if (!['COMPLETED', 'INVOICED', 'PAYMENT_RECEIVED'].includes(o.stage)) throw new ConflictException('The CRAC opens once the order is completed (ATP done)');
+    const actualOn = dto.actualOn ? new Date(dto.actualOn) : null;
+    if (actualOn && actualOn.getTime() > Date.now() + 86_400_000) throw new BadRequestException('The actual CRAC date cannot be in the future');
+    await this.prisma.supplyOrder.update({
+      where: { id },
+      data: { cracExpectedOn: dto.expectedOn ? new Date(dto.expectedOn) : null, cracOn: actualOn, cracNumber: dto.number?.trim() || null },
+    });
+    // Keep the invoice's CRAC date in step
+    if (o.invoice && (actualOn || dto.expectedOn)) await this.prisma.invoice.update({ where: { supplyOrderId: id }, data: { cracDate: actualOn ?? new Date(dto.expectedOn!) } });
+    await this.log(o.tender.id, user, 'CRAC_SAVED', { order: o.orderNo, actualOn: dto.actualOn ?? null, number: dto.number ?? null });
   }
 
   // ───── step 16 · payment ─────
@@ -1012,6 +1035,13 @@ export class OrdersController {
   }
 
   // Step 15
+  @Put(':id/crac')
+  @HttpCode(204)
+  @RequirePermissions(P.payment.edit)
+  crac(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: CracDto) {
+    return this.orders.saveCrac(id, u, dto);
+  }
+
   @Put(':id/invoice')
   @HttpCode(204)
   @RequirePermissions(P.payment.edit)
