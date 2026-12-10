@@ -501,6 +501,16 @@ function PhasePane({ t, reload, phase, canSee, onOpen }: {
     const mine = (s.status === 'now' || s.status === 'todo') && canAct(s.n) && live;
     return <button type="button" className={`linkish${mine ? ' strong' : ''}`} onClick={() => onOpen(s.n)}>{mine ? 'Open →' : 'View ↗'}</button>;
   }
+  /** What clicking anywhere on the row does: the same as its Action link. */
+  function rowOpen(s: StepRow): (() => void) | null {
+    if (s.status === 'locked' || s.status === 'skipped') return null;
+    if (orderStep) {
+      if (order) return () => router.push(`/orders/${order.id}`);
+      if (s.n === 11 && needOrder) return () => setAdding(true);
+      return null;
+    }
+    return () => onOpen(s.n);
+  }
   const assignee = (s: StepRow) => s.done?.by ?? (s.n === 2 || s.n === 3 ? t.techAssignee?.name : s.n <= 9 ? t.owner?.name : null) ?? '—';
   const openQ = (t.queries ?? []).filter((q) => !q.repliedAt).length;
   const tecDocs = t.documents.filter((d) => d.type === 'TEC_DOCUMENT').length;
@@ -516,23 +526,26 @@ function PhasePane({ t, reload, phase, canSee, onOpen }: {
       </div>
       <div className="bp-tw">
         <table className="bp-table">
-          <thead><tr><th style={{ width: '40%' }}>Activity</th><th>Department</th><th>Assignee</th><th>Status</th><th className="r">Action</th></tr></thead>
+          <colgroup><col /><col className="c-dept" /><col className="c-who" /><col className="c-st" /><col className="c-act" /></colgroup>
+          <thead><tr><th>Activity</th><th>Department</th><th>Assignee</th><th>Status</th><th className="r">Action</th></tr></thead>
           <tbody>
             {rows.map((s) => {
               const [st, cls] = s.status === 'now' && !(canAct(s.n) && live) ? ['In progress', 'pending'] : STATUS_TEXT[s.status];
               const cur = s.status === 'now' && live;
+              const open = rowOpen(s);
               return (
-                <tr key={s.n} className={cur ? 'cur' : ''}>
+                <tr key={s.n} className={`${cur ? 'cur' : ''}${open ? ' click' : ''}`} onClick={open ?? undefined}
+                  onKeyDown={open ? (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) open(); } : undefined} tabIndex={open ? 0 : undefined}>
                   <td>
                     <div className="bp-task">
                       <span className={`bp-ti ${s.status === 'done' ? 'good' : ''}`} aria-hidden="true">{s.status === 'done' ? '✓' : cur ? '◉' : s.status === 'locked' ? '–' : '○'}</span>
                       <div><b>{ROW_TITLE[s.n] ?? s.title}{s.status === 'optional' && <span className="bp-chip">Optional</span>}</b><small>{rowNote(t, s)}</small></div>
                     </div>
                   </td>
-                  <td>{DEPT[s.n] ?? s.who}</td>
-                  <td className="muted">{assignee(s)}</td>
+                  <td className="sec">{DEPT[s.n] ?? s.who}</td>
+                  <td className="sec">{assignee(s)}</td>
                   <td><span className={`bp-st ${s.status === 'locked' ? '' : cls}`}><i />{st}</span></td>
-                  <td className="r">{act(s)}</td>
+                  <td className="r" onClick={(e) => e.stopPropagation()}>{act(s)}</td>
                 </tr>
               );
             })}
