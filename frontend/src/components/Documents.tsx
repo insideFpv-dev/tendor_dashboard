@@ -103,6 +103,44 @@ async function downloadDoc(tenderId: string, docId: string) {
   window.location.href = await docLink(tenderId, docId, true);
 }
 
+/** Preview, download and remove buttons for one document, for use in a table row. */
+export function DocActions({ tender, doc, onRemove, onChanged }: {
+  tender: { id: string }; doc: TenderDocument; onRemove?: (d: TenderDocument) => Promise<void>; onChanged?: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [preview, setPreview] = useState<string | null>(null);
+  const canDownload = useAuth().can('act_download.view');
+  async function run(fn: () => Promise<void>) {
+    setBusy(true);
+    setError('');
+    try { await fn(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  const name = doc.title ?? doc.fileName;
+  return (
+    <span className="docact">
+      {preview && <PreviewDialog tenderId={tender.id} doc={doc} url={preview} onClose={() => setPreview(null)} />}
+      {error && <span className="hint" style={{ color: 'var(--bad)' }} title={error}>Failed</span>}
+      {canPreview(doc) && (
+        <button type="button" className="btn sm" disabled={busy} onClick={() => run(async () => setPreview(await docLink(tender.id, doc.id)))} aria-label={`Preview ${name}`}>
+          <IconEye className="i" stroke={1.8} /> Preview
+        </button>
+      )}
+      {canDownload && (
+        <button type="button" className="btn ghost sm" disabled={busy} onClick={() => run(() => downloadDoc(tender.id, doc.id))} aria-label={`Download ${name}`} title="Download">
+          <IconDownload className="i" stroke={1.8} />
+        </button>
+      )}
+      {!canDownload && !canPreview(doc) && <span className="hint" title="Ask Admin for “Download files”">No preview</span>}
+      {onRemove && (
+        <button type="button" className="btn ghost sm" disabled={busy} onClick={() => run(async () => { await onRemove(doc); onChanged?.(); })} aria-label={`Remove ${name}`} title="Remove">
+          {busy ? <span className="spin" /> : <IconTrash className="i" stroke={1.8} />}
+        </button>
+      )}
+    </span>
+  );
+}
+
 /** List of documents with Open (and Remove when allowed). */
 export function DocList(props: {
   tender: { id: string }; docs: TenderDocument[]; canRemove?: boolean; onChanged?: () => void; empty?: string;

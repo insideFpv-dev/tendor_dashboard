@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { LinesEditor } from '@/components/AddOrder';
 import { Activity } from '@/components/Activity';
 import { AtpFiles, OfflineStrip, sendOrKeep } from '@/components/AtpOnSite';
-import { DocList, DocUploader } from '@/components/Documents';
+import { DocActions, DocList, DocUploader } from '@/components/Documents';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { EntryPassTable } from '@/components/TenderExtras';
 import { setCrumb } from '@/components/TopBar';
@@ -201,19 +201,19 @@ function DetailsTab({ o, reload, removeDoc, lateDays }: { o: Order; reload: () =
         action={early && can('supply_orders.edit') ? <button type="button" className="btn sm" onClick={() => setAttach(true)}><IconPlus className="i" stroke={2} /> Attach document</button> : undefined}>
         <div className="bp-tw">
           <table className="bp-table">
-            <thead><tr><th>Document</th><th>Type</th><th>Added by / on</th></tr></thead>
+            <thead><tr><th>Document</th><th>Type</th><th>Added by / on</th><th className="r">Action</th></tr></thead>
             <tbody>
               {docs.length ? docs.map((d) => (
                 <tr key={d.id}>
-                  <td><div className="bp-task"><span className="so-file">{(d.fileName.split('.').pop() ?? '').slice(0, 4).toUpperCase()}</span><div><b>{d.title ?? d.fileName}</b><small>{d.size ? `${Math.max(1, Math.round(d.size / 1024))} KB` : ''}</small></div></div></td>
+                  <td><div className="bp-task"><span className="so-file">{(d.fileName.split('.').pop() ?? '').slice(0, 4).toUpperCase()}</span><div><b>{d.title ?? d.fileName}</b><small>{d.fileName}{d.size ? ` · ${Math.max(1, Math.round(d.size / 1024))} KB` : ''}</small></div></div></td>
                   <td>{d.type === 'BUYER_LETTER' ? 'Buyer letter' : 'Supply order'}</td>
                   <td className="muted">{d.uploadedBy?.name ?? '—'} · {fmtDateTime(d.uploadedAt)}</td>
+                  <td className="r"><DocActions tender={o.tender} doc={d} onRemove={early && can('supply_orders.edit') && docs.length > 1 ? removeDoc : undefined} onChanged={reload} /></td>
                 </tr>
-              )) : <tr><td colSpan={3} className="so-empty">No order PDF yet</td></tr>}
+              )) : <tr><td colSpan={4} className="so-empty">No order PDF yet</td></tr>}
             </tbody>
           </table>
         </div>
-        <div style={{ marginTop: 8 }}><DocList tender={o.tender} docs={docs} canRemove={early && can('supply_orders.edit') && docs.length > 1} onRemove={removeDoc} onChanged={reload} /></div>
       </Sec>
 
       <div className="so-two">

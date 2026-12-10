@@ -1241,3 +1241,5 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 [data-theme=dark] .so-tab[aria-selected=true] { background: #F5F5F5; color: #171717; }
 [data-theme=dark] .so-tab.done { background: rgba(74, 222, 128, .12); color: #4ADE80; }
 [data-theme=dark] .so-banner, [data-theme=dark] .so-foot, [data-theme=dark] .so-metrics { background: #1E1E1E; }
+.docact { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap; }
+.bp-task small { overflow-wrap: anywhere; }
