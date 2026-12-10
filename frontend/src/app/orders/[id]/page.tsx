@@ -484,14 +484,6 @@ function DeliveryTab({ o, reload, removeDoc, canva, erpOn }: { o: Order; reload:
                 </tr>
               )) : <tr><td colSpan={editable ? 6 : 5} className="so-empty">No consignments yet. Add a lot to record a delivery.</td></tr>}
             </tbody>
-            {o.consignments.length > 0 && (
-              <tfoot>
-                <tr>
-                  <td><b>Total</b></td>
-                  <td colSpan={editable ? 5 : 4}><b>{inLots} / {total} units in lots</b><span className="muted"> · {delivered} delivered{dispatched ? ` · ${dispatched} dispatched` : ''}{planned ? ` · ${planned} planned` : ''}{notInLot ? ` · ${notInLot} not in a lot` : ''}</span></td>
-                </tr>
-              </tfoot>
-            )}
           </table>
         </div>
         <p className="hint">Only lots marked Delivered count toward delivery progress. Lots together cannot go over the order quantity.</p>
