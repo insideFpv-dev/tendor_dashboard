@@ -1,12 +1,12 @@
 'use client';
 
-import { IconAlertTriangle, IconCircleCheck, IconCircleX, IconNote, IconPaperclip, IconPencil, IconPlus, IconX } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCircleCheck, IconCircleX, IconNote, IconPencil, IconPlus, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { CorrectStep, canCorrectStep, fieldLabel, showValue } from '@/components/CorrectStep';
 import { AddOrderDialog } from '@/components/AddOrder';
-import { DocList, DocUploader } from '@/components/Documents';
+import { DocActions, DocList, DocUploader } from '@/components/Documents';
 import { Margin } from '@/components/Margin';
 import {
   ApplyForm, CompetitorsForm, CostForm, FinalForm, PrebidForm, QualificationForm, ReviewForm, TecSalesForm, TecTechForm,
@@ -21,7 +21,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
   fmtDate, fmtDateTime, fmtShort, inr, isWon, NO_BID_CATEGORY, SPEC_LABEL, STATE_LABEL, STATE_PILL, STEP_TITLES,
-  type StepRow, type StepStatus, type Tender, tenderDefaults } from '@/lib/types';
+  type StepRow, type StepStatus, type Tender, type TenderDocument, tenderDefaults } from '@/lib/types';
 
 /**
  * Bid page (tender workspace): title, a status line, one row of key facts, then one tab per phase.
@@ -133,28 +133,31 @@ export default function TenderPage() {
 
   return (
     <div className="bp">
+      <div className="bp-eyebrow">{open ? 'Bid' : 'Tender record'}</div>
       <div className="bp-head">
         <h1>{t.itemCategory ?? 'Item not set'}</h1>
         {actions.length > 0 && <ActionsMenu actions={actions} />}
       </div>
       <div className="bp-sub">
-        <span className={`bp-st ${statusCls}`}><i />{statusText}</span>
-        <span aria-hidden="true">·</span><span className="mono">{t.bidNo}</span>
+        {open ? <span className={`bp-st ${statusCls}`}><i />{statusText}</span> : <span className={`bp-pill ${won ? 'good' : statusCls}`}>{won ? '✓ ' : ''}{STATE_LABEL[t.state]}</span>}
+        {won && current && t.currentStep <= 16 && <span className="bp-pill warn">{current.title} · Action required</span>}
+        {won && t.currentStep > 16 && <span className="bp-pill good">Paid</span>}
+        <span className="mono">{t.bidNo}</span>
         {fullBid && t.customerName && <><span aria-hidden="true">·</span><span>{t.customerName}</span></>}
         <span aria-hidden="true">·</span><span>Qty {t.quantity ?? '—'}</span>
         {tags.map((x) => <span key={x} className="bp-tag">{x}</span>)}
       </div>
 
       <BidFacts t={t} reload={reload} canSee={canSee} onFiles={() => choose('docs')} />
-      <Outcome t={t} />
+      <Outcome t={t} phases={phases.map((x) => ({ id: x.id, label: x.label, steps: t.steps.filter((st) => x.steps.includes(st.n) && canSee(st.n)) }))} onTab={choose} />
 
       <nav className="bp-tabs" role="tablist" aria-label="Bid sections">
         {phases.map((x) => {
           const steps = t.steps.filter((st) => x.steps.includes(st.n) && canSee(st.n));
           const done = steps.filter((st) => st.status === 'done' || st.status === 'skipped').length;
           return (
-            <button key={x.id} type="button" role="tab" className="bp-tab" aria-selected={tab === x.id} onClick={() => choose(x.id)}>
-              {x.label}<span className="bp-count">{done}/{steps.length}</span>
+            <button key={x.id} type="button" role="tab" className={`bp-tab${steps.length && done === steps.length ? ' done' : ''}`} aria-selected={tab === x.id} onClick={() => choose(x.id)}>
+              {steps.length && done === steps.length ? '✓ ' : ''}{x.label}<span className="bp-count">{done}/{steps.length}</span>
             </button>
           );
         })}
@@ -257,23 +260,31 @@ function BidFacts({ t, reload, canSee, onFiles }: { t: Tender; reload: () => voi
         </div>
       )}
       <div className="bp-f">
-        <label>Bid Closes</label>
+        <label>{t.state === 'OPEN' && (daysLeft ?? 0) >= 0 ? 'Bid Closes' : 'Bid Closed'}</label>
         <b className={soon(t.bidEndDate) ? 'urgent' : ''}>{t.bidEndDate ? fmtShort(t.bidEndDate) : '—'}</b>
-        {t.state === 'OPEN' && daysLeft != null && daysLeft >= 0 && <small>{daysLeft === 0 ? 'Today' : `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`}</small>}
+        {t.state === 'OPEN' && daysLeft != null && daysLeft >= 0 ? <small>{daysLeft === 0 ? 'Today' : `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`}</small>
+          : (t.stepLogs ?? []).some((l) => l.field === 'bidEndDate') ? <small>IST · corrected deadline</small> : <small>IST</small>}
       </div>
       {canSee(4) && t.quotedPrice && (
         <div className="bp-f">
           <label>Quoted Price</label>
           <b>{inr(t.quotedPrice)}</b>
-          {t.costPrice && <small><Margin price={t.quotedPrice} cost={t.costPrice} /></small>}
+          <small>Commercial record</small>
+        </div>
+      )}
+      {canSee(4) && t.quotedPrice && t.costPrice && can('costing.view') && (
+        <div className="bp-f">
+          <label>Bid Margin</label>
+          <b><Margin price={t.quotedPrice} cost={t.costPrice} /></b>
+          <small>Restricted · cost access</small>
         </div>
       )}
       <div className="bp-f">
         <label>Documents</label>
         <button type="button" className="linkish" onClick={onFiles} title={t.documents.map((d) => d.title ?? d.fileName).join('\n')}>
-          <IconPaperclip className="i" stroke={1.8} />{t.documents.length} file{t.documents.length === 1 ? '' : 's'}
+          <b>{t.documents.length} file{t.documents.length === 1 ? '' : 's'}</b><Arr up />
         </button>
-        {dups > 0 && <small className="urgent">{dups} duplicate</small>}
+        {dups > 0 && <small className="urgent">{dups} duplicate{dups === 1 ? '' : 's'} flagged</small>}
       </div>
     </div>
   );
@@ -424,18 +435,30 @@ function TechPick({ t, reload }: { t: Tender; reload: () => void }) {
   );
 }
 
-function Outcome({ t }: { t: Tender }) {
+function Outcome({ t, phases, onTab }: { t: Tender; phases: { id: Tab; label: string; steps: { n: number; status: string }[] }[]; onTab: (x: Tab) => void }) {
   if (t.state === 'OPEN') return null;
-  const text = {
-    OPEN: null,
-    WON: <><b>Won.</b> insideFPV is L1.{t.currentStep === 11 ? ' Next: the supply order.' : ''}</>,
-    WON_MATCHED: <><b>Won by matching L1.</b> {t.matchingOffer?.quantityAwarded ? `${t.matchingOffer.quantityAwarded} units awarded.` : ''}</>,
-    LOST: <><b>Lost.</b> {t.lostReason ?? ''}</>,
-    DISQUALIFIED: <><b>Disqualified.</b> {t.disqualifyReason ?? t.lostReason ?? ''}</>,
-    NO_BID: <><b>No-bid{t.noBidCategory ? ` (${NO_BID_CATEGORY[t.noBidCategory] ?? t.noBidCategory})` : ''}.</b> {t.noBidReason ?? ''}</>,
-    CANCELLED: <><b>Cancelled by the buyer{t.cancelledOn ? ` on ${fmtDate(t.cancelledOn)}` : ''}.</b> {t.cancelReason ?? t.lostReason?.replace(/^Cancelled: /, '') ?? ''}</>,
+  const won = isWon(t.state);
+  const title = {
+    OPEN: '', WON: 'Tender won · insideFPV is L1',
+    WON_MATCHED: `Tender won by matching L1${t.matchingOffer?.quantityAwarded ? ` · ${t.matchingOffer.quantityAwarded} units awarded` : ''}`,
+    LOST: 'Tender lost', DISQUALIFIED: 'Disqualified',
+    NO_BID: `No-bid${t.noBidCategory ? ` · ${NO_BID_CATEGORY[t.noBidCategory] ?? t.noBidCategory}` : ''}`,
+    CANCELLED: `Cancelled by the buyer${t.cancelledOn ? ` on ${fmtDate(t.cancelledOn)}` : ''}`,
   }[t.state];
-  return <div className={`alert ${isWon(t.state) ? 'good' : 'bad'} outcome`} role="status">{text}</div>;
+  const left = (p: (typeof phases)[number]) => p.steps.filter((s) => s.status !== 'done' && s.status !== 'skipped').length;
+  const doneNames = phases.filter((p) => p.steps.length && !left(p)).map((p) => p.label);
+  const next = phases.find((p) => left(p) > 0);
+  const detail = won
+    ? (next ? `${doneNames.length ? `${doneNames.join(', ').replace(/, ([^,]*)$/, ' and $1')} completed. ` : ''}${next.label} has ${left(next)} remaining activit${left(next) === 1 ? 'y' : 'ies'}.` : 'Every stage is complete.')
+    : t.state === 'LOST' ? t.lostReason ?? '' : t.state === 'DISQUALIFIED' ? t.disqualifyReason ?? t.lostReason ?? ''
+      : t.state === 'NO_BID' ? t.noBidReason ?? '' : t.cancelReason ?? t.lostReason?.replace(/^Cancelled: /, '') ?? '';
+  return (
+    <div className={`bp-outcome ${won ? 'good' : t.state === 'NO_BID' || t.state === 'CANCELLED' ? '' : 'bad'}`} role="status">
+      <span className="bp-oc-i" aria-hidden="true">{won ? '✓' : '×'}</span>
+      <div><b>{title}</b>{detail && <p>{detail}</p>}</div>
+      {won && next && <button type="button" className="linkish" onClick={() => onTab(next.id)}>View remaining activity<Arr /></button>}
+    </div>
+  );
 }
 
 
@@ -972,18 +995,57 @@ const STAGES: { id: string; label: string }[] = [
 ];
 
 function DocsTab({ t, reload }: { t: Tender; reload: () => void }) {
-  const groups = STAGES.map((g) => ({ ...g, docs: t.documents.filter((d) => (d.stage ?? 'BID') === g.id) })).filter((g) => g.docs.length);
+  const [q, setQ] = useState('');
+  const [stage, setStage] = useState('');
+  const [dupOnly, setDupOnly] = useState(false);
+  const dups = t.documents.filter((d) => d.duplicateOf).length;
+  const term = q.trim().toLowerCase();
+  const match = (d: TenderDocument) => (!stage || (d.stage ?? 'BID') === stage) && (!dupOnly || !!d.duplicateOf)
+    && (!term || [d.title ?? '', d.fileName, d.duplicateOf ?? ''].join(' ').toLowerCase().includes(term));
+  const groups = STAGES.map((g) => ({ ...g, docs: t.documents.filter((d) => (d.stage ?? 'BID') === g.id && match(d)) })).filter((g) => g.docs.length);
+  const shown = groups.reduce((n, g) => n + g.docs.length, 0);
+  const present = STAGES.filter((g) => t.documents.some((d) => (d.stage ?? 'BID') === g.id));
   return (
-    <div className="card">
-      <h2>Documents <small>Every file you can see on this tender</small></h2>
-      {!groups.length && <p className="muted" style={{ margin: 0 }}>No documents you can see yet.</p>}
-      {groups.map((g) => (
-        <div key={g.id} style={{ marginBottom: 16 }}>
-          <div className="eyebrow-sm">{g.label}</div>
-          <DocList tender={t} docs={g.docs} onChanged={reload} />
-        </div>
-      ))}
-    </div>
+    <>
+      <div className="bp-sh">
+        <h2>Tender Documents</h2>
+        <span className="muted" style={{ fontSize: 12 }}>{t.documents.length} file{t.documents.length === 1 ? '' : 's'}{dups ? ` · ${dups} duplicate${dups === 1 ? '' : 's'} flagged` : ''}</span>
+      </div>
+      <div className="bp-docbar">
+        <input type="search" aria-label="Search documents" placeholder="Search document or file name" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select aria-label="Category" value={stage} onChange={(e) => setStage(e.target.value)}>
+          <option value="">All categories</option>{present.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
+        </select>
+        {dups > 0 && <button type="button" className={`btn sm${dupOnly ? ' pri' : ''}`} aria-pressed={dupOnly} onClick={() => setDupOnly(!dupOnly)}>{dupOnly ? '✓ ' : ''}Duplicates only</button>}
+        {(q || stage || dupOnly) && <button type="button" className="linkish" onClick={() => { setQ(''); setStage(''); setDupOnly(false); }}>Reset</button>}
+        <span className="muted" style={{ marginLeft: 'auto', fontSize: 12 }}>{shown} shown</span>
+      </div>
+      <div className="bp-tw">
+        <table className="bp-table bp-doctable">
+          <colgroup><col /><col className="c-by" /><col className="c-on" /><col className="c-act" /></colgroup>
+          <thead><tr><th>Document</th><th>Uploaded by</th><th>Uploaded on</th><th className="r">Actions</th></tr></thead>
+          <tbody>
+            {groups.length ? groups.flatMap((g) => [
+              <tr key={g.id} className="bp-docgroup"><td colSpan={4}>{g.label} · {g.docs.length}</td></tr>,
+              ...g.docs.map((d) => (
+                <tr key={d.id}>
+                  <td>
+                    <div className="bp-task">
+                      <span className="so-file">{(d.fileName.split('.').pop() ?? '').slice(0, 4).toUpperCase()}</span>
+                      <div><b>{d.title ?? d.fileName}</b><small>{d.fileName}{d.size ? ` · ${Math.max(1, Math.round(d.size / 1024))} KB` : ''}</small>
+                        {d.duplicateOf && <span className="bp-dup">● Same file as {d.duplicateOf}</span>}</div>
+                    </div>
+                  </td>
+                  <td>{d.uploadedBy?.name ?? '—'}</td>
+                  <td className="muted">{fmtDateTime(d.uploadedAt)}</td>
+                  <td className="r"><DocActions tender={t} doc={d} /></td>
+                </tr>
+              )),
+            ]) : <tr><td colSpan={4} className="so-empty">{t.documents.length ? 'No documents match the filters.' : 'No documents you can see yet.'}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 
