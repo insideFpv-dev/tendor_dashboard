@@ -1127,3 +1127,5 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 .bids-table td:nth-child(7) { white-space: normal; min-width: 92px; }
 .bids-table th, .bids-table td { padding-left: 8px; padding-right: 8px; }
 .bids-table .ph-of { font-size: 10.5px; }
+/* Item wraps less now that the stage pill is short */
+.bids-table td:nth-child(3) { max-width: 260px; }

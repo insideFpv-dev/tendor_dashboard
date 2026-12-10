@@ -156,7 +156,7 @@ export default function BidsPage() {
                   <tr>
                     <th style={{ width: 32 }}><input type="checkbox" aria-label="Select all" checked={!!page.length && page.every((t) => checked.includes(t.id))}
                       onChange={(e) => setChecked(e.target.checked ? page.map((t) => t.id) : [])} /></th>
-                    <th>Customer</th><th>Item</th><th className="num">Qty</th><th>Stage</th><th>Bid No</th>
+                    <th>Customer</th><th>Item</th><th>Qty</th><th>Stage</th><th>Bid No</th>
                     <th>Bid Closes {asc ? '↑' : '↓'}</th><th className="num">Left</th><th>Sales PM</th><th className="num">Actions</th>
                   </tr>
                 </thead>
@@ -172,7 +172,7 @@ export default function BidsPage() {
                         <Tags t={t} />
                       </td>
                       <td>{t.itemCategory ?? '—'}</td>
-                      <td className="num">{t.quantity ?? '—'}</td>
+                      <td>{t.quantity ?? '—'}</td>
                       <td>{(() => { const g = stageOf(t); return <span className="stg" title={`${g.phase} · ${g.label}`}><span className={`st ${g.cls}`}>{g.label}</span></span>; })()}</td>
                       <td className="mono">{t.bidNo}</td>
                       <td>{fmtShort(t.bidEndDate)}</td>
