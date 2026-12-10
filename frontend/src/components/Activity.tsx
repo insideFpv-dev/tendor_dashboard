@@ -18,7 +18,7 @@ const ACTION_TEXT: Record<string, string> = {
 
 const text = (a: ActivityRow) => {
   const d = (a.details ?? {}) as { step?: number; title?: string };
-  if (a.action === 'STEP_DONE' && d.step) return `finished step ${d.step}${d.title ? ` · ${d.title}` : ''}`;
+  if (a.action === 'STEP_DONE') return d.title ? `finished ${d.title.charAt(0).toLowerCase()}${d.title.slice(1)}` : 'finished a step';
   return ACTION_TEXT[a.action] ?? a.action.toLowerCase().replace(/_/g, ' ');
 };
 
