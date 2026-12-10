@@ -1129,3 +1129,10 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 .bids-table .ph-of { font-size: 10.5px; }
 /* Item wraps less now that the stage pill is short */
 .bids-table td:nth-child(3) { max-width: 260px; }
+
+/* Lists: the filter bar (and the table header under it) stay at the top while the rows scroll.
+   overflow: clip keeps the rounded corners without making .lv-main a scroll box, so sticky works. */
+.lv-main { overflow: clip; --lvf-h: 66px; }
+.lv-filters { position: sticky; top: 48px; z-index: 6; background: var(--surface); min-height: var(--lvf-h); box-sizing: border-box; }
+.lv-main .lv-table thead th { position: sticky; top: calc(48px + var(--lvf-h)); z-index: 5; background: var(--surface); box-shadow: inset 0 -1px 0 var(--line); }
+@media (max-width: 860px) { .lv-filters, .lv-main .lv-table thead th { position: static; } }
