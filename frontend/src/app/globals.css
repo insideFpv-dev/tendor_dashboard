@@ -1243,3 +1243,13 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 [data-theme=dark] .so-banner, [data-theme=dark] .so-foot, [data-theme=dark] .so-metrics { background: #1E1E1E; }
 .docact { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap; }
 .bp-task small { overflow-wrap: anywhere; }
+.so-prog { display: flex; height: 6px; border-radius: 3px; background: #ECEDEF; overflow: hidden; margin-top: 8px; }
+.so-prog i { display: block; height: 100%; }
+.so-prog .d, .so-legend .d { background: #32916A; }
+.so-prog .t, .so-legend .t { background: #4A7BD0; }
+.so-prog .p, .so-legend .p { background: #D9B46A; }
+.so-legend b { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin: 0 3px 0 8px; vertical-align: 0; }
+.so-legend b:first-child { margin-left: 0; }
+.so .bp-table tfoot td { background: #FAFAFA; border-top: 1px solid var(--line); font-size: 12.5px; }
+[data-theme=dark] .so-prog { background: #333; }
+[data-theme=dark] .so .bp-table tfoot td { background: #1E1E1E; }

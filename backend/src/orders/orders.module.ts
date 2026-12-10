@@ -640,10 +640,19 @@ export class OrdersService {
     if (o.stage !== 'DELIVERY' && o.stage !== 'SUPPLY_ORDER') throw new ConflictException('The delivery is already done');
   }
 
+  /** Lots split the order's units: together they may not go over the order quantity. */
+  private checkLotQty(o: { quantity: number | null; tender: { quantity: number | null }; consignments: { id: string; qty: number }[] }, qty: number, skipId?: string) {
+    const total = o.quantity ?? o.tender.quantity;
+    if (total == null) return;
+    const inLots = o.consignments.filter((c) => c.id !== skipId).reduce((n, c) => n + c.qty, 0);
+    if (inLots + qty > total) throw new BadRequestException(`Only ${Math.max(0, total - inLots)} of ${total} units are not in a lot yet`);
+  }
+
   async addConsignment(id: string, user: AuthUser, dto: ConsignmentDto) {
     const o = await this.load(id, user);
     this.openForDelivery(o);
     const lot = dto.lot ?? (o.consignments.reduce((m, c) => Math.max(m, c.lot), 0) + 1);
+    this.checkLotQty(o, dto.qty);
     const c = await this.prisma.consignment.create({
       data: {
         supplyOrderId: id, lot, qty: dto.qty, status: dto.status, dispatchDate: dto.dispatchDate ? new Date(dto.dispatchDate) : null,
@@ -659,6 +668,7 @@ export class OrdersService {
     this.openForDelivery(o);
     const c = o.consignments.find((x) => x.id === cid);
     if (!c) throw new NotFoundException();
+    this.checkLotQty(o, dto.qty, cid);
     await this.prisma.consignment.update({
       where: { id: cid },
       data: {

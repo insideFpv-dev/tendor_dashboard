@@ -416,7 +416,14 @@ function DeliveryTab({ o, reload, removeDoc, canva, erpOn }: { o: Order; reload:
   const [showLines, setShowLines] = useState(false);
   const { busy, error, run } = useRun(reload);
   const total = o.quantity ?? o.tender.quantity ?? 0;
-  const delivered = o.consignments.length ? o.consignments.filter((c) => c.status === 'DELIVERED').reduce((a, c) => a + c.qty, 0) : (o.deliveredQty ?? 0);
+  const sumOf = (st: string) => o.consignments.filter((c) => c.status === st).reduce((a, c) => a + c.qty, 0);
+  const delivered = o.consignments.length ? sumOf('DELIVERED') : (o.deliveredQty ?? 0);
+  const dispatched = sumOf('DISPATCHED');
+  const planned = sumOf('PLANNED');
+  const inLots = delivered + dispatched + planned;
+  const notInLot = Math.max(0, total - (o.consignments.length ? inLots : delivered));
+  const lotsDelivered = o.consignments.filter((c) => c.status === 'DELIVERED').length;
+  const pct = (n: number) => `${total ? Math.min(100, (n / total) * 100) : 0}%`;
   const challans = o.documents.filter((d) => d.type === 'DELIVERY_CHALLAN');
   const has = (t: TenderDocument['type']) => o.documents.some((d) => d.type === t);
   const lines = o.delivery?.lines ?? [];
@@ -435,14 +442,21 @@ function DeliveryTab({ o, reload, removeDoc, canva, erpOn }: { o: Order; reload:
   return (
     <>
       <div className="so-metrics">
-        <div><label>Delivery progress</label><strong>{delivered} <span>/ {total} units</span></strong><span className="bp-bar wide"><i style={{ width: `${total ? Math.min(100, (delivered / total) * 100) : 0}%`, background: '#32916A' }} /></span></div>
-        <div><label>Pending quantity</label><strong>{Math.max(0, total - delivered)}</strong><small>Units remaining</small></div>
-        <div><label>Consignments</label><strong>{o.consignments.length}</strong><small>{o.consignments.filter((c) => c.status === 'DELIVERED').length} delivered</small></div>
+        <div>
+          <label>Delivery progress</label>
+          <strong>{delivered} <span>/ {total} units delivered</span></strong>
+          <span className="so-prog" aria-hidden>
+            <i className="d" style={{ width: pct(delivered) }} /><i className="t" style={{ width: pct(dispatched) }} /><i className="p" style={{ width: pct(planned) }} />
+          </span>
+          <small className="so-legend"><b className="d" />{delivered} delivered <b className="t" />{dispatched} dispatched <b className="p" />{planned} planned</small>
+        </div>
+        <div><label>Not in a lot</label><strong>{notInLot}</strong><small>{notInLot ? 'Units still to plan' : 'All units planned in lots'}</small></div>
+        <div><label>Consignments</label><strong>{o.consignments.length}</strong><small>{lotsDelivered} delivered · {o.consignments.length - lotsDelivered} open</small></div>
         <div><label>Delivery documents</label><strong>{docsDone} <span>/ 4</span></strong><small>{4 - docsDone} pending</small></div>
       </div>
 
       <Sec title="Consignments" sub="Each delivery lot, its quantity and challan"
-        action={editable ? <button type="button" className="btn sm" onClick={() => setLot('new')}><IconPlus className="i" stroke={2} /> Add lot</button> : undefined}>
+        action={editable ? <button type="button" className="btn sm" disabled={notInLot === 0 && o.consignments.length > 0} title={notInLot === 0 && o.consignments.length > 0 ? 'All units are in lots. Edit a lot to split it.' : undefined} onClick={() => setLot('new')}><IconPlus className="i" stroke={2} /> Add lot</button> : undefined}>
         <div className="bp-tw">
           <table className="bp-table">
             <thead><tr><th>Lot</th><th>Quantity</th><th>Delivery date</th><th>Delivery challan</th><th>Status</th>{editable && <th className="r">Action</th>}</tr></thead>
@@ -450,7 +464,7 @@ function DeliveryTab({ o, reload, removeDoc, canva, erpOn }: { o: Order; reload:
               {o.consignments.length ? o.consignments.map((c) => (
                 <tr key={c.id}>
                   <td><b>Lot {String(c.lot).padStart(2, '0')}</b></td>
-                  <td>{c.qty}</td>
+                  <td>{c.qty} units<small className="bp-why">{total ? `${Math.round((c.qty / total) * 100)}% of order` : ''}</small></td>
                   <td>{c.deliveredOn ? fmtDate(c.deliveredOn) : c.dispatchDate ? <>{fmtDate(c.dispatchDate)}<small className="bp-why">dispatch</small></> : '—'}</td>
                   <td>{c.challanDocId ? (challans.find((d) => d.id === c.challanDocId)?.fileName ?? 'Attached') : '—'}</td>
                   <td><Status ok={c.status === 'DELIVERED' ? true : null} text={LOT_LABEL[c.status]} /></td>
@@ -458,8 +472,17 @@ function DeliveryTab({ o, reload, removeDoc, canva, erpOn }: { o: Order; reload:
                 </tr>
               )) : <tr><td colSpan={editable ? 6 : 5} className="so-empty">No consignments yet. Add a lot to record a delivery.</td></tr>}
             </tbody>
+            {o.consignments.length > 0 && (
+              <tfoot>
+                <tr>
+                  <td><b>Total</b></td>
+                  <td colSpan={editable ? 5 : 4}><b>{inLots} / {total} units</b><span className="muted"> · {delivered} delivered{dispatched ? ` · ${dispatched} dispatched` : ''}{planned ? ` · ${planned} planned` : ''}{notInLot ? ` · ${notInLot} not in a lot` : ''}</span></td>
+                </tr>
+              </tfoot>
+            )}
           </table>
         </div>
+        <p className="hint">Delivered lots count toward delivery progress. Lots together cannot go over the order quantity.</p>
       </Sec>
 
       <Sec title="Delivery Documents" sub={`${docsDone}/4 done · attach one or more files under each`}>
@@ -560,8 +583,11 @@ function WarrantyTab({ o, reload, removeDoc }: { o: Order; reload: () => void; r
 }
 
 function LotDialog({ o, lot, reload, onClose }: { o: Order; lot: Order['consignments'][number] | null; reload: () => void; onClose: () => void }) {
+  const total = o.quantity ?? o.tender.quantity ?? null;
+  const others = o.consignments.filter((c) => c.id !== lot?.id).reduce((n, c) => n + c.qty, 0);
+  const free = total == null ? null : Math.max(0, total - others);
   const [f, setF] = useState({
-    lot: String(lot?.lot ?? o.consignments.reduce((m, c) => Math.max(m, c.lot), 0) + 1), qty: lot ? String(lot.qty) : '',
+    lot: String(lot?.lot ?? o.consignments.reduce((m, c) => Math.max(m, c.lot), 0) + 1), qty: lot ? String(lot.qty) : free ? String(free) : '',
     dispatchDate: toIstInput(lot?.dispatchDate ?? null, 'date'), status: lot?.status ?? 'PLANNED', deliveredOn: toIstInput(lot?.deliveredOn ?? null, 'date'),
   });
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
@@ -571,7 +597,9 @@ function LotDialog({ o, lot, reload, onClose }: { o: Order; lot: Order['consignm
     <Dialog title={lot ? `Lot ${lot.lot}` : 'Add Lot'} onClose={onClose}>
       <div className="form">
         <Field label="Lot no." required type="number" min={1} value={f.lot} onChange={set('lot')} />
-        <Field label="Quantity" required type="number" min={1} value={f.qty} onChange={set('qty')} />
+        <Field label="Quantity" required type="number" min={1} max={free ?? undefined} value={f.qty} onChange={set('qty')}
+          error={free != null && Number(f.qty) > free ? `Only ${free} of ${total} units are free for this lot` : ''}
+          hint={free != null ? `${free} of ${total} units free for this lot` : undefined} />
         <Field label="Dispatch date" type="date" value={f.dispatchDate} onChange={set('dispatchDate')} />
         <div className="field">
           <label htmlFor="lot-status" className="req">Status</label>
@@ -587,7 +615,7 @@ function LotDialog({ o, lot, reload, onClose }: { o: Order; lot: Order['consignm
           <DocUploader tender={o.tender} type="DELIVERY_CHALLAN" endpoint={`/orders/${o.id}/documents`} fields={{ consignmentId: lot.id }} label={`Attach the challan for lot ${lot.lot}`} onDone={reload} />
         </div>
       )}
-      <Footer error={error} busy={busy} label={lot ? 'Save lot' : 'Add lot'} disabled={!(Number(f.lot) >= 1) || !(Number(f.qty) >= 1)}
+      <Footer error={error} busy={busy} label={lot ? 'Save lot' : 'Add lot'} disabled={!(Number(f.lot) >= 1) || !(Number(f.qty) >= 1) || (free != null && Number(f.qty) > free)}
         onClick={async () => {
           const ok = await run(() => (lot ? api(`/orders/${o.id}/consignments/${lot.id}`, { method: 'PATCH', body }) : api(`/orders/${o.id}/consignments`, { body })), lot ? 'Lot saved' : 'Lot added');
           if (ok) onClose();
