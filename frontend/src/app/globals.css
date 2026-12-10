@@ -1062,28 +1062,3 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 
 /* Sidebar active item as in the prototype: dark grey with a thin red bar on the left */
 .nav a[aria-current=page] { background: #303030 !important; color: #FFFFFF !important; box-shadow: inset 3px 0 #E52B3D; }
-
-/* Feasibility result card (10 Dec design) */
-.feas { border: 1px solid var(--card-line); border-top: 3px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 14px 16px 16px; }
-.feas.good { border-top-color: var(--good); } .feas.bad { border-top-color: var(--bad); } .feas.warn { border-top-color: var(--warn); }
-.feas-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-.feas-eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
-.feas-h h3 { margin: 2px 0 0; font-size: 15px; }
-.feas-meta { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted); flex-wrap: wrap; }
-.feas-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 500; border: 1px solid; white-space: nowrap; }
-.feas-pill.good { color: var(--good); background: var(--good-bg); border-color: color-mix(in srgb, var(--good) 30%, transparent); }
-.feas-pill.bad { color: var(--bad); background: var(--bad-bg); border-color: color-mix(in srgb, var(--bad) 30%, transparent); }
-.feas-pill.warn { color: var(--warn); background: var(--warn-bg); border-color: color-mix(in srgb, var(--warn) 30%, transparent); }
-.feas-reason { margin-bottom: 12px; padding: 8px 12px; border-radius: 8px; font-size: 13px; }
-.feas-reason.bad { background: var(--bad-bg); color: var(--bad); } .feas-reason.warn { background: var(--warn-bg); color: var(--warn); }
-.feas-t { border: 1px solid var(--card-line); border-radius: 8px; overflow: hidden; }
-.feas-t table { width: 100%; border-collapse: collapse; }
-.feas-t th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); background: var(--bg, #f6f7f9); padding: 8px 10px; }
-.feas-t td { padding: 8px 10px; border-top: 1px solid var(--card-line); vertical-align: middle; font-size: 13px; }
-.feas-t th:nth-child(1), .feas-t td:nth-child(1) { width: 26%; } .feas-t th:nth-child(2), .feas-t td:nth-child(2) { width: 22%; }
-.feas-note { display: flex; align-items: flex-start; gap: 8px; border: 1px solid var(--card-line); border-radius: 8px; padding: 8px 10px; background: var(--bg, #f6f7f9); }
-.feas-ic { display: inline-flex; flex: none; margin-top: 1px; } .feas-note.good .feas-ic { color: var(--good); } .feas-note.bad .feas-ic { color: var(--bad); } .feas-note.warn .feas-ic { color: var(--warn); }
-.feas-note-t { color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
-.feas-note-s { margin-top: 2px; font-size: 12px; color: var(--muted); }
-.feas-hist { margin-top: 10px; font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 12px; }
-@media (max-width: 640px) { .feas-t thead { display: none; } .feas-t tr { display: block; border-top: 1px solid var(--card-line); padding: 8px 10px; } .feas-t td { display: block; border: 0; padding: 3px 0; width: auto !important; } }

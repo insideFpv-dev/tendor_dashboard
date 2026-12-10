@@ -1,6 +1,6 @@
 'use client';
 
-import { IconAlertTriangle, IconCheck, IconCircleCheck, IconCircleX, IconPaperclip, IconPencil, IconPlus, IconX } from '@tabler/icons-react';
+import { IconPaperclip, IconPencil, IconPlus, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -689,7 +689,8 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
     case 2:
       return at(2) && can('tech_review.edit') ? <ReviewForm tender={t} onDone={reload} /> : (
         <>
-          <Feasibility t={t} />
+          <SpecTable t={t} />
+          <Decisions t={t} />
           {!t.techDecisions.length && <Waiting t={t} n={2} who="Tech" />}
         </>
       );
@@ -873,74 +874,39 @@ function Editable(props: { canEdit: boolean; form: React.ReactNode; summary: Rea
   );
 }
 
-/**
- * Step 2 result (design of 10 Dec): one card with the decision in its header and one row per spec
- * requirement. Tech's note for a row goes in the Reviewer notes box above the "verified" line.
- */
-function Feasibility({ t }: { t: Tender }) {
-  const last = t.techDecisions[t.techDecisions.length - 1];
-  if (!last && !t.specRequirements.length) return null;
-  const DEC = {
-    YES: { cls: 'good', icon: <IconCheck size={13} stroke={2.2} />, pill: 'Feasibility Done', word: 'Yes' },
-    NO: { cls: 'bad', icon: <IconX size={13} stroke={2.2} />, pill: 'Not Feasible · No-bid', word: 'No' },
-    ON_HOLD: { cls: 'warn', icon: <IconAlertTriangle size={13} stroke={2} />, pill: 'On Hold', word: 'On hold' },
-  } as const;
-  const d = last ? DEC[last.decision] : null;
-  const RES = {
-    MET: { cls: 'good', icon: <IconCheck size={13} stroke={2.2} />, ring: <IconCircleCheck size={18} stroke={1.8} /> },
-    DEVIATION: { cls: 'warn', icon: <IconAlertTriangle size={13} stroke={2} />, ring: <IconAlertTriangle size={18} stroke={1.8} /> },
-    NOT_MET: { cls: 'bad', icon: <IconX size={13} stroke={2.2} />, ring: <IconCircleX size={18} stroke={1.8} /> },
-  } as const;
-  const verified = last && d ? `${d.word} — verified by ${last.decidedBy.name} on ${fmtDateTime(last.createdAt)}` : 'Not decided yet';
+function SpecTable({ t }: { t: Tender }) {
+  if (!t.specRequirements.length) return null;
   return (
-    <section className={`feas ${d?.cls ?? ''}`}>
-      <header className="feas-h">
-        <div><div className="feas-eyebrow">Tech</div><h3>Feasibility</h3></div>
-        {last && d && (
-          <div className="feas-meta">
-            <span>{last.decidedBy.name} • {fmtDateTime(last.createdAt)}</span>
-            <span className={`feas-pill ${d.cls}`}>{d.icon}{d.pill}</span>
-          </div>
-        )}
-      </header>
-      {last && d && last.decision !== 'YES' && (last.reason || last.reviewOn) && (
-        <div className={`feas-reason ${d.cls}`}>{last.reason}{last.reviewOn ? `${last.reason ? ' · ' : ''}Review on ${fmtDate(last.reviewOn)}` : ''}</div>
-      )}
-      {t.specRequirements.length > 0 && (
-        <div className="feas-t">
-          <table>
-            <thead><tr><th>Requirement</th><th>Status / Evaluation</th><th>Reviewer Notes</th></tr></thead>
-            <tbody>
-              {t.specRequirements.map((r, i) => {
-                const x = RES[r.result];
-                return (
-                  <tr key={i}>
-                    <td className="wrap">{r.text}</td>
-                    <td><span className={`feas-pill ${x.cls}`}>{x.icon}{SPEC_LABEL[r.result]}</span></td>
-                    <td>
-                      <div className={`feas-note ${x.cls}`}>
-                        <span className="feas-ic">{x.ring}</span>
-                        <div>
-                          {r.note && <div className="feas-note-t">{r.note}</div>}
-                          <div className={r.note ? 'feas-note-s' : ''}>{verified}</div>
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {t.techDecisions.length > 1 && (
-        <div className="feas-hist">
-          Earlier: {t.techDecisions.slice(0, -1).map((h, i) => (
-            <span key={i}>{DEC[h.decision].word} by {h.decidedBy.name}, {fmtDateTime(h.createdAt)}{h.reason ? ` (${h.reason})` : ''}</span>
+    <div className="tw" style={{ marginBottom: 12 }}>
+      <table>
+        <thead><tr><th>Requirement</th><th>We</th><th>Note</th></tr></thead>
+        <tbody>
+          {t.specRequirements.map((r, i) => (
+            <tr key={i}>
+              <td className="wrap">{r.text}</td>
+              <td><span className={`pill ${r.result === 'MET' ? 'p-good' : r.result === 'DEVIATION' ? 'p-warn' : 'p-bad'}`}>{SPEC_LABEL[r.result]}</span></td>
+              <td className="wrap muted">{r.note ?? ''}</td>
+            </tr>
           ))}
-        </div>
-      )}
-    </section>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Decisions({ t }: { t: Tender }) {
+  if (!t.techDecisions.length) return null;
+  const label = { YES: ['Yes', 'p-good'], NO: ['No', 'p-bad'], ON_HOLD: ['On hold', 'p-warn'] } as const;
+  return (
+    <ul className="tl">
+      {t.techDecisions.map((d, i) => (
+        <li key={i} className={d.decision === 'YES' ? 'tl-yes' : 'tl-no'}>
+          <b><span className={`pill ${label[d.decision][1]}`}>{label[d.decision][0]}</span></b>
+          {d.reason && <div style={{ marginTop: 4 }}>{d.reason}</div>}
+          <span>{d.decidedBy.name}, {fmtDateTime(d.createdAt)}{d.reviewOn ? ` · review on ${fmtDate(d.reviewOn)}` : ''}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
