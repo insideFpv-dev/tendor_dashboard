@@ -373,7 +373,6 @@ function RoleDetail({ role, modules, admin, onBack, onSaved, onDeleted, onViewAs
 
           <section className="sp-card">
             <h2>Login</h2>
-            <label className="sp-chk"><input type="checkbox" disabled={!admin} checked={twoFactor} onChange={(e) => setTwoFactor(e.target.checked)} /><span>Two-step login<small>Code by email at sign-in</small></span></label>
             <div className="sp-inline">
               <label htmlFor="sh">Sign out after</label>
               <span><input id="sh" type="number" min={1} max={720} disabled={!admin} value={hours} onChange={(e) => setHours(e.target.value)} /> hours</span>

@@ -41,8 +41,11 @@ class ResetDto {
 
 const DEFAULT_SESSION_HOURS = Number(process.env.SESSION_HOURS ?? 8);
 const CODE_MINUTES = 10;
-/** TWO_FACTOR=off in backend/.env switches two-step login off (e.g. while email is down) */
-const twoFactorOn = () => process.env.TWO_FACTOR !== 'off';
+/**
+ * Two-step login is switched off (10 Dec 2026): password only. The code is kept; to bring it back,
+ * set TWO_FACTOR=on in backend/.env and the roles' setting applies again.
+ */
+const twoFactorOn = () => process.env.TWO_FACTOR === 'on';
 const ROLE_INCLUDE = { permissions: { include: { permission: true } } } as const;
 const RESET_MINUTES = 30;
 const hashToken = (t: string) => createHash('sha256').update(t).digest('hex');
