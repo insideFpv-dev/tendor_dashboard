@@ -530,6 +530,16 @@ export class OrdersService {
     await this.completeIfReady(id, user);
   }
 
+  /** Completes the ATP by hand, for orders whose details and files were all in before the rules changed. */
+  async completeAtp(id: string, user: AuthUser) {
+    const o = await this.load(id, user);
+    if (o.stage !== 'ATP') throw new ConflictException(o.stage === 'SUPPLY_ORDER' || o.stage === 'DELIVERY' ? 'Mark the delivery done first' : 'The ATP is already complete');
+    const types = new Set((await this.prisma.tenderDocument.findMany({ where: { supplyOrderId: id }, select: { type: true } })).map((d) => d.type));
+    const missing = atpMissing(this.facts(o, types).atp);
+    if (missing.length) throw new BadRequestException(`Before completing the ATP, add: ${missing.join(', ')}`);
+    await this.completeIfReady(id, user);
+  }
+
   /** Attaching the drone acceptance certificate (with the ATP details in) marks the order Completed. */
   private async completeIfReady(id: string, user: AuthUser) {
     const o = await this.prisma.supplyOrder.findUniqueOrThrow({ where: { id }, include: ORDER_INCLUDE });
@@ -935,6 +945,13 @@ export class OrdersController {
   @RequirePermissions(P.atp.edit)
   atp(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: AtpDto) {
     return this.orders.saveAtp(id, u, dto);
+  }
+
+  @Post(':id/atp/complete')
+  @HttpCode(204)
+  @RequirePermissions(P.atp.edit)
+  completeAtp(@Param('id') id: string, @CurrentUser() u: AuthUser) {
+    return this.orders.completeAtp(id, u);
   }
 
   // Step 12

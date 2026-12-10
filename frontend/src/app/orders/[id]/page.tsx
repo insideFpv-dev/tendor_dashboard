@@ -724,12 +724,14 @@ function AtpSection({ o, reload, removeDoc, google, canva }: { o: Order; reload:
   // The acceptance letter is the same document as the drone acceptance certificate
   const certs = o.documents.filter((d) => d.type === 'ATP_CERTIFICATE' || d.type === 'ACCEPTANCE_LETTER');
   const training = o.documents.filter((d) => d.type === 'TRAINING_SHEET');
+  const { busy, error, run } = useRun(reload);
   const photos = o.documents.filter((d) => d.type === 'ATP_PHOTO');
   const meeting = !!a?.at && !!a.location;
   const counts = a?.dronesTested != null && a?.dronesPassed != null;
   const done = !!a?.completedAt;
+  const ready = o.stage === 'ATP' && !done && meeting && counts && certs.length > 0 && training.length > 0;
   const people = (l: string[] | undefined) => (l?.length ? l.join(', ') : 'Not assigned');
-  const title = done ? 'ATP completed' : !meeting ? 'Schedule the Acceptance Test Procedure' : !counts ? 'Record drones tested and passed' : !certs.length ? 'Attach the drone acceptance certificate' : !training.length ? 'Attach the training attendance sheet' : 'Waiting for the delivery to be marked done';
+  const title = done ? 'ATP completed' : !meeting ? 'Schedule the Acceptance Test Procedure' : !counts ? 'Record drones tested and passed' : !certs.length ? 'Attach the drone acceptance certificate' : !training.length ? 'Attach the training attendance sheet' : o.stage === 'ATP' ? 'Everything is in: complete the ATP' : 'Waiting for the delivery to be marked done';
   const facts: [string, React.ReactNode][] = [
     ['ATP date & time', a?.at ? fmtDateTime(a.at) : 'Not scheduled'], ['Place', a?.location || 'Not recorded'],
     ['Technical team', people(a?.techTeam)], ['Sales team', people(a?.salesTeam)],
@@ -746,8 +748,10 @@ function AtpSection({ o, reload, removeDoc, google, canva }: { o: Order; reload:
         {google === 'sent' && <span className="tag good">In Google Calendar</span>}
         {google === 'error' && <span className="tag bad">Google Calendar: not sent</span>}
         <Status ok={done ? true : null} text={done ? 'Completed' : 'Pending'} />
-        {editable && <button type="button" className="btn pri" onClick={() => setDlg('details')}>{meeting ? 'Edit ATP details' : 'Enter ATP details'} →</button>}
+        {editable && ready ? <button type="button" className="btn pri" disabled={busy} onClick={() => run(() => api(`/orders/${o.id}/atp/complete`, { method: 'POST' }), 'ATP completed')}><IconCheck className="i" stroke={2} /> Mark ATP complete</button>
+          : editable && <button type="button" className="btn pri" onClick={() => setDlg('details')}>{meeting ? 'Edit ATP details' : 'Enter ATP details'} →</button>}
       </div>
+      {error && <div className="alert bad" style={{ marginBottom: 12 }}>{error}</div>}
       {can('atp.edit') && <OfflineStrip orderId={o.id} reload={reload} />}
 
       <div className="so-ep">
