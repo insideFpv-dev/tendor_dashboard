@@ -223,10 +223,10 @@ export class OrdersService {
         where: { tender: visibilityWhere(user) },
         orderBy: { deliverBy: 'asc' },
         include: {
-          delivery: { include: { lines: { select: { orderedQty: true, deliveredQty: true } } } },
+          delivery: { include: { lines: { select: { section: true, orderedQty: true, deliveredQty: true } } } },
           atp: true, payment: { select: { receivedOn: true, amount: true } },
           consignments: { select: { qty: true, status: true, challanDocId: true } }, epbg: { select: { id: true } },
-          documents: { select: { type: true } },
+          documents: { select: { type: true, title: true } },
           tender: { select: { id: true, bidNo: true, customerName: true, itemCategory: true, quantity: true, owner: { select: { id: true, name: true } } } },
         },
       }),
@@ -252,6 +252,13 @@ export class OrdersService {
           quantity: o.quantity, gemContractNo: o.gemContractNo, epbgDone: !!o.epbg, warrantyEndsOn: o.warrantyEndsOn,
           lotsDelivered: o.consignments.filter((c) => c.status === 'DELIVERED').length, lots: o.consignments.length,
           next: orderNext(o.stage, facts),
+          // Final BOM page: what's entered so far
+          bom: {
+            sections: new Set((o.delivery?.lines ?? []).map((l) => l.section)).size,
+            items: o.delivery?.lines.length ?? 0,
+            units: (o.delivery?.lines ?? []).reduce((a, l) => a + l.orderedQty, 0),
+            file: o.documents.some((d) => d.type === 'OTHER' && d.title === 'Final BOM'),
+          },
           tender: { ...o.tender, customerName: bidView || user.permissions.includes(P.supplyOrders.view) ? o.tender.customerName : null },
         };
       }),
@@ -878,6 +885,14 @@ export class OrdersController {
   @RequirePermissions(P.supplyOrders.edit)
   pullBom(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: BomDto) {
     return this.orders.pullBom(id, u, dto.erpBomName);
+  }
+
+  /** Final BOM page (Sales): the deliverables by section; delivered quantities already entered are kept. */
+  @Put(':id/final-bom')
+  @HttpCode(204)
+  @RequirePermissions(P.supplyOrders.edit)
+  finalBom(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: LinesDto) {
+    return this.orders.saveLines(id, u, dto);
   }
 
   // Step 13: deliverables

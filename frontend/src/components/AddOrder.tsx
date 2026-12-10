@@ -22,7 +22,6 @@ export function AddOrderDialog(props: { bids: WonBid[]; tenderId?: string; onClo
   const bid = props.bids.find((b) => b.id === tenderId) ?? null;
   const [f, setF] = useState({ orderNo: '', orderDate: '', days: '', city: '', state: '', gem: '', qty: '', value: '', warranty: '' });
   const [file, setFile] = useState<File | null>(null);
-  const [bomFile, setBomFile] = useState<File | null>(null);
   const [reading, setReading] = useState(false);
   const [readNote, setReadNote] = useState('');
 
@@ -92,14 +91,6 @@ export function AddOrderDialog(props: { bids: WonBid[]; tenderId?: string; onClo
     fd.append('orderDocument', file!);
     try {
       const r = await api<{ id: string }>('/orders', { body: fd });
-      // Final BOM file (optional), kept with the order's documents
-      if (bomFile) {
-        const bf = new FormData();
-        bf.append('type', 'OTHER');
-        bf.append('titlesJson', JSON.stringify(['Final BOM']));
-        bf.append('files', bomFile);
-        await api(`/orders/${r.id}/documents`, { body: bf }).catch(() => undefined); // the order is saved either way; the file can be added on the order page
-      }
       props.onSaved(r.id);
     } catch (e) {
       setError((e as Error).message);
@@ -145,15 +136,7 @@ export function AddOrderDialog(props: { bids: WonBid[]; tenderId?: string; onClo
           </div>
           </section>
 
-          <section className="so-sec">
-            <div className="so-sec-h"><h3>Final BOM</h3><span className="hint">Total deliverables: what goes to the buyer</span></div>
-            {erpOn ? <BomPicker picked={bom} onPick={setBom} /> : <LinesEditor lines={lines} onChange={setLines} />}
-            <div className="field" style={{ marginTop: 12 }}>
-              <label htmlFor="so-bom">Final BOM file</label>
-              <input id="so-bom" type="file" accept=".pdf,.xls,.xlsx,.doc,.docx,.jpg,.jpeg,.png" onChange={(e) => setBomFile(e.target.files?.[0] ?? null)} />
-              <span className="hint">Optional: PDF or Excel, kept with the order&apos;s documents</span>
-            </div>
-          </section>
+          <p className="hint" style={{ marginTop: 10 }}>The Final BOM is entered after saving, under Final BOM in the menu.</p>
 
           {error && <div className="alert bad" role="alert" style={{ marginTop: 12 }}>{error}</div>}
           <div className="row end">

@@ -190,6 +190,7 @@ export interface OrderRow {
   stage: OrderStage; stageLabel: string; deliverByDays: number | null; dispatchByDays: number | null;
   atpAt: string | null; paidOn: string | null; next: { who: string; text: string };
   quantity?: number | null; gemContractNo?: string | null; epbgDone?: boolean; warrantyEndsOn?: string | null; lotsDelivered?: number; lots?: number;
+  bom?: { sections: number; items: number; units: number; file: boolean };
   tender: { id: string; bidNo: string; customerName: string | null; itemCategory: string | null; quantity: number | null; owner: { id: string; name: string } | null };
 }
 export interface WonBid { id: string; bidNo: string; customerName: string | null; customerAddress: string | null; itemCategory: string | null; quantity: number | null }

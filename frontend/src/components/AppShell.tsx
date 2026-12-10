@@ -2,7 +2,7 @@
 
 import {
   IconBuilding, IconCalendar, IconCertificate, IconChartBar, IconChecklist, IconFiles, IconId, IconKey, IconLayoutKanban, IconListCheck, IconLogout,
-  IconMenu2, IconMoon, IconSettings, IconShieldLock, IconSun, IconSwords, IconTool, IconTruckDelivery, IconUsers,
+  IconMenu2, IconMoon, IconPackage, IconSettings, IconShieldLock, IconSun, IconSwords, IconTool, IconTruckDelivery, IconUsers,
 } from '@tabler/icons-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -120,6 +120,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         { href: '/tech-desk', label: 'Tech Desk', icon: <IconTool className="i" stroke={1.8} />, show: can('tech_review.view') || can('costing.view') || can('tec_tech.edit') },
         { href: '/evaluation', label: 'Evaluation', icon: <IconListCheck className="i" stroke={1.8} />, show: can('apply.view') || can('tec_team.view') || can('final_prices.view') },
         { href: '/orders', label: 'Supply Orders', icon: <IconTruckDelivery className="i" stroke={1.8} />, show: ['supply_orders.view', 'delivery.view', 'atp.view', 'payment.view'].some(can) },
+        { href: '/final-bom', label: 'Final BOM', icon: <IconPackage className="i" stroke={1.8} />, show: ['supply_orders.view', 'delivery.view'].some(can) },
       ],
     },
     {
