@@ -53,17 +53,17 @@ function FinalBom() {
       {error && <div className="alert bad" role="alert">{error}</div>}
       <div className="card lv-main">
         <div className="lv-filters">
-          <input aria-label="Search" placeholder="Bid no, order no, customer or item" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="fb-q" aria-label="Search" placeholder="Bid no, order no, customer or item" value={q} onChange={(e) => setQ(e.target.value)} />
           <div className="seg" role="group" aria-label="Show">
             <button type="button" aria-pressed={only === 'all'} onClick={() => setOnly('all')}>All</button>
-            <button type="button" aria-pressed={only === 'missing'} onClick={() => setOnly('missing')}>Not entered{missing > 0 && <span className="cnt">{missing}</span>}</button>
+            <button type="button" aria-pressed={only === 'missing'} onClick={() => setOnly('missing')}>Pending{missing > 0 && <span className="cnt">{missing}</span>}</button>
           </div>
         </div>
         {!data ? <div className="empty"><span className="spin" /></div> : !rows.length ? (
           <div className="empty"><h3>Nothing here yet</h3><div>A bid appears here once insideFPV is L1 in the reverse auction or it has a supply order.</div></div>
         ) : (
           <table className="lv-table fb-table">
-            <thead><tr><th>Bid</th><th>Customer</th><th>Item</th><th>Qty</th><th>Supply Order</th><th>Final BOM</th><th>File</th><th className="num">Action</th></tr></thead>
+            <thead><tr><th>Bid</th><th>Customer</th><th>Item</th><th>Qty</th><th>Supply Order</th><th>Final BOM</th><th className="r">Action</th></tr></thead>
             <tbody>
               {rows.map((o) => (
                 <tr key={o.tenderId} onClick={() => setOpen(o.tenderId)}>
@@ -74,9 +74,8 @@ function FinalBom() {
                   <td>{o.order ? <><Link href={`/orders/${o.order.id}`} onClick={(e) => e.stopPropagation()}>{o.order.orderNo ?? 'Order'}</Link><small className="ph-of">Deliver by {fmtShort(o.order.deliverBy, false)}</small></>
                     : <span className="muted">Not yet</span>}</td>
                   <td>{o.bom.items ? <span className="st st-green">{o.bom.sections} section{o.bom.sections === 1 ? '' : 's'} · {o.bom.items} item{o.bom.items === 1 ? '' : 's'}</span>
-                    : <span className="st st-orange">Not entered</span>}</td>
-                  <td>{o.bom.file ? 'Attached' : <span className="muted">—</span>}</td>
-                  <td className="num"><button type="button" className="linkish strong" onClick={(e) => { e.stopPropagation(); setOpen(o.tenderId); }}>
+                    : <span className="st st-orange">Pending</span>}</td>
+                  <td className="r"><button type="button" className="linkish strong" onClick={(e) => { e.stopPropagation(); setOpen(o.tenderId); }}>
                     {o.bom.items || o.locked || !can('final_bom.edit') ? 'View →' : 'Enter →'}</button></td>
                 </tr>
               ))}
