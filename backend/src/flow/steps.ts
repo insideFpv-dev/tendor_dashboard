@@ -19,7 +19,7 @@ export const STEPS: StepDef[] = [
   { n: 5, title: 'Pre-bid', who: 'Sales', tab: 'tec' },
   { n: 6, title: 'TEC team', who: 'Sales picks PM and Sales attendees · Tech picks Tech attendees', tab: 'tec' },
   { n: 7, title: 'Competitors taking part', who: 'Sales', tab: 'tec' },
-  { n: 8, title: 'Clarifications and who qualified', who: 'Sales (Tech answers technical points)', tab: 'tec' },
+  { n: 8, title: 'Clarifications and Qualifications', who: 'Sales (Tech answers technical points)', tab: 'tec' },
   { n: 9, title: 'Reverse auction and final prices', who: 'Sales', tab: 'final' },
   { n: 10, title: 'Result', who: 'Automatic', tab: 'final' },
   { n: 11, title: 'Supply order', who: 'Sales', tab: 'order' },
@@ -107,7 +107,9 @@ export function blockedReason(action: Action, f: FlowFacts, now: Date, fmt: Fmt)
   }
 
   const step = STEP_OF_ACTION[action];
-  if (f.currentStep !== step) {
+  // The TEC result can still be edited after it moved the bid on, until the reverse auction is saved
+  const editingTec = action === 'qualification' && f.currentStep === 9 && f.state === 'OPEN';
+  if (f.currentStep !== step && !editingTec) {
     return f.currentStep > step
       ? 'This step is already done. The page has been refreshed.'
       : `This step unlocks after ${STEPS[step - 2]!.title}.`;
@@ -121,7 +123,7 @@ export function blockedReason(action: Action, f: FlowFacts, now: Date, fmt: Fmt)
     if (now < fmt.startOfDay(f.tecDateTime)) return `Who qualified can be recorded from ${fmt.date(f.tecDateTime)}, the day of the TEC.`;
   }
   if ((action === 'ra' || action === 'final') && f.tecDocs === 0) {
-    return 'Upload the TEC documents (in Clarifications and who qualified) first. The reverse auction opens once they are in.';
+    return 'Upload the TEC documents (in Clarifications and Qualifications) first. The reverse auction opens once they are in.';
   }
   if (action === 'final' && f.bidEndDate && now < f.bidEndDate) {
     return `Final prices can be entered after the bid closes on ${fmt.dateTime(f.bidEndDate)}.`;
@@ -191,7 +193,7 @@ export function nextAction(f: FlowFacts, now: Date, fmt: Fmt): { step: number; w
   let blocked: string | null = null;
   if (s === 8 && !f.representationPending && f.tecDateTime && now < fmt.startOfDay(f.tecDateTime)) blocked = `Opens on ${fmt.date(f.tecDateTime)} (TEC day)`;
   if (s === 9 && f.bidEndDate && now < f.bidEndDate) blocked = `Opens after the bid closes, ${fmt.dateTime(f.bidEndDate)}`;
-  if (s === 9 && f.tecDocs === 0) blocked = 'Opens once the TEC documents are uploaded (Clarifications and who qualified)';
+  if (s === 9 && f.tecDocs === 0) blocked = 'Opens once the TEC documents are uploaded (Clarifications and Qualifications)';
   if (s <= 4 && f.bidEndDate && now >= f.bidEndDate) blocked = `The bid closed on ${fmt.dateTime(f.bidEndDate)} before it was applied`;
   return { step: s, who, text, blocked };
 }

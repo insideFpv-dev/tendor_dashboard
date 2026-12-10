@@ -688,6 +688,7 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
   const open = t.state === 'OPEN';
   const at = (k: number) => open && t.currentStep === k;
   const others = t.competitors.filter((c) => !c.isUs);
+  const [tecEdit, setTecEdit] = useState(false); // step 8: editing a saved TEC result
   switch (n) {
     case 1: {
       const spec = t.documents.filter((d) => d.type === 'TECH_SPEC' || d.type === 'BID_DOCUMENT' || d.type === 'OTHER');
@@ -846,7 +847,8 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
       const qualCount = (t.qualified ? 1 : 0) + others.filter((c) => c.qualified).length;
       const openQs = (t.queries ?? []).filter((q) => !q.repliedAt).length;
       const raReady = t.qualified === true && tecDocs.length > 0;
-      const form = at(8) && can('tec_outcome.edit') && !t.next.blocked && !t.representation;
+      const canEditTec = open && can('tec_outcome.edit') && !t.representation && t.qualified != null && (t.currentStep === 8 || t.currentStep === 9);
+      const form = (at(8) && can('tec_outcome.edit') && !t.next.blocked && !t.representation && t.qualified == null) || tecEdit;
       return (
         <>
           {!form && t.qualified != null && (
@@ -859,9 +861,13 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
           )}
           <div className="tq-layout">
             <section className="ap-panel">
-              {form ? <QualificationForm tender={t} onDone={reload} /> : t.qualified != null ? (
+              {form ? <>
+                {tecEdit && <div className="bp-editbar"><span>Editing the TEC result</span><button type="button" className="linkish" onClick={() => setTecEdit(false)}>Cancel</button></div>}
+                <QualificationForm tender={t} onDone={() => { setTecEdit(false); reload(); }} />
+              </> : t.qualified != null ? (
                 <>
-                  <div className="ap-ph"><div><h3>TEC Result</h3><p>Recorded technical evaluation outcome.</p></div></div>
+                  <div className="ap-ph"><div><h3>TEC Result</h3><p>Recorded technical evaluation outcome.</p></div>
+                    {canEditTec && <button type="button" className="btn sm" onClick={() => setTecEdit(true)}><IconPencil className="i" stroke={1.8} /> Edit</button>}</div>
                   <div className="bp-tw">
                     <table className="bp-table">
                       <thead><tr><th>Bidder</th><th>Technical result</th></tr></thead>

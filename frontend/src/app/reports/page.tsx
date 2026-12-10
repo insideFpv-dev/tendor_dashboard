@@ -29,7 +29,7 @@ interface Data { asOf: string; can: { quoted: boolean; cost: boolean; order: boo
 const TABS = ['Overview', 'Bid & Evaluation', 'Sales Performance', 'Order & Delivery', 'Finance & Collections', 'Tender Records'] as const;
 type Tab = (typeof TABS)[number];
 const OUTCOMES = ['Open', 'Won', 'Lost', 'Passed', 'Cancelled'];
-const PRE_STAGES = ['Feasibility', 'Cost price', 'Apply on GeM', 'Pre-bid', 'TEC team', 'Competitors taking part', 'Clarifications and who qualified', 'Reverse auction and final prices', 'Result'];
+const PRE_STAGES = ['Feasibility', 'Cost price', 'Apply on GeM', 'Pre-bid', 'TEC team', 'Competitors taking part', 'Clarifications and Qualifications', 'Reverse auction and final prices', 'Result'];
 const ORDER_STAGES = ['Supply Order', 'Delivery', 'ATP', 'CRAC & Invoice', 'Payment', 'Warranty'];
 const BASIS: Record<string, string> = { uploaded: 'Bid uploaded', submitted: 'Bid submitted', resolved: 'Bid decided', so: 'Supply order issued', delivered: 'Delivery completed', invoice: 'Invoice recorded', paid: 'Fully paid' };
 const EXC: Record<string, string> = { bid: 'Bid closes in ≤ 7 days', delivery: 'Delivery overdue', payment: 'Payment overdue', epbg: 'ePBG expiry ≤ 60 days' };

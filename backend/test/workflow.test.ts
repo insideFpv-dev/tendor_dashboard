@@ -795,3 +795,12 @@ test('reverse auction waits for the TEC documents', async () => {
   assert.equal(st.blockedReason('ra', f, new Date(), fmt), null); // not loaded: no block
   assert.match(st.nextAction({ ...f, tecDocs: 0 }, new Date(), fmt).blocked ?? '', /TEC documents/);
 });
+
+test('the TEC result can be edited at the reverse auction step', async () => {
+  const st = await import('../src/flow/steps');
+  const fmt = { dateTime: (d: Date) => d.toISOString(), date: (d: Date) => d.toISOString(), startOfDay: (d: Date) => d };
+  const f = { state: 'OPEN', currentStep: 9, onHold: false, bidEndDate: null, tecDateTime: new Date('2020-01-01'), tecVenue: 'x', prebid: 'no_prebid', projectManagerId: null,
+    salesAttendees: 1, techAttendees: 1, competitors: 1, qualified: true } as Parameters<typeof st.blockedReason>[1];
+  assert.equal(st.blockedReason('qualification', f, new Date(), fmt), null);
+  assert.match(st.blockedReason('qualification', { ...f, currentStep: 10 }, new Date(), fmt) ?? '', /already done/);
+});

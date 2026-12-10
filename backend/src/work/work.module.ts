@@ -14,7 +14,7 @@ import { STEPS } from '../flow/steps';
 import { byDue, reasonGroup, tasksFor, upcoming, waitingOnOthers, type Task, type WorkTender } from './work-rules';
 
 const DAY = 86_400_000;
-const STEP_TITLES = ['', 'Upload', 'Feasibility', 'Cost price', 'Apply on GeM', 'Pre-bid', 'TEC team', 'Competitors', 'Clarifications and who qualified',
+const STEP_TITLES = ['', 'Upload', 'Feasibility', 'Cost price', 'Apply on GeM', 'Pre-bid', 'TEC team', 'Competitors', 'Clarifications and Qualifications',
   'RA and final prices', 'Result', 'Supply order', 'ePBG', 'Delivery', 'ATP', 'CRAC and invoice', 'Payment', 'Paid'];
 
 @Injectable()

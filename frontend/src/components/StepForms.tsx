@@ -384,8 +384,8 @@ export function CompetitorsForm({ tender, onDone }: Props) {
 export function QualificationForm({ tender, onDone }: Props) {
   const { submit, error, busy } = useStep(tender.id, onDone);
   const others = tender.competitors.filter((c) => !c.isUs);
-  const [we, setWe] = useState<'YES' | 'NO' | null>(null);
-  const [reason, setReason] = useState('');
+  const [we, setWe] = useState<'YES' | 'NO' | null>(tender.qualified == null ? null : tender.qualified ? 'YES' : 'NO');
+  const [reason, setReason] = useState(tender.disqualifyReason ?? '');
   const [deadline, setDeadline] = useState('');
   const [q, setQ] = useState<Record<string, boolean | undefined>>(Object.fromEntries(others.map((c) => [c.competitorId, c.qualified ?? undefined])));
   const allMarked = others.every((c) => q[c.competitorId] !== undefined);

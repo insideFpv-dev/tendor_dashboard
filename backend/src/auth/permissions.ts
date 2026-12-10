@@ -22,7 +22,7 @@ export const MODULES: ModuleDef[] = [
   { group: 'Bid flow', key: 'tec_team', label: 'TEC Team (Sales)', view: 'TEC date, place, project manager and Sales attendees', edit: 'Set the TEC date and place, pick the project manager and Sales attendees' },
   { group: 'Bid flow', key: 'tec_tech', label: 'TEC Team (Tech)', view: 'Tech attendees, and the TEC date and place', edit: 'Pick the Tech attendees' },
   { group: 'Bid flow', key: 'tec_competitors', label: 'Competitors at TEC', view: 'Who is taking part', edit: 'Enter the competitors taking part, from the Competitors list' },
-  { group: 'Bid flow', key: 'tec_outcome', label: 'Clarifications and Who Qualified', view: 'Buyer queries, who qualified at the TEC, representation', edit: 'Answer queries, record who qualified, file a representation' },
+  { group: 'Bid flow', key: 'tec_outcome', label: 'Clarifications and Qualifications', view: 'Buyer queries, who qualified at the TEC, representation', edit: 'Answer queries, record who qualified, file a representation' },
   { group: 'Bid flow', key: 'final_prices', label: 'Reverse Auction and Final Prices', view: 'RA, final prices, L1/L2/L3, the result and matching offers', edit: 'Enter the RA and final prices; respond to a matching offer' },
 
   { group: 'Orders', key: 'supply_orders', label: 'Supply Order', view: 'Supply orders and their stage', edit: 'Enter the supply order (order no., date, days to deliver, location, final BOM)' },
