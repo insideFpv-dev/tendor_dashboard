@@ -9,6 +9,8 @@ import { assertCanDownload } from '../documents/download';
 import { hasEntryPassId } from '../records/doc-rules';
 import { contentMatches, isPdf, markDuplicates, sha256 } from '../documents/file-checks';
 import { ExtractionService } from '../documents/extraction.service';
+import { parseSpecs, SPEC_FIELDS } from '../documents/spec-parser';
+import { specText } from '../documents/spec-reader';
 import { StorageService } from '../documents/documents.module';
 import { factsOf, ownerOf } from '../flow/flow.service';
 import { redactTender } from '../flow/redact';
@@ -405,7 +407,75 @@ export class TendersService {
       },
     });
     await this.log(tender.id, user.id, 'CREATED', { missing });
-    return { tender: { ...tender, rawExtractedText: undefined }, missing }; // UI shows the check form with missing fields highlighted
+    // Standard specs (range, flight time, payload…) are read after the upload returns: OCR of a
+    // scanned spec takes a minute or so. The bid page shows "Reading…" until it's done.
+    this.queueSpecs(tender.id, techSpec.buffer);
+    return { tender: { ...tender, rawExtractedText: undefined, specsStatus: 'READING' }, missing }; // UI shows the check form with missing fields highlighted
+  }
+
+  // ──────────────── Standard specs from the tech specification ────────────────
+
+  /** One spec read at a time: OCR is heavy on this PC's CPU. */
+  private specQueue: Promise<void> = Promise.resolve();
+
+  private queueSpecs(id: string, pdf: Buffer) {
+    void this.prisma.tender.update({ where: { id }, data: { specsStatus: 'READING' } }).catch(() => undefined);
+    this.specQueue = this.specQueue.then(() => this.readSpecs(id, pdf));
+  }
+
+  private async readSpecs(id: string, pdf: Buffer) {
+    try {
+      const { text, ocr } = await specText(pdf);
+      const found = parseSpecs(text);
+      const t = await this.prisma.tender.findUnique({ where: { id }, select: { specs: true } });
+      if (!t) return;
+      // Values Sales already typed in stay; only empty ones are filled from the new reading
+      const kept = (t.specs ?? {}) as Record<string, unknown>;
+      const edited = kept.edited === true;
+      const specs = edited ? { ...found, ...kept } : { ...found };
+      const any = Object.keys(found).length > 0;
+      await this.prisma.tender.update({
+        where: { id },
+        data: { specs: specs as Prisma.InputJsonValue, specsStatus: any ? 'DONE' : 'NONE' },
+      });
+      this.logger.log(`Specs for ${id}: ${Object.keys(found).length} found (${ocr ? 'OCR' : 'text'})`);
+    } catch (e) {
+      this.logger.warn(`Could not read the specs for ${id}: ${(e as Error).message}`);
+      await this.prisma.tender.update({ where: { id }, data: { specsStatus: 'FAILED' } }).catch(() => undefined);
+    }
+  }
+
+  private assertSpecsAccess(user: AuthUser) {
+    if (![P.bidUpload.view, P.techReview.view].some((p) => user.permissions.includes(p))) {
+      throw new ForbiddenException('You do not have permission for this action');
+    }
+  }
+
+  /** Read the specs again from the tech specification (values Sales typed in are kept). */
+  async rereadSpecs(id: string, user: AuthUser) {
+    this.assertSpecsAccess(user);
+    await this.loadVisible(id, user);
+    const doc = await this.prisma.tenderDocument.findFirst({ where: { tenderId: id, type: 'TECH_SPEC' }, orderBy: { createdAt: 'desc' } });
+    if (!doc) throw new BadRequestException('This bid has no tech specification');
+    this.queueSpecs(id, await this.storage.read(doc.fileUrl));
+    return { specsStatus: 'READING' };
+  }
+
+  /** Sales (or Tech) corrects the standard specs. Empty values are removed. */
+  async updateSpecs(id: string, user: AuthUser, input: Record<string, unknown>) {
+    this.assertSpecsAccess(user);
+    await this.loadVisible(id, user);
+    const specs: Record<string, unknown> = { edited: true };
+    for (const { key } of SPEC_FIELDS) {
+      const v = input?.[key] as { value?: unknown; bound?: unknown } | null | undefined;
+      if (v == null || v.value == null || v.value === '') continue;
+      const value = key === 'ipRating' ? String(v.value).toUpperCase().replace(/\s|-/g, '').slice(0, 8) : Number(v.value);
+      if (typeof value === 'number' && !Number.isFinite(value)) throw new BadRequestException(`${key} must be a number`);
+      specs[key] = { value, ...(v.bound === '≥' || v.bound === '≤' ? { bound: v.bound } : {}) };
+    }
+    await this.prisma.tender.update({ where: { id }, data: { specs: specs as Prisma.InputJsonValue, specsStatus: 'DONE' } });
+    await this.log(id, user.id, 'SPECS_UPDATED', specs);
+    return { specs, specsStatus: 'DONE' };
   }
 
   /** Step 1: Sales checks and fixes what was read from the PDF, before sending it to Tech. */

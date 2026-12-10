@@ -121,8 +121,18 @@ export interface Contact { id: string; role: 'CO' | 'TWO_IC' | 'PROJECT_OFFICER'
 export interface BidItem { id: string; position: number; item: string; unit: string; qty: number; costPerUnit: string | null; quotedPerUnit: string | null; finalPerUnit: string | null }
 
 /** GET /tenders/:id */
+export type SpecKey =
+  | 'rangeKm' | 'flightTimeMin' | 'payloadKg' | 'weightKg' | 'maxSpeedKmph'
+  | 'altitudeM' | 'windKmph' | 'tempMinC' | 'tempMaxC' | 'warrantyYears' | 'ipRating';
+export interface SpecValue { value: number | string; bound?: '≥' | '≤'; line?: string }
+/** Standard specs read from the tech specification (backend documents/spec-parser.ts). */
+export type Specs = Partial<Record<SpecKey, SpecValue>> & { edited?: boolean };
+export type SpecsStatus = 'READING' | 'DONE' | 'NONE' | 'FAILED';
+
 export interface Tender extends Omit<TenderRow, 'tec' | 'competitorCount' | 'ourRank' | 'atStepSince'> {
   ownerId: string | null;
+  specs?: Specs | null;
+  specsStatus?: SpecsStatus | null;
   bidReleaseDate: string | null;
   bidOpeningAt: string | null;
   offerValidityDays: number | null;

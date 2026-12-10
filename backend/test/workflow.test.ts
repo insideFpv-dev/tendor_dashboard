@@ -804,3 +804,71 @@ test('the TEC result can be edited at the reverse auction step', async () => {
   assert.equal(st.blockedReason('qualification', f, new Date(), fmt), null);
   assert.match(st.blockedReason('qualification', { ...f, currentStep: 10 }, new Date(), fmt) ?? '', /already done/);
 });
+
+// ── Standard specs from the tech specification (OCR text: table borders, wrapped labels, slips).
+// Made-up lines shaped like real scans; real tender text is not kept in this public repo.
+test('specs: table rows from a scanned spec, units converted, heading "range" ignored', async () => {
+  const { parseSpecs } = await import('../src/documents/spec-parser');
+  const text = [
+    'TECHNICAL SPECIFICATIONS OF SAMPLE UAS (RANGE 10 KM)',
+    '1.6. | MTOW 3.5 Kg',
+    '1.7. Payload capacity 1Kg',
+    '| 2.4. | Battery weight 1.9 Kg',
+    '8.1. | Minimum Speed 20 Kmph',
+    '"8.2. | Maximum Speed ~ | 120Kmph',
+    '8.3. | Operation Linear Range ha SRR 7.5 KMS sani',
+    '8.3 | Operation Linear Range 75Kms', // one pass lost the decimal point
+    '8.3. | Operation Linear Range .7.5 KMS',
+    'TECHNICAL SPECIFICATIONS OF SAMPLE UAS (RANGE 10 KM)',
+    'sa Maximum flight altitude ~~ 300M',
+    '8.5. | Endurance 25 Mins',
+    '8.9 Deployment Time <1 Minutes',
+    'FT wind Resistance Level 7 (50kmph)',
+    '6.1 | Working Frequency 915Mhz & 2.4Ghz',
+  ].join('\n');
+  const s = parseSpecs(text);
+  assert.equal(s.rangeKm?.value, 7.5);
+  assert.equal(s.flightTimeMin?.value, 25);
+  assert.equal(s.payloadKg?.value, 1);
+  assert.equal(s.weightKg?.value, 3.5);
+  assert.equal(s.maxSpeedKmph?.value, 120);
+  assert.equal(s.altitudeM?.value, 300);
+  assert.equal(s.windKmph?.value, 50);
+});
+
+test('specs: photographed spec — metres to km, grams to kg, m/s and knots to km/h, minimum/up to kept', async () => {
+  const { parseSpecs } = await import('../src/documents/spec-parser');
+  const text = [
+    '2. Physical 2.1. Weight without | Upto 2 Kg | Physical',
+    'Payload Check',
+    '3. Technical 3.1. Operational | Minimum 20 minutes | Physical',
+    'Characteristics Endurance Check',
+    '3.2. Launch Altitude | Minimum 5000m AMSL Physical',
+    '3.3. Operational Altitude | Minimum 500m AGL',
+    '- 3.4. Radius. of | Minimum 2000m - Physical',
+    '3.5 Wind Resistance | 35 (+) 5 Knots',
+    '3.6. Speed | More than 18 Meter/Second',
+    '3.7. Operating Temperature | Minimum: Minus 20 degree + 5',
+    'degree Maximum: Plus 40 degree + 5 degrees',
+    '3.9. Payload | More than 1000 gm Physical',
+    '18. | Warranty with | Three Years Vendor\'s',
+    'Ingress protection Minimum IP 53',
+    '5.5 In built rechargeable batteries with minimum 45 minutes backup.',
+  ].join('\n');
+  const s = parseSpecs(text);
+  assert.deepEqual([s.rangeKm?.value, s.rangeKm?.bound], [2, '≥']);
+  assert.deepEqual([s.flightTimeMin?.value, s.flightTimeMin?.bound], [20, '≥']);
+  assert.deepEqual([s.payloadKg?.value, s.payloadKg?.bound], [1, '≥']);
+  assert.deepEqual([s.weightKg?.value, s.weightKg?.bound], [2, '≤']);
+  assert.equal(s.altitudeM?.value, 500);
+  assert.equal(s.windKmph?.value, 64.82);
+  assert.equal(s.maxSpeedKmph?.value, 64.8);
+  assert.deepEqual([s.tempMinC?.value, s.tempMaxC?.value], [-20, 40]);
+  assert.equal(s.warrantyYears?.value, 3);
+  assert.equal(s.ipRating?.value, 'IP53');
+});
+
+test('specs: nothing found in text without specs', async () => {
+  const { parseSpecs } = await import('../src/documents/spec-parser');
+  assert.deepEqual(parseSpecs('Bid document\nQuantity 1000\nDelivery 90 days'), {});
+});

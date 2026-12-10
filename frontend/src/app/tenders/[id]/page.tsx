@@ -8,6 +8,7 @@ import { CorrectStep, canCorrectStep, fieldLabel, showValue } from '@/components
 import { AddOrderDialog } from '@/components/AddOrder';
 import { DocActions, DocList, DocUploader } from '@/components/Documents';
 import { Margin } from '@/components/Margin';
+import { SpecsCard } from '@/components/SpecsCard';
 import {
   ApplyForm, CompetitorsForm, CostForm, FinalForm, PrebidForm, QualificationForm, ReviewForm, TecSalesForm, TecTechForm,
 } from '@/components/StepForms';
@@ -713,6 +714,7 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
             )}
           </dl>
           <ItemsCard t={t} reload={reload} />
+          <SpecsCard t={t} reload={reload} />
           <div style={{ marginTop: 14 }}><DocList tender={t} docs={spec} empty="No documents" /></div>
           {at(1) && can('bid_upload.edit') && <div className="row end" style={{ marginTop: 12 }}><Link className="btn pri" href={`/tenders/new?id=${t.id}`}>Check details and send to Tech</Link></div>}
           {can('bid_upload.view') && <div style={{ marginTop: 16 }}><CorrigendaCard t={t} reload={reload} /></div>}
@@ -720,8 +722,9 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
       );
     }
     case 2:
-      return at(2) && can('tech_review.edit') ? <ReviewForm tender={t} onDone={reload} /> : (
+      return at(2) && can('tech_review.edit') ? <><SpecsCard t={t} reload={reload} /><ReviewForm tender={t} onDone={reload} /></> : (
         <>
+          <SpecsCard t={t} reload={reload} />
           <SpecTable t={t} />
           <Decisions t={t} />
           {!t.techDecisions.length && <Waiting t={t} n={2} who="Tech" />}

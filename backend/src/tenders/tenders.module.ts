@@ -143,6 +143,18 @@ export class TendersController {
     return this.tenders.updateDraft(id, u, dto);
   }
 
+  // Standard specs read from the tech specification (range, flight time, payload…): correct or read again
+  // Sales or Tech (checked in the service)
+  @Put(':id/specs')
+  updateSpecs(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() body: Record<string, unknown>) {
+    return this.tenders.updateSpecs(id, u, body);
+  }
+
+  @Post(':id/specs/read')
+  rereadSpecs(@Param('id') id: string, @CurrentUser() u: AuthUser) {
+    return this.tenders.rereadSpecs(id, u);
+  }
+
   // ───── The 14 steps (1–10 here; 11–14 in Phase 4). Order and dates are checked in FlowService. ─────
 
   @Post(':id/submit')

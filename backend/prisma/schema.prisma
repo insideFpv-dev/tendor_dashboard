@@ -213,6 +213,10 @@ model Tender {
   prebidDateTime  DateTime?
   prebidVenue     String?
   rawExtractedText String?  @db.Text // kept for re-extraction / debugging
+  // Standard drone specs read from the tech specification (documents/spec-parser.ts), corrected by Sales.
+  // { rangeKm: { value, bound?, line? }, flightTimeMin: …, payloadKg: …, edited?: true }
+  specs            Json?
+  specsStatus      String?  // READING, DONE (something found), NONE (nothing found), FAILED
 
   // Stage 3 — Bid participation (Sales)
   secondInChargeName  String?

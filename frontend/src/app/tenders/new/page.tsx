@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { ItemsCard } from '@/components/TenderExtras';
+import { SpecsCard } from '@/components/SpecsCard';
 import { api, errorData } from '@/lib/api';
 import { fromIstInput, toIstInput } from '@/lib/ist';
 import { amountError, bidNoError, placeError, rangeError } from '@/lib/rules';
@@ -177,6 +178,7 @@ function NewTender() {
             </div>
           </div>
           {full && <ItemsCard t={full} reload={() => loadFull(full.id, true)} />}
+          {full && <SpecsCard t={full} />}
           <div className="row end" style={{ justifyContent: 'space-between' }}>
             <span style={{ color: 'var(--muted)' }}>Tech is notified and sees the tech spec, item, quantity and closing date only.</span>
             <button type="button" className="btn pri" disabled={busy || !values.bidNo || !values.bidEndDate || FIELDS.some((f) => CHECK[f.key]?.(values[f.key] ?? ''))} onClick={sendToTech}>
