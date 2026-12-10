@@ -1173,3 +1173,4 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 .fb-table .r, .fb-table th.r { text-align: right; white-space: nowrap; }
 .fb-q { min-width: 280px; }
 .seg .cnt { margin-left: 6px; }
+.lv-filters input.fb-q { flex: 0 1 340px; width: 340px; max-width: 100%; }
