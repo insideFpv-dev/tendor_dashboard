@@ -173,7 +173,7 @@ export default function BidsPage() {
                       </td>
                       <td>{t.itemCategory ?? '—'}</td>
                       <td className="num">{t.quantity ?? '—'}</td>
-                      <td>{(() => { const g = stageOf(t); return <span className="stg" title={`${g.phase} · ${g.label}`}><span className={`st ${g.cls}`}>{g.label}</span><small className="ph-of">{g.phase}</small></span>; })()}</td>
+                      <td>{(() => { const g = stageOf(t); return <span className="stg" title={`${g.phase} · ${g.label}`}><span className={`st ${g.cls}`}>{g.label}</span></span>; })()}</td>
                       <td className="mono">{t.bidNo}</td>
                       <td>{fmtShort(t.bidEndDate)}</td>
                       <td className={`num left ${t.state === 'OPEN' && t.currentStep <= 4 ? t.urgency : ''}`}>
