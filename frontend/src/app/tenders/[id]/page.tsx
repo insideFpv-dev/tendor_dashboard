@@ -53,6 +53,11 @@ const STEP_EDIT: Record<number, string[]> = {
   13: ['delivery.edit'], 14: ['atp.edit'], 15: ['payment.edit'], 16: ['payment.edit'],
 };
 const ROW_TITLE: Record<number, string> = { 1: 'Bid details' };
+/** Short department names for the activities table (the step's own "who" text can be a sentence). */
+const DEPT: Record<number, string> = {
+  1: 'Sales', 2: 'Tech', 3: 'Tech', 4: 'Sales', 5: 'Sales', 6: 'Sales + Tech', 7: 'Sales', 8: 'Sales + Tech', 9: 'Sales', 10: 'Automatic',
+  11: 'Sales', 12: 'Accounts', 13: 'Sales', 14: 'Tech + Sales', 15: 'Accounts', 16: 'Accounts',
+};
 const STATUS_TEXT: Record<StepStatus, [string, string]> = {
   done: ['Completed', 'good'], now: ['Action required', 'pending'], optional: ['Optional', ''],
   locked: ['Locked', ''], skipped: ['Skipped', ''], closed: ['Closed here', 'bad'],
@@ -524,7 +529,7 @@ function PhasePane({ t, reload, phase, canSee, onOpen }: {
                       <div><b>{ROW_TITLE[s.n] ?? s.title}{s.status === 'optional' && <span className="bp-chip">Optional</span>}</b><small>{rowNote(t, s)}</small></div>
                     </div>
                   </td>
-                  <td>{s.who}</td>
+                  <td>{DEPT[s.n] ?? s.who}</td>
                   <td className="muted">{assignee(s)}</td>
                   <td><span className={`bp-st ${s.status === 'locked' ? '' : cls}`}><i />{st}</span></td>
                   <td className="r">{act(s)}</td>
