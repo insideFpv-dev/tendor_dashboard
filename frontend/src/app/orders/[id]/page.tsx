@@ -11,7 +11,7 @@ import { DocActions, DocList, DocUploader } from '@/components/Documents';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { EntryPassTable } from '@/components/TenderExtras';
 import { setCrumb } from '@/components/TopBar';
-import { announceSaved, Dialog, Fact, Field, Footer, ofRole, useEmployees, useLoad } from '@/components/ui';
+import { announceSaved, Arr, Dialog, Fact, Field, Footer, ofRole, useEmployees, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useIntegrations, transitFor } from '@/lib/integrations';
@@ -82,7 +82,7 @@ export default function OrderPage() {
         <h1>{o.tender.customerName ?? `${o.tender.itemCategory} × ${o.quantity ?? o.tender.quantity ?? '—'}`}</h1>
         <div className="row">
           {early && can('supply_orders.edit') && <button type="button" className="btn" onClick={() => setEditing(true)}><IconPencil className="i" stroke={1.8} /> Edit order</button>}
-          <button type="button" className="btn" onClick={() => choose('details')}>View order ↗</button>
+          <button type="button" className="btn" onClick={() => choose('details')}>View order<Arr up /></button>
         </div>
       </div>
       <div className="bp-sub">
@@ -99,7 +99,7 @@ export default function OrderPage() {
           <b className={early && lateDays > 0 ? 'urgent' : ''}>{fmtDate(o.deliverBy)}</b>
           <small>{extended ? 'Approved revised deadline' : 'Original contractual date'}{early && lateDays > 0 ? ` · ${lateDays} days late` : early && o.deliverByDays != null ? ` · ${o.deliverByDays} days left` : ''}</small>
         </div>
-        <div className="bp-f"><label>Order Documents</label><button type="button" className="linkish" onClick={() => choose('details')}>{orderDocs.length} attachment{orderDocs.length === 1 ? '' : 's'} ↗</button></div>
+        <div className="bp-f"><label>Order Documents</label><button type="button" className="linkish" onClick={() => choose('details')}>{orderDocs.length} attachment{orderDocs.length === 1 ? '' : 's'}<Arr up /></button></div>
       </div>
 
       <nav className="so-tabs" role="tablist" aria-label="Order stages">
@@ -185,7 +185,7 @@ function DetailsTab({ o, reload, removeDoc, lateDays }: { o: Order; reload: () =
     ['Delivery place', [o.deliveryCity, o.deliveryState].filter(Boolean).join(', ') || '—'],
     ['Dispatch from Surat by', o.dispatchBy ? `${fmtDate(o.dispatchBy)} · ${o.transitDays} days transit` : 'Not calculated · place not in the transit table'],
     ['Warranty', o.warrantyMonths ? `${o.warrantyMonths} months${o.warrantyEndsOn ? `, ends ${fmtDate(o.warrantyEndsOn)}` : ' from completion'}` : 'Not recorded'],
-    ['Final BOM', <span key="b">{o.delivery?.lines.length ? `${o.delivery.lines.length} items` : 'Pending'} · <Link className="linkish" href={`/final-bom?bid=${o.tender.id}`}>Open ↗</Link>
+    ['Final BOM', <span key="b">{o.delivery?.lines.length ? `${o.delivery.lines.length} items` : 'Pending'} · <Link className="linkish" href={`/final-bom?bid=${o.tender.id}`}>Open<Arr up /></Link>
       {o.erpBomName && <> · {o.erpLink ? <a className="linkish" href={o.erpLink} target="_blank" rel="noreferrer">{o.erpBomName} <IconExternalLink size={12} /></a> : <span className="mono">{o.erpBomName}</span>}</>}</span>],
   ];
   return (
@@ -316,10 +316,10 @@ function EpbgTab({ o, reload, removeDoc }: { o: Order; reload: () => void; remov
           <b>{complete ? 'ePBG recorded' : e ? 'Attach the ePBG document' : 'Record the performance bank guarantee'}</b>
           <span className="muted">{o.stage === 'SUPPLY_ORDER' ? 'Opens once the supply order is confirmed.' : complete ? 'Details and document are in.' : e ? 'Details saved; the document is still needed.' : 'Number, bank, amount, validity and the document.'}</span>
         </div>
-        {canEdit && <button type="button" className="btn pri" onClick={() => setDlg(e && !files.length ? 'doc' : 'details')}>{complete ? 'Edit guarantee' : e ? 'Attach document' : 'Enter ePBG details'} →</button>}
+        {canEdit && <button type="button" className="btn pri" onClick={() => setDlg(e && !files.length ? 'doc' : 'details')}>{complete ? 'Edit guarantee' : e ? 'Attach document' : 'Enter ePBG details'}<Arr /></button>}
       </div>
       <div className="so-ep">
-        <Sec title="Guarantee Details" action={e && canEdit ? <button type="button" className="linkish" onClick={() => setDlg('details')}>Edit details ↗</button> : undefined}>
+        <Sec title="Guarantee Details" action={e && canEdit ? <button type="button" className="linkish" onClick={() => setDlg('details')}>Edit details<Arr up /></button> : undefined}>
           <div className="so-grid two">
             {([['ePBG number', e?.number ? <span className="mono" key="n">{e.number}</span> : 'Not recorded'], ['Bank', e?.bank ?? 'Not recorded'], ['Guarantee amount', e?.amount ? inr(e.amount) : '—'],
               ['Submitted on', e ? fmtDate(e.submittedOn) : '—'], ['Valid until', e ? fmtDate(e.validUntil) : '—'], ['Expiry reminder (60 days before)', reminder ? fmtDate(reminder) : '—']] as [string, React.ReactNode][])
@@ -475,7 +475,7 @@ function DeliveryTab({ o, reload, removeDoc, erpOn }: { o: Order; reload: () => 
                             <IconCheck className="i" stroke={2} /> Mark delivered
                           </button>
                         )}
-                        <button type="button" className="linkish" onClick={() => setLot(c)}>Edit ↗</button>
+                        <button type="button" className="linkish" onClick={() => setLot(c)}>Edit<Arr up /></button>
                       </span>
                     </td>
                   )}
@@ -543,7 +543,7 @@ function Deliverables({ o, reload, editable, erpOn }: { o: Order; reload: () => 
         <>
           <LinesEditor lines={lines} onChange={setLines} delivered />
           <div className="row" style={{ marginTop: 10 }}>
-            <Link className="btn sm" href={`/final-bom?bid=${o.tender.id}`}>Open Final BOM ↗</Link>
+            <Link className="btn sm" href={`/final-bom?bid=${o.tender.id}`}>Open Final BOM<Arr up /></Link>
             {erpOn && can('supply_orders.edit') && <button type="button" className="btn sm" onClick={() => setBom(true)}>Fill from an ERPNext BOM</button>}
             <button type="button" className="btn sm" disabled={!lines.length} onClick={() => setLines(lines.map((l) => ({ ...l, deliveredQty: l.orderedQty })))}>All delivered as ordered</button>
             <button type="button" className="btn pri sm" disabled={busy || !dirty || lines.some((l) => !l.section.trim() || !l.item.trim())}
@@ -748,20 +748,20 @@ function AtpSection({ o, reload, removeDoc, google, canva }: { o: Order; reload:
         {google === 'error' && <span className="tag bad">Google Calendar: not sent</span>}
         <Status ok={done ? true : null} text={done ? 'Completed' : 'Pending'} />
         {editable && ready ? <button type="button" className="btn pri" disabled={busy} onClick={() => run(() => api(`/orders/${o.id}/atp/complete`, { method: 'POST' }), 'ATP completed')}><IconCheck className="i" stroke={2} /> Mark ATP complete</button>
-          : editable && <button type="button" className="btn pri" onClick={() => setDlg('details')}>{meeting ? 'Edit ATP details' : 'Enter ATP details'} →</button>}
+          : editable && <button type="button" className="btn pri" onClick={() => setDlg('details')}>{meeting ? 'Edit ATP details' : 'Enter ATP details'}<Arr /></button>}
       </div>
       {error && <div className="alert bad" style={{ marginBottom: 12 }}>{error}</div>}
       {can('atp.edit') && <OfflineStrip orderId={o.id} reload={reload} />}
 
       <div className="so-ep">
         <Sec title="ATP Details" sub="Shared record for Technical and Sales"
-          action={editable && meeting ? <button type="button" className="linkish" onClick={() => setDlg('details')}>Edit details ↗</button> : undefined}>
+          action={editable && meeting ? <button type="button" className="linkish" onClick={() => setDlg('details')}>Edit details<Arr up /></button> : undefined}>
           <div className="so-grid two">{facts.map(([l, v]) => <div key={l} className="so-fact"><span>{l}</span><b>{v}</b></div>)}</div>
           {a?.failureNote && <div className="so-notice"><b>What failed:</b> {a.failureNote}</div>}
           {!a?.at && <p className="hint">The group gets a calendar invite when the Google Calendar sync is on.</p>}
         </Sec>
         <div>
-          <Sec title="Drone Acceptance Certificate" sub={<>Acceptance letter · required · {certs.length} attachment{certs.length === 1 ? '' : 's'}{canva && <> · <a className="linkish" href={canva} target="_blank" rel="noreferrer">Format in Canva ↗</a></>}</>}
+          <Sec title="Drone Acceptance Certificate" sub={<>Acceptance letter · required · {certs.length} attachment{certs.length === 1 ? '' : 's'}{canva && <> · <a className="linkish" href={canva} target="_blank" rel="noreferrer">Format in Canva<Arr up /></a></>}</>}
             action={editable ? <button type="button" className="btn sm" onClick={() => setDlg('files')}><IconPlus className="i" stroke={2} /> {certs.length ? 'Manage' : 'Attach certificate'}</button> : undefined}>
             <div className="bp-tw">
               {certs.length ? certs.map((d) => (

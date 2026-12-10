@@ -16,7 +16,7 @@ import {
 } from '@/components/TenderExtras';
 import { setCrumb } from '@/components/TopBar';
 import { Activity } from '@/components/Activity';
-import { announceSaved, Dialog, Fact, useEmployees, useLoad } from '@/components/ui';
+import { announceSaved, Arr, Dialog, Fact, useEmployees, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
@@ -494,12 +494,12 @@ function PhasePane({ t, reload, phase, canSee, onOpen }: {
   function act(s: StepRow): React.ReactNode {
     if (s.status === 'locked' || s.status === 'skipped') return <span className="muted">—</span>;
     if (orderStep) {
-      if (order) return <Link className="linkish" href={`/orders/${order.id}`}>Open order ↗</Link>;
-      if (s.n === 11 && needOrder) return <button type="button" className="linkish strong" onClick={() => setAdding(true)}>Enter order →</button>;
+      if (order) return <Link className="linkish" href={`/orders/${order.id}`}>Open order<Arr up /></Link>;
+      if (s.n === 11 && needOrder) return <button type="button" className="linkish strong" onClick={() => setAdding(true)}>Enter order<Arr /></button>;
       return <span className="muted">—</span>;
     }
     const mine = (s.status === 'now' || s.status === 'todo') && canAct(s.n) && live;
-    return <button type="button" className={`linkish${mine ? ' strong' : ''}`} onClick={() => onOpen(s.n)}>{mine ? 'Open →' : 'View ↗'}</button>;
+    return <button type="button" className={`linkish${mine ? ' strong' : ''}`} onClick={() => onOpen(s.n)}>{mine ? <>Open<Arr /></> : <>View<Arr up /></>}</button>;
   }
   /** What clicking anywhere on the row does: the same as its Action link. */
   function rowOpen(s: StepRow): (() => void) | null {
@@ -565,9 +565,9 @@ function PhasePane({ t, reload, phase, canSee, onOpen }: {
             <b>{now ? (ROW_TITLE[now.n] ?? now.title) : 'Supply order'}</b>
             <span>{now ? (t.next.blocked ?? now.who) : 'Sales · enter the buyer’s supply order'}</span>
           </div>
-          {now && !orderStep && <button type="button" className="btn pri" onClick={() => onOpen(now.n)}>{canAct(now.n) ? 'Open' : 'View'} →</button>}
-          {orderStep && order && <Link className="btn pri" href={`/orders/${order.id}`}>Open order →</Link>}
-          {needOrder && <button type="button" className="btn pri" onClick={() => setAdding(true)}>Enter supply order →</button>}
+          {now && !orderStep && <button type="button" className="btn pri" onClick={() => onOpen(now.n)}>{canAct(now.n) ? 'Open' : 'View'}<Arr /></button>}
+          {orderStep && order && <Link className="btn pri" href={`/orders/${order.id}`}>Open order<Arr /></Link>}
+          {needOrder && <button type="button" className="btn pri" onClick={() => setAdding(true)}>Enter supply order<Arr /></button>}
         </div>
       )}
 
@@ -576,9 +576,9 @@ function PhasePane({ t, reload, phase, canSee, onOpen }: {
           <div>
             {table}
             <div className="bp-res">
-              <div><h3>Clarification Queries</h3><span className="muted">{openQ} open · {(t.queries ?? []).length} total</span><button type="button" className="linkish" onClick={() => onOpen('queries')}>Manage ↗</button></div>
+              <div><h3>Clarification Queries</h3><span className="muted">{openQ} open · {(t.queries ?? []).length} total</span><button type="button" className="linkish" onClick={() => onOpen('queries')}>Manage<Arr up /></button></div>
               {(can('tec_team.view') || can('tec_outcome.view')) && (
-                <div><h3>TEC Documents</h3><span className="muted">{tecDocs} file{tecDocs === 1 ? '' : 's'}</span><button type="button" className="linkish" onClick={() => onOpen('tecdocs')}>Manage ↗</button></div>
+                <div><h3>TEC Documents</h3><span className="muted">{tecDocs} file{tecDocs === 1 ? '' : 's'}</span><button type="button" className="linkish" onClick={() => onOpen('tecdocs')}>Manage<Arr up /></button></div>
               )}
             </div>
           </div>
@@ -801,7 +801,7 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
                     {others.map((c) => (
                       <tr key={c.competitorId}>
                         <td><div className="bp-task"><Av name={c.competitor.name} /><b>{c.competitor.name}</b></div></td>
-                        <td className="r"><Link className="linkish" href={`/competitors?id=${c.competitorId}`}>View ↗</Link></td>
+                        <td className="r"><Link className="linkish" href={`/competitors?id=${c.competitorId}`}>View<Arr up /></Link></td>
                       </tr>
                     ))}
                   </tbody>

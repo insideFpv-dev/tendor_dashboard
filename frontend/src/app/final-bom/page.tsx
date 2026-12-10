@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { BomPicker, LinesEditor } from '@/components/AddOrder';
 import { ListHead } from '@/components/ListView';
-import { announceSaved, useLoad } from '@/components/ui';
+import { announceSaved, Arr, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useIntegrations } from '@/lib/integrations';
@@ -82,7 +82,7 @@ function FinalBom() {
                     {o.erpBomName && <small className="ph-of">ERPNext: {o.erpBomName}</small>}</td>
                   <td className="r">{(() => {
                     const enter = !(o.bom.items || o.locked || !can('final_bom.edit'));
-                    return <button type="button" className={`linkish${enter ? ' strong' : ''}`} onClick={(e) => { e.stopPropagation(); setOpen(o.tenderId); }}>{enter ? 'Enter →' : 'View ↗'}</button>;
+                    return <button type="button" className={`linkish${enter ? ' strong' : ''}`} onClick={(e) => { e.stopPropagation(); setOpen(o.tenderId); }}>{enter ? <>Enter<Arr /></> : <>View<Arr up /></>}</button>;
                   })()}</td>
                 </tr>
               ))}
@@ -155,7 +155,7 @@ function BomDrawer({ tenderId, onClose, onSaved }: { tenderId: string; onClose: 
             {d && (
               <div className="bp-dsub">
                 <span className="muted">{d.customerName ?? '—'} · {d.itemCategory ?? '—'} × {d.quantity ?? '—'}</span>
-                {d.order ? <Link className="linkish" href={`/orders/${d.order.id}`}>Supply order {d.order.orderNo ?? ''} ↗</Link> : <span className="muted">No supply order yet</span>}
+                {d.order ? <Link className="linkish" href={`/orders/${d.order.id}`}>Supply order {d.order.orderNo ?? ''}<Arr up /></Link> : <span className="muted">No supply order yet</span>}
               </div>
             )}
           </div>
@@ -169,7 +169,7 @@ function BomDrawer({ tenderId, onClose, onSaved }: { tenderId: string; onClose: 
                   {linked ? (
                     <span className="row" style={{ gap: 10 }}>
                       <b className="mono">{linked}</b>
-                      {shownLink && <a className="linkish" href={shownLink} target="_blank" rel="noreferrer">Open in ERPNext ↗</a>}
+                      {shownLink && <a className="linkish" href={shownLink} target="_blank" rel="noreferrer">Open in ERPNext<Arr up /></a>}
                       {erpOn && <button type="button" className="linkish" onClick={() => setPicking(true)}>Change</button>}
                       <button type="button" className="linkish" onClick={() => { setErpName(null); setErpLink(null); }}>Unlink</button>
                     </span>

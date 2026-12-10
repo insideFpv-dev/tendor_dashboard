@@ -1297,3 +1297,9 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 .fb-table a.fb-bid, .fb-table a.fb-so { white-space: nowrap; overflow-wrap: normal; }
 .ep-table { table-layout: fixed; }
 .ep-table col.c-no { width: 56px; } .ep-table col.c-side { width: 22%; } .ep-table col.c-id { width: 180px; }
+
+/* Action links: text + arrow icon, right edges flush with the Action heading */
+.arr { width: 13px; height: 13px; flex: none; margin-left: 3px; vertical-align: -2px; }
+.linkish:has(.arr), .btn:has(.arr) { display: inline-flex; align-items: center; gap: 0; }
+td.r, th.r { text-align: right; }
+td.r > .linkish, td.r > a.linkish, td.r > button.linkish { justify-content: flex-end; }

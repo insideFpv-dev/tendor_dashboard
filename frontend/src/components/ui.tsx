@@ -1,6 +1,6 @@
 'use client';
 
-import { IconCheck } from '@tabler/icons-react';
+import { IconArrowRight, IconArrowUpRight, IconCheck } from '@tabler/icons-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import type { Employee } from '@/lib/types';
@@ -203,4 +203,12 @@ export function SavedToast() {
   }, []);
   if (!msg) return null;
   return <div className="saved-toast" role="status" aria-live="polite"><IconCheck className="i" stroke={2.5} /> {msg}</div>;
+}
+
+/**
+ * Arrow at the end of an action link: an icon, not the ↗ / → characters, whose glyphs sit off-centre
+ * and make right-aligned Action columns look ragged. `up` = opens a record (↗), else goes to a step (→).
+ */
+export function Arr({ up }: { up?: boolean }) {
+  return up ? <IconArrowUpRight className="arr" stroke={2} aria-hidden="true" /> : <IconArrowRight className="arr" stroke={2} aria-hidden="true" />;
 }
