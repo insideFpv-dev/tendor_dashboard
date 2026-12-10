@@ -63,6 +63,7 @@ const STATUS_TEXT: Record<StepStatus, [string, string]> = {
   locked: ['Locked', ''], skipped: ['Skipped', ''], closed: ['Closed here', 'bad'],
 };
 const WIDE = new Set([1, 2, 4, 6, 8, 9]);
+const WIDER = new Set([4]); // Apply on GeM: documents and summary side by side
 type DrawerId = number | 'queries' | 'tecdocs';
 
 /** Two letters for an avatar: first letters of the first two words, or the first two letters of one word. */
@@ -651,7 +652,7 @@ function StepDrawer({ t, id, reload, canSee, onClose }: { t: Tender; id: DrawerI
   const admin = can('act_correct.view');
   return (
     <div className="bp-ov" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <section className={`bp-drawer${typeof id === 'number' && WIDE.has(id) ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby="bp-dt">
+      <section className={`bp-drawer${typeof id === 'number' && WIDE.has(id) ? ' wide' : ''}${typeof id === 'number' && WIDER.has(id) ? ' wider' : ''}`} role="dialog" aria-modal="true" aria-labelledby="bp-dt">
         <header className="bp-dh">
           <div>
             <div className="bp-eyebrow">{phase?.label ?? 'Bid'}{s ? ` · ${DEPT[s.n] ?? s.who}` : ''}</div>
@@ -746,14 +747,7 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
         const sub = t.documents.filter((d) => d.type === 'BID_SUBMISSION');
         return (
           <>
-            <div className="ap-panel ap-sum">
-              <div className="ap-ph"><h3>Application Summary</h3><span className="bp-st good"><i />Applied {fmtDateTime(t.appliedAt)}</span></div>
-              <div className="ap-big"><span className="muted">Quoted price</span><b>{t.quotedPrice ? inr(t.quotedPrice) : '—'}</b>
-                {t.quantity && t.quotedPrice ? <small>{inr(Math.round(Number(t.quotedPrice) / t.quantity))} per unit</small> : null}<Margin price={t.quotedPrice} cost={t.costPrice} /></div>
-              <div className="ap-stat"><span className="muted">Application documents</span><b>{sub.length}</b></div>
-              <div className="ap-stat"><span className="muted">EMD</span><b>{t.emdExempt ? 'Exempt (DPIIT startup)' : inr(t.emdAmount)}</b></div>
-              {t.items.length > 0 && <div style={{ marginTop: 12 }}><ItemsTable t={t} /></div>}
-            </div>
+            <div className="ap-layout"><div>
             <div className="ap-panel">
               <div className="ap-ph">
                 <div><h3>Application Documents</h3><p>{more ? 'More can be added until final bidding.' : 'As submitted on GeM.'}</p></div>
@@ -763,6 +757,16 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
               {more && <div style={{ marginTop: 10 }}><DocUploader tender={t} type="BID_SUBMISSION" label="Choose files or drag and drop" onDone={reload} /></div>}
             </div>
             <CompanyDocsOnBid t={t} editable={can('apply.edit') && open && t.currentStep >= 4 && t.currentStep <= 9} panel />
+            </div>
+            <aside className="ap-panel ap-sum">
+              <div className="ap-ph"><h3>Application Summary</h3><span className="bp-st good"><i />Applied {fmtDateTime(t.appliedAt)}</span></div>
+              <div className="ap-big"><span className="muted">Quoted price</span><b>{t.quotedPrice ? inr(t.quotedPrice) : '—'}</b>
+                {t.quantity && t.quotedPrice ? <small>{inr(Math.round(Number(t.quotedPrice) / t.quantity))} per unit</small> : null}<Margin price={t.quotedPrice} cost={t.costPrice} /></div>
+              <div className="ap-stat"><span className="muted">Application documents</span><b>{sub.length}</b></div>
+              <div className="ap-stat"><span className="muted">EMD</span><b>{t.emdExempt ? 'Exempt (DPIIT startup)' : inr(t.emdAmount)}</b></div>
+              {t.items.length > 0 && <div style={{ marginTop: 12 }}><ItemsTable t={t} /></div>}
+            </aside>
+            </div>
           </>
         );
       })() : <Waiting t={t} n={4} who="Sales" />;

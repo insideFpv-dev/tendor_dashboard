@@ -152,6 +152,7 @@ export function ApplyForm({ tender, onDone }: Props) {
   const checks: [boolean, string][] = [[total > 0, 'At least one document attached'], [docs.every((d) => !!d.title), 'Uploaded documents have a type'], [priced, 'Quoted price entered']];
   return (
     <>
+      <div className="ap-layout"><div>
       <div className="ap-panel">
         <div className="ap-ph">
           <div><h3>Application Documents</h3><p>Bid-specific documents, each with its document type.</p></div>
@@ -166,8 +167,9 @@ export function ApplyForm({ tender, onDone }: Props) {
       </div>
 
       <CompanyDocsOnBid t={tender} editable panel onCount={setCompany} />
+      </div>
 
-      <div className="ap-panel ap-sum">
+      <aside className="ap-panel ap-sum">
         <div className="ap-ph"><h3>Application Summary</h3><span className="muted" style={{ fontSize: 12 }}>{total} file{total === 1 ? '' : 's'}</span></div>
         <div className="ap-stat"><span className="muted">Application documents</span><b>{docs.length}</b></div>
         <div className="ap-stat"><span className="muted">Company documents</span><b>{company}</b></div>
@@ -190,7 +192,7 @@ export function ApplyForm({ tender, onDone }: Props) {
         <h3 className="sub" style={{ marginTop: 16 }}>Submission Checklist</h3>
         <div className="ap-checks">{checks.map(([ok, l]) => <div key={l} className={ok ? 'ok' : ''}><i>{ok ? '✓' : ''}</i>{l}</div>)}</div>
         <p className="hint" style={{ marginBottom: 0 }}>Mark as applied only after submitting on GeM. This is the internal record, not the GeM submission.</p>
-      </div>
+      </aside></div>
 
       <Footer error={error} busy={busy} label="✓ Mark as applied on GeM"
         note={!total ? 'Attach at least one document and enter the quoted price.' : !priced ? 'Enter the quoted price.' : 'Ready to record the GeM submission.'}

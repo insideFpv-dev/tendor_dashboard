@@ -1479,3 +1479,8 @@ ul.act.corr li { line-height: 1.5; }
 .bp-facts > .bp-f { flex: 1 1 0; min-width: 0; }
 .bp-facts > .bp-f:first-child { flex: 1.6 1 0; }
 @media (max-width: 760px) { .bp-facts { flex-wrap: wrap; } .bp-facts > .bp-f { flex: 1 1 140px; } }
+/* Apply on GeM: documents (left) and summary (right), as in the prototype */
+.bp-drawer.wider { width: min(1240px, 96vw); }
+.ap-layout { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr); gap: 20px; align-items: start; }
+.ap-layout > aside { position: sticky; top: 0; }
+@media (max-width: 900px) { .ap-layout { grid-template-columns: 1fr; } .ap-layout > aside { position: static; } }
