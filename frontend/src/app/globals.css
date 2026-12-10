@@ -1118,3 +1118,7 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 .bids-table td:nth-child(3) { max-width: 260px; }
 .bids-table .st { white-space: normal; display: inline-block; max-width: 170px; line-height: 1.3; }
 .bids-table td:nth-child(6) { font-size: 12px; }
+/* Bids: stage pill and its phase on one line */
+.bids-table .stg { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.bids-table .stg .st { white-space: nowrap; max-width: none; display: inline-block; }
+.bids-table .stg .ph-of { display: inline; margin: 0; }

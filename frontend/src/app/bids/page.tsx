@@ -22,12 +22,17 @@ const PHASES = [
   { key: 'order', label: 'Order', steps: [11, 12, 13, 14], cls: 'st-orange' },
   { key: 'money', label: 'Money', steps: [15, 16], cls: 'st-green' },
 ] as const;
+/** Short step names so the stage fits on one line in the list. */
+const SHORT: Record<number, string> = {
+  5: 'Pre-bid', 6: 'TEC team', 7: 'Competitors', 8: 'Qualification', 9: 'RA & final prices', 10: 'Result',
+  11: 'Supply order', 12: 'ePBG', 13: 'Delivery', 14: 'ATP', 15: 'CRAC & invoice', 16: 'Payment',
+};
 const live = (t: TenderRow) => t.state === 'OPEN' || isWon(t.state);
 function stageOf(t: TenderRow): { phase: string; label: string; cls: string } {
   if (!live(t)) return { phase: 'Closed', label: STATE_LABEL[t.state], cls: t.state === 'NO_BID' || t.state === 'CANCELLED' ? 'st-grey' : 'st-red' };
   if (t.currentStep > 16) return { phase: 'Done', label: 'Paid', cls: 'st-green' };
   const ph = PHASES.find((x) => (x.steps as readonly number[]).includes(t.currentStep)) ?? PHASES[0];
-  return { phase: ph.label, label: t.currentStep <= 4 ? STAGE[t.currentStep]![0] : STEP_TITLES[t.currentStep] ?? '', cls: ph.cls };
+  return { phase: ph.label, label: t.currentStep <= 4 ? STAGE[t.currentStep]![0] : SHORT[t.currentStep] ?? STEP_TITLES[t.currentStep] ?? '', cls: ph.cls };
 }
 const phaseKey = (t: TenderRow) => (!live(t) || t.currentStep > 16 ? 'closed' : PHASES.find((x) => (x.steps as readonly number[]).includes(t.currentStep))?.key ?? 'bid');
 
@@ -168,7 +173,7 @@ export default function BidsPage() {
                       </td>
                       <td>{t.itemCategory ?? '—'}</td>
                       <td className="num">{t.quantity ?? '—'}</td>
-                      <td>{(() => { const g = stageOf(t); return <><span className={`st ${g.cls}`}>{g.label}</span><small className="ph-of">{g.phase}</small></>; })()}</td>
+                      <td>{(() => { const g = stageOf(t); return <span className="stg" title={`${g.phase} · ${g.label}`}><span className={`st ${g.cls}`}>{g.label}</span><small className="ph-of">{g.phase}</small></span>; })()}</td>
                       <td className="mono">{t.bidNo}</td>
                       <td>{fmtShort(t.bidEndDate)}</td>
                       <td className={`num left ${t.state === 'OPEN' && t.currentStep <= 4 ? t.urgency : ''}`}>
