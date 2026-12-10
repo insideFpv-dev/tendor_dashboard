@@ -749,7 +749,7 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
             <div className="ap-panel ap-sum">
               <div className="ap-ph"><h3>Application Summary</h3><span className="bp-st good"><i />Applied {fmtDateTime(t.appliedAt)}</span></div>
               <div className="ap-big"><span className="muted">Quoted price</span><b>{t.quotedPrice ? inr(t.quotedPrice) : '—'}</b>
-                <small>{t.quantity && t.quotedPrice ? `${inr(Math.round(Number(t.quotedPrice) / t.quantity))} per unit · ` : ''}<Margin price={t.quotedPrice} cost={t.costPrice} /></small></div>
+                {t.quantity && t.quotedPrice ? <small>{inr(Math.round(Number(t.quotedPrice) / t.quantity))} per unit</small> : null}<Margin price={t.quotedPrice} cost={t.costPrice} /></div>
               <div className="ap-stat"><span className="muted">Application documents</span><b>{sub.length}</b></div>
               <div className="ap-stat"><span className="muted">EMD</span><b>{t.emdExempt ? 'Exempt (DPIIT startup)' : inr(t.emdAmount)}</b></div>
               {t.items.length > 0 && <div style={{ marginTop: 12 }}><ItemsTable t={t} /></div>}
