@@ -1078,12 +1078,13 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 .bp-table td { overflow-wrap: anywhere; }
 .bp-table th:first-child { width: auto !important; }
 .bp-table .bp-st { white-space: nowrap; }
+/* Only the step activities tables drop Assignee, then Department, when narrow; other tables keep every column */
 @container (max-width: 820px) {
-  .bp-table th:nth-child(3), .bp-table td:nth-child(3) { display: none; }
+  .bp-pane .bp-table th:nth-child(3), .bp-pane .bp-table td:nth-child(3) { display: none; }
   .bp-table th, .bp-table td { padding-left: 10px; padding-right: 10px; }
 }
 @container (max-width: 600px) {
-  .bp-table th:nth-child(2), .bp-table td:nth-child(2) { display: none; }
+  .bp-pane .bp-table th:nth-child(2), .bp-pane .bp-table td:nth-child(2) { display: none; }
 }
 
 /* Drawer content: titled sections, an "Editing · Cancel" bar above a reopened form, actions on the right,
