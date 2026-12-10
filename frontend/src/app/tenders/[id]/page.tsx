@@ -166,12 +166,8 @@ export default function TenderPage() {
       {phase && <PhasePane t={t} reload={reload} phase={phase} canSee={canSee} onOpen={setDrawer} />}
       {tab === 'docs' && <div className="bp-pane"><DocsTab t={t} reload={reload} /></div>}
 
-      {((can('act_correct.view') && !!t.stepLogs?.length) || !!t.activityLogs?.length) && (
-        <div className="bp-logs">
-          {!!t.activityLogs?.length && <div className="bp-activity"><Activity logs={t.activityLogs!.slice(0, 5)} /></div>}
-          {can('act_correct.view') && !!t.stepLogs?.length && <Corrections t={t} />}
-        </div>
-      )}
+      {can('act_correct.view') && !!t.stepLogs?.length && <Corrections t={t} />}
+      {!!t.activityLogs?.length && <div className="bp-activity"><Activity logs={t.activityLogs!.slice(0, 5)} /></div>}
 
       {drawer != null && <StepDrawer t={t} id={drawer} reload={reload} canSee={canSee} onClose={() => setDrawer(null)} />}
       {dialog === 'nobid' && <NoBidDialog t={t} reload={reload} onClose={() => setDialog(null)} />}
@@ -993,7 +989,7 @@ function DocsTab({ t, reload }: { t: Tender; reload: () => void }) {
 
 // ───────────── Admin: correction log ─────────────
 
-/** Admin only: every correction to a finished step, as a compact log beside Activity (amber, so it isn't mixed up with it). */
+/** Admin only: every correction to a finished step, as a compact amber log, so it isn't mixed up with Activity. */
 function Corrections({ t }: { t: Tender }) {
   const logs = t.stepLogs!;
   const [all, setAll] = useState(false);
