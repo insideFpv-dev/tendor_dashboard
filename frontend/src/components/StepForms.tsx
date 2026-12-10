@@ -143,33 +143,58 @@ export function CostForm({ tender, onDone }: Props) {
 export function ApplyForm({ tender, onDone }: Props) {
   const { submit, error, busy } = useStep(tender.id, onDone);
   const [price, setPrice] = useState(tender.quotedPrice ?? '');
+  const [company, setCompany] = useState(0);
   const per = usePerItem(tender, 'quotedPerUnit');
   const docs = tender.documents.filter((d) => d.type === 'BID_SUBMISSION');
+  const total = docs.length + company;
+  const priced = per.has ? per.complete && !per.bad : !!price && !amountError(price);
+  const quote = per.has ? per.total : Number(price);
+  const checks: [boolean, string][] = [[total > 0, 'At least one document attached'], [docs.every((d) => !!d.title), 'Uploaded documents have a type'], [priced, 'Quoted price entered']];
   return (
     <>
-      <h3 className="sub">Application documents</h3>
-      <p className="hint" style={{ margin: '0 0 8px' }}>Upload what this bid lists under “Document required from seller” and in its ATC: technical bid, experience, past performance, bidder and OEM turnover, OEM declaration, Make in India Class-1 certificate, DPIIT and Udyam certificates, land-border and not-banned undertakings, GST / PAN / incorporation, ISO 9001, and the drone type certificate or warranty undertaking if asked. More can be added until final bidding.</p>
-      <DocList tender={tender} docs={docs} canRemove onChanged={onDone} empty="No documents uploaded yet" />
-      <div style={{ marginTop: 10 }}><DocUploader tender={tender} type="BID_SUBMISSION" onDone={onDone} /></div>
-      <CompanyDocsOnBid t={tender} editable />
-      {tender.emdExempt && <div className="alert info" style={{ marginTop: 14 }}>EMD exempt: insideFPV is a DPIIT-recognised startup. Attach the DPIIT recognition from Company documents.</div>}
-      {per.has ? (
-        <div style={{ marginTop: 18 }}>
-          <h3 className="sub">Quoted price per unit, per item</h3>
-          {per.table('Quoted')}
-          <Margin price={String(per.total)} cost={tender.costPrice} />
+      <div className="ap-panel">
+        <div className="ap-ph">
+          <div><h3>Application Documents</h3><p>Bid-specific documents, each with its document type.</p></div>
+          <span className="muted" style={{ fontSize: 12 }}>{docs.length} file{docs.length === 1 ? '' : 's'}</span>
         </div>
-      ) : (
-        <div className="form" style={{ marginTop: 18 }}>
-          <div className="field">
-            <Field label="Quoted price (₹)" required type="number" inputMode="numeric" min={1} value={price} onChange={setPrice} error={amountError(price)}
-              hint={tender.quantity && Number(price) > 0 ? `${inr(Math.round(Number(price) / tender.quantity))} per unit` : 'The total price entered on GeM.'} />
+        <details className="ap-req">
+          <summary>Document requirements from the bid and ATC</summary>
+          <p>Technical bid, experience, past performance, bidder and OEM turnover, OEM declaration, Make in India Class-1 certificate, DPIIT and Udyam certificates, land-border and not-banned undertakings, GST / PAN / incorporation, ISO 9001, and the drone type certificate or warranty undertaking if asked. More can be added until final bidding.</p>
+        </details>
+        <DocUploader tender={tender} type="BID_SUBMISSION" label="Choose files or drag and drop" onDone={onDone} />
+        <div style={{ marginTop: 10 }}><DocList tender={tender} docs={docs} canRemove onChanged={onDone} empty="No application documents uploaded." /></div>
+      </div>
+
+      <CompanyDocsOnBid t={tender} editable panel onCount={setCompany} />
+
+      <div className="ap-panel ap-sum">
+        <div className="ap-ph"><h3>Application Summary</h3><span className="muted" style={{ fontSize: 12 }}>{total} file{total === 1 ? '' : 's'}</span></div>
+        <div className="ap-stat"><span className="muted">Application documents</span><b>{docs.length}</b></div>
+        <div className="ap-stat"><span className="muted">Company documents</span><b>{company}</b></div>
+        {tender.emdExempt && <div className="ap-note"><b>EMD exemption · recorded on the tender</b>Attach the DPIIT recognition from Company documents, and check the exemption against the bid conditions.</div>}
+        {per.has ? (
+          <div style={{ marginTop: 16 }}>
+            <h3 className="sub">Quoted price per unit, per item</h3>
+            {per.table('Quoted')}
+            <Margin price={String(per.total)} cost={tender.costPrice} />
+          </div>
+        ) : (
+          <div className="ap-quote">
+            <label htmlFor="ap-price">Quoted price (₹) <span className="req-star">*</span></label>
+            <div className="ap-money">₹<input id="ap-price" type="number" inputMode="numeric" min={1} placeholder="0" value={price} onChange={(e) => setPrice(e.target.value)} aria-invalid={!!(price && amountError(price))} /></div>
+            <p className="hint" style={{ margin: '6px 0 0' }}>{price && amountError(price) ? <span style={{ color: 'var(--bad)' }}>{amountError(price)}</span> : <>Total price entered on GeM, for the full quantity{tender.quantity && Number(price) > 0 ? ` · ${inr(Math.round(Number(price) / tender.quantity))} per unit` : ''}.</>}</p>
             <Margin price={price} cost={tender.costPrice} />
           </div>
-        </div>
-      )}
-      <Footer error={error} busy={busy} label="Mark as applied on GeM" note={!docs.length ? 'Upload or attach at least one document.' : undefined}
-        disabled={(per.has ? !per.complete || per.bad : !price || !!amountError(price))}
+        )}
+        <div className="ap-stat"><span className="muted">Recorded quotation</span><b>{quote > 0 ? inr(quote) : '—'}</b></div>
+        <h3 className="sub" style={{ marginTop: 16 }}>Submission Checklist</h3>
+        <div className="ap-checks">{checks.map(([ok, l]) => <div key={l} className={ok ? 'ok' : ''}><i>{ok ? '✓' : ''}</i>{l}</div>)}</div>
+        <p className="hint" style={{ marginBottom: 0 }}>Mark as applied only after submitting on GeM. This is the internal record, not the GeM submission.</p>
+      </div>
+
+      <Footer error={error} busy={busy} label="✓ Mark as applied on GeM"
+        note={!total ? 'Attach at least one document and enter the quoted price.' : !priced ? 'Enter the quoted price.' : 'Ready to record the GeM submission.'}
+        disabled={!total || !priced}
         onClick={() => submit('apply', per.has ? { prices: per.body } : { quotedPrice: Number(price) })} />
     </>
   );

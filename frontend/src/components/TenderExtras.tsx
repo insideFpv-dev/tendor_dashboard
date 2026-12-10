@@ -7,7 +7,7 @@
  */
 
 import { IconPlus, IconTrash } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fromIstInput, toIstInput } from '@/lib/ist';
@@ -554,15 +554,21 @@ export function CancelDialog({ t, reload, onClose }: Props & { onClose: () => vo
 interface AttachedDoc { id: string; type: CompanyDocType; title: string; number: string | null; validUntil: string | null; fileName: string; status: DocStatus; daysLeft: number | null }
 
 /** Company documents attached to this application, and the picker (expired ones can't be picked). */
-export function CompanyDocsOnBid({ t, editable }: { t: Tender; editable: boolean }) {
+export function CompanyDocsOnBid({ t, editable, onCount, panel }: { t: Tender; editable: boolean; onCount?: (n: number) => void; panel?: boolean }) {
   const { can } = useAuth();
   const { data, error, reload } = useLoad<AttachedDoc[]>(can('apply.view') ? `/tenders/${t.id}/company-documents` : null);
   const [picking, setPicking] = useState(false);
   const canPick = editable && can('company_docs.view');
+  useEffect(() => { if (data) onCount?.(data.length); }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!can('apply.view')) return null;
   return (
-    <div className="subcard">
-      <h3 className="sub">From Company Documents <span className="hint">· Udyam/MSE, DPIIT (EMD exemption), MII Class-1, ISO, OEM authorisation…</span></h3>
+    <div className={panel ? 'ap-panel' : 'subcard'}>
+      {panel ? (
+        <div className="ap-ph">
+          <div><h3>Company Documents</h3><p>Reuse approved records: Udyam/MSE, DPIIT, MII Class-1, ISO, OEM authorisation…</p></div>
+          {canPick && <button type="button" className="btn sm" onClick={() => setPicking(true)}><IconPlus className="i" stroke={2} /> Attach from library</button>}
+        </div>
+      ) : <h3 className="sub">From Company Documents <span className="hint">· Udyam/MSE, DPIIT (EMD exemption), MII Class-1, ISO, OEM authorisation…</span></h3>}
       {error && <div className="alert bad">{error}</div>}
       {data && !data.length && <p className="muted" style={{ margin: '0 0 8px' }}>None attached yet.</p>}
       {!!data?.length && (
@@ -582,7 +588,7 @@ export function CompanyDocsOnBid({ t, editable }: { t: Tender; editable: boolean
           ))}
         </ul>
       )}
-      {canPick && <button type="button" className="btn sm" style={{ marginTop: 8 }} onClick={() => setPicking(true)}><IconPlus className="i" stroke={2} /> Attach from Company documents</button>}
+      {canPick && !panel && <button type="button" className="btn sm" style={{ marginTop: 8 }} onClick={() => setPicking(true)}><IconPlus className="i" stroke={2} /> Attach from Company documents</button>}
       {picking && <PickCompanyDocs t={t} attached={(data ?? []).map((d) => d.id)} onClose={() => setPicking(false)} onDone={() => { setPicking(false); reload(); }} />}
     </div>
   );
