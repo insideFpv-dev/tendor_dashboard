@@ -1136,3 +1136,10 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 .lv-filters { position: sticky; top: 48px; z-index: 6; background: var(--surface); min-height: var(--lvf-h); box-sizing: border-box; }
 .lv-main .lv-table thead th { position: sticky; top: calc(48px + var(--lvf-h)); z-index: 5; background: var(--surface); box-shadow: inset 0 -1px 0 var(--line); }
 @media (max-width: 860px) { .lv-filters, .lv-main .lv-table thead th { position: static; } }
+
+/* Add supply order: two boxed sections, Supply Order and Final BOM */
+.so-sec { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px 16px; margin-top: 14px; }
+.so-sec:first-of-type { margin-top: 0; }
+.so-sec-h { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.so-sec-h h3 { font-size: 14px; font-weight: 650; margin: 0; }
+.so-sec-h .hint { font-size: 12px; }
