@@ -528,13 +528,14 @@ test('orders: transit days, deliver-by / dispatch-by, delivery and ATP checks', 
   assert.equal(dispatchBy(by, null), null);
 
   const d = { challan: true, acceptanceLetter: true, trainingSheet: false, lines: [{ orderedQty: 10, deliveredQty: 10 }, { orderedQty: 2, deliveredQty: null }] };
-  assert.deepEqual(r.deliveryMissing(d), ['training attendance sheet', 'delivered quantities']);
+  assert.deepEqual(r.deliveryMissing(d), ['delivered quantities']);
   assert.deepEqual(r.deliveryMissing({ ...d, trainingSheet: true, lines: [{ orderedQty: 2, deliveredQty: 2 }] }), []);
   assert.deepEqual(r.deliveryMissing({ ...d, trainingSheet: true, lines: [] }), ['the deliverables list']);
 
   const a = { at: new Date(), location: 'Dehradun', dronesTested: 10, dronesPassed: 10, certificate: false };
   assert.deepEqual(r.atpMissing(a), ['drone acceptance certificate']);
   assert.deepEqual(r.atpMissing({ ...a, certificate: true }), []);
+  assert.deepEqual(r.atpMissing({ ...a, certificate: true, trainingSheet: false }), ['training attendance sheet']);
   assert.equal(r.atpCountsError(5, 6), 'Drones passed can’t be more than drones tested');
   assert.equal(r.orderNext('COMPLETED', {}).who, 'Accounts');
 });

@@ -113,8 +113,8 @@ export default function OrderPage() {
       <div className="so-body">
         {active === 'details' && <DetailsTab o={o} reload={reload} removeDoc={removeDoc} lateDays={lateDays} />}
         {active === 'epbg' && <EpbgTab o={o} reload={reload} removeDoc={removeDoc} />}
-        {active === 'delivery' && <DeliveryTab o={o} reload={reload} removeDoc={removeDoc} canva={info?.canvaAcceptanceTemplateUrl ?? null} erpOn={!!info?.erp.enabled && !!info?.erp.configured} />}
-        {active === 'atp' && <AtpSection o={o} reload={reload} removeDoc={removeDoc} google={info?.calendar.on ? (atpEvent?.syncError ? 'error' : atpEvent?.googleEventId ? 'sent' : 'pending') : null} />}
+        {active === 'delivery' && <DeliveryTab o={o} reload={reload} removeDoc={removeDoc} erpOn={!!info?.erp.enabled && !!info?.erp.configured} />}
+        {active === 'atp' && <AtpSection o={o} reload={reload} removeDoc={removeDoc} canva={info?.canvaAcceptanceTemplateUrl ?? null} google={info?.calendar.on ? (atpEvent?.syncError ? 'error' : atpEvent?.googleEventId ? 'sent' : 'pending') : null} />}
         {active === 'invoice' && <InvoiceSection o={o} reload={reload} removeDoc={removeDoc} />}
         {active === 'payment' && <PaymentSection o={o} reload={reload} />}
         {active === 'warranty' && <WarrantyTab o={o} reload={reload} removeDoc={removeDoc} />}
@@ -143,7 +143,7 @@ function useRun(reload: () => void) {
 }
 
 /** A titled section with an optional action on the right. */
-function Sec({ title, sub, action, children }: { title: string; sub?: string; action?: React.ReactNode; children: React.ReactNode }) {
+function Sec({ title, sub, action, children }: { title: string; sub?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="so-sec2">
       <div className="so-sh"><div><h2>{title}</h2>{sub && <p>{sub}</p>}</div>{action}</div>
@@ -407,7 +407,7 @@ function BankPick({ value, onChange }: { value: string; onChange: (v: string) =>
 
 const LOT_LABEL = { PLANNED: 'Planned', DISPATCHED: 'Dispatched', DELIVERED: 'Delivered' } as const;
 
-function DeliveryTab({ o, reload, removeDoc, canva, erpOn }: { o: Order; reload: () => void; removeDoc: (d: TenderDocument) => Promise<void>; canva: string | null; erpOn: boolean }) {
+function DeliveryTab({ o, reload, removeDoc, erpOn }: { o: Order; reload: () => void; removeDoc: (d: TenderDocument) => Promise<void>; erpOn: boolean }) {
   const { can } = useAuth();
   const open = ['SUPPLY_ORDER', 'DELIVERY', 'ATP'].includes(o.stage);
   const editable = open && can('delivery.edit');
@@ -429,8 +429,6 @@ function DeliveryTab({ o, reload, removeDoc, canva, erpOn }: { o: Order; reload:
   const lines = o.delivery?.lines ?? [];
   const docRows: { type: TenderDocument['type'] | 'BOM'; label: string; ok: boolean; extra?: React.ReactNode }[] = [
     { type: 'DELIVERY_CHALLAN', label: 'Delivery challan', ok: o.consignments.length ? o.consignments.every((c) => !!c.challanDocId) && o.consignments.length > 0 : has('DELIVERY_CHALLAN') },
-    { type: 'ACCEPTANCE_LETTER', label: 'Acceptance letter', ok: has('ACCEPTANCE_LETTER'), extra: canva ? <a className="linkish" href={canva} target="_blank" rel="noreferrer">Format in Canva <IconExternalLink size={12} /></a> : null },
-    { type: 'TRAINING_SHEET', label: 'Training attendance sheet', ok: has('TRAINING_SHEET') },
     { type: 'BOM', label: 'Total deliverables', ok: lines.length > 0 && lines.every((l) => l.deliveredQty != null) },
   ];
   const docsDone = docRows.filter((r) => r.ok).length;
@@ -452,7 +450,7 @@ function DeliveryTab({ o, reload, removeDoc, canva, erpOn }: { o: Order; reload:
         </div>
         <div><label>Not in a lot</label><strong>{notInLot}</strong><small>{notInLot ? 'Units still to plan' : 'All units planned in lots'}</small></div>
         <div><label>Consignments</label><strong>{o.consignments.length}</strong><small>{lotsDelivered} delivered · {o.consignments.length - lotsDelivered} open</small></div>
-        <div><label>Delivery documents</label><strong>{docsDone} <span>/ 4</span></strong><small>{4 - docsDone} pending</small></div>
+        <div><label>Delivery documents</label><strong>{docsDone} <span>/ {docRows.length}</span></strong><small>{docRows.length - docsDone} pending · acceptance and training are in ATP</small></div>
       </div>
 
       <Sec title="Consignments" sub="Each delivery lot, its quantity and challan"
@@ -489,7 +487,7 @@ function DeliveryTab({ o, reload, removeDoc, canva, erpOn }: { o: Order; reload:
         <p className="hint">Only lots marked Delivered count toward delivery progress. Lots together cannot go over the order quantity.</p>
       </Sec>
 
-      <Sec title="Delivery Documents" sub={`${docsDone}/4 done · attach one or more files under each`}>
+      <Sec title="Delivery Documents" sub={`${docsDone}/${docRows.length} done · acceptance certificate and training sheet are in the ATP tab`}>
         <div className="bp-tw">
           <table className="bp-table">
             <thead><tr><th>Document</th><th>Status</th><th className="r">Action</th></tr></thead>
@@ -716,20 +714,22 @@ function split(names: string[], people: Employee[]) {
   return { ids: names.filter((n) => byName.has(n)).map((n) => byName.get(n)!), others: names.filter((n) => !byName.has(n)) };
 }
 
-function AtpSection({ o, reload, removeDoc, google }: { o: Order; reload: () => void; removeDoc: (d: TenderDocument) => Promise<void>; google: 'sent' | 'error' | 'pending' | null }) {
+function AtpSection({ o, reload, removeDoc, google, canva }: { o: Order; reload: () => void; removeDoc: (d: TenderDocument) => Promise<void>; google: 'sent' | 'error' | 'pending' | null; canva: string | null }) {
   const { can } = useAuth();
   const a = o.atp;
   // Opens with the delivery once the order is confirmed; stays editable until the invoice
   const open = ['DELIVERY', 'ATP', 'COMPLETED'].includes(o.stage);
   const editable = open && can('atp.edit');
-  const [dlg, setDlg] = useState<'details' | 'files' | null>(null);
-  const certs = o.documents.filter((d) => d.type === 'ATP_CERTIFICATE');
+  const [dlg, setDlg] = useState<'details' | 'files' | 'training' | null>(null);
+  // The acceptance letter is the same document as the drone acceptance certificate
+  const certs = o.documents.filter((d) => d.type === 'ATP_CERTIFICATE' || d.type === 'ACCEPTANCE_LETTER');
+  const training = o.documents.filter((d) => d.type === 'TRAINING_SHEET');
   const photos = o.documents.filter((d) => d.type === 'ATP_PHOTO');
   const meeting = !!a?.at && !!a.location;
   const counts = a?.dronesTested != null && a?.dronesPassed != null;
   const done = !!a?.completedAt;
   const people = (l: string[] | undefined) => (l?.length ? l.join(', ') : 'Not assigned');
-  const title = done ? 'ATP completed' : !meeting ? 'Schedule the Acceptance Test Procedure' : !counts ? 'Record drones tested and passed' : !certs.length ? 'Attach the drone acceptance certificate' : 'Waiting for the delivery to be marked done';
+  const title = done ? 'ATP completed' : !meeting ? 'Schedule the Acceptance Test Procedure' : !counts ? 'Record drones tested and passed' : !certs.length ? 'Attach the drone acceptance certificate' : !training.length ? 'Attach the training attendance sheet' : 'Waiting for the delivery to be marked done';
   const facts: [string, React.ReactNode][] = [
     ['ATP date & time', a?.at ? fmtDateTime(a.at) : 'Not scheduled'], ['Place', a?.location || 'Not recorded'],
     ['Technical team', people(a?.techTeam)], ['Sales team', people(a?.salesTeam)],
@@ -758,7 +758,7 @@ function AtpSection({ o, reload, removeDoc, google }: { o: Order; reload: () => 
           {!a?.at && <p className="hint">The group gets a calendar invite when the Google Calendar sync is on.</p>}
         </Sec>
         <div>
-          <Sec title="Drone Acceptance Certificate" sub={`Required · ${certs.length} attachment${certs.length === 1 ? '' : 's'}`}
+          <Sec title="Drone Acceptance Certificate" sub={<>Acceptance letter · required · {certs.length} attachment{certs.length === 1 ? '' : 's'}{canva && <> · <a className="linkish" href={canva} target="_blank" rel="noreferrer">Format in Canva ↗</a></>}</>}
             action={editable ? <button type="button" className="btn sm" onClick={() => setDlg('files')}><IconPlus className="i" stroke={2} /> {certs.length ? 'Manage' : 'Attach certificate'}</button> : undefined}>
             <div className="bp-tw">
               {certs.length ? certs.map((d) => (
@@ -768,6 +768,18 @@ function AtpSection({ o, reload, removeDoc, google }: { o: Order; reload: () => 
                   <DocActions tender={o.tender} doc={d} />
                 </div>
               )) : <div className="so-empty">No certificate attached yet.</div>}
+            </div>
+          </Sec>
+          <Sec title="Training Attendance Sheet" sub={`Required · ${training.length} attachment${training.length === 1 ? '' : 's'}`}
+            action={editable ? <button type="button" className="btn sm" onClick={() => setDlg('training')}><IconPlus className="i" stroke={2} /> {training.length ? 'Manage' : 'Attach sheet'}</button> : undefined}>
+            <div className="bp-tw">
+              {training.length ? training.map((d) => (
+                <div key={d.id} className="so-doc">
+                  <span className="so-file">{(d.fileName.split('.').pop() ?? '').slice(0, 4).toUpperCase()}</span>
+                  <div><b>{d.title ?? d.fileName}</b><small className="bp-why">{d.uploadedBy?.name ?? '—'} · {fmtDateTime(d.uploadedAt)}</small></div>
+                  <DocActions tender={o.tender} doc={d} />
+                </div>
+              )) : <div className="so-empty">No sheet attached yet.</div>}
             </div>
           </Sec>
           <Sec title="Test Photos" sub={`Optional · ${photos.length} photo${photos.length === 1 ? '' : 's'}`}
@@ -789,7 +801,7 @@ function AtpSection({ o, reload, removeDoc, google }: { o: Order; reload: () => 
         <div>
           <b>{done ? '✓ ATP done' : 'ATP completion checklist'}</b>
           <span className="muted">
-            {[meeting ? '✓ Meeting details' : 'Meeting details pending', counts ? '✓ Quantities recorded' : 'Recorded quantities pending', certs.length ? '✓ Certificate attached' : 'Certificate pending',
+            {[meeting ? '✓ Meeting details' : 'Meeting details pending', counts ? '✓ Quantities recorded' : 'Recorded quantities pending', certs.length ? '✓ Certificate attached' : 'Certificate pending', training.length ? '✓ Training sheet attached' : 'Training sheet pending',
               ...(o.stage === 'DELIVERY' ? ['Completes once the delivery is marked done'] : [])].join(' · ')}
           </span>
         </div>
@@ -797,6 +809,7 @@ function AtpSection({ o, reload, removeDoc, google }: { o: Order; reload: () => 
       </div>
 
       {dlg === 'details' && <AtpDialog o={o} reload={reload} onClose={() => setDlg(null)} />}
+      {dlg === 'training' && <FilesDialog o={o} title="Training Attendance Sheet" type="TRAINING_SHEET" editable={editable} reload={reload} removeDoc={removeDoc} onClose={() => setDlg(null)} />}
       {dlg === 'files' && (
         <Dialog title="Certificate and Photos" onClose={() => setDlg(null)}>
           <AtpFiles o={o} editable={editable} canPhoto={editable} reload={reload} removeDoc={removeDoc} />

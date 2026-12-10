@@ -148,8 +148,9 @@ const DOC_RULES: Record<(typeof ORDER_DOC_TYPES)[number], { edit: string; stages
   ORDER_DOCUMENT: { edit: P.supplyOrders.edit, stages: ['SUPPLY_ORDER', 'DELIVERY'] },
   // After the order is confirmed, ePBG, delivery and ATP run side by side
   DELIVERY_CHALLAN: { edit: P.delivery.edit, stages: ['DELIVERY', 'ATP'] },
-  ACCEPTANCE_LETTER: { edit: P.delivery.edit, stages: ['DELIVERY', 'ATP'] },
-  TRAINING_SHEET: { edit: P.delivery.edit, stages: ['DELIVERY', 'ATP'] },
+  // The acceptance letter is the drone acceptance certificate (ATP_CERTIFICATE); kept for old records
+  ACCEPTANCE_LETTER: { edit: P.atp.edit, stages: ['DELIVERY', 'ATP'] },
+  TRAINING_SHEET: { edit: P.atp.edit, stages: ['DELIVERY', 'ATP', 'COMPLETED'] },
   ATP_CERTIFICATE: { edit: P.atp.edit, stages: ['DELIVERY', 'ATP', 'COMPLETED'] },
   ATP_PHOTO: { edit: P.atp.edit, stages: ['DELIVERY', 'ATP', 'COMPLETED'] },
   PERFORMANCE_CERTIFICATE: { edit: P.atp.edit, stages: ['ATP', 'COMPLETED', 'INVOICED', 'PAYMENT_RECEIVED'] },
@@ -534,7 +535,8 @@ export class OrdersService {
     const o = await this.prisma.supplyOrder.findUniqueOrThrow({ where: { id }, include: ORDER_INCLUDE });
     if (o.stage !== 'ATP') return;
     const cert = await this.prisma.tenderDocument.findFirst({ where: { supplyOrderId: id, type: 'ATP_CERTIFICATE' }, orderBy: { uploadedAt: 'desc' } });
-    const facts = this.facts(o, new Set(cert ? ['ATP_CERTIFICATE' as DocumentType] : []));
+    const types = new Set((await this.prisma.tenderDocument.findMany({ where: { supplyOrderId: id }, select: { type: true } })).map((d) => d.type));
+    const facts = this.facts(o, types);
     if (atpMissing(facts.atp).length) return;
     const now = new Date();
     // Warranty starts at ATP acceptance
@@ -784,7 +786,7 @@ export class OrdersService {
       await this.prisma.consignment.update({ where: { id: consignmentId }, data: { challanDocId: lastId } });
     }
     if (type === 'PERFORMANCE_CERTIFICATE') await this.prisma.atp.updateMany({ where: { supplyOrderId: id }, data: { perfCertDocId: lastId } });
-    if (type === 'ATP_CERTIFICATE') await this.completeIfReady(id, user);
+    if (type === 'ATP_CERTIFICATE' || type === 'TRAINING_SHEET') await this.completeIfReady(id, user);
     return { saved: saved.length };
   }
 
@@ -840,7 +842,7 @@ export class OrdersService {
       },
       atp: {
         at: o.atp?.at ?? null, location: o.atp?.location ?? null, dronesTested: o.atp?.dronesTested ?? null, dronesPassed: o.atp?.dronesPassed ?? null,
-        certificate: types.has('ATP_CERTIFICATE'),
+        certificate: types.has('ATP_CERTIFICATE'), trainingSheet: types.has('TRAINING_SHEET'),
       },
     };
   }

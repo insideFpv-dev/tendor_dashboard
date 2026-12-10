@@ -55,8 +55,9 @@ export function transitDaysFor(
 
 export interface DeliveryFacts {
   challan: boolean;
-  acceptanceLetter: boolean;
-  trainingSheet: boolean;
+  /** Acceptance and training are recorded at the ATP now; kept only for old callers */
+  acceptanceLetter?: boolean;
+  trainingSheet?: boolean;
   lines: { orderedQty: number; deliveredQty: number | null }[];
   /** Lots: delivered quantity is the sum of delivered lots */
   consignments?: { qty: number; status: string; challan: boolean }[];
@@ -75,8 +76,6 @@ export function deliveryMissing(d: DeliveryFacts): string[] {
     if (lots.some((c) => !c.challan)) missing.push('a challan for every lot');
     if (d.orderQty && deliveredQty(d) < d.orderQty) missing.push(`${d.orderQty - deliveredQty(d)} more delivered (lots add up to ${deliveredQty(d)} of ${d.orderQty})`);
   } else if (!d.challan) missing.push('delivery challan');
-  if (!d.acceptanceLetter) missing.push('acceptance letter');
-  if (!d.trainingSheet) missing.push('training attendance sheet');
   if (!d.lines.length) missing.push('the deliverables list');
   else if (d.lines.some((l) => l.deliveredQty == null)) missing.push('delivered quantities');
   return missing;
@@ -88,6 +87,8 @@ export interface AtpFacts {
   dronesTested: number | null;
   dronesPassed: number | null;
   certificate: boolean;
+  /** Training attendance sheet, attached at the ATP */
+  trainingSheet?: boolean;
 }
 
 /** What's still missing before the order counts as Completed (empty = complete). */
@@ -96,6 +97,7 @@ export function atpMissing(a: AtpFacts): string[] {
   if (!a.at || !a.location?.trim()) missing.push('ATP date and place');
   if (a.dronesTested == null || a.dronesPassed == null) missing.push('drones tested and passed');
   if (!a.certificate) missing.push('drone acceptance certificate');
+  if (a.trainingSheet === false) missing.push('training attendance sheet');
   return missing;
 }
 
