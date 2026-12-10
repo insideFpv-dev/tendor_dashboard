@@ -614,6 +614,7 @@ export class FlowService {
         competitors: { select: { competitorId: true, competitor: { select: { isOurCompany: true } } } },
         representation: { select: { outcome: true } },
         items: { select: { id: true, qty: true } },
+        documents: { where: { type: 'TEC_DOCUMENT' }, select: { type: true } },
       },
     });
     if (!t) throw new NotFoundException();
@@ -735,6 +736,7 @@ export function factsOf(t: Tender & {
   competitors: { competitor: { isOurCompany: boolean } }[];
   representation?: { outcome: string } | null;
   supplyOrder?: { epbg?: { id: string } | null } | null;
+  documents?: { type: string }[];
 }): FlowFacts {
   return {
     state: t.state, currentStep: t.currentStep, onHold: t.onHold, bidEndDate: t.bidEndDate,
@@ -747,6 +749,7 @@ export function factsOf(t: Tender & {
     qualified: t.qualified,
     representationPending: t.representation?.outcome === 'PENDING',
     epbgDone: !!t.supplyOrder?.epbg,
+    tecDocs: t.documents ? t.documents.filter((d) => d.type === 'TEC_DOCUMENT').length : undefined,
   };
 }
 

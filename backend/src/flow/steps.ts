@@ -48,6 +48,7 @@ export interface FlowFacts {
   qualified: boolean | null; // step 8 result for us
   representationPending?: boolean; // disqualified, representation not decided yet
   epbgDone?: boolean; // step 12 runs alongside delivery
+  tecDocs?: number; // TEC documents uploaded (the reverse auction waits for them); undefined = not loaded
 }
 
 export interface Fmt { dateTime: (d: Date) => string; date: (d: Date) => string; startOfDay: (d: Date) => Date }
@@ -119,6 +120,9 @@ export function blockedReason(action: Action, f: FlowFacts, now: Date, fmt: Fmt)
     if (!f.tecDateTime) return 'The TEC date is not set yet.';
     if (now < fmt.startOfDay(f.tecDateTime)) return `Who qualified can be recorded from ${fmt.date(f.tecDateTime)}, the day of the TEC.`;
   }
+  if ((action === 'ra' || action === 'final') && f.tecDocs === 0) {
+    return 'Upload the TEC documents (in Clarifications and who qualified) first. The reverse auction opens once they are in.';
+  }
   if (action === 'final' && f.bidEndDate && now < f.bidEndDate) {
     return `Final prices can be entered after the bid closes on ${fmt.dateTime(f.bidEndDate)}.`;
   }
@@ -187,6 +191,7 @@ export function nextAction(f: FlowFacts, now: Date, fmt: Fmt): { step: number; w
   let blocked: string | null = null;
   if (s === 8 && !f.representationPending && f.tecDateTime && now < fmt.startOfDay(f.tecDateTime)) blocked = `Opens on ${fmt.date(f.tecDateTime)} (TEC day)`;
   if (s === 9 && f.bidEndDate && now < f.bidEndDate) blocked = `Opens after the bid closes, ${fmt.dateTime(f.bidEndDate)}`;
+  if (s === 9 && f.tecDocs === 0) blocked = 'Opens once the TEC documents are uploaded (Clarifications and who qualified)';
   if (s <= 4 && f.bidEndDate && now >= f.bidEndDate) blocked = `The bid closed on ${fmt.dateTime(f.bidEndDate)} before it was applied`;
   return { step: s, who, text, blocked };
 }

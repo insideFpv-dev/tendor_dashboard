@@ -784,3 +784,14 @@ test('payments: credits and accepted deductions settle the invoice; pending ones
   assert.equal(s2.settled, true);
   assert.equal(r.settlement(100000, []).settled, false);
 });
+
+test('reverse auction waits for the TEC documents', async () => {
+  const st = await import('../src/flow/steps');
+  const fmt = { dateTime: (d: Date) => d.toISOString(), date: (d: Date) => d.toISOString(), startOfDay: (d: Date) => d };
+  const f = { state: 'OPEN', currentStep: 9, onHold: false, bidEndDate: new Date('2020-01-01'), tecDateTime: null, tecVenue: null, prebid: 'no_prebid', projectManagerId: null,
+    salesAttendees: 1, techAttendees: 1, competitors: 1, qualified: true } as Parameters<typeof st.blockedReason>[1];
+  assert.match(st.blockedReason('ra', { ...f, tecDocs: 0 }, new Date(), fmt) ?? '', /TEC documents/);
+  assert.equal(st.blockedReason('ra', { ...f, tecDocs: 1 }, new Date(), fmt), null);
+  assert.equal(st.blockedReason('ra', f, new Date(), fmt), null); // not loaded: no block
+  assert.match(st.nextAction({ ...f, tecDocs: 0 }, new Date(), fmt).blocked ?? '', /TEC documents/);
+});

@@ -293,7 +293,7 @@ export class TendersService {
   async uploadDocuments(id: string, user: AuthUser, type: DocumentType, files: Express.Multer.File[], titles: string[]) {
     const rule = UPLOAD_RULES[type];
     if (!rule) throw new BadRequestException('These documents can’t be uploaded here');
-    if (!user.permissions.includes(rule.edit)) throw new ForbiddenException('You do not have permission for this action');
+    if (![rule.edit].flat().some((p) => user.permissions.includes(p))) throw new ForbiddenException('You do not have permission for this action');
     const t = await this.loadAtSteps(id, user, rule.steps);
     if (!files?.length) throw new BadRequestException('Choose at least one file');
     for (const f of files) {
@@ -356,7 +356,7 @@ export class TendersService {
     const doc = await this.prisma.tenderDocument.findFirst({ where: { id: docId, tenderId: id } });
     const rule = doc ? UPLOAD_RULES[doc.type] : undefined;
     if (!doc || !rule) throw new NotFoundException();
-    if (!user.permissions.includes(rule.edit)) throw new ForbiddenException('You do not have permission for this action');
+    if (![rule.edit].flat().some((p) => user.permissions.includes(p))) throw new ForbiddenException('You do not have permission for this action');
     await this.loadAtSteps(id, user, rule.steps);
     await this.prisma.tenderDocument.delete({ where: { id: docId } });
     await this.storage.remove(doc.fileUrl).catch(() => {}); // the record is gone either way

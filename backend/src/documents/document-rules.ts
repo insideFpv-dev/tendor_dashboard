@@ -26,11 +26,11 @@ export const BID_DOCUMENT_TITLES = [
 ];
 
 /** Who may upload / remove each kind of document, and at which steps (16-step flow). */
-export const UPLOAD_RULES: Partial<Record<DocumentType, { edit: string; steps: number[]; folder: string }>> = {
+export const UPLOAD_RULES: Partial<Record<DocumentType, { edit: string | string[]; steps: number[]; folder: string }>> = {
   // Step 4: application documents (technical bid, BOQ, EMD, certificates…); more can follow until final bidding
   BID_SUBMISSION: { edit: P.apply.edit, steps: [4, 5, 6, 7, 8, 9], folder: 'bid-submission' },
   // At and after the TEC (minutes, letters, competitor sheets…)
-  TEC_DOCUMENT: { edit: P.tecTeam.edit, steps: [6, 7, 8, 9], folder: 'tec' },
+  TEC_DOCUMENT: { edit: [P.tecTeam.edit, P.tecOutcome.edit], steps: [6, 7, 8, 9], folder: 'tec' }, // the reverse auction waits for them
   // Changes the buyer publishes before the bid closes
   CORRIGENDUM: { edit: P.bidUpload.edit, steps: [1, 2, 3, 4, 5, 6, 7, 8, 9], folder: 'corrigenda' },
   // Our letter against a disqualification (step 8)

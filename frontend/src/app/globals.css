@@ -1440,3 +1440,4 @@ ul.act.corr li { line-height: 1.5; }
 [data-theme=dark] .bp-tab[aria-selected=true] { background: #F5F5F5; color: #171717; }
 [data-theme=dark] .bp-tab.done { background: rgba(74, 222, 128, .12); color: #4ADE80; }
 [data-theme=dark] .bp-outcome, [data-theme=dark] .bp-docgroup td { background: #1E1E1E; }
+.bp-chip.warn { background: #FFF3DF; color: #946A25; } .bp-q .card { box-shadow: none; padding: 0; border: 0; }

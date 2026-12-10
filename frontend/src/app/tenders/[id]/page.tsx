@@ -490,7 +490,11 @@ function rowNote(t: Tender, s: StepRow): string {
       : t.prebidDateTime ? `${fmtShort(t.prebidDateTime)}${t.prebidAttendees.length ? ` · ${names(t.prebidAttendees, t.prebidOtherAttendees)}` : ''}` : 'Meeting participation';
     case 6: return `${t.tecDateTime ? `${fmtShort(t.tecDateTime)} · ` : ''}${Number(tecSales) + Number(tecTech)} of 2 sides confirmed`;
     case 7: return others ? `${others} recorded` : 'Who else is at the TEC';
-    case 8: return t.qualified == null ? `${openQ} open quer${openQ === 1 ? 'y' : 'ies'}` : t.qualified ? 'insideFPV qualified' : 'insideFPV not qualified';
+    case 8: {
+      const docs = t.documents.filter((d) => d.type === 'TEC_DOCUMENT').length;
+      const res = t.qualified == null ? '' : t.qualified ? 'insideFPV qualified' : 'insideFPV not qualified';
+      return [res, `${docs} TEC file${docs === 1 ? '' : 's'}`, openQ ? `${openQ} open quer${openQ === 1 ? 'y' : 'ies'}` : ''].filter(Boolean).join(' · ');
+    }
     case 9: return us?.rank ? `insideFPV L${us.rank}` : t.reverseAuction ? 'Reverse auction, then final prices' : 'After bid closing';
     case 10: return s.status === 'done' ? STATE_LABEL[t.state] : 'Set from L1';
     case 11: return t.supplyOrder ? `${t.supplyOrder.orderNo ?? 'Order'} · deliver by ${fmtDate(t.supplyOrder.deliverBy)}` : 'Supply order from the buyer';
@@ -534,8 +538,6 @@ function PhasePane({ t, reload, phase, canSee, onOpen }: {
     return () => onOpen(s.n);
   }
   const assignee = (s: StepRow) => s.done?.by ?? (s.n === 2 || s.n === 3 ? t.techAssignee?.name : s.n <= 9 ? t.owner?.name : null) ?? '—';
-  const openQ = (t.queries ?? []).filter((q) => !q.repliedAt).length;
-  const tecDocs = t.documents.filter((d) => d.type === 'TEC_DOCUMENT').length;
   const tecSales = t.tecAttendees.some((a) => a.side === 'SALES') || t.tecOtherSales.length > 0;
   const tecTech = t.tecAttendees.some((a) => a.side === 'TECH') || t.tecOtherTech.length > 0;
   const us = t.competitors.find((c) => c.isUs);
@@ -597,12 +599,6 @@ function PhasePane({ t, reload, phase, canSee, onOpen }: {
         <div className="bp-ev">
           <div>
             {table}
-            <div className="bp-res">
-              <div><h3>Clarification Queries</h3><span className="muted">{openQ} open · {(t.queries ?? []).length} total</span><button type="button" className="linkish" onClick={() => onOpen('queries')}>Manage<Arr up /></button></div>
-              {(can('tec_team.view') || can('tec_outcome.view')) && (
-                <div><h3>TEC Documents</h3><span className="muted">{tecDocs} file{tecDocs === 1 ? '' : 's'}</span><button type="button" className="linkish" onClick={() => onOpen('tecdocs')}>Manage<Arr up /></button></div>
-              )}
-            </div>
           </div>
           <aside className="bp-side">
             <h3>TEC Meeting</h3>
@@ -676,10 +672,10 @@ function StepDrawer({ t, id, reload, canSee, onClose }: { t: Tender; id: DrawerI
 
 function TecDocs({ t, reload }: { t: Tender; reload: () => void }) {
   const { can } = useAuth();
-  const edit = t.state === 'OPEN' && t.currentStep >= 6 && t.currentStep <= 9 && can('tec_team.edit');
+  const edit = t.state === 'OPEN' && t.currentStep >= 6 && t.currentStep <= 9 && (can('tec_team.edit') || can('tec_outcome.edit'));
   return (
     <>
-      <p className="muted" style={{ marginTop: 0 }}>Minutes, letters from the buyer, comparison sheets.</p>
+      <p className="muted" style={{ marginTop: 0 }}>Minutes, letters from the buyer, comparison sheets. The result can be saved without them; the reverse auction opens once at least one is uploaded.</p>
       <DocList tender={t} docs={t.documents.filter((d) => d.type === 'TEC_DOCUMENT')} empty="No TEC documents yet" canRemove={edit} onChanged={reload} />
       {edit && <div style={{ marginTop: 10 }}><DocUploader tender={t} type="TEC_DOCUMENT" onDone={reload} /></div>}
     </>
@@ -861,6 +857,13 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
             </section>
           ) : <Waiting t={t} n={8} who="Sales" />}
           <RepresentationCard t={t} reload={reload} />
+          {(can('tec_team.view') || can('tec_outcome.view')) && (
+            <section className="bp-sec">
+              <h3>TEC Documents {!t.documents.some((d) => d.type === 'TEC_DOCUMENT') && <span className="bp-chip warn">Needed before the reverse auction</span>}</h3>
+              <TecDocs t={t} reload={reload} />
+            </section>
+          )}
+          <div className="bp-sec bp-q"><QueriesCard t={t} reload={reload} /></div>
         </>
       );
     case 9: {
