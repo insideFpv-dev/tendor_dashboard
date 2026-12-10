@@ -1144,3 +1144,22 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 .so-sec-h h3 { font-size: 14px; font-weight: 650; margin: 0; }
 .so-sec-h .hint { font-size: 12px; }
 .bids-table td:nth-child(7) { white-space: nowrap; }
+
+/* Final BOM editor: one block per section (DRONE, CONTROLLER, GOGGLES…), each with its own items */
+.bom { display: flex; flex-direction: column; gap: 8px; }
+.bom-sec { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.bom-sec.empty { border-style: dashed; }
+.bom-h { display: flex; align-items: center; gap: 10px; padding: 7px 10px; background: var(--surface-2); }
+.bom-sec.empty .bom-h { background: transparent; }
+.bom-h b { font-size: 12px; letter-spacing: .05em; }
+.bom-h .muted { font-size: 12px; }
+.bom-h .btn { margin-left: auto; }
+.bom-name { max-width: 200px; font-weight: 600; text-transform: uppercase; }
+.bom-t { width: 100%; border-collapse: collapse; }
+.bom-t th { text-align: left; font-size: 11.5px; font-weight: 500; color: var(--muted); padding: 6px 10px 2px; }
+.bom-t td { padding: 4px 10px; }
+.bom-t tr:last-child td { padding-bottom: 8px; }
+.bom-add { display: flex; gap: 8px; align-items: center; margin-top: 2px; }
+.bom-add .cin { max-width: 260px; }
+.bom-h .px { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px; display: inline-grid; place-items: center; }
+.bom-h .px .i { width: 14px; height: 14px; }

@@ -234,36 +234,66 @@ export function LinesTable({ lines }: { lines: DeliveryLine[] }) {
   );
 }
 
-/** Typed deliverables (when ERPNext isn't used). Sections in capitals: DRONE, CONTROLLER, GOGGLE… */
+/** Sections every drone order usually has; empty ones are only shown, never saved. */
+const DEFAULT_SECTIONS = ['DRONE', 'CONTROLLER', 'GOGGLES', 'BATTERIES', 'CHARGERS', 'SPARES', 'ACCESSORIES'];
+
+/**
+ * Typed deliverables (when ERPNext isn't used), grouped by section: DRONE, CONTROLLER, GOGGLES…
+ * Each section has its own items and "Add item"; "Add section" adds another (e.g. TOOL KIT).
+ * The data stays a flat list of lines with a section name, so saving is unchanged.
+ */
 export function LinesEditor({ lines, onChange, delivered }: { lines: DeliveryLine[]; onChange: (l: DeliveryLine[]) => void; delivered?: boolean }) {
+  const [extra, setExtra] = useState<string[]>([]);
+  const [newSec, setNewSec] = useState('');
+  const used = [...new Set(lines.map((l) => l.section || 'OTHER'))];
+  const sections = [...new Set([...(delivered ? [] : DEFAULT_SECTIONS), ...used, ...extra])];
   const set = (i: number, patch: Partial<DeliveryLine>) => onChange(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  const add = (section: string) => onChange([...lines, { section, item: '', orderedQty: 1, deliveredQty: null }]);
+  function addSection() {
+    const name = newSec.trim().toUpperCase();
+    if (!name) return;
+    if (!sections.includes(name)) setExtra([...extra, name]);
+    setNewSec('');
+  }
   return (
-    <>
-      {!lines.length && !delivered && <p className="hint" style={{ margin: '0 0 8px' }}>Optional now: the deliverables can also be entered on the order page.</p>}
-      {lines.length > 0 && (
-        <div className="tw" style={{ margin: '0 0 8px' }}>
-          <table>
-            <thead><tr><th style={{ width: 160 }}>Section</th><th>Item</th><th style={{ width: 110 }}>Ordered</th>{delivered && <th style={{ width: 110 }}>Delivered</th>}<th style={{ width: 48 }} /></tr></thead>
-            <tbody>
-              {lines.map((l, i) => (
-                <tr key={i}>
-                  <td><input className="cin" aria-label={`Section ${i + 1}`} placeholder="DRONE" value={l.section} maxLength={60} onChange={(e) => set(i, { section: e.target.value.toUpperCase() })} /></td>
-                  <td><input className="cin" aria-label={`Item ${i + 1}`} value={l.item} maxLength={300} onChange={(e) => set(i, { item: e.target.value })} /></td>
-                  <td><input className="cin" aria-label={`Ordered ${i + 1}`} type="number" min={0} value={l.orderedQty} onChange={(e) => set(i, { orderedQty: Math.max(0, Math.round(Number(e.target.value))) })} /></td>
-                  {delivered && (
-                    <td><input className={`cin ${l.deliveredQty != null && l.deliveredQty < l.orderedQty ? 'short' : ''}`} aria-label={`Delivered ${i + 1}`} type="number" min={0}
-                      value={l.deliveredQty ?? ''} onChange={(e) => set(i, { deliveredQty: e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))) })} /></td>
-                  )}
-                  <td><button type="button" className="btn ghost sm" aria-label={`Remove line ${i + 1}`} onClick={() => onChange(lines.filter((_, j) => j !== i))}><IconTrash className="i" stroke={1.8} /></button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <button type="button" className="btn sm" onClick={() => onChange([...lines, { section: lines[lines.length - 1]?.section ?? 'DRONE', item: '', orderedQty: 1, deliveredQty: null }])}>
-        <IconPlus className="i" stroke={2} /> Add item
-      </button>
-    </>
+    <div className="bom">
+      {sections.map((sec) => {
+        const rows = lines.map((l, i) => [l, i] as const).filter(([l]) => (l.section || 'OTHER') === sec);
+        const custom = !DEFAULT_SECTIONS.includes(sec) && extra.includes(sec);
+        return (
+          <div key={sec} className={`bom-sec${rows.length ? '' : ' empty'}`}>
+            <div className="bom-h">
+              <b>{sec}</b>
+              {custom && !rows.length && <button type="button" className="px" aria-label={`Remove section ${sec}`} onClick={() => setExtra(extra.filter((x) => x !== sec))}><IconTrash className="i" stroke={1.8} /></button>}
+              <span className="muted">{rows.length ? `${rows.length} item${rows.length === 1 ? '' : 's'}` : 'No items'}</span>
+              <button type="button" className="btn ghost sm" onClick={() => add(sec)}><IconPlus className="i" stroke={2} /> Add item</button>
+            </div>
+            {rows.length > 0 && (
+              <table className="bom-t">
+                <thead><tr><th>Item</th><th style={{ width: 100 }}>Ordered</th>{delivered && <th style={{ width: 100 }}>Delivered</th>}<th style={{ width: 40 }} /></tr></thead>
+                <tbody>
+                  {rows.map(([l, i]) => (
+                    <tr key={i}>
+                      <td><input className="cin" aria-label={`${sec} item`} placeholder="Item name" value={l.item} maxLength={300} onChange={(e) => set(i, { item: e.target.value })} /></td>
+                      <td><input className="cin" aria-label={`${sec} ordered`} type="number" min={0} value={l.orderedQty} onChange={(e) => set(i, { orderedQty: Math.max(0, Math.round(Number(e.target.value))) })} /></td>
+                      {delivered && (
+                        <td><input className={`cin ${l.deliveredQty != null && l.deliveredQty < l.orderedQty ? 'short' : ''}`} aria-label={`${sec} delivered`} type="number" min={0}
+                          value={l.deliveredQty ?? ''} onChange={(e) => set(i, { deliveredQty: e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))) })} /></td>
+                      )}
+                      <td><button type="button" className="btn ghost sm" aria-label={`Remove ${l.item || 'line'}`} onClick={() => onChange(lines.filter((_, j) => j !== i))}><IconTrash className="i" stroke={1.8} /></button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        );
+      })}
+      <div className="bom-add">
+        <input className="cin" aria-label="New section name" placeholder="New section, e.g. TOOL KIT" value={newSec} maxLength={60}
+          onChange={(e) => setNewSec(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addSection(); } }} />
+        <button type="button" className="btn sm" disabled={!newSec.trim()} onClick={addSection}><IconPlus className="i" stroke={2} /> Add section</button>
+      </div>
+    </div>
   );
 }
