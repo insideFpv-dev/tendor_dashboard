@@ -33,7 +33,13 @@ if [ "${DEPLOY_STAGE:-}" != "build" ]; then
   # on this PC changes the code before the push, and must still be built
   PREV="$(cat "$LIVE_FILE" 2>/dev/null || git rev-parse HEAD)"
   git cat-file -e "$PREV^{commit}" 2>/dev/null || PREV="$(git rev-parse HEAD)"
-  git fetch -q origin "$BRANCH"
+  # The office internet sometimes drops for a few seconds: try the download up to 6 times
+  for try in 1 2 3 4 5 6; do
+    git fetch -q origin "$BRANCH" && break
+    [ "$try" = 6 ] && { say "GitHub can't be reached (internet down?). Nothing deployed."; exit 1; }
+    say "GitHub not reachable (try $try of 6). Trying again in 20 s."
+    sleep 20
+  done
   if ! git merge -q --ff-only "origin/$BRANCH"; then
     say "This PC has commits that aren't on GitHub, so main can't be updated cleanly. Nothing deployed."
     exit 1
