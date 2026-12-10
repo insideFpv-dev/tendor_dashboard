@@ -1174,3 +1174,6 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 .fb-q { min-width: 280px; }
 .seg .cnt { margin-left: 6px; }
 .lv-filters input.fb-q { flex: 0 1 340px; width: 340px; max-width: 100%; }
+/* Final BOM drawer: the ERPNext link above the sections */
+.fb-erp { margin-bottom: 14px; }
+.fb-erp .so-sec-h { justify-content: space-between; }

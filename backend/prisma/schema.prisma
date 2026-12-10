@@ -307,6 +307,7 @@ model Tender {
   companyDocs      TenderCompanyDocument[]
   matchingOffer    MatchingOffer?
   representation   Representation?
+  finalBomErpName  String?   // ERPNext Deliverables BOM linked to the Final BOM (copied to the supply order)
   emdExempt        Boolean   @default(true) // insideFPV is a DPIIT startup: EMD exempt
   autoExtendDays   Int?      // the bid's auto-extension (e.g. +4 days if fewer than 3 bids)
   noBidCategory    String?   // NOT_FEASIBLE, LOW_MARGIN, ELIGIBILITY, TIMELINE, OTHER

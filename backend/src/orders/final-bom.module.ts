@@ -1,16 +1,17 @@
 import {
-  BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Injectable, Module, NotFoundException, Param, Post, Put,
+  BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Injectable, Module, NotFoundException, Param, Post, Put, Query,
   UploadedFile, UseGuards, UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsInt, Max, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsInt, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { AuthUser, CurrentUser, JwtAuthGuard, PermissionsGuard, RequirePermissions } from '../auth/guards';
 import { P } from '../auth/permissions';
 import { RequiredText } from '../common/validation';
 import { ALLOWED_MIME, MAX_FILE_BYTES } from '../documents/document-rules';
 import { DocumentsModule, StorageService } from '../documents/documents.module';
 import { contentMatches, sha256 } from '../documents/file-checks';
+import { ErpService, IntegrationsModule } from '../integrations/integrations.module';
 import { PrismaService } from '../prisma/prisma.module';
 import { visibilityWhere } from '../tenders/visibility';
 
@@ -24,6 +25,8 @@ class BomLineDto {
 }
 class BomDto {
   @IsArray() @ArrayMaxSize(300) @ValidateNested({ each: true }) @Type(() => BomLineDto) lines!: BomLineDto[];
+  /** ERPNext Deliverables BOM to link; null unlinks; left out keeps the current link */
+  @IsOptional() @IsString() @MaxLength(140) erpBomName?: string | null;
 }
 
 /**
@@ -44,14 +47,14 @@ const OPEN_WHERE = {
 
 @Injectable()
 export class FinalBomService {
-  constructor(private prisma: PrismaService, private storage: StorageService) {}
+  constructor(private prisma: PrismaService, private storage: StorageService, private erp: ErpService) {}
 
   async list(user: AuthUser) {
     const rows = await this.prisma.tender.findMany({
       where: { AND: [OPEN_WHERE, visibilityWhere(user), { importBatchId: null }] },
       orderBy: { updatedAt: 'desc' },
       select: {
-        id: true, bidNo: true, customerName: true, itemCategory: true, quantity: true, state: true, currentStep: true,
+        id: true, bidNo: true, customerName: true, itemCategory: true, quantity: true, state: true, currentStep: true, finalBomErpName: true,
         owner: { select: { id: true, name: true } },
         raResult: { select: { closingRank: true, at: true } },
         finalBomLines: { select: { section: true, orderedQty: true } },
@@ -75,6 +78,7 @@ export class FinalBomService {
         order: t.supplyOrder ? { id: t.supplyOrder.id, orderNo: t.supplyOrder.orderNo, stage: t.supplyOrder.stage, deliverBy: t.supplyOrder.deliverBy } : null,
         bom: { sections: new Set(lines.map((l) => l.section)).size, items: lines.length, units: lines.reduce((a, l) => a + l.orderedQty, 0), file: t.documents.length > 0 },
         locked: !!t.supplyOrder?.delivery?.doneAt,
+        erpBomName: t.finalBomErpName, erpLink: this.erp.link(t.finalBomErpName),
       };
     });
   }
@@ -83,7 +87,7 @@ export class FinalBomService {
     const t = await this.prisma.tender.findFirst({
       where: { AND: [{ id: tenderId }, visibilityWhere(user)] },
       select: {
-        id: true, bidNo: true, customerName: true, itemCategory: true, quantity: true, state: true,
+        id: true, bidNo: true, customerName: true, itemCategory: true, quantity: true, state: true, finalBomErpName: true,
         raResult: { select: { closingRank: true } },
         finalBomLines: { orderBy: { position: 'asc' }, select: { section: true, item: true, orderedQty: true } },
         documents: { where: { type: 'OTHER', title: FINAL_BOM_TITLE }, orderBy: { uploadedAt: 'desc' }, select: { id: true, fileName: true, uploadedAt: true } },
@@ -110,6 +114,7 @@ export class FinalBomService {
       tenderId: t.id, bidNo: t.bidNo, customerName: t.customerName, itemCategory: t.itemCategory, quantity: t.supplyOrder?.quantity ?? t.quantity,
       order: t.supplyOrder ? { id: t.supplyOrder.id, orderNo: t.supplyOrder.orderNo, stage: t.supplyOrder.stage } : null,
       lines, files: t.documents, locked: !!t.supplyOrder?.delivery?.doneAt,
+      erpBomName: t.finalBomErpName, erpLink: this.erp.link(t.finalBomErpName),
     };
   }
 
@@ -133,8 +138,15 @@ export class FinalBomService {
         }),
       );
     }
+    // ERPNext Deliverables BOM link: kept on the bid, and on its supply order (written back to ERPNext)
+    const link = dto.erpBomName === undefined ? undefined : dto.erpBomName?.trim() || null;
+    if (link !== undefined) {
+      ops.push(this.prisma.tender.update({ where: { id: tenderId }, data: { finalBomErpName: link } }) as never);
+      if (o) ops.push(this.prisma.supplyOrder.update({ where: { id: o.id }, data: { erpBomName: link, erpSyncedAt: null, erpError: null } }) as never);
+    }
     await this.prisma.$transaction(ops);
-    await this.prisma.activityLog.create({ data: { tenderId, userId: user.id, action: 'FINAL_BOM_SAVED', details: { lines: lines.length } } });
+    if (link && o) await this.erp.writeBack(o.id);
+    await this.prisma.activityLog.create({ data: { tenderId, userId: user.id, action: 'FINAL_BOM_SAVED', details: { lines: lines.length, erpBomName: link ?? null } } });
   }
 
   async upload(tenderId: string, user: AuthUser, file?: Express.Multer.File) {
@@ -157,12 +169,25 @@ export class FinalBomService {
 @Controller('final-bom')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class FinalBomController {
-  constructor(private bom: FinalBomService) {}
+  constructor(private bom: FinalBomService, private erpSvc: ErpService) {}
 
   @Get()
   @RequirePermissions(P.finalBom.view)
   list(@CurrentUser() u: AuthUser) {
     return this.bom.list(u);
+  }
+
+  /** ERPNext Deliverables BOMs, for Final BOM editors (the order screens use the Integrations routes). */
+  @Get('erp/boms')
+  @RequirePermissions(P.finalBom.edit)
+  erpSearch(@Query('q') q = '') {
+    return this.erpSvc.search(q.slice(0, 80));
+  }
+
+  @Get('erp/boms/:name')
+  @RequirePermissions(P.finalBom.edit)
+  erpBom(@Param('name') name: string, @CurrentUser() u: AuthUser) {
+    return this.erpSvc.bom(name, u);
   }
 
   @Get(':tenderId')
@@ -187,7 +212,7 @@ export class FinalBomController {
 }
 
 @Module({
-  imports: [DocumentsModule],
+  imports: [DocumentsModule, IntegrationsModule],
   controllers: [FinalBomController],
   providers: [FinalBomService],
 })

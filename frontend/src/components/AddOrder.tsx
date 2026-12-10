@@ -150,22 +150,22 @@ export function AddOrderDialog(props: { bids: WonBid[]; tenderId?: string; onClo
 }
 
 /** Search Deliverables BOMs in ERPNext and preview the chosen one's sections. */
-function BomPicker({ picked, onPick }: { picked: { name: string; lines: DeliveryLine[]; link: string | null } | null; onPick: (b: { name: string; lines: DeliveryLine[]; link: string | null } | null) => void }) {
+export function BomPicker({ picked, onPick, base = '/integrations/erp/boms' }: { picked: { name: string; lines: DeliveryLine[]; link: string | null } | null; onPick: (b: { name: string; lines: DeliveryLine[]; link: string | null } | null) => void; base?: string }) {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<BomHit[] | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState('');
   useEffect(() => {
     const t = setTimeout(() => {
-      api<BomHit[]>(`/integrations/erp/boms?q=${encodeURIComponent(q)}`).then((h) => { setHits(h); setError(''); }).catch((e) => setError((e as Error).message));
+      api<BomHit[]>(`${base}?q=${encodeURIComponent(q)}`).then((h) => { setHits(h); setError(''); }).catch((e) => setError((e as Error).message));
     }, 300);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, base]);
   async function choose(name: string) {
     setLoading(name);
     setError('');
     try {
-      const b = await api<{ name: string; lines: DeliveryLine[]; link: string | null }>(`/integrations/erp/boms/${encodeURIComponent(name)}`);
+      const b = await api<{ name: string; lines: DeliveryLine[]; link: string | null }>(`${base}/${encodeURIComponent(name)}`);
       onPick(b);
     } catch (e) {
       setError((e as Error).message);

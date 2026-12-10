@@ -356,7 +356,7 @@ export class OrdersService {
         data: {
           tenderId: t.id, orderNo: dto.orderNo.trim(), orderDate, daysToDeliver: dto.daysToDeliver, deliverBy: by,
           deliveryCity: dto.deliveryCity?.trim() || null, deliveryState: dto.deliveryState?.trim() || null,
-          transitDays: transit, dispatchBy: dispatchBy(by, transit), erpBomName: dto.erpBomName || null,
+          transitDays: transit, dispatchBy: dispatchBy(by, transit), erpBomName: dto.erpBomName || t.finalBomErpName || null,
           stage: 'DELIVERY', createdById: user.id,
           gemContractNo: dto.gemContractNo?.trim() || null, quantity, orderValue: dto.orderValue ?? null, warrantyMonths: dto.warrantyMonths ?? null,
           delivery: { create: { lines: { create: lines } } },
