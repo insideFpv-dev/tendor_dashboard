@@ -17,7 +17,7 @@ import { useAuth } from '@/lib/auth';
 import { useIntegrations, transitFor } from '@/lib/integrations';
 import { addDaysIst, addMonthsIst, fmtDate, fmtDateTime, fromIstInput, toIstInput } from '@/lib/ist';
 import { amountError, placeError, rangeError } from '@/lib/rules';
-import { inr, type DeliveryLine, type Employee, type Order, type TenderDocument, orderDefaults } from '@/lib/types';
+import { inr, type DeliveryLine, type Employee, type Order, type PaymentRec, type TenderDocument, orderDefaults } from '@/lib/types';
 
 /**
  * One supply order (steps 11–16), laid out like the v7 prototype: title and status line, one row of
@@ -57,7 +57,7 @@ export default function OrderPage() {
     { id: 'delivery', label: 'Delivery', show: can('delivery.view'), done: !!o.delivery?.doneAt },
     { id: 'atp', label: 'ATP', show: can('atp.view'), done: !!o.atp?.completedAt },
     { id: 'invoice', label: 'CRAC & Invoice', show: can('payment.view'), done: invoiced && !!o.cracOn && o.documents.some((d) => d.type === 'CRAC_CERTIFICATE') && o.documents.some((d) => d.type === 'INVOICE_DOCUMENT') },
-    { id: 'payment', label: 'Payment Received', show: can('payment.view'), done: o.stage === 'PAYMENT_RECEIVED' },
+    { id: 'payment', label: 'Payment Received', show: can('payment.view'), done: o.stage === 'PAYMENT_RECEIVED' || !!o.settlement?.settled },
     { id: 'warranty', label: 'Warranty', show: true, done: warrantyOver },
   ];
   const shown = tabs.filter((x) => x.show);
@@ -116,7 +116,7 @@ export default function OrderPage() {
         {active === 'delivery' && <DeliveryTab o={o} reload={reload} removeDoc={removeDoc} erpOn={!!info?.erp.enabled && !!info?.erp.configured} />}
         {active === 'atp' && <AtpSection o={o} reload={reload} removeDoc={removeDoc} canva={info?.canvaAcceptanceTemplateUrl ?? null} google={info?.calendar.on ? (atpEvent?.syncError ? 'error' : atpEvent?.googleEventId ? 'sent' : 'pending') : null} />}
         {active === 'invoice' && <InvoiceSection o={o} reload={reload} removeDoc={removeDoc} />}
-        {active === 'payment' && <PaymentSection o={o} reload={reload} />}
+        {active === 'payment' && <PaymentSection o={o} reload={reload} removeDoc={removeDoc} />}
         {active === 'warranty' && <WarrantyTab o={o} reload={reload} removeDoc={removeDoc} />}
       </div>
 
@@ -1037,90 +1037,198 @@ function InvoiceDialog({ o, reload, onClose }: { o: Order; reload: () => void; o
 
 // ───────────── Step 16 · Payment (with deductions) ─────────────
 
-const DED_LABEL = { TDS: 'TDS', LD: 'Liquidated damages', OTHER: 'Other' } as const;
+const DED_LABEL = { TDS: 'TDS', GST_TDS: 'GST TDS', LD: 'Liquidated damages (LD)', OTHER: 'Other deduction' } as const;
+type DedType = keyof typeof DED_LABEL;
+const num = (v: string | number | null | undefined) => (v == null || v === '' ? 0 : Number(v));
 
-function PaymentSection({ o, reload }: { o: Order; reload: () => void }) {
+/** Step 16 · Payment Received: several bank credits against the invoice, each with deductions under review or accepted. */
+function PaymentSection({ o, reload, removeDoc }: { o: Order; reload: () => void; removeDoc: (d: TenderDocument) => Promise<void> }) {
   const { can } = useAuth();
-  const ldTotal = o.extensions.filter((x) => x.approved && x.ldAmount).reduce((s, x) => s + Number(x.ldAmount), 0);
-  const [on, setOn] = useState('');
-  const [expected, setExpected] = useState(o.orderValue ?? '');
-  const [amount, setAmount] = useState('');
-  const [ref, setRef] = useState('');
-  const [deds, setDeds] = useState<{ type: keyof typeof DED_LABEL; amount: string; note: string }[]>(ldTotal ? [{ type: 'LD', amount: String(ldTotal), note: '' }] : []);
+  const open = o.stage === 'INVOICED' || o.stage === 'PAYMENT_RECEIVED';
+  const editable = open && can('payment.edit');
+  const st = o.settlement;
+  const total = o.invoiceTotal;
+  const [form, setForm] = useState<PaymentRec | 'new' | null>(null);
+  const [view, setView] = useState<PaymentRec | null>(null);
   const { busy, error, run } = useRun(reload);
-  const open = o.stage === 'INVOICED';
-  const refErr = ref && !/^[A-Za-z0-9/-]{6,40}$/.test(ref.trim()) ? 'Bank reference (UTR): 6 to 40 letters and digits' : '';
-  const due = (Number(expected) || 0) - deds.reduce((s, d) => s + (Number(d.amount) || 0), 0);
-  const diff = amount ? Number(amount) - due : 0;
-  const p = o.payment;
+  if (!st) return <div className="so-empty">Payment details are visible to Accounts only.</div>;
+  const done = st.settled;
+  const part = st.cash + st.accepted > 0;
+  const accepted = (p: PaymentRec) => (p.deductions ?? []).filter((d) => d.status === 'ACCEPTED').reduce((n, d) => n + num(d.amount), 0);
+  const deds = o.payments.flatMap((p) => (p.deductions ?? []).map((d) => ({ ...d, ref: p.bankRef ?? '', p })));
+  const pct = total ? Math.min(100, ((st.cash + st.accepted) / total) * 100) : 0;
   return (
-    <div className={`stepcard ${open ? 'now' : p ? 'done' : ''}`}>
-      <div className="stepcard-h">
-        <div><div className="eyebrow">Accounts</div><h2 style={{ margin: '2px 0 0' }}>Payment Received</h2></div>
-        {p ? <span className="pill p-good">Paid {fmtDate(p.receivedOn)}</span> : <span className="pill p-info">{open ? 'Now' : 'Locked'}</span>}
+    <>
+      <div className="so-banner">
+        <div>
+          <div className="bp-eyebrow">Accounts</div>
+          <b>Payment Received</b>
+          <span className="muted">{!open ? 'Opens once the invoice is recorded.' : `Invoice ${o.invoice?.invoiceNo ?? ''}${o.invoice?.expectedPaymentOn ? ` · expected ${fmtDate(o.invoice.expectedPaymentOn)}` : ''}`}</span>
+        </div>
+        <span className={`tag ${done ? 'good' : part ? 'warn' : ''}`}>{done ? '✓ Fully settled' : part ? '● Partially settled' : '● Awaiting payment'}</span>
+        {editable && <button type="button" className="btn pri" disabled={done} onClick={() => setForm('new')}><IconPlus className="i" stroke={2} /> Record payment</button>}
       </div>
-      {p ? (
-        <>
-          <dl className="facts">
-            <Fact t="Date received in the bank" v={fmtDate(p.receivedOn)} />
-            {p.amountExpected && <Fact t="Invoice amount" v={inr(p.amountExpected)} />}
-            {p.amount && <Fact t="Amount received" v={inr(p.amount)} />}
-            {p.bankRef && <Fact t="Bank reference (UTR)" v={<span className="mono">{p.bankRef}</span>} />}
-            {p.recordedBy && <Fact t="Recorded by" v={p.recordedBy.name} />}
-          </dl>
-          {!!p.deductions?.length && (
-            <div className="tw" style={{ marginTop: 12 }}>
-              <table>
-                <thead><tr><th>Deduction</th><th className="num">Amount</th><th>Note</th></tr></thead>
-                <tbody>{p.deductions.map((d, i) => <tr key={i}><td>{DED_LABEL[d.type as keyof typeof DED_LABEL] ?? d.type}</td><td className="num">{inr(d.amount)}</td><td className="muted">{d.note ?? ''}</td></tr>)}</tbody>
-              </table>
-            </div>
-          )}
-          {p.check && !p.check.matches && <div className="alert warn" style={{ marginTop: 12 }}>Received {inr(p.amount)} but {inr(p.check.due)} was due after deductions: a difference of {inr(p.check.diff)}.</div>}
-        </>
-      ) : open && can('payment.edit') ? (
-        <>
-          <div className="form">
-            <Field label="Invoice amount (₹)" type="number" min={1} value={expected} onChange={setExpected} error={expected ? amountError(expected) : ''} hint={o.orderValue ? `Order value ${inr(o.orderValue)}` : undefined} />
-            <Field label="Date the money reached the bank" required type="date" value={on} onChange={setOn} />
-            <Field label="Amount received (₹)" required type="number" inputMode="numeric" min={1} value={amount} onChange={setAmount} error={amount ? amountError(amount) : ''} />
-            <Field label="Bank reference (UTR)" required value={ref} onChange={setRef} error={refErr} maxLength={40} />
+
+      <div className="so-metrics">
+        <div><label>Invoice amount</label><strong className="sm">{total != null ? inr(total) : '—'}</strong><small>{o.invoice?.amount != null ? 'Invoiced amount' : 'Order value (no invoice amount)'}</small></div>
+        <div><label>Amount received</label><strong className="sm" style={{ color: '#26734D' }}>{inr(st.cash)}</strong><small>{o.payments.length} bank receipt{o.payments.length === 1 ? '' : 's'}</small></div>
+        <div><label>Accepted deductions</label><strong className="sm">{inr(st.accepted)}</strong><small>{inr(st.pending)} pending review</small></div>
+        <div>
+          <label>Outstanding balance</label><strong className="sm" style={done ? { color: '#26734D' } : undefined}>{st.balance != null ? inr(Math.max(0, st.balance)) : '—'}</strong>
+          <span className="so-prog" aria-hidden><i className="d" style={{ width: `${total ? Math.min(100, (st.cash / total) * 100) : 0}%` }} /><i style={{ width: `${total ? Math.min(100, (st.accepted / total) * 100) : 0}%`, background: '#9CA4AD' }} /></span>
+          <small>{pct.toFixed(1)}% settled</small>
+        </div>
+      </div>
+
+      <Sec title="Payment Records" sub="Each bank credit and its deductions" action={<span className="muted" style={{ fontSize: 12 }}>{o.payments.length} record{o.payments.length === 1 ? '' : 's'}</span>}>
+        <div className="bp-tw">
+          <table className="bp-table">
+            <thead><tr><th>Receipt</th><th>Bank credit date</th><th>Bank reference (UTR)</th><th className="r">Amount received</th><th className="r">Accepted deductions</th><th className="r">Total settled</th><th className="r">Action</th></tr></thead>
+            <tbody>
+              {o.payments.length ? o.payments.map((p, i) => (
+                <tr key={p.id} className="click" onClick={() => setView(p)}>
+                  <td><b>Receipt {String(i + 1).padStart(2, '0')}</b><small className="bp-why">{p.recordedBy?.name ?? ''}</small></td>
+                  <td>{fmtDate(p.receivedOn)}</td><td className="mono">{p.bankRef}</td>
+                  <td className="r">{inr(num(p.amount))}</td><td className="r">{inr(accepted(p))}</td><td className="r"><b>{inr(num(p.amount) + accepted(p))}</b></td>
+                  <td className="r"><button type="button" className="linkish" onClick={(e) => { e.stopPropagation(); setView(p); }}>View record<Arr up /></button></td>
+                </tr>
+              )) : <tr><td colSpan={7} className="so-empty"><b style={{ display: 'block', color: 'var(--text)' }}>No payments recorded</b>{editable ? 'Record the first bank credit with “Record payment”.' : ''}</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </Sec>
+
+      <div className="so-ep">
+        <Sec title="Deductions" sub="Itemised adjustments against the payment records" action={<span className="muted" style={{ fontSize: 12 }}>{deds.length} item{deds.length === 1 ? '' : 's'}</span>}>
+          <div className="bp-tw">
+            <table className="bp-table">
+              <thead><tr><th>Deduction type</th><th>Bank reference</th><th>Status</th><th className="r">Amount</th>{editable && <th className="r">Action</th>}</tr></thead>
+              <tbody>
+                {deds.length ? deds.map((d) => (
+                  <tr key={d.id}>
+                    <td>{DED_LABEL[d.type] ?? d.type}{d.note && <small className="bp-why">{d.note}</small>}</td>
+                    <td className="mono">{d.ref}</td>
+                    <td><Status ok={d.status === 'ACCEPTED' ? true : null} text={d.status === 'ACCEPTED' ? 'Accepted' : 'Pending review'} /></td>
+                    <td className="r">{inr(num(d.amount))}</td>
+                    {editable && <td className="r"><button type="button" className="linkish" disabled={busy}
+                      onClick={() => run(() => api(`/orders/${o.id}/deductions/${d.id}`, { method: 'PATCH', body: { status: d.status === 'ACCEPTED' ? 'PENDING' : 'ACCEPTED' } }), d.status === 'ACCEPTED' ? 'Back to review' : 'Deduction accepted')}>
+                      {d.status === 'ACCEPTED' ? 'Undo' : 'Accept'}</button></td>}
+                  </tr>
+                )) : <tr><td colSpan={editable ? 5 : 4} className="so-empty">No deductions recorded.</td></tr>}
+              </tbody>
+            </table>
           </div>
-          <h3 className="sub" style={{ marginTop: 16 }}>Deductions</h3>
-          {deds.length > 0 && (
-            <div className="tw" style={{ margin: '0 0 8px' }}>
-              <table>
-                <thead><tr><th style={{ width: 200 }}>Type</th><th style={{ width: 180 }}>Amount (₹)</th><th>Note</th><th style={{ width: 48 }} /></tr></thead>
-                <tbody>
-                  {deds.map((d, i) => (
-                    <tr key={i}>
-                      <td><select className="cin" aria-label={`Deduction ${i + 1} type`} value={d.type} onChange={(e) => setDeds(deds.map((x, j) => (j === i ? { ...x, type: e.target.value as typeof d.type } : x)))}>
-                        {Object.entries(DED_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></td>
-                      <td><input className="cin" type="number" min={0} aria-label={`Deduction ${i + 1} amount`} value={d.amount} onChange={(e) => setDeds(deds.map((x, j) => (j === i ? { ...x, amount: e.target.value } : x)))} /></td>
-                      <td><input className="cin" aria-label={`Deduction ${i + 1} note`} maxLength={200} value={d.note} onChange={(e) => setDeds(deds.map((x, j) => (j === i ? { ...x, note: e.target.value } : x)))} /></td>
-                      <td><button type="button" className="btn ghost sm" aria-label={`Remove deduction ${i + 1}`} onClick={() => setDeds(deds.filter((_, j) => j !== i))}>✕</button></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <button type="button" className="btn sm" onClick={() => setDeds([...deds, { type: 'TDS', amount: '', note: '' }])}>Add deduction</button>
-          {expected && amount && Math.abs(diff) >= 1 && <div className="alert warn" style={{ marginTop: 12 }}>Due after deductions: {inr(Math.round(due * 100) / 100)}. The amount received differs by {inr(Math.round(diff * 100) / 100)}; Admin and the owner are told when you save.</div>}
-          <Footer error={error} busy={busy} label="Record payment" disabled={!on || !amount || !!amountError(amount) || !ref.trim() || !!refErr || deds.some((d) => d.amount === '' || Number(d.amount) < 0)}
-            onClick={() => run(() => api(`/orders/${o.id}/payment`, {
-              body: {
-                receivedOn: fromIstInput(on), amount: Number(amount), bankRef: ref.trim(), amountExpected: expected ? Number(expected) : undefined,
-                deductions: deds.map((d) => ({ type: d.type, amount: Number(d.amount), note: d.note.trim() || undefined })),
-              },
-            }), 'Payment recorded')} />
-        </>
-      ) : <p className="muted" style={{ margin: 0 }}>{open ? 'Waiting for Accounts.' : 'After invoice'}</p>}
-    </div>
+          {error && <div className="alert bad" style={{ marginTop: 8 }}>{error}</div>}
+        </Sec>
+        <Sec title="Settlement Summary">
+          <div className="bp-tw so-sum">
+            <div><span className="muted">Invoice amount</span><b>{total != null ? inr(total) : '—'}</b></div>
+            <div><span className="muted">Bank credits</span><b style={{ color: '#26734D' }}>− {inr(st.cash)}</b></div>
+            <div><span className="muted">Accepted deductions</span><b>− {inr(st.accepted)}</b></div>
+            <div><b>Outstanding balance</b><b style={done ? { color: '#26734D' } : undefined}>{st.balance != null ? inr(Math.max(0, st.balance)) : '—'}</b></div>
+          </div>
+          <p className="hint">Deductions under review don&apos;t reduce the balance. Check each one before accepting it.</p>
+        </Sec>
+      </div>
+
+      {form && <PaymentDialog o={o} rec={form === 'new' ? null : form} reload={reload} onClose={() => setForm(null)} />}
+      {view && <PaymentView o={o} rec={view} index={o.payments.findIndex((x) => x.id === view.id)} editable={editable} removeDoc={removeDoc} reload={reload}
+        onClose={() => setView(null)} onEdit={() => { setForm(view); setView(null); }} />}
+    </>
   );
 }
 
-// ───────────── Edit order details ─────────────
+function PaymentView({ o, rec, index, editable, removeDoc, reload, onClose, onEdit }: {
+  o: Order; rec: PaymentRec; index: number; editable: boolean; removeDoc: (d: TenderDocument) => Promise<void>; reload: () => void; onClose: () => void; onEdit: () => void;
+}) {
+  const docs = o.documents.filter((d) => d.type === 'PAYMENT_DOCUMENT' && (rec.docIds ?? []).includes(d.id));
+  const accepted = (rec.deductions ?? []).filter((d) => d.status === 'ACCEPTED').reduce((n, d) => n + num(d.amount), 0);
+  return (
+    <Dialog title={`Receipt ${String(index + 1).padStart(2, '0')}`} onClose={onClose}>
+      <div className="so-grid two" style={{ marginBottom: 14 }}>
+        <div className="so-fact"><span>Bank credit date</span><b>{fmtDate(rec.receivedOn)}</b></div>
+        <div className="so-fact"><span>UTR</span><b className="mono">{rec.bankRef}</b></div>
+        <div className="so-fact"><span>Amount received</span><b style={{ color: '#26734D' }}>{inr(num(rec.amount))}</b></div>
+        <div className="so-fact"><span>Accepted deductions</span><b>{inr(accepted)}</b></div>
+      </div>
+      <h3 className="sub">Deductions</h3>
+      {(rec.deductions ?? []).length ? (
+        <div className="bp-tw so-sum">{(rec.deductions ?? []).map((d) => (
+          <div key={d.id}><span>{DED_LABEL[d.type] ?? d.type}<small className="bp-why">{d.status === 'ACCEPTED' ? 'Accepted' : 'Pending review'}{d.note ? ` · ${d.note}` : ''}</small></span><b>{inr(num(d.amount))}</b></div>
+        ))}</div>
+      ) : <p className="muted" style={{ fontSize: 12.5 }}>None recorded.</p>}
+      <h3 className="sub" style={{ marginTop: 16 }}>Supporting Documents</h3>
+      <DocList tender={o.tender} docs={docs} canRemove={editable} onRemove={removeDoc} onChanged={reload} empty="None attached" />
+      {editable && <div style={{ marginTop: 10 }}><DocUploader tender={o.tender} type="PAYMENT_DOCUMENT" endpoint={`/orders/${o.id}/documents`} fields={{ paymentId: rec.id }} label="Attach bank advice or deduction proof" onDone={reload} /></div>}
+      <div className="row end" style={{ marginTop: 16 }}>
+        <button type="button" className="btn" onClick={onClose}>Done</button>
+        {editable && <button type="button" className="btn pri" onClick={onEdit}>Correct record</button>}
+      </div>
+    </Dialog>
+  );
+}
+
+function PaymentDialog({ o, rec, reload, onClose }: { o: Order; rec: PaymentRec | null; reload: () => void; onClose: () => void }) {
+  const today = toIstInput(new Date().toISOString(), 'date');
+  const [f, setF] = useState({ receivedOn: toIstInput(rec?.receivedOn ?? null, 'date'), bankRef: rec?.bankRef ?? '', amount: rec?.amount != null ? String(num(rec.amount)) : '' });
+  const [ded, setDed] = useState<{ type: DedType; amount: string; status: 'PENDING' | 'ACCEPTED'; note: string }[]>(
+    (rec?.deductions ?? []).map((d) => ({ type: d.type, amount: String(num(d.amount)), status: d.status, note: d.note ?? '' })));
+  const { busy, error, run } = useRun(reload);
+  const total = o.invoiceTotal;
+  // Balance before this record: other receipts only
+  const others = o.payments.filter((p) => p.id !== rec?.id);
+  const before = total == null ? null : total - others.reduce((n, p) => n + num(p.amount) + (p.deductions ?? []).filter((d) => d.status === 'ACCEPTED').reduce((m, d) => m + num(d.amount), 0), 0);
+  const cash = num(f.amount);
+  const acc = ded.filter((d) => d.status === 'ACCEPTED').reduce((n, d) => n + num(d.amount), 0);
+  const pend = ded.filter((d) => d.status === 'PENDING').reduce((n, d) => n + num(d.amount), 0);
+  const left = before == null ? null : before - cash - acc;
+  const utrOk = /^[A-Za-z0-9/-]{6,40}$/.test(f.bankRef.trim());
+  const dup = others.some((p) => (p.bankRef ?? '').toUpperCase() === f.bankRef.trim().toUpperCase());
+  const over = before != null && cash + acc + pend > before + 1;
+  const bad = !f.receivedOn || f.receivedOn > today || !utrOk || dup || !(cash > 0) || ded.some((d) => !(num(d.amount) > 0)) || over;
+  const setD = (i: number, k: keyof (typeof ded)[number], v: string) => setDed(ded.map((d, j) => (j === i ? { ...d, [k]: v } : d)));
+  return (
+    <Dialog title={rec ? 'Correct Payment Record' : 'Record Payment'} onClose={onClose}>
+      <div className="bp-tw so-sum" style={{ marginBottom: 14 }}>
+        <div><span>Invoice amount</span><b>{total != null ? inr(total) : '—'}</b></div>
+        <div><span>Outstanding before this record</span><b>{before != null ? inr(Math.max(0, before)) : '—'}</b></div>
+      </div>
+      <div className="form">
+        <Field label="Bank credit date" required type="date" value={f.receivedOn} onChange={(v) => setF({ ...f, receivedOn: v })} error={f.receivedOn > today ? 'Cannot be in the future' : ''} />
+        <Field label="Bank reference (UTR)" required value={f.bankRef} onChange={(v) => setF({ ...f, bankRef: v })} maxLength={40}
+          error={dup ? 'Already recorded on this order' : f.bankRef && !utrOk ? '6 to 40 letters and digits' : ''} />
+        <Field label="Amount received (₹)" required type="number" min={1} value={f.amount} onChange={(v) => setF({ ...f, amount: v })} />
+      </div>
+      <div className="so-sh" style={{ marginTop: 8 }}>
+        <div><h2 style={{ fontSize: 14 }}>Deductions <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>· Optional</span></h2><p>Each deduction and whether it has been checked.</p></div>
+        <button type="button" className="btn sm" onClick={() => setDed([...ded, { type: 'TDS', amount: '', status: 'PENDING', note: '' }])}><IconPlus className="i" stroke={2} /> Add deduction</button>
+      </div>
+      {ded.length ? ded.map((d, i) => (
+        <div key={i} className="so-ded">
+          <select aria-label="Deduction type" value={d.type} onChange={(e) => setD(i, 'type', e.target.value)}>{Object.entries(DED_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+          <input aria-label="Deduction amount" type="number" min={1} placeholder="Amount (₹)" value={d.amount} onChange={(e) => setD(i, 'amount', e.target.value)} />
+          <select aria-label="Deduction status" value={d.status} onChange={(e) => setD(i, 'status', e.target.value)}><option value="PENDING">Pending review</option><option value="ACCEPTED">Accepted</option></select>
+          <button type="button" className="btn ghost sm" aria-label="Remove deduction" onClick={() => setDed(ded.filter((_, j) => j !== i))}><IconX className="i" stroke={1.8} /></button>
+          <input className="note" aria-label="Remarks" placeholder="Remarks / reference (optional)" maxLength={300} value={d.note} onChange={(e) => setD(i, 'note', e.target.value)} />
+        </div>
+      )) : <p className="muted" style={{ fontSize: 12.5 }}>No deductions added.</p>}
+      <div className="bp-tw so-sum" style={{ margin: '14px 0' }}>
+        <div><span>Bank credit</span><b>{inr(cash)}</b></div>
+        <div><span>Accepted deductions</span><b>{inr(acc)}</b></div>
+        <div><span>Pending review (not settled)</span><b>{inr(pend)}</b></div>
+        <div><b>Remaining balance after saving</b><b style={{ color: left != null && left < -1 ? '#BB303D' : left != null && Math.abs(left) < 1 ? '#26734D' : undefined }}>{left != null ? inr(left) : '—'}</b></div>
+      </div>
+      {over && <div className="alert bad">The bank credit and deductions come to more than the outstanding balance.</div>}
+      <p className="hint">Attach bank advice or deduction proof from the saved record.</p>
+      <Footer error={error} busy={busy} label={rec ? 'Save correction' : 'Record payment'} disabled={bad}
+        onClick={async () => {
+          const body = { receivedOn: fromIstInput(f.receivedOn), bankRef: f.bankRef.trim(), amount: cash, deductions: ded.map((d) => ({ type: d.type, amount: num(d.amount), status: d.status, note: d.note.trim() || undefined })) };
+          const ok = await run(() => (rec ? api(`/orders/${o.id}/payments/${rec.id}`, { method: 'PUT', body }) : api(`/orders/${o.id}/payment`, { body })), rec ? 'Payment corrected' : 'Payment recorded');
+          if (ok) onClose();
+        }} />
+    </Dialog>
+  );
+}
 
 function EditOrder({ o, transit, onClose, onSaved }: { o: Order; transit: (city: string, state: string) => number | null; onClose: () => void; onSaved: () => void }) {
   const [f, setF] = useState({ orderNo: o.orderNo ?? '', orderDate: toIstInput(o.orderDate, 'date'), days: String(o.daysToDeliver), city: o.deliveryCity ?? '', state: o.deliveryState ?? '', gem: o.gemContractNo ?? '', value: o.orderValue ?? '', warranty: o.warrantyMonths != null ? String(o.warrantyMonths) : '' });

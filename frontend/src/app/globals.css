@@ -1375,3 +1375,9 @@ td.r > .linkish, td.r > a.linkish, td.r > button.linkish { justify-content: flex
 [data-theme=dark] .rp-track { background: #333; }
 .so-metrics strong.sm { font-size: 19px; }
 .rp-table td.r .linkish { text-decoration: none; } .rp-table td.r .linkish:hover { text-decoration: underline; }
+.so-sum > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 14px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.so-sum > div:last-child { border-bottom: 0; }
+.so-sum b { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.so-ded { display: grid; grid-template-columns: 1.2fr 1fr 1fr 34px; gap: 8px; margin-bottom: 10px; align-items: center; }
+.so-ded select, .so-ded input { height: 34px; padding: 6px 8px; font-size: 12.5px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); min-width: 0; }
+.so-ded .note { grid-column: 1 / 4; }

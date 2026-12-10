@@ -146,7 +146,7 @@ export class TendersService {
           select: {
             epbg: { select: { id: true } },
             id: true, orderNo: true, orderDate: true, daysToDeliver: true, deliverBy: true, dispatchBy: true, deliveryCity: true, deliveryState: true,
-            stage: true, erpBomName: true, atp: { select: { at: true, location: true, completedAt: true } }, payment: { select: { receivedOn: true } },
+            stage: true, erpBomName: true, atp: { select: { at: true, location: true, completedAt: true } }, payments: { select: { receivedOn: true } },
             delivery: { select: { doneAt: true } },
           },
         },

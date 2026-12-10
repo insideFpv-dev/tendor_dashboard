@@ -33,6 +33,18 @@ export function paymentCheck(expected: number, deductions: number[], received: n
   return { due, diff, matches: Math.abs(diff) < 1 };
 }
 
+/**
+ * Where the payments stand against the invoice: bank credits plus accepted deductions settle it;
+ * deductions under review don't. Settled when less than ₹1 is left.
+ */
+export function settlement(total: number | null, payments: { amount: number; deductions: { amount: number; status?: string | null }[] }[]) {
+  const cash = Math.round(payments.reduce((n, p) => n + p.amount, 0) * 100) / 100;
+  const accepted = Math.round(payments.reduce((n, p) => n + p.deductions.filter((d) => (d.status ?? 'ACCEPTED') === 'ACCEPTED').reduce((m, d) => m + d.amount, 0), 0) * 100) / 100;
+  const pending = Math.round(payments.reduce((n, p) => n + p.deductions.filter((d) => d.status === 'PENDING').reduce((m, d) => m + d.amount, 0), 0) * 100) / 100;
+  const balance = total == null ? null : Math.round((total - cash - accepted) * 100) / 100;
+  return { cash, accepted, pending, balance, settled: balance != null && balance < 1 && payments.length > 0 };
+}
+
 /** A quantity change scales the order value (per unit) and the deliverables. */
 export function scaleForQuantity(before: number, after: number, orderValue: number | null, lines: { orderedQty: number }[]) {
   const f = after / before;

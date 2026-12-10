@@ -273,7 +273,7 @@ export class WorkService {
             extensions: { where: { approved: true }, orderBy: { newDeliverBy: 'desc' }, take: 1, select: { newDeliverBy: true } },
             delivery: { select: { doneAt: true } }, atp: { select: { completedAt: true } },
             invoice: { select: { invoiceDate: true, expectedPaymentOn: true, cracDate: true } },
-            payment: { select: { receivedOn: true, amount: true } }, epbg: { select: { validUntil: true } },
+            payments: { select: { receivedOn: true, amount: true, deductions: { select: { amount: true, status: true } } } }, epbg: { select: { validUntil: true } },
           },
         },
       },
@@ -291,6 +291,11 @@ export class WorkService {
       const m = outcome === 'Won' && seeCost ? margin(final ?? t.quotedPrice, t.costPrice) : null;
       const stage = o ? ORDER_STAGE[o.stage] ?? 'Supply Order' : outcome === 'Open' ? (STEPS[t.currentStep - 1]?.title ?? 'Open') : outcome === 'Won' ? 'Supply Order' : outcome;
       const invoice = o?.invoice ?? null;
+      const pays = o?.payments ?? [];
+      const settled = o?.stage === 'PAYMENT_RECEIVED';
+      const lastPay = pays.reduce((m: Date | null, p: { receivedOn: Date }) => (!m || p.receivedOn > m ? p.receivedOn : m), null as Date | null);
+      // Received = bank credits plus accepted deductions (what settles the invoice)
+      const credited = pays.reduce((n, p) => n + Number(p.amount) + p.deductions.filter((d) => d.status !== 'PENDING').reduce((m, d) => m + Number(d.amount), 0), 0);
       const payDue = invoice ? invoice.expectedPaymentOn ?? new Date(invoice.invoiceDate.getTime() + 30 * DAY) : null;
       return {
         id: t.id, bidNo: t.bidNo, uploaded: day(t.createdAt), close: day(t.bidEndDate),
@@ -304,7 +309,7 @@ export class WorkService {
         quoted: num(t.quotedPrice, seeQuote), won: num(wonValue, seeOrder || seeQuote), marginPct: m?.pct ?? null,
         orderId: o?.id ?? null, orderNo: o?.orderNo ?? null, so: day(o?.orderDate), orderValue: num(o?.orderValue, seeOrder),
         deliveryDue: day(o?.extensions[0]?.newDeliverBy ?? o?.deliverBy), delivered: day(o?.delivery?.doneAt), atp: day(o?.atp?.completedAt),
-        invoice: day(invoice?.invoiceDate), payDue: day(payDue), paid: day(o?.payment?.receivedOn), received: num(o?.payment?.amount ?? (invoice ? 0 : null), seePay),
+        invoice: day(invoice?.invoiceDate), payDue: day(payDue), paid: settled ? day(lastPay) : null, received: num(pays.length ? credited : invoice ? 0 : null, seePay),
         epbg: day(o?.epbg?.validUntil),
       };
     });
@@ -333,7 +338,7 @@ export class WorkService {
         techDecisions: { orderBy: { createdAt: 'desc' }, take: 1, select: { decision: true } },
         stepLogs: { where: { action: 'DONE', step: { in: [2, 10] } }, select: { step: true, at: true, newValue: true } },
         competitors: { where: { competitor: { isOurCompany: true } }, select: { finalPrice: true } },
-        supplyOrder: { select: { atp: { select: { completedAt: true } }, payment: { select: { receivedOn: true, amount: true } } } },
+        supplyOrder: { select: { stage: true, atp: { select: { completedAt: true } }, payments: { select: { receivedOn: true, amount: true } } } },
       },
     });
 
@@ -384,10 +389,10 @@ export class WorkService {
     let avgDaysToPayment: number | null = null;
     let paidTotal: number | null = null;
     if (can(P.payment.view) || can(P.supplyOrders.view)) {
-      const d = rows.map((t) => t.supplyOrder).filter((o) => o?.atp?.completedAt && o.payment)
-        .map((o) => Math.max(0, Math.round((o!.payment!.receivedOn.getTime() - o!.atp!.completedAt!.getTime()) / DAY)));
+      const d = rows.map((t) => t.supplyOrder).filter((o) => o?.atp?.completedAt && o.stage === 'PAYMENT_RECEIVED' && o.payments.length)
+        .map((o) => Math.max(0, Math.round((Math.max(...o!.payments.map((p) => p.receivedOn.getTime())) - o!.atp!.completedAt!.getTime()) / DAY)));
       avgDaysToPayment = d.length ? Math.round(d.reduce((a, b) => a + b, 0) / d.length) : null;
-      if (can(P.payment.view)) paidTotal = rows.reduce((s, t) => s + Number(t.supplyOrder?.payment?.amount ?? 0), 0);
+      if (can(P.payment.view)) paidTotal = rows.reduce((s, t) => s + (t.supplyOrder?.payments ?? []).reduce((n, p) => n + Number(p.amount), 0), 0);
     }
     // Days Tech took to decide (upload → step 2 done), median
     const reviewDays = rows

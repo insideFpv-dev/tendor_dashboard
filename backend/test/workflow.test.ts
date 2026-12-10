@@ -775,3 +775,12 @@ test('Final BOM task: shows once open (L1 in RA or supply order) and empty, for 
   assert.equal(tasksFor({ ...base, finalBom: { open: true, items: 0, deliveryDone: true } }, edit).length, 0);
   assert.equal(tasksFor({ ...base, finalBom: { open: true, items: 0, deliveryDone: false } }, ['final_bom.view']).length, 0);
 });
+
+test('payments: credits and accepted deductions settle the invoice; pending ones do not', async () => {
+  const r = await import('../src/orders/order-rules');
+  const s1 = r.settlement(100000, [{ amount: 60000, deductions: [{ amount: 2000, status: 'ACCEPTED' }, { amount: 1000, status: 'PENDING' }] }]);
+  assert.deepEqual([s1.cash, s1.accepted, s1.pending, s1.balance, s1.settled], [60000, 2000, 1000, 38000, false]);
+  const s2 = r.settlement(100000, [{ amount: 60000, deductions: [{ amount: 2000, status: 'ACCEPTED' }] }, { amount: 38000, deductions: [] }]);
+  assert.equal(s2.settled, true);
+  assert.equal(r.settlement(100000, []).settled, false);
+});

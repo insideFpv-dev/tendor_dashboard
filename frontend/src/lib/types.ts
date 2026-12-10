@@ -84,7 +84,7 @@ export interface TenderDocument {
   id: string;
   type: 'BID_DOCUMENT' | 'TECH_SPEC' | 'BID_SUBMISSION' | 'TEC_DOCUMENT' | 'ORDER_DOCUMENT' | 'OTHER'
     | 'DELIVERY_CHALLAN' | 'ACCEPTANCE_LETTER' | 'TRAINING_SHEET' | 'ATP_CERTIFICATE' | 'ATP_PHOTO'
-    | 'PERFORMANCE_CERTIFICATE' | 'EPBG_DOCUMENT' | 'INVOICE_DOCUMENT' | 'CRAC_CERTIFICATE' | 'CORRIGENDUM' | 'REPRESENTATION_LETTER' | 'BUYER_LETTER';
+    | 'PERFORMANCE_CERTIFICATE' | 'EPBG_DOCUMENT' | 'INVOICE_DOCUMENT' | 'CRAC_CERTIFICATE' | 'PAYMENT_DOCUMENT' | 'CORRIGENDUM' | 'REPRESENTATION_LETTER' | 'BUYER_LETTER';
   stage?: 'BID' | 'TEC' | 'ORDER' | 'DELIVERY' | 'ATP';
   title: string | null;
   fileName: string;
@@ -162,7 +162,7 @@ export interface Tender extends Omit<TenderRow, 'tec' | 'competitorCount' | 'our
     id: string; orderNo: string | null; orderDate: string; daysToDeliver: number; deliverBy: string; dispatchBy: string | null;
     deliveryCity: string | null; deliveryState: string | null; stage: OrderStage; erpBomName: string | null;
     atp: { at: string | null; location: string | null; completedAt: string | null } | null;
-    payment: { receivedOn: string } | null; delivery: { doneAt: string | null } | null; epbg: { id: string } | null;
+    payments?: { receivedOn: string }[]; delivery: { doneAt: string | null } | null; epbg: { id: string } | null;
   } | null;
   activityLogs?: { id: string; action: string; createdAt: string; user: { name: string } | null; details?: unknown }[];
   coWorkers?: { userId: string; user: { id: string; name: string } }[];
@@ -218,15 +218,19 @@ export interface Order {
   tender: { id: string; bidNo: string; customerName: string | null; customerAddress: string | null; itemCategory: string | null; quantity: number | null; state: TenderState; owner: { id: string; name: string } | null };
   delivery: { id: string; doneAt: string | null; lines: DeliveryLine[] } | null;
   atp: { at: string | null; location: string | null; techTeam: string[]; salesTeam: string[]; dronesTested: number | null; dronesPassed: number | null; failureNote?: string | null; completedAt: string | null; perfCertRequestedOn?: string | null; perfCertDocId?: string | null } | null;
-  payment: {
-    receivedOn: string; amount?: string; bankRef?: string; recordedBy?: { name: string }; amountExpected?: string | null;
-    deductions?: { type: string; amount: string; note: string | null }[]; check?: { due: number; diff: number; matches: boolean } | null;
-  } | null;
+  payments: PaymentRec[];
+  settlement: { cash: number; accepted: number; pending: number; balance: number | null; settled: boolean } | null;
+  invoiceTotal: number | null;
   calendarEvents: { kind: string; googleEventId: string | null; syncError: string | null }[];
   documents: TenderDocument[];
   activityLogs?: { id: string; action: string; createdAt: string; user: { name: string } | null; details?: unknown }[];
   /** Gate passes for the ATP team, by name */
   entryPass?: Record<string, { userId: string | null; status: 'ON_FILE' | 'MISSING' | 'UNKNOWN' }>;
+}
+
+export interface PaymentRec {
+  id: string; receivedOn: string; amount?: string; bankRef?: string; recordedBy?: { name: string }; docIds?: string[];
+  deductions?: { id: string; type: 'TDS' | 'GST_TDS' | 'LD' | 'OTHER'; amount: string; status: 'PENDING' | 'ACCEPTED'; note: string | null }[];
 }
 
 // ── labels ──
@@ -272,4 +276,4 @@ export const daysLeftLabel = (d: number | null) =>
 export const tenderDefaults = (t: Tender | null): Tender | null =>
   t && { ...t, items: t.items ?? [], corrigenda: t.corrigenda ?? [], documents: t.documents ?? [], competitors: t.competitors ?? [], steps: t.steps ?? [] };
 export const orderDefaults = (o: Order | null): Order | null =>
-  o && { ...o, consignments: o.consignments ?? [], extensions: o.extensions ?? [], quantityChanges: o.quantityChanges ?? [], documents: o.documents ?? [], calendarEvents: o.calendarEvents ?? [] };
+  o && { ...o, consignments: o.consignments ?? [], extensions: o.extensions ?? [], quantityChanges: o.quantityChanges ?? [], documents: o.documents ?? [], calendarEvents: o.calendarEvents ?? [], payments: o.payments ?? [] };

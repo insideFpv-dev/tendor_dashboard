@@ -41,6 +41,7 @@ enum DocumentType {
   PERFORMANCE_CERTIFICATE // step 14: performance certificate from the buyer
   EPBG_DOCUMENT       // step 12
   INVOICE_DOCUMENT    // step 15
+  PAYMENT_DOCUMENT    // step 16: bank advice, deduction proof
   CRAC_CERTIFICATE    // step 15: consignee receipt and acceptance certificate from the buyer
   CORRIGENDUM         // a change to the bid on GeM
   REPRESENTATION_LETTER // step 8: representation against a disqualification
@@ -644,7 +645,7 @@ model SupplyOrder {
 
   delivery       Delivery?
   atp            Atp?
-  payment        Payment?
+  payments       Payment[]
   documents      TenderDocument[]
   calendarEvents CalendarEvent[]
 
@@ -696,16 +697,19 @@ model Atp {
 /// Step 14, recorded by Accounts
 model Payment {
   id            String      @id @default(cuid())
-  supplyOrderId String      @unique
+  supplyOrderId String      // an order can be paid in several bank credits
   supplyOrder   SupplyOrder @relation(fields: [supplyOrderId], references: [id], onDelete: Cascade)
   receivedOn    DateTime
   amount        Decimal     @db.Decimal(14, 2)
   bankRef       String      // UTR
   amountExpected Decimal?   @db.Decimal(14, 2)
   deductions    Deduction[]
+  docIds        String[]    @default([]) // supporting documents (bank advice, deduction proof)
   recordedById  String
   recordedBy    User        @relation("PaymentRecordedBy", fields: [recordedById], references: [id])
   createdAt     DateTime    @default(now())
+
+  @@index([supplyOrderId])
 }
 
 /// Settings: days from Surat to a city or state (entered by the team; starts empty)
@@ -892,7 +896,8 @@ model Deduction {
   id        String  @id @default(cuid())
   paymentId String
   payment   Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
-  type      String  // TDS, LD, OTHER
+  type      String  // TDS, GST_TDS, LD, OTHER
+  status    String  @default("ACCEPTED") // PENDING (under review: doesn't reduce the balance) or ACCEPTED
   amount    Decimal @db.Decimal(14, 2)
   note      String?
 

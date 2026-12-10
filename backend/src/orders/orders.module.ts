@@ -25,7 +25,7 @@ import { PrismaService } from '../prisma/prisma.module';
 import { RemindersModule, RemindersService } from '../reminders/reminders.module';
 import { canSeeTender, visibilityWhere } from '../tenders/visibility';
 import {
-  atpCountsError, atpMissing, CRAC_DAYS, deliveredQty, deliveryMissing, epbgAmount, orderNext, paymentCheck, scaleForQuantity, STAGE_LABEL, STEP_OF_STAGE,
+  atpCountsError, atpMissing, CRAC_DAYS, deliveredQty, deliveryMissing, epbgAmount, orderNext, scaleForQuantity, settlement, STAGE_LABEL, STEP_OF_STAGE,
   transitDaysFor, type Stage,
 } from './order-rules';
 
@@ -92,15 +92,19 @@ export class InvoiceDto {
   @IsOptional() @IsDateString() expectedPaymentOn?: string;
   @IsOptional() @IsNumber() @Min(1) @Max(MAX_RUPEES) amount?: number;
 }
+export class DeductionStatusDto {
+  @IsIn(['PENDING', 'ACCEPTED']) status!: 'PENDING' | 'ACCEPTED';
+}
 export class CracDto {
   @IsOptional() @IsDateString() expectedOn?: string;
   @IsOptional() @IsDateString() actualOn?: string;
   @IsOptional() @IsString() @MaxLength(80) number?: string;
 }
 export class DeductionDto {
-  @IsIn(['TDS', 'LD', 'OTHER']) type!: 'TDS' | 'LD' | 'OTHER';
+  @IsIn(['TDS', 'GST_TDS', 'LD', 'OTHER']) type!: 'TDS' | 'GST_TDS' | 'LD' | 'OTHER';
   @IsNumber() @Min(0) @Max(MAX_RUPEES) amount!: number;
-  @IsOptional() @IsString() @MaxLength(200) note?: string;
+  @IsOptional() @IsIn(['PENDING', 'ACCEPTED']) status?: 'PENDING' | 'ACCEPTED';
+  @IsOptional() @IsString() @MaxLength(300) note?: string;
 }
 
 export class UpdateOrderDto {
@@ -123,11 +127,12 @@ export class BomDto {
   @IsString() @MaxLength(140) erpBomName!: string;
 }
 
-const ORDER_DOC_TYPES = ['ORDER_DOCUMENT', 'DELIVERY_CHALLAN', 'ACCEPTANCE_LETTER', 'TRAINING_SHEET', 'ATP_CERTIFICATE', 'ATP_PHOTO', 'PERFORMANCE_CERTIFICATE', 'EPBG_DOCUMENT', 'INVOICE_DOCUMENT', 'CRAC_CERTIFICATE', 'BUYER_LETTER', 'OTHER'] as const;
+const ORDER_DOC_TYPES = ['ORDER_DOCUMENT', 'DELIVERY_CHALLAN', 'ACCEPTANCE_LETTER', 'TRAINING_SHEET', 'ATP_CERTIFICATE', 'ATP_PHOTO', 'PERFORMANCE_CERTIFICATE', 'EPBG_DOCUMENT', 'INVOICE_DOCUMENT', 'CRAC_CERTIFICATE', 'PAYMENT_DOCUMENT', 'BUYER_LETTER', 'OTHER'] as const;
 export class OrderDocsDto {
   @IsIn(ORDER_DOC_TYPES) type!: (typeof ORDER_DOC_TYPES)[number];
   @IsOptional() @IsString() titlesJson?: string;
   @IsOptional() @IsString() consignmentId?: string; // a challan for one lot
+  @IsOptional() @IsString() paymentId?: string; // supporting document for one bank credit
 }
 
 export class AtpDto {
@@ -163,6 +168,7 @@ const DOC_RULES: Record<(typeof ORDER_DOC_TYPES)[number], { edit: string; stages
   EPBG_DOCUMENT: { edit: P.epbg.edit, stages: ['SUPPLY_ORDER', 'DELIVERY', 'ATP', 'COMPLETED', 'INVOICED', 'PAYMENT_RECEIVED'] },
   INVOICE_DOCUMENT: { edit: P.payment.edit, stages: ['COMPLETED', 'INVOICED', 'PAYMENT_RECEIVED'] },
   CRAC_CERTIFICATE: { edit: P.payment.edit, stages: ['COMPLETED', 'INVOICED', 'PAYMENT_RECEIVED'] },
+  PAYMENT_DOCUMENT: { edit: P.payment.edit, stages: ['INVOICED', 'PAYMENT_RECEIVED'] },
   BUYER_LETTER: { edit: P.supplyOrders.edit, stages: ['SUPPLY_ORDER', 'DELIVERY', 'ATP'] },
   OTHER: { edit: P.supplyOrders.edit, stages: ['SUPPLY_ORDER', 'DELIVERY', 'ATP', 'COMPLETED', 'INVOICED'] },
 };
@@ -193,7 +199,7 @@ function parseLines(json: string | undefined): { section: string; item: string; 
 const ORDER_INCLUDE = {
   delivery: { include: { lines: { orderBy: [{ section: 'asc' }, { item: 'asc' }] } } },
   atp: true,
-  payment: { include: { recordedBy: { select: { name: true } }, deductions: true } },
+  payments: { orderBy: { receivedOn: 'asc' }, include: { recordedBy: { select: { name: true } }, deductions: { orderBy: { id: 'asc' } } } },
   calendarEvents: { where: { status: 'SCHEDULED' } },
   epbg: true,
   consignments: { orderBy: { lot: 'asc' } },
@@ -233,7 +239,7 @@ export class OrdersService {
         orderBy: { deliverBy: 'asc' },
         include: {
           delivery: { include: { lines: { select: { section: true, orderedQty: true, deliveredQty: true } } } },
-          atp: true, payment: { select: { receivedOn: true, amount: true } },
+          atp: true, payments: { select: { receivedOn: true, amount: true } },
           consignments: { select: { qty: true, status: true, challanDocId: true } }, epbg: { select: { id: true } },
           documents: { select: { type: true, title: true } },
           tender: { select: { id: true, bidNo: true, customerName: true, itemCategory: true, quantity: true, owner: { select: { id: true, name: true } } } },
@@ -257,7 +263,7 @@ export class OrdersService {
           stage: o.stage, stageLabel: STAGE_LABEL[o.stage],
           deliverByDays: o.stage === 'DELIVERY' || o.stage === 'SUPPLY_ORDER' ? daysLeft(o.deliverBy, now) : null,
           dispatchByDays: o.stage === 'DELIVERY' || o.stage === 'SUPPLY_ORDER' ? daysLeft(o.dispatchBy, now) : null,
-          atpAt: o.atp?.at ?? null, paidOn: o.payment?.receivedOn ?? null,
+          atpAt: o.atp?.at ?? null, paidOn: o.stage === 'PAYMENT_RECEIVED' ? o.payments.reduce((m: Date | null, p: { receivedOn: Date }) => (!m || p.receivedOn > m ? p.receivedOn : m), null as Date | null) : null,
           quantity: o.quantity, gemContractNo: o.gemContractNo, epbgDone: !!o.epbg, warrantyEndsOn: o.warrantyEndsOn,
           lotsDelivered: o.consignments.filter((c) => c.status === 'DELIVERED').length, lots: o.consignments.length,
           next: orderNext(o.stage, facts),
@@ -322,9 +328,11 @@ export class OrdersService {
       next: orderNext(o.stage, facts),
       deliveryMissing: o.stage === 'DELIVERY' ? deliveryMissing(facts.delivery) : [],
       atpMissing: o.stage === 'ATP' ? atpMissing(facts.atp) : [],
-      payment: can(P.payment.view)
-        ? o.payment && { ...o.payment, check: o.payment.amountExpected != null ? paymentCheck(Number(o.payment.amountExpected), o.payment.deductions.map((d) => Number(d.amount)), Number(o.payment.amount)) : null }
-        : o.payment ? { receivedOn: o.payment.receivedOn } : null,
+      payments: can(P.payment.view) ? o.payments : o.payments.map((p) => ({ id: p.id, receivedOn: p.receivedOn })),
+      settlement: can(P.payment.view)
+        ? settlement(this.invoiceTotal(o), o.payments.map((p) => ({ amount: Number(p.amount), deductions: p.deductions.map((d) => ({ amount: Number(d.amount), status: d.status })) })))
+        : null,
+      invoiceTotal: can(P.payment.view) ? this.invoiceTotal(o) : null,
       documents: markDuplicates(docs).filter((d) => canViewDocument(d.type, user.permissions)).map(({ fileUrl: _k, sha256: _h, ...d }) => d),
       activityLogs,
     };
@@ -621,36 +629,82 @@ export class OrdersService {
 
   // ───── step 16 · payment ─────
 
-  async payment(id: string, user: AuthUser, dto: PaymentDto) {
+  /** Invoice amount the payments settle: the invoiced amount, else the order value. */
+  private invoiceTotal(o: { invoice: { amount: unknown } | null; orderValue: unknown }) {
+    const v = o.invoice?.amount ?? o.orderValue;
+    return v == null ? null : Number(v);
+  }
+
+  /**
+   * Step 16: record one bank credit (or correct one, with paymentId). Several credits can settle an
+   * invoice; the order moves to Payment received once credits plus accepted deductions cover it.
+   */
+  async payment(id: string, user: AuthUser, dto: PaymentDto, paymentId?: string) {
     const o = await this.load(id, user);
-    if (o.stage !== 'INVOICED') {
-      throw new ConflictException(o.stage === 'PAYMENT_RECEIVED' ? 'The payment is already recorded' : o.stage === 'COMPLETED' ? 'Record the CRAC and the invoice first' : 'Payment opens once the invoice is raised');
-    }
+    if (o.stage !== 'INVOICED' && o.stage !== 'PAYMENT_RECEIVED') throw new ConflictException(o.stage === 'COMPLETED' ? 'Record the invoice first' : 'Payment opens once the invoice is raised');
+    const current = paymentId ? o.payments.find((p) => p.id === paymentId) : null;
+    if (paymentId && !current) throw new NotFoundException();
     const receivedOn = new Date(dto.receivedOn);
-    if (receivedOn > new Date()) throw new BadRequestException('The payment date can’t be in the future');
-    const expected = dto.amountExpected ?? (o.orderValue != null ? Number(o.orderValue) : null);
-    const check = expected != null ? paymentCheck(expected, (dto.deductions ?? []).map((d) => d.amount), dto.amount) : null;
-    await this.prisma.$transaction([
-      this.prisma.payment.create({
-        data: {
-          supplyOrderId: id, receivedOn, amount: dto.amount, bankRef: dto.bankRef.toUpperCase(), recordedById: user.id, amountExpected: expected,
-          deductions: { create: (dto.deductions ?? []).filter((d) => d.amount > 0).map((d) => ({ type: d.type, amount: d.amount, note: d.note?.trim() || null })) },
-        },
-      }),
-      this.prisma.supplyOrder.update({ where: { id }, data: { stage: 'PAYMENT_RECEIVED' } }),
-      this.prisma.tender.update({ where: { id: o.tender.id }, data: { currentStep: PAID } }),
-    ]);
-    await this.done(o.tender.id, 16, user);
-    if (check && !check.matches) {
-      await this.notifications.notify({
-        target: { roles: ['Admin'], permissions: [P.payment.edit] }, actorId: user.id, tenderId: o.tender.id, email: true, type: 'PAYMENT_MISMATCH',
-        message: `Payment for ${o.orderNo} (${o.tender.bidNo}) differs from expected − deductions by ₹${Math.abs(check.diff).toLocaleString('en-IN')} (${check.diff > 0 ? 'more' : 'less'}).`,
-      });
+    if (receivedOn.getTime() > Date.now() + 86_400_000) throw new BadRequestException('The bank credit date can’t be in the future');
+    const bankRef = dto.bankRef.toUpperCase();
+    if (o.payments.some((p) => p.id !== paymentId && p.bankRef.toUpperCase() === bankRef)) throw new BadRequestException('This bank reference (UTR) is already recorded on this order');
+    const deductions = (dto.deductions ?? []).filter((d) => d.amount > 0);
+    const others = o.payments.filter((p) => p.id !== paymentId).map((p) => ({ amount: Number(p.amount), deductions: p.deductions.map((d) => ({ amount: Number(d.amount), status: d.status })) }));
+    const total = this.invoiceTotal(o);
+    const before = settlement(total, others);
+    if (before.balance != null && dto.amount + deductions.reduce((n, d) => n + d.amount, 0) > before.balance + 1) {
+      throw new BadRequestException(`The bank credit and deductions come to more than the ₹${before.balance.toLocaleString('en-IN')} still outstanding`);
     }
-    await this.notifications.notify({
-      target: { roles: ['Admin'], userIds: [o.tender.ownerId ?? o.tender.createdById] }, actorId: user.id, tenderId: o.tender.id,
-      type: 'PAYMENT_RECEIVED', message: `Payment received for supply order ${o.orderNo} (${o.tender.bidNo}) on ${fmtIstDate(receivedOn)}.`,
-    });
+    const data = {
+      receivedOn, amount: dto.amount, bankRef, amountExpected: total,
+      deductions: { create: deductions.map((d) => ({ type: d.type, amount: d.amount, status: d.status ?? 'PENDING', note: d.note?.trim() || null })) },
+    };
+    if (current) {
+      await this.prisma.$transaction([
+        this.prisma.deduction.deleteMany({ where: { paymentId: current.id } }),
+        this.prisma.payment.update({ where: { id: current.id }, data }),
+      ]);
+      await this.log(o.tender.id, user, 'PAYMENT_CORRECTED', { order: o.orderNo, bankRef, amount: dto.amount });
+    } else {
+      await this.prisma.payment.create({ data: { ...data, supplyOrderId: id, recordedById: user.id } });
+      await this.log(o.tender.id, user, 'PAYMENT_RECORDED', { order: o.orderNo, bankRef, amount: dto.amount });
+    }
+    const after = settlement(total, [...others, { amount: dto.amount, deductions: deductions.map((d) => ({ amount: d.amount, status: d.status ?? 'PENDING' })) }]);
+    await this.applySettlement(o, user, after.settled, receivedOn);
+    return { balance: after.balance, settled: after.settled };
+  }
+
+  /** Accept or reject-to-pending a deduction under review. */
+  async setDeductionStatus(id: string, deductionId: string, user: AuthUser, status: 'PENDING' | 'ACCEPTED') {
+    const o = await this.load(id, user);
+    const d = o.payments.flatMap((p) => p.deductions).find((x) => x.id === deductionId);
+    if (!d) throw new NotFoundException();
+    await this.prisma.deduction.update({ where: { id: deductionId }, data: { status } });
+    await this.log(o.tender.id, user, 'DEDUCTION_' + status, { order: o.orderNo, type: d.type, amount: Number(d.amount) });
+    const fresh = await this.load(id, user);
+    const s = settlement(this.invoiceTotal(fresh), fresh.payments.map((p) => ({ amount: Number(p.amount), deductions: p.deductions.map((x) => ({ amount: Number(x.amount), status: x.status })) })));
+    await this.applySettlement(fresh, user, s.settled, new Date());
+  }
+
+  /** Moves the order to Payment received when settled, and back to Invoiced if a correction reopens it. */
+  private async applySettlement(o: { id: string; stage: Stage; orderNo: string | null; tender: { id: string; bidNo: string; ownerId: string | null; createdById: string } }, user: AuthUser, settled: boolean, on: Date) {
+    if (settled && o.stage === 'INVOICED') {
+      await this.prisma.$transaction([
+        this.prisma.supplyOrder.update({ where: { id: o.id }, data: { stage: 'PAYMENT_RECEIVED' } }),
+        this.prisma.tender.update({ where: { id: o.tender.id }, data: { currentStep: PAID } }),
+      ]);
+      await this.done(o.tender.id, 16, user);
+      await this.notifications.notify({
+        target: { roles: ['Admin'], userIds: [o.tender.ownerId ?? o.tender.createdById] }, actorId: user.id, tenderId: o.tender.id,
+        type: 'PAYMENT_RECEIVED', message: `Payment settled for supply order ${o.orderNo} (${o.tender.bidNo}) on ${fmtIstDate(on)}.`,
+      });
+    } else if (!settled && o.stage === 'PAYMENT_RECEIVED') {
+      await this.prisma.$transaction([
+        this.prisma.supplyOrder.update({ where: { id: o.id }, data: { stage: 'INVOICED' } }),
+        this.prisma.tender.update({ where: { id: o.tender.id }, data: { currentStep: 16 } }),
+      ]);
+      await this.log(o.tender.id, user, 'PAYMENT_REOPENED', { order: o.orderNo });
+    }
   }
 
   // ───── step 12 · ePBG (Accounts; alongside delivery) ─────
@@ -780,13 +834,14 @@ export class OrdersService {
 
   // ───── documents ─────
 
-  async uploadDocuments(id: string, user: AuthUser, type: (typeof ORDER_DOC_TYPES)[number], files: Express.Multer.File[], titles: string[], consignmentId?: string) {
+  async uploadDocuments(id: string, user: AuthUser, type: (typeof ORDER_DOC_TYPES)[number], files: Express.Multer.File[], titles: string[], consignmentId?: string, paymentId?: string) {
     const rule = DOC_RULES[type];
     if (!user.permissions.includes(rule.edit)) throw new ForbiddenException('You do not have permission for this action');
     const o = await this.load(id, user);
     if (!rule.stages.includes(o.stage)) throw new ConflictException(`These documents can be added at the ${rule.stages.map((s) => STAGE_LABEL[s]).join(' or ')} stage only`);
     if (!files?.length) throw new BadRequestException('Choose at least one file');
     if (consignmentId && (type !== 'DELIVERY_CHALLAN' || !o.consignments.some((c) => c.id === consignmentId))) throw new BadRequestException('Lot not found');
+    if (paymentId && (type !== 'PAYMENT_DOCUMENT' || !o.payments.some((p) => p.id === paymentId))) throw new BadRequestException('Payment record not found');
     for (const f of files) {
       if (!ALLOWED_MIME.includes(f.mimetype)) throw new BadRequestException(`${f.originalname}: use PDF, Word, Excel, JPG, PNG or ZIP`);
       if (f.size > MAX_FILE_BYTES) throw new BadRequestException(`${f.originalname} is larger than 25 MB`);
@@ -817,6 +872,11 @@ export class OrdersService {
     await this.log(o.tender.id, user, 'ORDER_DOCUMENTS', { order: o.orderNo, type, files: saved });
     if (type === 'DELIVERY_CHALLAN' && consignmentId) {
       await this.prisma.consignment.update({ where: { id: consignmentId }, data: { challanDocId: lastId } });
+    }
+    if (type === 'PAYMENT_DOCUMENT' && paymentId) {
+      const ids = (await this.prisma.tenderDocument.findMany({ where: { supplyOrderId: id, type, fileName: { in: files.map((f) => f.originalname) } }, orderBy: { uploadedAt: 'desc' }, take: files.length, select: { id: true } })).map((d) => d.id);
+      const p = o.payments.find((x) => x.id === paymentId)!;
+      await this.prisma.payment.update({ where: { id: paymentId }, data: { docIds: [...new Set([...(p.docIds ?? []), ...ids])] } });
     }
     if (type === 'PERFORMANCE_CERTIFICATE') await this.prisma.atp.updateMany({ where: { supplyOrderId: id }, data: { perfCertDocId: lastId } });
     if (type === 'ATP_CERTIFICATE' || type === 'TRAINING_SHEET') await this.completeIfReady(id, user);
@@ -1051,10 +1111,22 @@ export class OrdersController {
 
   // Step 16
   @Post(':id/payment')
-  @HttpCode(204)
   @RequirePermissions(P.payment.edit)
   payment(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: PaymentDto) {
     return this.orders.payment(id, u, dto);
+  }
+
+  @Put(':id/payments/:pid')
+  @RequirePermissions(P.payment.edit)
+  correctPayment(@Param('id') id: string, @Param('pid') pid: string, @CurrentUser() u: AuthUser, @Body() dto: PaymentDto) {
+    return this.orders.payment(id, u, dto, pid);
+  }
+
+  @Patch(':id/deductions/:did')
+  @HttpCode(204)
+  @RequirePermissions(P.payment.edit)
+  deductionStatus(@Param('id') id: string, @Param('did') did: string, @CurrentUser() u: AuthUser, @Body() dto: DeductionStatusDto) {
+    return this.orders.setDeductionStatus(id, did, u, dto.status);
   }
 
   // Documents (permission checked per type in the service)
@@ -1066,7 +1138,7 @@ export class OrdersController {
       const v = JSON.parse(dto.titlesJson ?? '[]');
       titles = Array.isArray(v) ? v.map((x) => String(x ?? '')) : [];
     } catch { /* no titles */ }
-    return this.orders.uploadDocuments(id, u, dto.type, files, titles, dto.consignmentId);
+    return this.orders.uploadDocuments(id, u, dto.type, files, titles, dto.consignmentId, dto.paymentId);
   }
 
   @Delete(':id/documents/:docId')
