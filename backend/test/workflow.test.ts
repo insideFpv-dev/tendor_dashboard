@@ -130,22 +130,22 @@ test('reading order: pieces sorted top to bottom, left to right', () => {
   );
 });
 
-test('IST: a bid closing 18-12-2026 14:00 is stored once as UTC and shown as 2:00 pm IST', () => {
+test('IST: a bid closing 18-12-2026 14:00 is stored once as UTC and shown as 14:00 IST', () => {
   // PDF text → stored value
   const { fields } = parseGemBidText('Bid End Date/Time 18-12-2026 14:00:00\nDated: 27-11-2026');
   assert.equal(fields.bidEndDate?.toISOString(), '2026-12-18T08:30:00.000Z');
-  assert.equal(fmtIst(fields.bidEndDate), '18 Dec 2026, 2:00 pm IST');
+  assert.equal(fmtIst(fields.bidEndDate), '18 Dec 2026, 14:00 IST');
   assert.equal(fmtIstDate(fields.bidReleaseDate), '27 Nov 2026'); // was shown as 26 Nov
 
-  // Browser form round trip: the field shows 14:00 and saving it keeps 14:00 (was 8:30 am, then 3:00 am)
+  // Browser form round trip: the field shows 14:00 and saving it keeps 14:00 (was 08:30, then 03:00)
   const stored = '2026-12-18T08:30:00.000Z';
   assert.equal(webIst.toIstInput(stored, 'datetime-local'), '2026-12-18T14:00');
   assert.equal(webIst.fromIstInput(webIst.toIstInput(stored, 'datetime-local')), stored);
   assert.equal(webIst.fromIstInput('2026-12-18T14:00'), stored);
-  assert.equal(webIst.fmtDateTime(stored), '18 Dec 2026, 2:00 pm IST');
-  assert.equal(webIst.fmtDateTime('2027-01-16T00:56:00.000Z'), '16 Jan 2027, 6:26 am IST');
-  assert.equal(webIst.fmtDateTime('2026-12-16T06:30:00.000Z'), '16 Dec 2026, 12:00 pm IST');
-  assert.equal(webIst.fmtDateTime('2026-12-15T18:30:00.000Z'), '16 Dec 2026, 12:00 am IST');
+  assert.equal(webIst.fmtDateTime(stored), '18 Dec 2026, 14:00 IST');
+  assert.equal(webIst.fmtDateTime('2027-01-16T00:56:00.000Z'), '16 Jan 2027, 06:26 IST');
+  assert.equal(webIst.fmtDateTime('2026-12-16T06:30:00.000Z'), '16 Dec 2026, 12:00 IST');
+  assert.equal(webIst.fmtDateTime('2026-12-15T18:30:00.000Z'), '16 Dec 2026, 00:00 IST');
 
   // Date-only fields: 27 Nov stays 27 Nov
   const release = webIst.fromIstInput('2026-11-27')!;
@@ -318,7 +318,7 @@ test('14-step flow: steps unlock in order and on their dates (Part B, audit A2)'
   // The audit case: who qualified before the TEC day, final prices before the bid closes
   assert.match(f.blockedReason('qualification', at(8), dec5, fmt)!, /from 16 Dec 2026/);
   assert.equal(f.blockedReason('qualification', at(8), new Date('2026-12-16T09:00:00+05:30'), fmt), null);
-  assert.match(f.blockedReason('final', at(9), new Date('2026-12-17T10:00:00+05:30'), fmt)!, /after the bid closes on 18 Dec 2026, 2:00 pm IST/);
+  assert.match(f.blockedReason('final', at(9), new Date('2026-12-17T10:00:00+05:30'), fmt)!, /after the bid closes on 18 Dec 2026, 14:00 IST/);
   assert.equal(f.blockedReason('final', at(9), new Date('2026-12-18T14:05:00+05:30'), fmt), null);
   // Applying after the bid closed is refused
   assert.match(f.blockedReason('apply', at(4), new Date('2026-12-19T10:00:00+05:30'), fmt)!, /closed/);
@@ -566,7 +566,7 @@ test('ERPNext: BOM items become deliverables grouped by section; calendar invite
   assert.equal(claims.exp, 4600);
   const body = eventBody({ summary: 'TEC', description: '', location: 'Dehradun', start: new Date('2026-12-18T14:00:00+05:30'), end: new Date('2026-12-18T16:00:00+05:30'), attendees: ['Trials@insidefpv.com', 'trials@insidefpv.com', ''] });
   assert.equal(body.start.timeZone, 'Asia/Kolkata');
-  assert.equal(body.start.dateTime, '2026-12-18T08:30:00.000Z'); // 2:00 pm IST
+  assert.equal(body.start.dateTime, '2026-12-18T08:30:00.000Z'); // 14:00 IST
   assert.deepEqual(body.attendees, [{ email: 'trials@insidefpv.com' }]);
 });
 
