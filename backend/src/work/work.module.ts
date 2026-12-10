@@ -10,6 +10,7 @@ import { CalendarSyncService } from '../integrations/integrations.module';
 import { PrismaService } from '../prisma/prisma.module';
 import { visibilityWhere } from '../tenders/visibility';
 import { hasEntryPassId } from '../records/doc-rules';
+import { STEPS } from '../flow/steps';
 import { byDue, reasonGroup, tasksFor, upcoming, waitingOnOthers, type Task, type WorkTender } from './work-rules';
 
 const DAY = 86_400_000;
@@ -244,6 +245,72 @@ export class WorkService {
 
   // ───── Reports ─────
 
+  /**
+   * One row per visible bid with the dates and amounts the Reports page needs; the page filters,
+   * groups and drills down in the browser. Amounts the user may not see are null (and flagged in `can`).
+   */
+  async reportRecords(user: AuthUser) {
+    const can = (p: string) => user.permissions.includes(p);
+    const seeQuote = can(P.apply.view);
+    const seeCost = can(P.costing.view);
+    const seeOrder = can(P.supplyOrders.view) || can(P.payment.view);
+    const seePay = can(P.payment.view);
+    const rows = await this.prisma.tender.findMany({
+      where: visibilityWhere(user),
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true, bidNo: true, state: true, currentStep: true, createdAt: true, bidEndDate: true, appliedAt: true, qualified: true,
+        quotedPrice: true, costPrice: true, reverseAuction: true, itemCategory: true, quantity: true, organisation: true, customerName: true,
+        noBidReason: true, lostReason: true, noBidCategory: true, lossCategory: true,
+        customer: { select: { id: true, unitName: true, organisation: true } },
+        owner: { select: { id: true, name: true, role: { select: { name: true } } } },
+        techDecisions: { orderBy: { createdAt: 'desc' }, take: 1, select: { decision: true, createdAt: true } },
+        stepLogs: { where: { action: 'DONE', step: { in: [2, 10] } }, select: { step: true, at: true } },
+        competitors: { where: { competitor: { isOurCompany: true } }, select: { finalPrice: true } },
+        supplyOrder: {
+          select: {
+            id: true, orderNo: true, orderDate: true, deliverBy: true, orderValue: true, stage: true,
+            extensions: { where: { approved: true }, orderBy: { newDeliverBy: 'desc' }, take: 1, select: { newDeliverBy: true } },
+            delivery: { select: { doneAt: true } }, atp: { select: { completedAt: true } },
+            invoice: { select: { invoiceDate: true, expectedPaymentOn: true, cracDate: true } },
+            payment: { select: { receivedOn: true, amount: true } }, epbg: { select: { validUntil: true } },
+          },
+        },
+      },
+    });
+    const day = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
+    const num = (v: unknown, ok: boolean) => (ok && v != null ? Number(v) : null);
+    const OUTCOME: Record<string, string> = { OPEN: 'Open', WON: 'Won', WON_MATCHED: 'Won', LOST: 'Lost', DISQUALIFIED: 'Lost', NO_BID: 'Passed', CANCELLED: 'Cancelled' };
+    const ORDER_STAGE: Record<string, string> = { SUPPLY_ORDER: 'Supply Order', DELIVERY: 'Delivery', ATP: 'ATP', COMPLETED: 'CRAC & Invoice', INVOICED: 'Payment', PAYMENT_RECEIVED: 'Warranty' };
+    const records = rows.map((t) => {
+      const o = t.supplyOrder;
+      const outcome = OUTCOME[t.state] ?? 'Open';
+      const decision = t.stepLogs.find((l) => l.step === 2)?.at ?? t.techDecisions[0]?.createdAt ?? null;
+      const final = t.competitors[0]?.finalPrice ?? null;
+      const wonValue = outcome === 'Won' ? (o?.orderValue ?? final ?? t.quotedPrice) : null;
+      const m = outcome === 'Won' && seeCost ? margin(final ?? t.quotedPrice, t.costPrice) : null;
+      const stage = o ? ORDER_STAGE[o.stage] ?? 'Supply Order' : outcome === 'Open' ? (STEPS[t.currentStep - 1]?.title ?? 'Open') : outcome === 'Won' ? 'Supply Order' : outcome;
+      const invoice = o?.invoice ?? null;
+      const payDue = invoice ? invoice.expectedPaymentOn ?? new Date(invoice.invoiceDate.getTime() + 30 * DAY) : null;
+      return {
+        id: t.id, bidNo: t.bidNo, uploaded: day(t.createdAt), close: day(t.bidEndDate),
+        customerId: t.customer?.id ?? null, customer: t.customer?.unitName ?? t.customerName ?? '—',
+        org: t.customer?.organisation ?? t.organisation ?? '—', category: t.itemCategory ?? '—', quantity: t.quantity,
+        ownerId: t.owner?.id ?? null, owner: t.owner?.name ?? 'Unassigned', team: t.owner?.role.name ?? '—',
+        decision: day(decision), pass: t.techDecisions[0]?.decision === 'YES' || t.currentStep >= 3, submitted: day(t.appliedAt),
+        qualified: t.qualified === true, outcome, resolved: day(t.stepLogs.find((l) => l.step === 10)?.at),
+        ra: t.reverseAuction == null ? null : t.reverseAuction ? 'Yes' : 'No', stage,
+        reason: reasonGroup({ ...t, techSaidNo: t.techDecisions[0]?.decision === 'NO' }) ?? '',
+        quoted: num(t.quotedPrice, seeQuote), won: num(wonValue, seeOrder || seeQuote), marginPct: m?.pct ?? null,
+        orderId: o?.id ?? null, orderNo: o?.orderNo ?? null, so: day(o?.orderDate), orderValue: num(o?.orderValue, seeOrder),
+        deliveryDue: day(o?.extensions[0]?.newDeliverBy ?? o?.deliverBy), delivered: day(o?.delivery?.doneAt), atp: day(o?.atp?.completedAt),
+        invoice: day(invoice?.invoiceDate), payDue: day(payDue), paid: day(o?.payment?.receivedOn), received: num(o?.payment?.amount ?? (invoice ? 0 : null), seePay),
+        epbg: day(o?.epbg?.validUntil),
+      };
+    });
+    return { asOf: new Date().toISOString(), can: { quoted: seeQuote, cost: seeCost, order: seeOrder, payment: seePay }, records };
+  }
+
   async reports(user: AuthUser, f: { months?: number; org?: string; item?: string } = {}) {
     const can = (p: string) => user.permissions.includes(p);
     const now = new Date();
@@ -363,6 +430,12 @@ export class WorkController {
   @RequirePermissions(P.documents.view)
   documents(@CurrentUser() u: AuthUser, @Query('type') type?: string, @Query('stage') stage?: string, @Query('q') q?: string) {
     return this.work.documents(u, { type, stage, q });
+  }
+
+  @Get('reports/records')
+  reportRecords(@CurrentUser() u: AuthUser) {
+    if (!u.permissions.includes(P.reports.view)) throw new ForbiddenException('You do not have permission for this action');
+    return this.work.reportRecords(u);
   }
 
   @Get('reports')
