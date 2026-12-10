@@ -175,7 +175,7 @@ export function ApplyForm({ tender, onDone }: Props) {
   );
 }
 
-// ───────────── Step 5 · Sales: pre-bid (optional) ─────────────
+// ───────────── Step 5 · Sales: pre-bid (required) ─────────────
 
 export function PrebidForm({ tender, onDone }: Props) {
   const { submit, error, busy } = useStep(tender.id, onDone);

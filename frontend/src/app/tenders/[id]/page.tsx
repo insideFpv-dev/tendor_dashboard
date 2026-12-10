@@ -59,7 +59,7 @@ const DEPT: Record<number, string> = {
   11: 'Sales', 12: 'Accounts', 13: 'Sales', 14: 'Tech + Sales', 15: 'Accounts', 16: 'Accounts',
 };
 const STATUS_TEXT: Record<StepStatus, [string, string]> = {
-  done: ['Completed', 'good'], now: ['Action required', 'pending'], optional: ['Optional', ''],
+  done: ['Completed', 'good'], now: ['Action required', 'pending'], todo: ['To do', 'pending'], optional: ['Optional', ''],
   locked: ['Locked', ''], skipped: ['Skipped', ''], closed: ['Closed here', 'bad'],
 };
 const WIDE = new Set([1, 2, 4, 6, 8, 9]);
@@ -498,7 +498,7 @@ function PhasePane({ t, reload, phase, canSee, onOpen }: {
       if (s.n === 11 && needOrder) return <button type="button" className="linkish strong" onClick={() => setAdding(true)}>Enter order →</button>;
       return <span className="muted">—</span>;
     }
-    const mine = s.status !== 'done' && canAct(s.n) && live;
+    const mine = (s.status === 'now' || s.status === 'todo') && canAct(s.n) && live;
     return <button type="button" className={`linkish${mine ? ' strong' : ''}`} onClick={() => onOpen(s.n)}>{mine ? 'Open →' : 'View ↗'}</button>;
   }
   const assignee = (s: StepRow) => s.done?.by ?? (s.n === 2 || s.n === 3 ? t.techAssignee?.name : s.n <= 9 ? t.owner?.name : null) ?? '—';
@@ -729,7 +729,7 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
     case 5: {
       const beforeClose = !t.bidEndDate || new Date() < new Date(t.bidEndDate);
       return (
-        <Editable canEdit={open && beforeClose && can('prebid.edit')} hasValue={t.prebidHeld != null || t.prebidAttending != null}
+        <Editable canEdit={open && (beforeClose || t.currentStep === 5) && can('prebid.edit')} hasValue={t.prebidHeld != null || t.prebidAttending != null}
           form={<PrebidForm tender={t} onDone={reload} />}
           summary={t.prebidHeld === false ? <p style={{ margin: 0 }}>No pre-bid meeting for this bid.</p> : (
             <dl className="facts">

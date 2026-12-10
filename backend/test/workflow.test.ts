@@ -304,7 +304,7 @@ test('14-step flow: steps unlock in order and on their dates (Part B, audit A2)'
 
   // In order
   assert.equal(f.blockedReason('submit', at(1), dec5, fmt), null);
-  assert.match(f.blockedReason('cost', at(2), dec5, fmt)!, /unlocks after step 2/);
+  assert.match(f.blockedReason('cost', at(2), dec5, fmt)!, /unlocks after Feasibility/);
   assert.match(f.blockedReason('review', at(3), dec5, fmt)!, /already done/);
   assert.equal(f.blockedReason('apply', at(4), dec5, fmt), null);
   // Pre-bid: optional, any time before the bid closes
@@ -331,11 +331,17 @@ test('14-step flow: steps unlock in order and on their dates (Part B, audit A2)'
   // Step 6 is complete only with date, place, PM and both sides
   assert.equal(f.tecTeamComplete(at(6, { projectManagerId: 'u1', salesAttendees: 1, techAttendees: 0 })), false);
   assert.equal(f.tecTeamComplete(at(6, { projectManagerId: 'u1', salesAttendees: 1, techAttendees: 1 })), true);
+  // Pre-bid is required: at step 5 the TEC team waits for it, and it can still be recorded after the bid closes
+  assert.match(f.blockedReason('tecSales', at(5), dec5, fmt)!, /pre-bid first/);
+  assert.equal(f.blockedReason('prebid', at(5), new Date('2026-12-19T10:00:00+05:30'), fmt), null);
+  assert.match(f.blockedReason('prebid', at(6), new Date('2026-12-19T10:00:00+05:30'), fmt)!, /closed/);
 
   // Overview statuses
   const st = (n: number, over: object) => f.stepStatus(n, { ...base, ...over } as never);
   assert.deepEqual([1, 6, 7, 8].map((n) => st(n, { currentStep: 7 })), ['done', 'done', 'now', 'locked']);
-  assert.equal(st(5, { currentStep: 7 }), 'optional');
+  assert.equal(st(5, { currentStep: 7 }), 'todo'); // required, still open
+  assert.equal(st(5, { currentStep: 5 }), 'now');
+  assert.equal(st(7, { currentStep: 5 }), 'todo');
   assert.equal(st(5, { currentStep: 7, prebid: 'attending' }), 'done');
   assert.deepEqual([1, 2, 3].map((n) => st(n, { currentStep: 2, state: 'NO_BID' })), ['done', 'closed', 'skipped']);
   assert.deepEqual([10, 11, 12].map((n) => st(n, { currentStep: 11, state: 'WON' })), ['done', 'now', 'locked']);

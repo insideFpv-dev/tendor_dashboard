@@ -155,18 +155,19 @@ export class FlowService {
       + await this.prisma.tenderCompanyDocument.count({ where: { tenderId: id } }); // uploaded, or attached from Company documents
     if (!docs) throw new BadRequestException('Attach the application documents first (technical bid, BOQ, certificates…)');
     const total = this.perItem(t, dto.prices, dto.quotedPrice, 'quoted');
-    await this.prisma.$transaction([
+    // Pre-bid is required: if it isn't recorded yet, the flow waits for it before the TEC team
+    const prebidDone = t.prebidHeld === false || t.prebidAttending != null;
       ...(dto.prices ?? []).map((p) => this.prisma.bidItem.update({ where: { id: p.itemId }, data: { quotedPerUnit: p.perUnit } })),
-      this.prisma.tender.update({ where: { id }, data: { quotedPrice: total, appliedAt: new Date(), currentStep: 6, status: 'TEAM_ASSIGNMENT' } }),
+      this.prisma.tender.update({ where: { id }, data: { quotedPrice: total, appliedAt: new Date(), currentStep: prebidDone ? 6 : 5, status: 'TEAM_ASSIGNMENT' } }),
     ]);
     await this.done(id, 4, user);
     await this.notifications.notify({
       target: { roles: ['Admin'], permissions: [P.tecTech.edit] }, actorId: user.id, tenderId: id,
-      type: 'APPLIED', message: `${t.bidNo} has been applied on GeM. Next: the TEC team.`,
+      type: 'APPLIED', message: `${t.bidNo} has been applied on GeM. Next: ${prebidDone ? 'the TEC team' : 'record the pre-bid'}.`,
     });
   }
 
-  // ──────────────── Step 5 · Sales: pre-bid (optional, any time before the bid closes) ────────────────
+  // ──────────────── Step 5 · Sales: pre-bid (required; any time before the bid closes, and after Apply the flow waits for it) ────────────────
 
   async prebid(id: string, user: AuthUser, dto: PrebidDto) {
     const t = await this.load(id, user, 'prebid');
@@ -194,6 +195,7 @@ export class FlowService {
       ...(when ? [this.prisma.calendarEvent.create({ data: { tenderId: id, kind: 'PREBID', start: when, location: dto.prebidVenue } })] : []),
     ]);
     await this.done(id, 5, user, dto.kind.toUpperCase());
+    if (t.currentStep === 5) await this.prisma.tender.update({ where: { id }, data: { currentStep: 6, status: 'TEAM_ASSIGNMENT' } });
     if (attending && ids.length) {
       await this.notifications.notify({
         target: { roles: ['Admin'], userIds: ids }, actorId: user.id, tenderId: id, type: 'PREBID_ATTENDEE',

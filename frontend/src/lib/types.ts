@@ -2,7 +2,7 @@
 
 export type TenderState = 'OPEN' | 'NO_BID' | 'WON' | 'WON_MATCHED' | 'LOST' | 'DISQUALIFIED' | 'CANCELLED';
 export const isWon = (s: TenderState) => s === 'WON' || s === 'WON_MATCHED';
-export type StepStatus = 'done' | 'now' | 'optional' | 'locked' | 'skipped' | 'closed';
+export type StepStatus = 'done' | 'now' | 'todo' | 'optional' | 'locked' | 'skipped' | 'closed';
 
 export interface AuthUser {
   id: string;

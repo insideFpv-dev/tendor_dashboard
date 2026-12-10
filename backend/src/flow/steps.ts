@@ -5,7 +5,8 @@
  */
 
 export type State = 'OPEN' | 'NO_BID' | 'WON' | 'WON_MATCHED' | 'LOST' | 'DISQUALIFIED' | 'CANCELLED';
-export type StepStatus = 'done' | 'now' | 'optional' | 'locked' | 'skipped' | 'closed';
+/** todo = required and already open, but not the current step (pre-bid and competitors can be done early). */
+export type StepStatus = 'done' | 'now' | 'todo' | 'optional' | 'locked' | 'skipped' | 'closed';
 
 export interface StepDef { n: number; title: string; who: string; tab: 'bid' | 'tec' | 'final' | 'order' }
 
@@ -88,10 +89,12 @@ export function blockedReason(action: Action, f: FlowFacts, now: Date, fmt: Fmt)
     case 'query':
       return f.currentStep >= 4 && f.currentStep <= 9 ? null : 'Buyer queries can be recorded once the bid is applied on GeM, until final bidding.';
     case 'prebid':
-      if (bidClosed) return `The bid closed on ${fmt.dateTime(f.bidEndDate!)}, so the pre-bid can no longer be recorded.`;
+      // Pre-bid is required: once the flow waits on it, it can still be recorded after closing (e.g. "no pre-bid")
+      if (bidClosed && f.currentStep !== 5) return `The bid closed on ${fmt.dateTime(f.bidEndDate!)}, so the pre-bid can no longer be recorded.`;
       return null;
     case 'tecSales':
     case 'tecTech':
+      if (f.currentStep === 5) return 'Record the pre-bid first: attending, not attending, or no pre-bid.';
       if (f.currentStep < 6) return 'The TEC team unlocks once the bid is applied on GeM.';
       if (f.currentStep > 7) return 'The TEC team can’t be changed after the TEC result is recorded.';
       return null;
@@ -126,8 +129,11 @@ export function blockedReason(action: Action, f: FlowFacts, now: Date, fmt: Fmt)
 export function stepStatus(n: number, f: FlowFacts): StepStatus {
   const won = isWon(f.state);
   if (n === 5) {
+    // Required (Dec 2026). Can be recorded early; after Apply on GeM the flow waits for it.
     if (f.prebid !== 'none') return 'done';
-    return f.state !== 'OPEN' && !won ? 'skipped' : f.currentStep > 9 ? 'skipped' : 'optional';
+    if (f.state !== 'OPEN' && !won) return 'skipped';
+    if (f.currentStep === 5) return 'now';
+    return f.currentStep > 9 ? 'skipped' : 'todo';
   }
   // ePBG runs alongside delivery once the supply order is saved
   if (n === 12 && won && f.currentStep >= 12) return f.epbgDone ? 'done' : 'now';
@@ -145,7 +151,7 @@ export function stepStatus(n: number, f: FlowFacts): StepStatus {
   }
   if (n < f.currentStep) return 'done';
   if (n === f.currentStep) return 'now';
-  if (n === 7) return f.competitors > 0 ? 'done' : 'optional'; // open from upload
+  if (n === 7) return f.competitors > 0 ? 'done' : 'todo'; // required; open from upload
   return 'locked';
 }
 
@@ -162,6 +168,7 @@ export function nextAction(f: FlowFacts, now: Date, fmt: Fmt): { step: number; w
     2: ['Tech', f.onHold ? 'Decide on the bid (on hold)' : 'Feasibility: check the spec and decide'],
     3: ['Tech', 'Enter the cost per unit for each item'],
     4: ['Sales', 'Apply on GeM: documents and quoted price per item'],
+    5: ['Sales', 'Pre-bid: attending, not attending, or no pre-bid'],
     6: ['Sales + Tech', !f.projectManagerId || f.salesAttendees === 0 || !f.tecDateTime
       ? 'Set the TEC date and place, project manager and Sales attendees'
       : 'Tech to pick its TEC attendees'],
