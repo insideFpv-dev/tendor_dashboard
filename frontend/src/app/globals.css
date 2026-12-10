@@ -1122,3 +1122,6 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 .bids-table .stg { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .bids-table .stg .st { white-space: nowrap; max-width: none; display: inline-block; }
 .bids-table .stg .ph-of { display: inline; margin: 0; }
+.bids-table td:nth-child(3) { max-width: 200px; }
+.bids-table td:nth-child(2) { max-width: 170px; }
+.bids-table td:nth-child(7) { white-space: normal; min-width: 92px; }
