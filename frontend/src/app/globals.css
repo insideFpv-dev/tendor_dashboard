@@ -1291,3 +1291,5 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 .lv-filters .seg { height: 40px; align-self: center; }
 .lv-filters input.fb-q { height: 40px; }
 .lv-filters .seg { box-sizing: border-box; } .lv-filters .seg button { display: inline-flex; align-items: center; gap: 6px; }
+.fb-table col.c-bid { width: 15%; } .fb-table col.c-cust { width: 11%; } .fb-table col.c-so { width: 17%; } .fb-table col.c-bom { width: 15%; }
+.fb-table td.r .linkish { text-decoration: none; } .fb-table td.r .linkish:hover { text-decoration: underline; }
