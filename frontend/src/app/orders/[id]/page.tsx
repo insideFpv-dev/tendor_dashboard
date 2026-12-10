@@ -409,7 +409,7 @@ const LOT_LABEL = { PLANNED: 'Planned', DISPATCHED: 'Dispatched', DELIVERED: 'De
 
 function DeliveryTab({ o, reload, removeDoc, canva, erpOn }: { o: Order; reload: () => void; removeDoc: (d: TenderDocument) => Promise<void>; canva: string | null; erpOn: boolean }) {
   const { can } = useAuth();
-  const open = o.stage === 'DELIVERY' || o.stage === 'SUPPLY_ORDER';
+  const open = ['SUPPLY_ORDER', 'DELIVERY', 'ATP'].includes(o.stage);
   const editable = open && can('delivery.edit');
   const [lot, setLot] = useState<Order['consignments'][number] | 'new' | null>(null);
   const [files, setFiles] = useState<TenderDocument['type'] | null>(null);
@@ -718,12 +718,99 @@ function split(names: string[], people: Employee[]) {
 
 function AtpSection({ o, reload, removeDoc, google }: { o: Order; reload: () => void; removeDoc: (d: TenderDocument) => Promise<void>; google: 'sent' | 'error' | 'pending' | null }) {
   const { can } = useAuth();
+  const a = o.atp;
+  // Opens with the delivery once the order is confirmed; stays editable until the invoice
+  const open = ['DELIVERY', 'ATP', 'COMPLETED'].includes(o.stage);
+  const editable = open && can('atp.edit');
+  const [dlg, setDlg] = useState<'details' | 'files' | null>(null);
+  const certs = o.documents.filter((d) => d.type === 'ATP_CERTIFICATE');
+  const photos = o.documents.filter((d) => d.type === 'ATP_PHOTO');
+  const meeting = !!a?.at && !!a.location;
+  const counts = a?.dronesTested != null && a?.dronesPassed != null;
+  const done = !!a?.completedAt;
+  const people = (l: string[] | undefined) => (l?.length ? l.join(', ') : 'Not assigned');
+  const title = done ? 'ATP completed' : !meeting ? 'Schedule the Acceptance Test Procedure' : !counts ? 'Record drones tested and passed' : !certs.length ? 'Attach the drone acceptance certificate' : 'Waiting for the delivery to be marked done';
+  const facts: [string, React.ReactNode][] = [
+    ['ATP date & time', a?.at ? fmtDateTime(a.at) : 'Not scheduled'], ['Place', a?.location || 'Not recorded'],
+    ['Technical team', people(a?.techTeam)], ['Sales team', people(a?.salesTeam)],
+    ['Drones tested', a?.dronesTested ?? '—'], ['Drones passed', a?.dronesPassed ?? '—'],
+  ];
+  return (
+    <>
+      <div className="so-banner">
+        <div>
+          <div className="bp-eyebrow">Tech + Sales{o.stage === 'DELIVERY' ? ' · alongside delivery' : ''}</div>
+          <b>{title}</b>
+          <span className="muted">{o.stage === 'SUPPLY_ORDER' ? 'Opens once the supply order is confirmed.' : done ? `Completed ${fmtDate(a!.completedAt!)}. Warranty starts from this date.` : 'Meeting details, attendees, quantities and the acceptance certificate.'}</span>
+        </div>
+        {google === 'sent' && <span className="tag good">In Google Calendar</span>}
+        {google === 'error' && <span className="tag bad">Google Calendar: not sent</span>}
+        <Status ok={done ? true : null} text={done ? 'Completed' : 'Pending'} />
+        {editable && <button type="button" className="btn pri" onClick={() => setDlg('details')}>{meeting ? 'Edit ATP details' : 'Enter ATP details'} →</button>}
+      </div>
+      {can('atp.edit') && <OfflineStrip orderId={o.id} reload={reload} />}
+
+      <div className="so-ep">
+        <Sec title="ATP Details" sub="Shared record for Technical and Sales"
+          action={editable && meeting ? <button type="button" className="linkish" onClick={() => setDlg('details')}>Edit details ↗</button> : undefined}>
+          <div className="so-grid two">{facts.map(([l, v]) => <div key={l} className="so-fact"><span>{l}</span><b>{v}</b></div>)}</div>
+          {a?.failureNote && <div className="so-notice"><b>What failed:</b> {a.failureNote}</div>}
+          {!a?.at && <p className="hint">The group gets a calendar invite when the Google Calendar sync is on.</p>}
+        </Sec>
+        <div>
+          <Sec title="Drone Acceptance Certificate" sub={`Required · ${certs.length} attachment${certs.length === 1 ? '' : 's'}`}
+            action={editable ? <button type="button" className="btn sm" onClick={() => setDlg('files')}><IconPlus className="i" stroke={2} /> {certs.length ? 'Manage' : 'Attach certificate'}</button> : undefined}>
+            <div className="bp-tw">
+              {certs.length ? certs.map((d) => (
+                <div key={d.id} className="so-doc">
+                  <span className="so-file">{(d.fileName.split('.').pop() ?? '').slice(0, 4).toUpperCase()}</span>
+                  <div><b>{d.title ?? d.fileName}</b><small className="bp-why">{d.uploadedBy?.name ?? '—'} · {fmtDateTime(d.uploadedAt)}</small></div>
+                  <DocActions tender={o.tender} doc={d} />
+                </div>
+              )) : <div className="so-empty">No certificate attached yet.</div>}
+            </div>
+          </Sec>
+          <Sec title="Test Photos" sub={`Optional · ${photos.length} photo${photos.length === 1 ? '' : 's'}`}
+            action={editable ? <button type="button" className="btn sm" onClick={() => setDlg('files')}><IconPlus className="i" stroke={2} /> Add photos</button> : undefined}>
+            {photos.length ? <DocList tender={o.tender} docs={photos} onChanged={reload} /> : <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>No photos yet.</p>}
+          </Sec>
+        </div>
+      </div>
+
+      {a && (a.techTeam.length + a.salesTeam.length > 0) && (
+        <Sec title="Entry Passes" sub="Who goes to the site">
+          <EntryPassTable supplyOrderId={o.id} people={[...a.techTeam.map((n) => ({ n, side: 'Tech' })), ...a.salesTeam.map((n) => ({ n, side: 'Sales' }))].map(({ n, side }) => ({
+            name: n, side, userId: o.entryPass?.[n]?.userId ?? null, status: o.entryPass?.[n]?.status ?? 'UNKNOWN',
+          }))} />
+        </Sec>
+      )}
+
+      <div className="so-foot">
+        <div>
+          <b>{done ? '✓ ATP done' : 'ATP completion checklist'}</b>
+          <span className="muted">
+            {[meeting ? '✓ Meeting details' : 'Meeting details pending', counts ? '✓ Quantities recorded' : 'Recorded quantities pending', certs.length ? '✓ Certificate attached' : 'Certificate pending',
+              ...(o.stage === 'DELIVERY' ? ['Completes once the delivery is marked done'] : [])].join(' · ')}
+          </span>
+        </div>
+        <Status ok={done ? true : null} text={done ? 'Completed' : 'Pending'} />
+      </div>
+
+      {dlg === 'details' && <AtpDialog o={o} reload={reload} onClose={() => setDlg(null)} />}
+      {dlg === 'files' && (
+        <Dialog title="Certificate and Photos" onClose={() => setDlg(null)}>
+          <AtpFiles o={o} editable={editable} canPhoto={editable} reload={reload} removeDoc={removeDoc} />
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+function AtpDialog({ o, reload, onClose }: { o: Order; reload: () => void; onClose: () => void }) {
   const employees = useEmployees();
   const tech = ofRole(employees, 'Tech');
   const sales = ofRole(employees, 'Sales');
   const a = o.atp;
-  const open = o.stage === 'ATP';
-  const editable = open && can('atp.edit');
   const [when, setWhen] = useState(toIstInput(a?.at ?? null, 'datetime-local'));
   const [place, setPlace] = useState(a?.location ?? '');
   const [techIds, setTechIds] = useState<string[]>([]);
@@ -758,6 +845,7 @@ function AtpSection({ o, reload, removeDoc, google }: { o: Order; reload: () => 
         },
       });
       if (r === 'sent') { announceSaved('ATP saved'); reload(); } else announceSaved('ATP kept on this phone; it is sent when online');
+      onClose();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -766,56 +854,23 @@ function AtpSection({ o, reload, removeDoc, google }: { o: Order; reload: () => 
   }
 
   return (
-    <div className={`card stepcard ${open ? 'now' : a?.completedAt ? 'done' : ''}`}>
-      <div className="stepcard-h">
-        <div><div className="eyebrow">Tech + Sales</div><h2 style={{ margin: '2px 0 0' }}>ATP</h2></div>
-        <div className="row">
-          {google === 'sent' && <span className="tag good">In Google Calendar</span>}
-          {google === 'error' && <span className="tag bad">Google Calendar: not sent</span>}
-          {a?.completedAt ? <span className="pill p-good">Completed {fmtDate(a.completedAt)}</span> : <span className="pill p-info">{open ? 'Now' : 'Locked'}</span>}
-        </div>
+    <Dialog title="ATP Details" onClose={onClose}>
+      <div className="form">
+        <Field label="ATP date and time" required type="datetime-local" value={when} onChange={setWhen} />
+        <Field label="Place" required value={place} onChange={setPlace} error={placeError(place)} maxLength={200} />
+        <PeoplePicker label="Tech team" options={tech} value={techIds} onChange={setTechIds} allowOthers others={techOthers} onOthersChange={setTechOthers}
+          placeholder="Type a name and press Enter, or pick from Tech" emptyText="Type a name and press Enter" />
+        <PeoplePicker label="Sales team" options={sales} value={salesIds} onChange={setSalesIds} allowOthers others={salesOthers} onOthersChange={setSalesOthers}
+          placeholder="Type a name and press Enter, or pick from Sales" emptyText="Type a name and press Enter" />
+        <Field label="Drones tested" type="number" inputMode="numeric" min={0} value={tested} onChange={setTested} error={rangeError(tested, 0, 1_000_000)} hint="After the ATP" />
+        <Field label="Drones passed" type="number" inputMode="numeric" min={0} value={passed} onChange={setPassed} error={countsErr || rangeError(passed, 0, 1_000_000)} />
+        {someFailed && <Field label="What failed" full textarea required value={failure} onChange={setFailure} maxLength={2000}
+          hint={`${Number(tested) - Number(passed)} not passed: which drones, what went wrong, what happens next`} />}
       </div>
-      {can('atp.edit') && <OfflineStrip orderId={o.id} reload={reload} />}
-      {!open && !a?.at && <p className="muted" style={{ margin: 0 }}>Opens once the delivery is done.</p>}
-      {editable ? (
-        <>
-          <div className="form">
-            <Field label="ATP date and time" required type="datetime-local" value={when} onChange={setWhen} />
-            <Field label="Place" required value={place} onChange={setPlace} error={placeError(place)} maxLength={200} />
-            <PeoplePicker label="Tech team" options={tech} value={techIds} onChange={setTechIds} allowOthers others={techOthers} onOthersChange={setTechOthers}
-              placeholder="Type a name and press Enter, or pick from Tech" emptyText="Type a name and press Enter" />
-            <PeoplePicker label="Sales team" options={sales} value={salesIds} onChange={setSalesIds} allowOthers others={salesOthers} onOthersChange={setSalesOthers}
-              placeholder="Type a name and press Enter, or pick from Sales" emptyText="Type a name and press Enter" />
-            <Field label="Drones tested" type="number" inputMode="numeric" min={0} value={tested} onChange={setTested} error={rangeError(tested, 0, 1_000_000)} hint="After the ATP" />
-            <Field label="Drones passed" type="number" inputMode="numeric" min={0} value={passed} onChange={setPassed} error={countsErr || rangeError(passed, 0, 1_000_000)} />
-            {someFailed && <Field label="What failed" full textarea required value={failure} onChange={setFailure} maxLength={2000}
-              hint={`${Number(tested) - Number(passed)} not passed: which drones, what went wrong, what happens next`} />}
-          </div>
-          <Footer error={error} busy={busy} label="Save ATP" note={a?.at ? undefined : 'The group gets a calendar invite when the Google Calendar sync is on.'}
-            disabled={!when || !place.trim() || !!placeError(place) || !!countsErr || (someFailed && !failure.trim()) || techIds.length + techOthers.length + salesIds.length + salesOthers.length === 0}
-            onClick={save} />
-        </>
-      ) : a?.at ? (
-        <dl className="facts">
-          <Fact t="Date and time" v={fmtDateTime(a.at)} />
-          <Fact t="Place" v={a.location} />
-          <Fact t="Tech team" v={a.techTeam.join(', ')} />
-          <Fact t="Sales team" v={a.salesTeam.join(', ')} />
-          <Fact t="Drones tested · passed" v={a.dronesTested != null ? `${a.dronesTested} · ${a.dronesPassed ?? '—'}` : null} />
-          {a.failureNote && <Fact t="What failed" v={a.failureNote} />}
-        </dl>
-      ) : null}
-
-      {(open || o.documents.some((d) => d.type === 'ATP_CERTIFICATE' || d.type === 'ATP_PHOTO')) && (
-        <AtpFiles o={o} editable={editable} canPhoto={(open || o.stage === 'COMPLETED') && can('atp.edit')} reload={reload} removeDoc={removeDoc} />
-      )}
-      {a && (a.techTeam.length + a.salesTeam.length > 0) && (
-        <EntryPassTable supplyOrderId={o.id} people={[...a.techTeam.map((n) => ({ n, side: 'Tech' })), ...a.salesTeam.map((n) => ({ n, side: 'Sales' }))].map(({ n, side }) => ({
-          name: n, side, userId: o.entryPass?.[n]?.userId ?? null, status: o.entryPass?.[n]?.status ?? 'UNKNOWN',
-        }))} />
-      )}
-      {a?.completedAt && <PerfCert o={o} reload={reload} removeDoc={removeDoc} />}
-    </div>
+      <Footer error={error} busy={busy} label="Save ATP" note={a?.at ? undefined : 'The group gets a calendar invite when the Google Calendar sync is on.'}
+        disabled={!when || !place.trim() || !!placeError(place) || !!countsErr || (someFailed && !failure.trim()) || techIds.length + techOthers.length + salesIds.length + salesOthers.length === 0}
+        onClick={save} />
+    </Dialog>
   );
 }
 

@@ -146,11 +146,12 @@ export class PaymentDto {
 /** Who may upload each kind of order document, and at which stages. */
 const DOC_RULES: Record<(typeof ORDER_DOC_TYPES)[number], { edit: string; stages: Stage[] }> = {
   ORDER_DOCUMENT: { edit: P.supplyOrders.edit, stages: ['SUPPLY_ORDER', 'DELIVERY'] },
-  DELIVERY_CHALLAN: { edit: P.delivery.edit, stages: ['DELIVERY'] },
-  ACCEPTANCE_LETTER: { edit: P.delivery.edit, stages: ['DELIVERY'] },
-  TRAINING_SHEET: { edit: P.delivery.edit, stages: ['DELIVERY'] },
-  ATP_CERTIFICATE: { edit: P.atp.edit, stages: ['ATP'] },
-  ATP_PHOTO: { edit: P.atp.edit, stages: ['ATP', 'COMPLETED'] },
+  // After the order is confirmed, ePBG, delivery and ATP run side by side
+  DELIVERY_CHALLAN: { edit: P.delivery.edit, stages: ['DELIVERY', 'ATP'] },
+  ACCEPTANCE_LETTER: { edit: P.delivery.edit, stages: ['DELIVERY', 'ATP'] },
+  TRAINING_SHEET: { edit: P.delivery.edit, stages: ['DELIVERY', 'ATP'] },
+  ATP_CERTIFICATE: { edit: P.atp.edit, stages: ['DELIVERY', 'ATP', 'COMPLETED'] },
+  ATP_PHOTO: { edit: P.atp.edit, stages: ['DELIVERY', 'ATP', 'COMPLETED'] },
   PERFORMANCE_CERTIFICATE: { edit: P.atp.edit, stages: ['ATP', 'COMPLETED', 'INVOICED', 'PAYMENT_RECEIVED'] },
   EPBG_DOCUMENT: { edit: P.epbg.edit, stages: ['SUPPLY_ORDER', 'DELIVERY', 'ATP', 'COMPLETED', 'INVOICED', 'PAYMENT_RECEIVED'] },
   INVOICE_DOCUMENT: { edit: P.payment.edit, stages: ['COMPLETED', 'INVOICED'] },
@@ -434,7 +435,7 @@ export class OrdersService {
   /** Fills the deliverables from a Deliverables BOM in ERPNext (keeps delivered quantities of matching lines). */
   async pullBom(id: string, user: AuthUser, name: string) {
     const o = await this.load(id, user);
-    if (o.stage !== 'SUPPLY_ORDER' && o.stage !== 'DELIVERY') throw new ConflictException('The deliverables can be changed until the delivery is done');
+    if (!['SUPPLY_ORDER', 'DELIVERY', 'ATP'].includes(o.stage)) throw new ConflictException('The deliverables can be changed until the order is completed');
     const bom = await this.erp.bom(name, user);
     const delivered = new Map((o.delivery?.lines ?? []).map((l) => [`${l.section}\u0000${l.item}`, l.deliveredQty]));
     const deliveryId = o.delivery?.id ?? (await this.prisma.delivery.create({ data: { supplyOrderId: id } })).id;
@@ -452,7 +453,7 @@ export class OrdersService {
   /** The deliverables table: ordered and delivered quantities (Sales adds or corrects lines too). */
   async saveLines(id: string, user: AuthUser, dto: LinesDto) {
     const o = await this.load(id, user);
-    if (o.stage !== 'SUPPLY_ORDER' && o.stage !== 'DELIVERY') throw new ConflictException('The delivery is already done');
+    if (!['SUPPLY_ORDER', 'DELIVERY', 'ATP'].includes(o.stage)) throw new ConflictException('The delivery can be changed until the order is completed');
     const deliveryId = o.delivery?.id ?? (await this.prisma.delivery.create({ data: { supplyOrderId: id } })).id;
     await this.prisma.$transaction([
       this.prisma.deliveryLine.deleteMany({ where: { deliveryId } }),
@@ -484,6 +485,8 @@ export class OrdersService {
       this.prisma.tender.update({ where: { id: o.tender.id }, data: { currentStep: 14 } }),
     ]);
     await this.done(o.tender.id, 13, user);
+    // The ATP may already be in (it can be recorded alongside the delivery)
+    await this.completeIfReady(id, user);
     await this.notifications.notify({
       target: { roles: ['Admin'], userIds: [o.tender.ownerId ?? o.tender.createdById], permissions: [P.atp.edit] }, actorId: user.id, tenderId: o.tender.id,
       type: 'DELIVERY_DONE', message: `Delivery done for supply order ${o.orderNo} (${o.tender.bidNo}). Next: the ATP.`,
@@ -494,7 +497,7 @@ export class OrdersService {
 
   async saveAtp(id: string, user: AuthUser, dto: AtpDto) {
     const o = await this.load(id, user);
-    if (o.stage !== 'ATP') throw new ConflictException(o.stage === 'DELIVERY' || o.stage === 'SUPPLY_ORDER' ? 'The ATP opens once the delivery is done' : 'The ATP is already complete');
+    if (!['DELIVERY', 'ATP', 'COMPLETED'].includes(o.stage)) throw new ConflictException(o.stage === 'SUPPLY_ORDER' ? 'Confirm the supply order first' : 'The ATP can no longer be changed');
     const countsErr = atpCountsError(dto.dronesTested, dto.dronesPassed);
     if (countsErr) throw new BadRequestException(countsErr);
     const at = new Date(dto.at);
@@ -637,7 +640,7 @@ export class OrdersService {
   // ───── step 13 · delivery: lots, extensions, quantity changes ─────
 
   private openForDelivery(o: { stage: Stage }) {
-    if (o.stage !== 'DELIVERY' && o.stage !== 'SUPPLY_ORDER') throw new ConflictException('The delivery is already done');
+    if (!['SUPPLY_ORDER', 'DELIVERY', 'ATP'].includes(o.stage)) throw new ConflictException('The delivery can be changed until the order is completed');
   }
 
   /** Lots split the order's units: together they may not go over the order quantity. */
