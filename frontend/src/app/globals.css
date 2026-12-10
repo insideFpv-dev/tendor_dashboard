@@ -1374,3 +1374,4 @@ td.r > .linkish, td.r > a.linkish, td.r > button.linkish { justify-content: flex
 [data-theme=dark] .rp-metric:hover, [data-theme=dark] .rp-brow:hover:not(:disabled), [data-theme=dark] .rp-table tr.click:hover td { background: #222; }
 [data-theme=dark] .rp-track { background: #333; }
 .so-metrics strong.sm { font-size: 19px; }
+.rp-table td.r .linkish { text-decoration: none; } .rp-table td.r .linkish:hover { text-decoration: underline; }
