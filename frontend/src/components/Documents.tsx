@@ -240,18 +240,21 @@ export function DocUploader(props: {
     const tooBig = [...files].filter((f) => f.size > MAX_BYTES).map((f) => f.name);
     setError(tooBig.length ? `Larger than 25 MB, not added: ${tooBig.join(', ')}` : '');
     const ok = [...files].filter((f) => f.size <= MAX_BYTES);
-    setItems((prev) => [...prev, ...ok.map((file) => ({ file, title: isBid ? '' : file.name.replace(/\.[^.]+$/, '') }))].slice(0, 20));
+    const picked = ok.map((file) => ({ file, title: isBid ? '' : file.name.replace(/\.[^.]+$/, '') })).slice(0, 20);
+    // Bid files need a document type first; everything else uploads at once, titled by file name
+    if (isBid) setItems((prev) => [...prev, ...picked].slice(0, 20));
+    else if (picked.length) void upload(picked, !tooBig.length);
   }
 
-  async function upload() {
+  async function upload(list = items, clearError = true) {
     setBusy(true);
-    setError('');
+    if (clearError) setError('');
     try {
       const fd = new FormData();
       fd.append('type', props.type);
-      fd.append('titlesJson', JSON.stringify(items.map((i) => i.title)));
+      fd.append('titlesJson', JSON.stringify(list.map((i) => i.title)));
       Object.entries(props.fields ?? {}).forEach(([k, v]) => fd.append(k, v));
-      items.forEach((i) => fd.append('files', i.file));
+      list.forEach((i) => fd.append('files', i.file));
       await api(props.endpoint ?? `/tenders/${props.tender.id}/documents`, { body: fd });
       setItems([]);
       props.onDone();
@@ -268,8 +271,9 @@ export function DocUploader(props: {
     <div className="uploader">
       <label className="drop">
         <IconUpload className="i" stroke={1.8} />
-        <span><b>{props.label ?? 'Choose files'}</b> or drop them here · PDF, Word, Excel, JPG, PNG, ZIP · up to 25 MB each</span>
-        <input type="file" multiple accept={ACCEPT} onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
+        {busy && !isBid ? <span><span className="spin" /> Uploading…</span>
+          : <span><b>{props.label ?? 'Choose files'}</b> or drop them here · PDF, Word, Excel, JPG, PNG, ZIP · up to 25 MB each</span>}
+        <input type="file" multiple accept={ACCEPT} disabled={busy} onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
       </label>
 
       {items.length > 0 && (
@@ -304,7 +308,7 @@ export function DocUploader(props: {
       {items.length > 0 && (
         <div className="row" style={{ marginTop: 12, justifyContent: 'flex-end' }}>
           {missingTitle && <span className="hint">Choose a type for every file.</span>}
-          <button type="button" className="btn pri" disabled={busy || missingTitle} onClick={upload}>
+          <button type="button" className="btn pri" disabled={busy || missingTitle} onClick={() => upload()}>
             {busy ? <span className="spin" /> : <IconUpload className="i" stroke={1.8} />} Upload {items.length} file{items.length === 1 ? '' : 's'}
           </button>
         </div>

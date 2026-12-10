@@ -163,7 +163,7 @@ function FilesDialog({ o, title, type, editable, fields, reload, removeDoc, onCl
       {extra}
       <DocList tender={o.tender} docs={files} canRemove={editable} onRemove={removeDoc} onChanged={reload} empty="No files attached yet" />
       {editable && <div style={{ marginTop: 12 }}><DocUploader tender={o.tender} type={type} endpoint={`/orders/${o.id}/documents`} fields={fields} label="Attach files" onDone={reload} /></div>}
-      <p className="hint">PDF, Word, Excel, JPG, PNG, ZIP · up to 25 MB per file. New files are added; earlier ones stay.</p>
+      <p className="hint">Files upload as soon as you pick them. New files are added; earlier ones stay.</p>
     </Dialog>
   );
 }
