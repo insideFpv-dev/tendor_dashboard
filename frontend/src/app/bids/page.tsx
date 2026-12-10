@@ -169,7 +169,7 @@ export default function BidsPage() {
                     <th style={{ width: 32 }}><input type="checkbox" aria-label="Select all" checked={!!page.length && page.every((t) => checked.includes(t.id))}
                       onChange={(e) => setChecked(e.target.checked ? page.map((t) => t.id) : [])} /></th>
                     <th>Customer</th><th>Item</th><th>Qty</th><th>Stage</th><th>Bid No</th>
-                    <th>Bid Closes {asc ? '↑' : '↓'}</th><th className="num">Left</th><th>Sales PM</th><th className="num">Actions</th>
+                    <th>Bid Closes {asc ? '↑' : '↓'}</th><th>Due</th><th>PM</th><th className="num">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -188,7 +188,7 @@ export default function BidsPage() {
                       <td>{(() => { const g = stageOf(t); return <span className="stg" title={`${g.phase} · ${g.label}`}><span className={`st ${g.cls}`}>{g.label}</span></span>; })()}</td>
                       <td className="mono">{t.bidNo}</td>
                       <td>{fmtShort(t.bidEndDate)}</td>
-                      <td className={`num left ${t.state === 'OPEN' && t.currentStep <= 4 ? t.urgency : ''}`}>
+                      <td className={`left ${t.state === 'OPEN' && t.currentStep <= 4 ? t.urgency : ''}`}>
                         {t.daysLeft == null ? '—' : t.daysLeft >= 0 ? `${t.daysLeft} d` : t.state === 'OPEN' && t.currentStep <= 4 ? 'Closed' : <span className="muted">Closed</span>}
                       </td>
                       <td>

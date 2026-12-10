@@ -17,6 +17,7 @@ import { fmtIst, fmtIstDate } from '../common/ist';
 import { PlaceText, RequiredText } from '../common/validation';
 import { ALLOWED_MIME, canViewDocument, MAX_FILE_BYTES, MAX_FILES_PER_UPLOAD, stageOf } from '../documents/document-rules';
 import { DocumentsModule, StorageService } from '../documents/documents.module';
+import { ExtractionService } from '../documents/extraction.service';
 import { contentMatches, isPdf, markDuplicates, sha256 } from '../documents/file-checks';
 import { CalendarSyncService, ErpService } from '../integrations/integrations.module';
 import { NotificationsModule, NotificationsService } from '../notifications/notifications.module';
@@ -829,7 +830,7 @@ const PDF_LIMIT = { limits: { fileSize: MAX_FILE_BYTES } };
 @Controller('orders')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class OrdersController {
-  constructor(private orders: OrdersService) {}
+  constructor(private orders: OrdersService, private extraction: ExtractionService) {}
 
   @Get()
   list(@CurrentUser() u: AuthUser) {
@@ -839,6 +840,16 @@ export class OrdersController {
   @Get(':id')
   get(@Param('id') id: string, @CurrentUser() u: AuthUser) {
     return this.orders.get(id, u);
+  }
+
+  /** Reads the chosen supply order PDF so the form can fill itself in; nothing is saved. */
+  @Post('read-pdf')
+  @HttpCode(200)
+  @RequirePermissions(P.supplyOrders.edit)
+  @UseInterceptors(FileInterceptor('file', PDF_LIMIT))
+  readPdf(@UploadedFile() file?: Express.Multer.File) {
+    if (!file || !isPdf(file.buffer)) throw new BadRequestException('Choose the supply order PDF');
+    return this.extraction.readOrder(file.buffer);
   }
 
   // Step 11: from a won bid, with the order PDF

@@ -742,3 +742,19 @@ test('daily summary: empty sections are left out, all empty means no email', asy
   assert.ok(!t.includes('payments overdue') && !t.includes('MONEY'));
   assert.match(t, /http:\/\/x\/tenders\/t1/);
 });
+
+test('supply order PDF: GeM contract fields are read for the Add supply order form', async () => {
+  const { parseSupplyOrder, parseDate } = await import('../src/documents/order-parser');
+  const text = readFileSync(join(__dirname, 'fixtures', 'gem-contract.txt'), 'utf8');
+  assert.deepEqual(parseSupplyOrder(text), {
+    gemContractNo: 'GEMC-511687796238960', orderNo: 'GEMC-511687796238960', orderDate: '2025-10-03',
+    quantity: 40, orderValue: 1560000, daysToDeliver: 120, deliveryState: 'Jammu and Kashmir', deliveryCity: 'Kupwara',
+  });
+  // A buyer's own letter
+  assert.deepEqual(parseSupplyOrder('Supply Order No: 1234/Q/DRONE/2026 Dated 05.01.2026\nQty: 12 Nos\nGrand Total Rs. 15,60,000\nWarranty: 2 years\nDelivery period: 90 days\nConsignee: 12 Corps HQ, Jodhpur, Rajasthan'), {
+    orderNo: '1234/Q/DRONE/2026', orderDate: '2026-01-05', quantity: 12, orderValue: 1560000, warrantyMonths: 24, daysToDeliver: 90,
+    deliveryState: 'Rajasthan', deliveryCity: 'Jodhpur',
+  });
+  assert.equal(parseDate('03-Oct-2025'), '2025-10-03');
+  assert.deepEqual(parseSupplyOrder(''), {});
+});

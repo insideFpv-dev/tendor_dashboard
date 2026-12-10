@@ -22,6 +22,41 @@ export function AddOrderDialog(props: { bids: WonBid[]; tenderId?: string; onClo
   const bid = props.bids.find((b) => b.id === tenderId) ?? null;
   const [f, setF] = useState({ orderNo: '', orderDate: '', days: '', city: '', state: '', gem: '', qty: '', value: '', warranty: '' });
   const [file, setFile] = useState<File | null>(null);
+  const [reading, setReading] = useState(false);
+  const [readNote, setReadNote] = useState('');
+
+  /** The PDF is read as soon as it's chosen; what it finds fills only the fields still empty. */
+  async function pickFile(next: File | null) {
+    setFile(next);
+    setReadNote('');
+    if (!next) return;
+    setReading(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', next);
+      const r = await api<{ orderNo?: string; gemContractNo?: string; orderDate?: string; quantity?: number; orderValue?: number;
+        warrantyMonths?: number; daysToDeliver?: number; deliveryCity?: string; deliveryState?: string }>('/orders/read-pdf', { body: fd });
+      const found: [keyof typeof f, string | number | undefined, string][] = [
+        ['orderNo', r.orderNo, 'order number'], ['gem', r.gemContractNo, 'GeM contract no.'], ['qty', r.quantity, 'quantity'],
+        ['value', r.orderValue, 'order value'], ['warranty', r.warrantyMonths, 'warranty'], ['orderDate', r.orderDate, 'order date'],
+        ['days', r.daysToDeliver, 'days to deliver'], ['city', r.deliveryCity, 'city'], ['state', r.deliveryState, 'state'],
+      ];
+      const filled: string[] = [];
+      const notes: string[] = [];
+      const nextF = { ...f };
+      for (const [k, v, label] of found) {
+        if (v == null || v === '') continue;
+        if (k === 'qty' && bid?.quantity && Number(v) > bid.quantity) { notes.push(`The PDF says ${v} units, more than the ${bid.quantity} awarded on this bid.`); continue; }
+        if (!String(f[k]).trim() || (k === 'qty' && String(f[k]) === String(bid?.quantity ?? ''))) { nextF[k] = String(v); filled.push(label); }
+      }
+      setF(nextF);
+      setReadNote([filled.length ? `Filled from the PDF: ${filled.join(', ')}. Check them before saving.` : 'Nothing new could be read from this PDF.', ...notes].join(' '));
+    } catch {
+      setReadNote('The PDF could not be read; fill the fields in.');
+    } finally {
+      setReading(false);
+    }
+  }
   const [bom, setBom] = useState<{ name: string; lines: DeliveryLine[]; link: string | null } | null>(null);
   const [lines, setLines] = useState<DeliveryLine[]>([]);
   const [busy, setBusy] = useState(false);
@@ -93,7 +128,8 @@ export function AddOrderDialog(props: { bids: WonBid[]; tenderId?: string; onClo
               hint={(f.city || f.state) && transit == null ? 'Not in the transit table, so no dispatch-by date. Admin adds places under Settings.' : undefined} />
             <div className="field full">
               <label className="req" htmlFor="so-pdf">Supply order PDF</label>
-              <input id="so-pdf" type="file" accept="application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+              <input id="so-pdf" type="file" accept="application/pdf" onChange={(e) => pickFile(e.target.files?.[0] ?? null)} />
+              {reading ? <span className="hint"><span className="spin" /> Reading the PDF…</span> : readNote && <span className="hint">{readNote}</span>}
             </div>
           </div>
 
