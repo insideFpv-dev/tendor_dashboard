@@ -1293,3 +1293,5 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 .lv-filters .seg { box-sizing: border-box; } .lv-filters .seg button { display: inline-flex; align-items: center; gap: 6px; }
 .fb-table col.c-bid { width: 15%; } .fb-table col.c-cust { width: 11%; } .fb-table col.c-so { width: 17%; } .fb-table col.c-bom { width: 15%; }
 .fb-table td.r .linkish { text-decoration: none; } .fb-table td.r .linkish:hover { text-decoration: underline; }
+.fb-table col.c-bid { width: 172px; } .fb-table col.c-so { width: 196px; } .fb-table col.c-bom { width: 168px; } .fb-table col.c-cust { width: 13%; }
+.fb-table a.fb-bid, .fb-table a.fb-so { white-space: nowrap; overflow-wrap: normal; }
