@@ -362,7 +362,7 @@ function EpbgDialog({ o, reload, onClose }: { o: Order; reload: () => void; onCl
     <Dialog title="ePBG Details" onClose={onClose}>
       <div className="form">
         <Field label="ePBG number" required value={f.number} onChange={set('number')} maxLength={60} />
-        <Field label="Bank" required value={f.bank} onChange={set('bank')} maxLength={120} />
+        <BankPick value={f.bank} onChange={set('bank')} />
         <Field label="Amount (₹)" required type="number" min={1} value={f.amount} onChange={set('amount')} error={f.amount ? amountError(f.amount) : ''} hint={o.epbgSuggested ? `Expected ${inr(o.epbgSuggested)} (5% of the order value); check the contract's rate` : undefined} />
         <Field label="Submitted on" required type="date" value={f.submittedOn} onChange={set('submittedOn')} />
         <Field label="Valid until" required type="date" value={f.validUntil} onChange={set('validUntil')} hint={o.epbgValidMonths ? `Bid asks for ${o.epbgValidMonths} months. A reminder goes 60 days before expiry.` : 'A reminder goes 60 days before expiry.'} />
@@ -373,6 +373,33 @@ function EpbgDialog({ o, reload, onClose }: { o: Order; reload: () => void; onCl
       <Footer error={error} busy={busy} label="Save ePBG" disabled={!f.number.trim() || !f.bank.trim() || !f.amount || !!amountError(f.amount) || !f.submittedOn || !f.validUntil || f.validUntil < f.submittedOn}
         onClick={async () => { if (await run(() => api(`/orders/${o.id}/epbg`, { method: 'PUT', body: { number: f.number.trim(), bank: f.bank.trim(), amount: Number(f.amount), submittedOn: fromIstInput(f.submittedOn), validUntil: fromIstInput(f.validUntil) } }), 'ePBG saved')) onClose(); }} />
     </Dialog>
+  );
+}
+
+/** The 12 public sector (nationalised) banks, as of 2026. */
+const PSU_BANKS = ['State Bank of India', 'Bank of Baroda', 'Bank of India', 'Bank of Maharashtra', 'Canara Bank', 'Central Bank of India',
+  'Indian Bank', 'Indian Overseas Bank', 'Punjab & Sind Bank', 'Punjab National Bank', 'UCO Bank', 'Union Bank of India'];
+/** Private sector banks that commonly issue ePBGs. */
+const PRIVATE_BANKS = ['Axis Bank', 'HDFC Bank', 'ICICI Bank', 'IDBI Bank', 'IDFC First Bank', 'IndusInd Bank', 'Kotak Mahindra Bank', 'Yes Bank'];
+const OTHER = '__other';
+
+/** Bank dropdown: nationalised banks first, then private; "Other" types any name. */
+function BankPick({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const listed = [...PSU_BANKS, ...PRIVATE_BANKS].includes(value);
+  const [other, setOther] = useState(!!value && !listed);
+  return (
+    <div className="field">
+      <label className="req" htmlFor="f-bank">Bank</label>
+      <select id="f-bank" value={other ? OTHER : value} onChange={(e) => {
+        if (e.target.value === OTHER) { setOther(true); onChange(''); } else { setOther(false); onChange(e.target.value); }
+      }}>
+        <option value="">Select bank</option>
+        <optgroup label="Nationalised banks">{PSU_BANKS.map((b) => <option key={b}>{b}</option>)}</optgroup>
+        <optgroup label="Private banks">{PRIVATE_BANKS.map((b) => <option key={b}>{b}</option>)}</optgroup>
+        <option value={OTHER}>Other…</option>
+      </select>
+      {other && <input style={{ marginTop: 6 }} aria-label="Bank name" placeholder="Bank name" value={value} maxLength={120} onChange={(e) => onChange(e.target.value)} autoFocus />}
+    </div>
   );
 }
 
