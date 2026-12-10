@@ -146,7 +146,7 @@ export default function BidsPage() {
             {data && !shown.length ? (
               <div className="empty"><h3>No bids here</h3><div>{bids.length ? 'Change the filters to see more.' : 'Upload a bid PDF and its tech spec to start.'}</div></div>
             ) : (
-              <table className="lv-table">
+              <table className="lv-table bids-table">
                 <thead>
                   <tr>
                     <th style={{ width: 32 }}><input type="checkbox" aria-label="Select all" checked={!!page.length && page.every((t) => checked.includes(t.id))}
