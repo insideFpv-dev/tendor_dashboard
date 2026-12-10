@@ -10,29 +10,37 @@ import { NumberCards, SidePanel, type LvCard } from '@/components/ListView';
 import { announceSaved, Dialog, ReasonDialog, useEmployees, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { daysLeftLabel, fmtDateTime, fmtShort, initials, inr, waited, type Tender, type TenderRow } from '@/lib/types';
+import { daysLeftLabel, fmtDateTime, fmtShort, initials, inr, isWon, STATE_LABEL, STEP_TITLES, waited, type Tender, type TenderRow } from '@/lib/types';
 
-const COLUMNS = [
-  { step: 1, title: 'Check Details', sub: 'Sales · check what was read and send to Tech' },
-  { step: 2, title: 'Tech Review', sub: 'Tech · feasibility' },
-  { step: 3, title: 'Cost Price', sub: 'Tech · cost price and BOM' },
-  { step: 4, title: 'Apply on GeM', sub: 'Sales · documents and quoted price' },
-];
 const STAGE: Record<number, [string, string]> = {
   1: ['Check details', 'st-grey'], 2: ['Tech review', 'st-orange'], 3: ['Cost price', 'st-blue'], 4: ['Apply on GeM', 'st-purple'],
 };
+/** Every bid's phase and step: Bid (1–4), Evaluation (5–10), Order (11–14), Money (15–16), Paid, or Closed. */
+const PHASES = [
+  { key: 'bid', label: 'Bid', steps: [1, 2, 3, 4], cls: 'st-purple' },
+  { key: 'eval', label: 'Evaluation', steps: [5, 6, 7, 8, 9, 10], cls: 'st-blue' },
+  { key: 'order', label: 'Order', steps: [11, 12, 13, 14], cls: 'st-orange' },
+  { key: 'money', label: 'Money', steps: [15, 16], cls: 'st-green' },
+] as const;
+const live = (t: TenderRow) => t.state === 'OPEN' || isWon(t.state);
+function stageOf(t: TenderRow): { phase: string; label: string; cls: string } {
+  if (!live(t)) return { phase: 'Closed', label: STATE_LABEL[t.state], cls: t.state === 'NO_BID' || t.state === 'CANCELLED' ? 'st-grey' : 'st-red' };
+  if (t.currentStep > 16) return { phase: 'Done', label: 'Paid', cls: 'st-green' };
+  const ph = PHASES.find((x) => (x.steps as readonly number[]).includes(t.currentStep)) ?? PHASES[0];
+  return { phase: ph.label, label: t.currentStep <= 4 ? STAGE[t.currentStep]![0] : STEP_TITLES[t.currentStep] ?? '', cls: ph.cls };
+}
+const phaseKey = (t: TenderRow) => (!live(t) || t.currentStep > 16 ? 'closed' : PHASES.find((x) => (x.steps as readonly number[]).includes(t.currentStep))?.key ?? 'bid');
 
-/** Relative time since a moment: "5 h", "2 d". */
-const ago = (iso: string) => {
-  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
-  return m < 60 ? `${m || 1} m` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`;
-};
 
-/** Bids before submission (steps 1–4): ERP list view by default, Kanban as the second view. */
+/** Every bid, in every phase (Bid, Evaluation, Order, Money, Closed), with the stage it is at. List or Kanban. */
 export default function BidsPage() {
   const { user, can } = useAuth();
   const router = useRouter();
-  const { data, error, reload } = useLoad<TenderRow[]>('/tenders?state=OPEN');
+  const { data, error, reload } = useLoad<TenderRow[]>('/tenders');
+  const people = useEmployees();
+  const nameOf = (id: string | null | undefined) => (id ? people.find((p) => p.id === id)?.name : undefined);
+  /** Who is in charge on the Sales side: the project manager once the TEC team names one, until then the owner. */
+  const inCharge = (t: TenderRow) => nameOf(t.projectManagerId) ?? t.owner?.name ?? null;
   const [view, setView] = useState<'list' | 'kanban'>('list');
   const [card, setCard] = useState<string | null>(null);
   const [f, setF] = useState({ bidNo: '', customer: '', stage: '', owner: '' });
@@ -48,8 +56,7 @@ export default function BidsPage() {
   const [reject, setReject] = useState<TenderRow | null>(null);
   const canDecide = can('tech_review.edit');
 
-  const bids = useMemo(() => (data ?? []).filter((t) => t.currentStep <= 4), [data]);
-  const inEvaluation = (data ?? []).filter((t) => t.currentStep > 4).length;
+  const bids = useMemo(() => data ?? [], [data]);
   // Owner or co-worker (brief v2 Part C 17): everyone on a bid's team, for the filter
   const team = (t: TenderRow) => [...(t.owner ? [t.owner] : []), ...(t.coWorkers ?? []).map((c) => c.user)];
   const owners = useMemo(() => {
@@ -57,21 +64,20 @@ export default function BidsPage() {
     for (const t of bids) for (const p of team(t)) m.set(p.id, { name: p.name, n: (m.get(p.id)?.n ?? 0) + 1 });
     return [...m.entries()].sort((a, b) => b[1].n - a[1].n);
   }, [bids]);
-  const hours = (t: TenderRow) => (Date.now() - new Date(t.atStepSince).getTime()) / 3_600_000;
   // Number cards above the table (brief v2, 8 Dec): no left group-by panel
   const cards: LvCard<TenderRow>[] = [
-    { key: 'c7', label: 'Closing in 7 Days', match: (t) => t.daysLeft != null && t.daysLeft >= 0 && t.daysLeft <= 7, tone: 'bad', note: (m) => `${m.filter((t) => (t.daysLeft ?? 99) <= 3).length} within 3 days` },
-    { key: 'tech', label: 'Waiting on Tech', match: (t) => t.currentStep === 2 && !t.onHold, tone: 'warn', note: (m) => `Feasibility · ${m.filter((t) => hours(t) > 48).length} over 48 h` },
-    { key: 'cost', label: 'Cost Price Pending', match: (t) => t.currentStep === 3, note: 'Tech to enter cost' },
-    { key: 'apply', label: 'Ready to Apply', match: (t) => t.currentStep === 4, note: 'Sales to apply on GeM' },
-    { key: 'risk', label: 'At Risk', match: (t) => !!t.atRisk, tone: 'bad', note: 'Close soon, not ready' },
+    { key: 'bid', label: 'Bid', match: (t) => phaseKey(t) === 'bid', tone: 'warn', note: (m) => `${m.filter((t) => t.currentStep === 2 && !t.onHold).length} waiting on Tech · ${m.filter((t) => t.atRisk).length} at risk` },
+    { key: 'eval', label: 'Evaluation', match: (t) => phaseKey(t) === 'eval', note: 'Pre-bid to result' },
+    { key: 'order', label: 'Order', match: (t) => phaseKey(t) === 'order', note: 'Supply order to ATP' },
+    { key: 'money', label: 'Money', match: (t) => phaseKey(t) === 'money', note: 'Invoice and payment' },
+    { key: 'closed', label: 'Closed', match: (t) => phaseKey(t) === 'closed', note: 'No-bid, lost, cancelled, paid' },
   ];
   const cardFn = cards.find((c) => c.key === card)?.match ?? (() => true);
   const has = (v: string | null | undefined, q: string) => !q.trim() || !!v?.toLowerCase().includes(q.trim().toLowerCase());
   const shown = bids
     .filter(cardFn)
     .filter((t) => has(t.bidNo, f.bidNo) && has(t.customerName, f.customer))
-    .filter((t) => !f.stage || t.currentStep === Number(f.stage))
+    .filter((t) => !f.stage || (f.stage === 'closed' ? phaseKey(t) === 'closed' : live(t) && t.currentStep === Number(f.stage)))
     .filter((t) => !f.owner || team(t).some((p) => p.id === (f.owner === 'me' ? user?.id : f.owner)))
     .sort((a, b) => (asc ? 1 : -1) * (a.bidEndDate ?? '9').localeCompare(b.bidEndDate ?? '9'));
   const filterCount = Object.values(f).filter(Boolean).length + (card ? 1 : 0);
@@ -107,7 +113,12 @@ export default function BidsPage() {
               <input aria-label="Customer" placeholder="Customer" value={f.customer} onChange={(e) => setF({ ...f, customer: e.target.value })} />
               <select aria-label="Stage" value={f.stage} onChange={(e) => setF({ ...f, stage: e.target.value })}>
                 <option value="">Stage</option>
-                {COLUMNS.map((c) => <option key={c.step} value={c.step}>{c.title}</option>)}
+                {PHASES.map((ph) => (
+                  <optgroup key={ph.key} label={ph.label}>
+                    {ph.steps.map((n) => <option key={n} value={n}>{n <= 4 ? STAGE[n]![0] : STEP_TITLES[n]}</option>)}
+                  </optgroup>
+                ))}
+                <option value="closed">Closed</option>
               </select>
               <select aria-label="Owner" value={f.owner} onChange={(e) => setF({ ...f, owner: e.target.value })}>
                 <option value="">Owner or co-worker</option>
@@ -128,7 +139,7 @@ export default function BidsPage() {
                   <button type="button" aria-label="Clear card filter" onClick={() => setCard(null)}><IconX size={12} stroke={2} /></button>
                 </span>
               )}
-              All open bids · click a card to filter{inEvaluation > 0 && <> · applied bids move to <Link href="/evaluation">Evaluation</Link> ({inEvaluation})</>}
+              All bids, every stage · click a card to filter
             </div>
             {checked.length > 0 && (can('act_bulk.view') || can('act_owner.view')) && <BulkBar ids={checked} onDone={() => { setChecked([]); reload(); }} />}
 
@@ -141,7 +152,7 @@ export default function BidsPage() {
                     <th style={{ width: 32 }}><input type="checkbox" aria-label="Select all" checked={!!page.length && page.every((t) => checked.includes(t.id))}
                       onChange={(e) => setChecked(e.target.checked ? page.map((t) => t.id) : [])} /></th>
                     <th>Customer</th><th>Item</th><th className="num">Qty</th><th>Stage</th><th>Bid No</th>
-                    <th>Bid Closes {asc ? '↑' : '↓'}</th><th className="num">Left</th><th>Who</th><th className="num">Updated</th><th className="num">Actions</th>
+                    <th>Bid Closes {asc ? '↑' : '↓'}</th><th className="num">Left</th><th>Sales PM</th><th className="num">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -157,12 +168,19 @@ export default function BidsPage() {
                       </td>
                       <td>{t.itemCategory ?? '—'}</td>
                       <td className="num">{t.quantity ?? '—'}</td>
-                      <td><span className={`st ${STAGE[t.currentStep]?.[1] ?? ''}`}>{STAGE[t.currentStep]?.[0]}</span></td>
+                      <td>{(() => { const g = stageOf(t); return <><span className={`st ${g.cls}`}>{g.label}</span><small className="ph-of">{g.phase}</small></>; })()}</td>
                       <td className="mono">{t.bidNo}</td>
                       <td>{fmtShort(t.bidEndDate)}</td>
-                      <td className={`num left ${t.urgency}`}>{t.daysLeft == null ? '—' : t.daysLeft < 0 ? 'Closed' : `${t.daysLeft} d`}</td>
-                      <td><span className="avs">{team(t).map((p, i) => <span key={p.id} className="av sm" title={`${i === 0 && t.owner ? 'Owner' : 'Team'}: ${p.name}`}>{initials(p.name)}</span>)}</span></td>
-                      <td className="num muted">{ago(t.updatedAt ?? t.createdAt)}</td>
+                      <td className={`num left ${t.state === 'OPEN' && t.currentStep <= 4 ? t.urgency : ''}`}>
+                        {t.daysLeft == null ? '—' : t.daysLeft >= 0 ? `${t.daysLeft} d` : t.state === 'OPEN' && t.currentStep <= 4 ? 'Closed' : <span className="muted">Closed</span>}
+                      </td>
+                      <td>
+                        {inCharge(t) ? (
+                          <span className="pm" title={t.projectManagerId ? 'Project manager' : 'Owner (no project manager yet)'}>
+                            <span className="av sm">{initials(inCharge(t)!)}</span>{inCharge(t)}
+                          </span>
+                        ) : <span className="muted">—</span>}
+                      </td>
                       <td className="num" onClick={(e) => e.stopPropagation()}>
                         <span className="row-acts">
                           <button type="button" className="ib" data-tip="Preview: quick look at this bid" aria-label={`Preview ${t.bidNo}`} onClick={() => setPeek(t.id)}><IconEye size={16} stroke={1.8} /></button>
@@ -190,13 +208,12 @@ export default function BidsPage() {
       ) : (
         <>
           <div className="kb" style={{ gridAutoColumns: 'minmax(240px, 1fr)' }}>
-            {COLUMNS.filter((c) => c.step !== 1 || shown.some((t) => t.currentStep === 1)).map((c) => {
-              const cards = shown.filter((t) => t.currentStep === c.step);
+            {[...PHASES.map((ph) => ({ key: ph.key, title: ph.label })), { key: 'closed', title: 'Closed' }].map((c) => {
+              const cards = shown.filter((t) => phaseKey(t) === c.key);
               return (
-                <div key={c.step} className="col">
+                <div key={c.key} className="col">
                   <h3>{c.title}<span className="count">{cards.length}</span></h3>
-                  <div className="col-sub">{c.sub}</div>
-                  {cards.map((t) => <BidCard key={t.id} t={t} on={selected === t.id} onClick={() => setSelected(selected === t.id ? null : t.id)} />)}
+                  {cards.map((t) => <BidCard key={t.id} t={t} on={selected === t.id} stage={stageOf(t).label} onClick={() => setSelected(selected === t.id ? null : t.id)} />)}
                   {!cards.length && <div className="hint" style={{ padding: 8 }}>Nothing here</div>}
                 </div>
               );
@@ -240,12 +257,12 @@ function Tags({ t }: { t: TenderRow }) {
   return <span className="tgs">{tags.map(([l, c]) => <span key={l} className={c}>{l}</span>)}</span>;
 }
 
-function BidCard({ t, on, onClick }: { t: TenderRow; on: boolean; onClick: () => void }) {
+function BidCard({ t, on, stage, onClick }: { t: TenderRow; on: boolean; stage: string; onClick: () => void }) {
   const tags: [string, string][] = [];
   if (t.atRisk) tags.push(['At risk', 'tag bad-solid']);
   if (t.onHold) tags.push(['On hold', 'tag warn']);
   if (t.currentStep === 2 && !t.onHold) tags.push([`Waiting ${waited(t.atStepSince).toLowerCase()}`, 'tag bad']);
-  if (t.currentStep >= 3) tags.push(['Tech: Yes', 'tag good']);
+  tags.push([stage, 'tag']);
   if (t.currentStep === 4 && t.quotedPrice) tags.push(['Quoted', 'tag good']);
   if (t.reverseAuction) tags.push(['RA', 'tag']);
   return (

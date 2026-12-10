@@ -34,6 +34,7 @@ export interface NextAction { step: number; who: string; text: string; blocked: 
 /** One row of GET /tenders (Bids, Tech desk, Evaluation). */
 export interface TenderRow {
   id: string;
+  projectManagerId?: string | null; // Sales project manager, set with the TEC team
   bidNo: string;
   customerName: string | null;
   organisation: string | null;

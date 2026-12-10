@@ -1108,3 +1108,7 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 .bp-old { color: var(--muted); text-decoration: line-through; text-decoration-color: #D9293980; }
 .bp-table td.nw { white-space: nowrap; }
 .bp-table .bp-task .av { width: 26px; height: 26px; }
+
+/* Bids list: phase under the stage pill; Sales PM (project manager, or the owner until one is named) */
+.lv-table .ph-of { display: block; font-size: 11px; color: var(--muted); margin-top: 3px; }
+.lv-table .pm { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
