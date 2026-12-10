@@ -1069,3 +1069,19 @@ body, button, input, select, textarea { font-family: var(--f-body); }
 .dec-s { margin-top: 2px; color: var(--muted); font-size: 12.5px; }
 .spec-note { display: inline-flex; align-items: flex-start; gap: 6px; padding: 4px 8px; border-radius: 6px; background: var(--info-bg); color: var(--ink); }
 .spec-note svg { flex: none; margin-top: 1px; color: var(--info); }
+
+/* Activities table fits its box: no sideways scroll. Columns wrap, padding tightens, and Assignee (then
+   Department) drop out when the box is narrow (e.g. Evaluation, next to the TEC panel). */
+.bp-tw { overflow: visible; container-type: inline-size; }
+.bp-table { table-layout: auto; }
+.bp-table th, .bp-table td { padding-left: 12px; padding-right: 12px; }
+.bp-table td { overflow-wrap: anywhere; }
+.bp-table th:first-child { width: auto !important; }
+.bp-table .bp-st { white-space: nowrap; }
+@container (max-width: 820px) {
+  .bp-table th:nth-child(3), .bp-table td:nth-child(3) { display: none; }
+  .bp-table th, .bp-table td { padding-left: 10px; padding-right: 10px; }
+}
+@container (max-width: 600px) {
+  .bp-table th:nth-child(2), .bp-table td:nth-child(2) { display: none; }
+}

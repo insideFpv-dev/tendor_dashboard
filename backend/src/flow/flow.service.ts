@@ -157,6 +157,7 @@ export class FlowService {
     const total = this.perItem(t, dto.prices, dto.quotedPrice, 'quoted');
     // Pre-bid is required: if it isn't recorded yet, the flow waits for it before the TEC team
     const prebidDone = t.prebidHeld === false || t.prebidAttending != null;
+    await this.prisma.$transaction([
       ...(dto.prices ?? []).map((p) => this.prisma.bidItem.update({ where: { id: p.itemId }, data: { quotedPerUnit: p.perUnit } })),
       this.prisma.tender.update({ where: { id }, data: { quotedPrice: total, appliedAt: new Date(), currentStep: prebidDone ? 6 : 5, status: 'TEAM_ASSIGNMENT' } }),
     ]);
