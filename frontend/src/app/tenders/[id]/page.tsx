@@ -63,7 +63,7 @@ const STATUS_TEXT: Record<StepStatus, [string, string]> = {
   locked: ['Locked', ''], skipped: ['Skipped', ''], closed: ['Closed here', 'bad'],
 };
 const WIDE = new Set([1, 2, 4, 6, 8, 9]);
-const WIDER = new Set([4]); // Apply on GeM: documents and summary side by side
+const WIDER = new Set([4, 8]); // Apply on GeM: documents and summary side by side
 type DrawerId = number | 'queries' | 'tecdocs';
 
 /** Two letters for an avatar: first letters of the first two words, or the first two letters of one word. */
@@ -676,9 +676,9 @@ function TecDocs({ t, reload }: { t: Tender; reload: () => void }) {
   const edit = t.state === 'OPEN' && t.currentStep >= 6 && t.currentStep <= 9 && (can('tec_team.edit') || can('tec_outcome.edit'));
   return (
     <>
-      <p className="muted" style={{ marginTop: 0 }}>Minutes, letters from the buyer, comparison sheets. The result can be saved without them; the reverse auction opens once at least one is uploaded.</p>
-      <DocList tender={t} docs={t.documents.filter((d) => d.type === 'TEC_DOCUMENT')} empty="No TEC documents yet" canRemove={edit} onChanged={reload} />
-      {edit && <div style={{ marginTop: 10 }}><DocUploader tender={t} type="TEC_DOCUMENT" onDone={reload} /></div>}
+      <p className="hint" style={{ marginTop: 0 }}>The official TEC qualification or disqualification document from the buyer (also minutes, comparison sheets). The result can be saved without it; the reverse auction opens once one is attached.</p>
+      {edit && <div style={{ marginBottom: 10 }}><DocUploader tender={t} type="TEC_DOCUMENT" label="Choose files or drag and drop" onDone={reload} /></div>}
+      <DocList tender={t} docs={t.documents.filter((d) => d.type === 'TEC_DOCUMENT')} empty="No TEC documents attached." canRemove={edit} onChanged={reload} />
     </>
   );
 }
@@ -841,44 +841,73 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
             </section>
           ) : <Waiting t={t} n={7} who="Sales" />} />
       );
-    case 8:
+    case 8: {
+      const tecDocs = t.documents.filter((d) => d.type === 'TEC_DOCUMENT');
+      const qualCount = (t.qualified ? 1 : 0) + others.filter((c) => c.qualified).length;
+      const openQs = (t.queries ?? []).filter((q) => !q.repliedAt).length;
+      const raReady = t.qualified === true && tecDocs.length > 0;
+      const form = at(8) && can('tec_outcome.edit') && !t.next.blocked && !t.representation;
       return (
         <>
-          {at(8) && can('tec_outcome.edit') && !t.next.blocked && !t.representation ? <QualificationForm tender={t} onDone={reload} /> : t.qualified != null ? (
-            <section className="bp-sec">
-              <h3>TEC result</h3>
-              <div className="bp-tw">
-                <table className="bp-table">
-                  <thead><tr><th>Bidder</th><th>Result</th></tr></thead>
-                  <tbody>
-                    <tr>
-                      <td><div className="bp-task"><Av name="inside FPV" /><b>insideFPV<span className="bp-chip">Us</span></b></div></td>
-                      <td>
-                        <span className={`bp-st ${t.qualified ? 'good' : 'bad'}`}><i />{t.qualified ? 'Qualified' : 'Not qualified'}</span>
-                        {t.qualified === false && t.disqualifyReason && <small className="bp-why">{t.disqualifyReason}</small>}
-                      </td>
-                    </tr>
-                    {others.map((c) => (
-                      <tr key={c.competitorId}>
-                        <td><div className="bp-task"><Av name={c.competitor.name} /><Link className="bp-name" href={`/competitors?id=${c.competitorId}`}>{c.competitor.name}</Link></div></td>
-                        <td><span className={`bp-st ${c.qualified ? 'good' : c.qualified === false ? 'bad' : ''}`}><i />{c.qualified ? 'Qualified' : c.qualified === false ? 'Not qualified' : 'Not recorded'}</span></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          ) : <Waiting t={t} n={8} who="Sales" />}
-          <RepresentationCard t={t} reload={reload} />
-          {(can('tec_team.view') || can('tec_outcome.view')) && (
-            <section className="bp-sec">
-              <h3>TEC Documents {!t.documents.some((d) => d.type === 'TEC_DOCUMENT') && <span className="bp-chip warn">Needed before the reverse auction</span>}</h3>
-              <TecDocs t={t} reload={reload} />
-            </section>
+          {!form && t.qualified != null && (
+            <div className="so-metrics tq-metrics">
+              <div><label>insideFPV result</label><strong className="sm" style={{ color: t.qualified ? '#287553' : '#B63743' }}>{t.qualified ? 'Qualified' : 'Not qualified'}</strong><small>Technical evaluation</small></div>
+              <div><label>Qualified bidders</label><strong className="sm">{qualCount} / {others.length + 1}</strong><small>Including insideFPV</small></div>
+              <div><label>TEC documents</label><strong className="sm">{tecDocs.length}</strong><small>{tecDocs.length ? 'Files attached' : 'None yet'}</small></div>
+              <div><label>Open clarifications</label><strong className="sm">{openQs}</strong><small>{(t.queries ?? []).length} total quer{(t.queries ?? []).length === 1 ? 'y' : 'ies'}</small></div>
+            </div>
           )}
-          <div className="bp-sec bp-q"><QueriesCard t={t} reload={reload} /></div>
+          <div className="tq-layout">
+            <section className="ap-panel">
+              {form ? <QualificationForm tender={t} onDone={reload} /> : t.qualified != null ? (
+                <>
+                  <div className="ap-ph"><div><h3>TEC Result</h3><p>Recorded technical evaluation outcome.</p></div></div>
+                  <div className="bp-tw">
+                    <table className="bp-table">
+                      <thead><tr><th>Bidder</th><th>Technical result</th></tr></thead>
+                      <tbody>
+                        <tr>
+                          <td><div className="bp-task"><Av name="inside FPV" /><b>insideFPV<span className="bp-chip">Us</span></b></div></td>
+                          <td>
+                            <span className={`bp-st ${t.qualified ? 'good' : 'bad'}`}><i />{t.qualified ? 'Qualified' : 'Not qualified'}</span>
+                            {t.qualified === false && t.disqualifyReason && <small className="bp-why">{t.disqualifyReason}</small>}
+                          </td>
+                        </tr>
+                        {others.map((c) => (
+                          <tr key={c.competitorId}>
+                            <td><div className="bp-task"><Av name={c.competitor.name} /><Link className="bp-name" href={`/competitors?id=${c.competitorId}`}>{c.competitor.name}</Link></div></td>
+                            <td><span className={`bp-st ${c.qualified ? 'good' : c.qualified === false ? 'bad' : ''}`}><i />{c.qualified ? 'Qualified' : c.qualified === false ? 'Not qualified' : 'Not recorded'}</span></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              ) : <Waiting t={t} n={8} who="Sales" />}
+              <RepresentationCard t={t} reload={reload} />
+            </section>
+            {(can('tec_team.view') || can('tec_outcome.view')) && (
+              <section className="ap-panel">
+                <div className="ap-ph">
+                  <h3>TEC Documents</h3>
+                  <span className={`bp-pill ${tecDocs.length ? 'good' : 'warn'}`}>{tecDocs.length ? '✓ Attached' : 'Required before RA'}</span>
+                </div>
+                <TecDocs t={t} reload={reload} />
+                {t.qualified != null && (
+                  <div className={`tq-note${raReady ? ' ok' : ''}`}>
+                    {t.qualified === false ? 'insideFPV is not qualified. The reverse auction stays locked.'
+                      : raReady ? 'TEC document attached. The reverse auction can open (subject to the bid timeline).'
+                        : 'TEC result is saved. Attach at least one TEC document to open the reverse auction.'}
+                  </div>
+                )}
+              </section>
+            )}
+          </div>
+          <section className="ap-panel"><QueriesCard t={t} reload={reload} panel /></section>
+          {t.qualified != null && <div className="tq-foot"><span className={`bp-st ${raReady ? 'good' : 'pending'}`}><i />{raReady ? 'Document requirement met' : 'Reverse auction locked'}</span></div>}
         </>
       );
+    }
     case 9: {
       const ranked = [...t.competitors].filter((c) => c.rank != null || c.finalPrice != null).sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
       const us = t.competitors.find((c) => c.isUs);

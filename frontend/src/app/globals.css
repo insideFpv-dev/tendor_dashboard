@@ -1530,3 +1530,12 @@ ul.act.corr li { line-height: 1.5; }
   .auth2-logo { display: block; }
   .auth2-card { padding: 36px 26px 28px; }
 }
+
+/* Clarifications and who qualified (step 8), after the TEC-qualification v2 prototype */
+.tq-metrics { margin-bottom: 18px; }
+.tq-layout { display: grid; grid-template-columns: 1.08fr 1fr; gap: 18px; align-items: start; }
+.tq-layout > .ap-panel { margin-bottom: 14px; }
+.tq-note { background: #FAF8F2; border: 1px solid #EEE6D4; color: #86632C; border-radius: 6px; padding: 10px 12px; font-size: 12.5px; margin-top: 12px; }
+.tq-note.ok { background: #F3F8F5; color: #287553; border-color: #DFEBE3; }
+.tq-foot { display: flex; align-items: center; justify-content: flex-start; padding: 12px 0 0; border-top: 1px solid var(--line); margin-top: 4px; font-size: 13px; }
+@media (max-width: 900px) { .tq-layout { grid-template-columns: 1fr; } }

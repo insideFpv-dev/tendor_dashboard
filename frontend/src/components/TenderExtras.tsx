@@ -15,7 +15,7 @@ import { amountError } from '@/lib/rules';
 import { fmtDate, fmtDateTime, inr, NO_BID_CATEGORY, type Tender } from '@/lib/types';
 import { DocList, DocUploader } from './Documents';
 import { COMPANY_DOC_LABEL, openCompanyDoc, StatusPill, type CompanyDoc, type CompanyDocType, type DocStatus } from './CompanyDocs';
-import { announceSaved, Dialog, Fact, Field, Footer, useEmployees, useLoad } from './ui';
+import { announceSaved, Arr, Dialog, Fact, Field, Footer, useEmployees, useLoad } from './ui';
 
 type Props = { t: Tender; reload: () => void };
 
@@ -220,44 +220,49 @@ function CorrigendumDialog({ t, reload, onClose }: Props & { onClose: () => void
 
 // ───────────── Step 8 · buyer queries ─────────────
 
-export function QueriesCard({ t, reload }: Props) {
+export function QueriesCard({ t, reload, panel }: Props & { panel?: boolean }) {
   const { can, user } = useAuth();
   const people = useEmployees();
   const canAdd = t.state === 'OPEN' && t.currentStep >= 4 && t.currentStep <= 9 && can('tec_outcome.edit');
   const [adding, setAdding] = useState(false);
   const [replying, setReplying] = useState<string | null>(null);
   if (!t.queries) return null; // not for this role
-  if (!t.queries.length && !canAdd) return null;
+  if (!t.queries.length && !canAdd && !panel) return null;
   const nameOf = (id: string | null) => people.find((p) => p.id === id)?.name ?? '—';
   const now = Date.now();
+  const head = panel ? (
+    <div className="ap-ph">
+      <div><h3>Clarification Queries</h3><p>Buyer queries, each a task for its owner. Reply due 2 days from receipt by default.</p></div>
+      {canAdd && <button type="button" className="btn pri sm" onClick={() => setAdding(true)}><IconPlus className="i" stroke={2} /> Add query</button>}
+    </div>
+  ) : (
+    <h2>Clarification Queries <small>Reply due in 2 days from receipt; each query is a task for its owner</small>
+      {canAdd && <button type="button" className="btn sm" onClick={() => setAdding(true)}>Add query</button>}</h2>
+  );
   return (
-    <div className="card">
-      <h2>Clarification Queries <small>Reply due in 2 days from receipt; each query is a task for its owner</small>
-        {canAdd && <button type="button" className="btn sm" onClick={() => setAdding(true)}>Add query</button>}</h2>
-      {t.queries.length ? (
-        <div className="tw">
-          <table>
-            <thead><tr><th style={{ width: 40 }}>No.</th><th>Received</th><th>Question from buyer</th><th>Reply due</th><th>Owner</th><th>Status</th><th /></tr></thead>
-            <tbody>
-              {t.queries.map((q, i) => {
-                const late = !q.repliedAt && new Date(q.replyDue).getTime() < now;
-                const mine = q.ownerId === user?.id || can('tec_outcome.edit') || can('tech_review.edit');
-                return (
-                  <tr key={q.id}>
-                    <td className="muted">{i + 1}</td>
-                    <td>{fmtDate(q.receivedAt)}</td>
-                    <td className="wrap">{q.question}{q.reply && <div className="hint" style={{ marginTop: 4 }}>Reply: {q.reply}</div>}</td>
-                    <td>{fmtDateTime(q.replyDue)}</td>
-                    <td>{nameOf(q.ownerId)}</td>
-                    <td>{q.repliedAt ? <span className="pill p-good">Replied {fmtDate(q.repliedAt)}</span> : <span className={`pill ${late ? 'p-bad' : 'p-warn'}`}>{late ? 'Overdue' : 'Reply due'}</span>}</td>
-                    <td>{!q.repliedAt && mine && t.state === 'OPEN' && <button type="button" className="btn sm" onClick={() => setReplying(q.id)}>Reply</button>}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      ) : <p className="muted" style={{ margin: 0 }}>No queries from the buyer.</p>}
+    <div className={panel ? '' : 'card'}>
+      {head}
+      <div className={panel ? 'bp-tw' : 'tw'}>
+        <table className={panel ? 'bp-table' : undefined}>
+          <thead><tr><th>Query</th><th>Received on</th><th>Assigned to</th><th>Reply due</th><th>Status</th><th className="r">Action</th></tr></thead>
+          <tbody>
+            {t.queries.length ? t.queries.map((q, i) => {
+              const late = !q.repliedAt && new Date(q.replyDue).getTime() < now;
+              const mine = q.ownerId === user?.id || can('tec_outcome.edit') || can('tech_review.edit');
+              return (
+                <tr key={q.id}>
+                  <td className="wrap" style={{ maxWidth: 420 }}><b>Q{String(i + 1).padStart(2, '0')}</b> · {q.question}{q.reply && <div className="hint" style={{ marginTop: 4 }}>Reply: {q.reply}</div>}</td>
+                  <td>{fmtDateTime(q.receivedAt)}</td>
+                  <td>{nameOf(q.ownerId)}</td>
+                  <td>{fmtDateTime(q.replyDue)}</td>
+                  <td><span className={`bp-st ${q.repliedAt ? 'good' : late ? 'bad' : 'pending'}`}><i />{q.repliedAt ? `Replied ${fmtDate(q.repliedAt)}` : late ? 'Overdue' : 'Open'}</span></td>
+                  <td className="r">{!q.repliedAt && mine && t.state === 'OPEN' ? <button type="button" className="linkish" onClick={() => setReplying(q.id)}>Record reply<Arr up /></button> : '—'}</td>
+                </tr>
+              );
+            }) : <tr><td colSpan={6} className="so-empty">No queries from the buyer.</td></tr>}
+          </tbody>
+        </table>
+      </div>
       {adding && <QueryDialog t={t} reload={reload} onClose={() => setAdding(false)} />}
       {replying && <ReplyDialog t={t} reload={reload} queryId={replying} onClose={() => setReplying(null)} />}
     </div>
