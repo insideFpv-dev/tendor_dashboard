@@ -138,7 +138,6 @@ export default function RolesPage() {
       </div>
 
       {compare && <RoleMatrix roles={roles} modules={modules} onOpen={open} />}
-      <p className="hint">The API checks every rule, not only the buttons. Every change is logged with who, when, before and after.</p>
     </div>
   );
 }
