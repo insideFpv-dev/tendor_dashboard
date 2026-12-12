@@ -148,6 +148,8 @@ function normalize(text: string): string {
 }
 
 const DATE_TIME_RE = new RegExp(DATE_TIME);
+/** A page footer GeM prints between lines, e.g. "5 / 12" */
+const PAGE_MARK = /^\d{1,3}\s*\/\s*\d{1,3}$/;
 const LINE_STOP = /[\u0900-\u097F]|\(\s*\d+\s*Units?\s*\)|Bid splitting/i;
 
 /**
@@ -157,8 +159,12 @@ const LINE_STOP = /[\u0900-\u097F]|\(\s*\d+\s*Units?\s*\)|Bid splitting/i;
  */
 function collectLines(lines: string[], max: number, skip: (l: string) => boolean = () => false): string | undefined {
   const out: string[] = [];
+  let paged = false; // just passed a page footer ("5 / 12"): the blank lines around it aren't the end
   for (const raw of lines) {
     const line = raw.trim();
+    if (PAGE_MARK.test(line)) { paged = true; continue; }
+    if (!line && paged) continue;
+    paged = false;
     if ((!out.length && !line) || (line && skip(line))) continue;
     if (!line || LINE_STOP.test(line) || /^\(.*\)$/.test(line)) break;
     out.push(line);
@@ -184,7 +190,7 @@ function preBid(t: string): Pick<ExtractedBid, 'prebidDateTime' | 'prebidVenue'>
   const lines = after.slice(venueLabel.index + venueLabel[0].length).split('\n');
   lines[0] = lines[0].replace(DEVANAGARI, '').replace(/^[\s/:()\-.]+/, '');
   // Skip the date line and, in reading order, the "Date and Time" label that lands here.
-  const prebidVenue = collectLines(lines, 3, (l) =>
+  const prebidVenue = collectLines(lines, 4, (l) =>
     new RegExp(`^${DATE_TIME}$`).test(l) || /^Date and Time$/i.test(l));
   return { prebidDateTime, prebidVenue };
 }

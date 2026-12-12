@@ -80,6 +80,17 @@ test('parses a real GeM bid (GEM/2026/B/8247394, garbled Hindi, values on later 
   assert.deepEqual([fields.miiClass1Required, fields.mseRelaxation, fields.startupRelaxation], [true, true, true]);
 });
 
+test('pre-bid venue: the page footer between label and venue is skipped, and a 4-line venue is kept', () => {
+  const text = [
+    'Bid Number: GEM/2026/B/1234567', 'Pre-Bid Detail(s)',
+    'मूल्य भिन्नता खंड दस्तावेज़/Pre-Bid', 'Date and Time', 'प्री-बिड स्थान/Pre-Bid Venue',
+    '5 / 12', '', '20-08-2026 16:00:00', '183 I Fd Wksp Coy', 'Madhapar Gate', 'Mil Stb Bhuj', 'Gujarat', '',
+  ].join('\n');
+  const { fields } = parseGemBidText(text);
+  assert.equal(fields.prebidDateTime?.toISOString(), '2026-08-20T10:30:00.000Z'); // 20-08-2026 16:00 IST
+  assert.equal(fields.prebidVenue, '183 I Fd Wksp Coy Madhapar Gate Mil Stb Bhuj Gujarat');
+});
+
 const fixture = (name: string) => readFileSync(join(__dirname, 'fixtures', name), 'utf8');
 
 test('the same real bid, read with text positions too, gives the same values', () => {
