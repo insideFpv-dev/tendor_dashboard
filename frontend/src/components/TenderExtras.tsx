@@ -683,7 +683,12 @@ export function EntryPassTable({ people, tenderId, supplyOrderId, bare }: { peop
 interface SentRow { userId: string; at: string; to: string | null; times: number }
 
 function SentNote({ r }: { r: SentRow }) {
-  return <span className="st st-green" title={r.times > 1 ? `Sent ${r.times} times` : undefined}>Sent {fmtDateTime(r.at)}{r.to ? ` · ${r.to}` : ''}{r.times > 1 ? ` (×${r.times})` : ''}</span>;
+  return (
+    <span className="ep-sent" title={r.times > 1 ? `Sent ${r.times} times` : undefined}>
+      <span className="dot-g" aria-hidden="true" />Sent {fmtDateTime(r.at).replace(' IST', '')}{r.times > 1 ? ` (×${r.times})` : ''}
+      {r.to && <small>{r.to}</small>}
+    </span>
+  );
 }
 
 function SendIdsDialog({ people, sent, tenderId, supplyOrderId, onClose }: {
