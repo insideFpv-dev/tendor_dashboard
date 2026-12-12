@@ -435,6 +435,12 @@ export class TendersService {
   /** One spec read at a time: OCR is heavy on this PC's CPU. */
   private specQueue: Promise<void> = Promise.resolve();
 
+  /** A restart (e.g. a deploy) stops any reading in progress: mark those bids so the re-read button shows. */
+  async onModuleInit() {
+    const r = await this.prisma.tender.updateMany({ where: { specsStatus: 'READING' }, data: { specsStatus: 'FAILED' } }).catch(() => ({ count: 0 }));
+    if (r.count) this.logger.warn(`${r.count} bid(s) were still reading their specs at restart; marked to read again`);
+  }
+
   private queueSpecs(id: string, pdf: Buffer) {
     void this.prisma.tender.update({ where: { id }, data: { specsStatus: 'READING' } }).catch(() => undefined);
     this.specQueue = this.specQueue.then(() => this.readSpecs(id, pdf));

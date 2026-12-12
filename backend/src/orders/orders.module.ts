@@ -619,7 +619,16 @@ export class OrdersService {
     ]);
     if (first) await this.done(o.tender.id, 15, user);
     else await this.log(o.tender.id, user, 'INVOICE_UPDATED', { invoiceNo: dto.invoiceNo });
-    if (data.expectedPaymentOn) {
+    // A changed amount can settle the order, or reopen one marked paid
+    const total = dto.amount ?? (o.orderValue == null ? null : Number(o.orderValue));
+    const now = settlement(total, o.payments.map((p) => ({ amount: Number(p.amount), deductions: p.deductions.map((d) => ({ amount: Number(d.amount), status: d.status })) })));
+    if (!first) {
+      const last = o.payments.at(-1)?.receivedOn ?? new Date();
+      await this.applySettlement(o, user, now.settled, last);
+    }
+    // One "payment expected" reminder per invoice: the old one goes, and none once paid
+    await this.reminders.cancel(o.tender.id, 'Payment for invoice ');
+    if (data.expectedPaymentOn && !now.settled) {
       await this.reminders.schedule({ tenderId: o.tender.id, userIds: [user.id], date: data.expectedPaymentOn, event: 'PAYMENT_EXPECTED', message: `Payment for invoice ${data.invoiceNo} (${o.tender.bidNo}) is expected today` });
     }
   }
