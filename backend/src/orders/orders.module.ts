@@ -706,6 +706,7 @@ export class OrdersService {
         this.prisma.tender.update({ where: { id: o.tender.id }, data: { currentStep: PAID } }),
       ]);
       await this.done(o.tender.id, 16, user);
+      await this.reminders.cancel(o.tender.id, 'Payment for invoice '); // paid, so "payment expected today" is no longer needed
       await this.notifications.notify({
         target: { roles: ['Admin'], userIds: [o.tender.ownerId ?? o.tender.createdById] }, actorId: user.id, tenderId: o.tender.id,
         type: 'PAYMENT_RECEIVED', message: `Payment settled for supply order ${o.orderNo} (${o.tender.bidNo}) on ${fmtIstDate(on)}.`,

@@ -304,6 +304,8 @@ export class FlowService {
     const missing = rows.filter((r) => r.competitorId !== us.id && !given.has(r.competitorId));
     if (missing.length) throw new BadRequestException('Mark every competitor as qualified or not');
     const pending = !dto.weQualified && !!dto.representationDeadline;
+    // Step 8 already done and the result is being corrected (allowed until the reverse auction is saved)
+    const correcting = t.currentStep === 9;
 
     await this.prisma.$transaction([
       ...rows.map((r) => this.prisma.tenderCompetitor.update({
@@ -329,7 +331,10 @@ export class FlowService {
         },
       })]),
     ]);
-    if (!pending) await this.done(id, 8, user, dto.weQualified ? 'QUALIFIED' : 'DISQUALIFIED');
+    if (correcting) {
+      await this.log(id, user, 'TEC_RESULT_UPDATED', { weQualified: dto.weQualified, ...(dto.weQualified ? {} : { reason: dto.disqualifyReason }) });
+      if (dto.weQualified) return; // still qualified: nothing new to tell anyone
+    } else if (!pending) await this.done(id, 8, user, dto.weQualified ? 'QUALIFIED' : 'DISQUALIFIED');
     if (pending) {
       const deadline = new Date(dto.representationDeadline!);
       await this.reminders.schedule({ tenderId: id, userIds: [ownerOf(t)], date: deadline, event: 'REPRESENTATION', message: `File the representation for ${t.bidNo} by ${fmtIst(deadline)}` });
