@@ -320,6 +320,29 @@ export class EmployeeDocsService {
     return rows.map((r) => ({ ...r, actor: names.get(r.actorId) ?? '—', employee: names.get(r.employeeId) ?? '—' }));
   }
 
+  async sentFor(actor: AuthUser, tenderId?: string, supplyOrderId?: string) {
+    if (!tenderId === !supplyOrderId) throw new BadRequestException('Give one TEC (bid) or one ATP (supply order)');
+    let tid = tenderId;
+    if (supplyOrderId) {
+      const o = await this.prisma.supplyOrder.findUnique({ where: { id: supplyOrderId }, select: { tenderId: true } });
+      if (!o) throw new NotFoundException();
+      tid = o.tenderId;
+    }
+    await this.tenders.loadVisible(tid!, actor);
+    const rows = await this.prisma.employeeDocLog.findMany({
+      where: { action: 'SEND', ...(supplyOrderId ? { supplyOrderId } : { tenderId, supplyOrderId: null }) },
+      orderBy: { at: 'desc' }, select: { employeeId: true, at: true, detail: true },
+    });
+    // Latest send per person; "to x@y · TEC for …" → x@y
+    const latest = new Map<string, { at: Date; to: string | null; times: number }>();
+    for (const r of rows) {
+      const cur = latest.get(r.employeeId);
+      if (cur) { cur.times++; continue; }
+      latest.set(r.employeeId, { at: r.at, to: /^to (\S+)/.exec(r.detail ?? '')?.[1] ?? null, times: 1 });
+    }
+    return [...latest].map(([userId, v]) => ({ userId, ...v }));
+  }
+
   /**
    * Emails attendees' IDs (Aadhaar, else company ID) to the buyer for a gate pass. Allowed for the
    * people of that TEC (tender) or ATP (supply order) only. The sender never sees the files.
@@ -472,6 +495,13 @@ export class EmployeeDocsController {
   @UseInterceptors(FileInterceptor('file', FILE_LIMIT))
   create(@CurrentUser() u: AuthUser, @Body() dto: EmployeeDocDto, @UploadedFile() file?: Express.Multer.File) {
     return this.docs.create(u, dto, file);
+  }
+
+  /** When each attendee's Aadhaar was last sent for this TEC (tenderId) or ATP (supplyOrderId), and to whom. */
+  @Get('sent')
+  sent(@CurrentUser() u: AuthUser, @Query('tenderId') tenderId?: string, @Query('supplyOrderId') supplyOrderId?: string) {
+    if (!u.permissions.includes(P.entryPass.view) && !u.permissions.includes(P.employeeDocs.edit)) throw new ForbiddenException('You do not have permission for this action');
+    return this.docs.sentFor(u, tenderId, supplyOrderId);
   }
 
   /** Send attendees' IDs to the buyer: Sales (entry-pass permission) or HR/Admin. */

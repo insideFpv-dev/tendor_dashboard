@@ -637,21 +637,25 @@ export interface PassPerson { userId: string | null; name: string; side?: string
 export function EntryPassTable({ people, tenderId, supplyOrderId, bare }: { people: PassPerson[]; tenderId?: string; supplyOrderId?: string; bare?: boolean }) {
   const { can } = useAuth();
   const [sending, setSending] = useState(false);
-  if (!people.length) return null;
   const canSend = can('entry_pass.view') || can('employee_docs.edit');
+  const q = tenderId ? `tenderId=${tenderId}` : supplyOrderId ? `supplyOrderId=${supplyOrderId}` : '';
+  const { data: sentRows, reload: reloadSent } = useLoad<SentRow[]>(canSend && q && people.length ? `/employee-documents/sent?${q}` : null);
+  const sent = new Map((sentRows ?? []).map((r) => [r.userId, r]));
+  if (!people.length) return null;
   const pill = { ON_FILE: ['Aadhaar on file', 'st-green'], MISSING: ['Aadhaar missing', 'st-red'], UNKNOWN: ['No login: not tracked', 'st-grey'] } as const;
   const sides = people.some((p) => p.side);
   const body = (
     <>
       <div className="bp-tw">
         <table className="bp-table ep-table">
-          <colgroup><col className="c-no" />{sides && <col className="c-side" />}<col /><col className="c-id" /></colgroup>
-          <thead><tr><th>No.</th>{sides && <th>Side</th>}<th>Person</th><th>Aadhaar</th></tr></thead>
+          <colgroup><col className="c-no" />{sides && <col className="c-side" />}<col /><col className="c-id" />{canSend && <col />}</colgroup>
+          <thead><tr><th>No.</th>{sides && <th>Side</th>}<th>Person</th><th>Aadhaar</th>{canSend && <th>Sent to buyer</th>}</tr></thead>
           <tbody>
             {people.map((p, i) => (
               <tr key={`${p.userId ?? p.name}-${i}`}>
                 <td className="muted">{i + 1}</td>{sides && <td>{p.side ?? ''}</td>}<td>{p.name}</td>
                 <td><span className={`st ${pill[p.status][1]}`}>{pill[p.status][0]}</span></td>
+                {canSend && <td>{p.userId && sent.get(p.userId) ? <SentNote r={sent.get(p.userId)!} /> : <span className="muted">Not sent</span>}</td>}
               </tr>
             ))}
           </tbody>
@@ -659,10 +663,12 @@ export function EntryPassTable({ people, tenderId, supplyOrderId, bare }: { peop
       </div>
       {canSend && people.some((p) => p.status === 'ON_FILE') && (
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 10 }}>
-          <button type="button" className="btn sm" onClick={() => setSending(true)}>Send Aadhaar to buyer</button>
+          <button type="button" className="btn sm" onClick={() => setSending(true)}>
+            {people.filter((p) => p.status === 'ON_FILE').every((p) => p.userId && sent.has(p.userId)) ? 'Send Aadhaar Again' : 'Send Aadhaar to buyer'}
+          </button>
         </div>
       )}
-      {sending && <SendIdsDialog people={people} tenderId={tenderId} supplyOrderId={supplyOrderId} onClose={() => setSending(false)} />}
+      {sending && <SendIdsDialog people={people} sent={sent} tenderId={tenderId} supplyOrderId={supplyOrderId} onClose={() => { setSending(false); reloadSent(); }} />}
     </>
   );
   if (bare) return body;
@@ -674,9 +680,20 @@ export function EntryPassTable({ people, tenderId, supplyOrderId, bare }: { peop
   );
 }
 
-function SendIdsDialog({ people, tenderId, supplyOrderId, onClose }: { people: PassPerson[]; tenderId?: string; supplyOrderId?: string; onClose: () => void }) {
+interface SentRow { userId: string; at: string; to: string | null; times: number }
+
+function SentNote({ r }: { r: SentRow }) {
+  return <span className="st st-green" title={r.times > 1 ? `Sent ${r.times} times` : undefined}>Sent {fmtDateTime(r.at)}{r.to ? ` · ${r.to}` : ''}{r.times > 1 ? ` (×${r.times})` : ''}</span>;
+}
+
+function SendIdsDialog({ people, sent, tenderId, supplyOrderId, onClose }: {
+  people: PassPerson[]; sent: Map<string, SentRow>; tenderId?: string; supplyOrderId?: string; onClose: () => void;
+}) {
   const ready = people.filter((p) => p.status === 'ON_FILE' && p.userId);
-  const [ids, setIds] = useState<string[]>(ready.map((p) => p.userId!));
+  // People not sent yet are ticked; if everyone was sent already, all are ticked for a resend
+  const notYet = ready.filter((p) => !sent.has(p.userId!));
+  const [ids, setIds] = useState<string[]>((notYet.length ? notYet : ready).map((p) => p.userId!));
+  const again = ready.filter((p) => ids.includes(p.userId!) && sent.has(p.userId!));
   const [to, setTo] = useState('');
   const [note, setNote] = useState('');
   const [result, setResult] = useState<{ sent: string[]; missing: string[] } | null>(null);
@@ -706,11 +723,16 @@ function SendIdsDialog({ people, tenderId, supplyOrderId, onClose }: { people: P
       ) : (
         <>
           <p className="muted" style={{ marginTop: 0 }}>The ID files are emailed straight to the buyer for the gate pass. You don&apos;t see them; the send is logged.</p>
+          {again.length > 0 && (
+            <div className="alert warn" role="status">
+              Already sent: {again.map((p) => { const r = sent.get(p.userId!)!; return `${p.name} on ${fmtDateTime(r.at)}${r.to ? ` to ${r.to}` : ''}`; }).join('; ')}. Sending again emails them a second time.
+            </div>
+          )}
           <ul className="list">
             {ready.map((p) => (
               <li key={p.userId}>
                 <input type="checkbox" aria-label={`Send ${p.name}`} checked={ids.includes(p.userId!)} onChange={(e) => setIds(e.target.checked ? [...ids, p.userId!] : ids.filter((x) => x !== p.userId))} />
-                <div className="grow"><b>{p.name}</b></div>
+                <div className="grow"><b>{p.name}</b>{sent.has(p.userId!) && <span>Sent {fmtDateTime(sent.get(p.userId!)!.at)}{sent.get(p.userId!)!.to ? ` to ${sent.get(p.userId!)!.to}` : ''}</span>}</div>
               </li>
             ))}
           </ul>
@@ -718,7 +740,7 @@ function SendIdsDialog({ people, tenderId, supplyOrderId, onClose }: { people: P
             <Field label="Buyer's email" required type="email" full value={to} onChange={setTo} error={emailErr} maxLength={200} />
             <Field label="Note (optional)" full textarea value={note} onChange={setNote} maxLength={1000} />
           </div>
-          <Footer error={error} busy={busy} label="Send Aadhaar" disabled={!ids.length || !to.trim() || !!emailErr} onClick={send}>
+          <Footer error={error} busy={busy} label={again.length ? 'Send Again' : 'Send Aadhaar'} disabled={!ids.length || !to.trim() || !!emailErr} onClick={send}>
             <button type="button" className="btn" onClick={onClose}>Cancel</button>
           </Footer>
         </>
