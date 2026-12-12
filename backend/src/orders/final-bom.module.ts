@@ -22,6 +22,8 @@ class BomLineDto {
   @RequiredText(60) section!: string;
   @RequiredText(300) item!: string;
   @Type(() => Number) @IsInt() @Min(0) @Max(MAX_QTY) orderedQty!: number;
+  /** The line's name when it was loaded ("SECTION|item"), so a renamed line keeps its delivered quantity */
+  @IsOptional() @IsString() @MaxLength(400) was?: string;
 }
 class BomDto {
   @IsArray() @ArrayMaxSize(300) @ValidateNested({ each: true }) @Type(() => BomLineDto) lines!: BomLineDto[];
@@ -109,7 +111,7 @@ export class FinalBomService {
     const delivered = new Map((t.supplyOrder?.delivery?.lines ?? []).map((l) => [`${l.section}|${l.item}`, l.deliveredQty]));
     const src: { section: string; item: string; orderedQty: number }[] = t.finalBomLines.length ? t.finalBomLines : t.supplyOrder?.delivery?.lines ?? [];
     const lines = src
-      .map((l) => ({ section: l.section, item: l.item, orderedQty: l.orderedQty, deliveredQty: delivered.get(`${l.section}|${l.item}`) ?? null }));
+      .map((l) => ({ section: l.section, item: l.item, orderedQty: l.orderedQty, deliveredQty: delivered.get(`${l.section}|${l.item}`) ?? null, key: `${l.section}|${l.item}` }));
     return {
       tenderId: t.id, bidNo: t.bidNo, customerName: t.customerName, itemCategory: t.itemCategory, quantity: t.supplyOrder?.quantity ?? t.quantity,
       order: t.supplyOrder ? { id: t.supplyOrder.id, orderNo: t.supplyOrder.orderNo, stage: t.supplyOrder.stage } : null,
@@ -123,18 +125,26 @@ export class FinalBomService {
     const t = await this.load(tenderId, user);
     if (t.supplyOrder?.delivery?.doneAt) throw new ConflictException('The delivery is already done, so the Final BOM can no longer change');
     const lines = dto.lines.map((l, i) => ({ section: l.section.trim().toUpperCase(), item: l.item.trim(), orderedQty: l.orderedQty, position: i }));
+    // Delivered quantity per new line: an old line with the same name, else the name it had when loaded (renamed)
+    const delivered = new Map((t.supplyOrder?.delivery?.lines ?? []).map((l) => [`${l.section}|${l.item}`, l.deliveredQty]));
+    const keys = lines.map((l) => `${l.section}|${l.item}`);
+    const used = new Set<string>();
+    const from: (string | null)[] = keys.map((k) => (delivered.has(k) && !used.has(k) ? (used.add(k), k) : null));
+    from.forEach((f, i) => {
+      const was = dto.lines[i]!.was;
+      if (!f && was && delivered.has(was) && !used.has(was)) { from[i] = was; used.add(was); }
+    });
     const ops = [
       this.prisma.finalBomLine.deleteMany({ where: { tenderId } }),
       this.prisma.finalBomLine.createMany({ data: lines.map((l) => ({ tenderId, ...l })) }),
     ];
     const o = t.supplyOrder;
     if (o && (o.stage === 'SUPPLY_ORDER' || o.stage === 'DELIVERY')) {
-      const delivered = new Map((o.delivery?.lines ?? []).map((l) => [`${l.section}|${l.item}`, l.deliveredQty]));
       const deliveryId = o.delivery?.id ?? (await this.prisma.delivery.create({ data: { supplyOrderId: o.id } })).id;
       ops.push(
         this.prisma.deliveryLine.deleteMany({ where: { deliveryId } }),
         this.prisma.deliveryLine.createMany({
-          data: lines.map((l) => ({ deliveryId, section: l.section, item: l.item, orderedQty: l.orderedQty, deliveredQty: delivered.get(`${l.section}|${l.item}`) ?? null })),
+          data: lines.map((l, i) => ({ deliveryId, section: l.section, item: l.item, orderedQty: l.orderedQty, deliveredQty: (from[i] ? delivered.get(from[i]!) : null) ?? null })),
         }),
       );
     }

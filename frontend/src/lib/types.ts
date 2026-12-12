@@ -205,7 +205,7 @@ export interface OrderRow {
 }
 export interface WonBid { id: string; bidNo: string; customerName: string | null; customerAddress: string | null; itemCategory: string | null; quantity: number | null }
 
-export interface DeliveryLine { id?: string; section: string; item: string; orderedQty: number; deliveredQty: number | null }
+export interface DeliveryLine { id?: string; section: string; item: string; orderedQty: number; deliveredQty: number | null; /** name when loaded, so a rename keeps the delivered quantity */ key?: string }
 
 export interface Order {
   id: string; orderNo: string | null; orderDate: string; daysToDeliver: number; deliverBy: string; dispatchBy: string | null; transitDays: number | null;

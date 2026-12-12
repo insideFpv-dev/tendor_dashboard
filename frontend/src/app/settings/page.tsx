@@ -6,6 +6,7 @@ import { Field, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { placeError } from '@/lib/rules';
+import { fmtDateTime } from '@/lib/ist';
 
 interface Setting { key: string; label: string; kind: 'bool' | 'email' | 'days' | 'url' | 'text' | 'field' | 'int' | 'time' | 'weekdays'; value: string }
 interface Data {
@@ -37,7 +38,7 @@ const GROUPS: { title: string; intro: string; keys: string[]; test?: 'calendar' 
 
 /** Admin: integrations, reminders and the transit table (credentials stay in backend/.env). */
 export default function SettingsPage() {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const { data, error, reload } = useLoad<Data>('/settings');
   const [values, setValues] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState('');
@@ -153,6 +154,7 @@ export default function SettingsPage() {
 
       <ReminderRules edit={edit} />
       <Transit rows={data.transit} edit={edit} onChanged={reload} />
+      {user?.realRole === 'Admin' && !user.viewAs && <DeletedBids />}
 
       <div className="card">
         <h2>Setting Up the Connections</h2>
@@ -236,6 +238,27 @@ interface Rule {
 const WHO: Record<string, string> = { DEFAULT: 'People on the bid', ADMIN: 'Admin', MANAGERS: 'Managers', ACCOUNTS: 'Accounts', HR: 'HR' };
 
 /** Settings → Reminders: per event, when (e.g. 3d,1d,6h), who, and escalation (brief v2, Part F 4). */
+/** Admin only: bids deleted for good (the bid and its files are gone; this record stays). */
+function DeletedBids() {
+  const { data, error } = useLoad<{ id: string; at: string; by: string; bidNo: string; customerName: string | null; files: number }[]>('/tenders/deleted');
+  return (
+    <div className="card" style={{ padding: 0 }}>
+      <h2 style={{ padding: '14px 18px 0' }}>Deleted Bids <small>Only Admin sees this. The bid and its files are gone for good.</small></h2>
+      {error && <div className="alert bad" style={{ margin: '0 18px 10px' }}>{error}</div>}
+      {!data ? !error && <div className="muted" style={{ padding: '0 18px 14px' }}><span className="spin" /></div> : !data.length ? (
+        <div className="muted" style={{ padding: '0 18px 14px' }}>No bids deleted yet.</div>
+      ) : (
+        <div style={{ overflowX: 'auto' }}>
+          <table className="lv-table">
+            <thead><tr><th>Bid number</th><th>Customer</th><th>Deleted by</th><th>When</th><th className="num">Files removed</th></tr></thead>
+            <tbody>{data.map((r) => <tr key={r.id}><td>{r.bidNo}</td><td>{r.customerName ?? '—'}</td><td>{r.by}</td><td>{fmtDateTime(r.at)}</td><td className="num">{r.files}</td></tr>)}</tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ReminderRules({ edit }: { edit: boolean }) {
   const { data, error, reload } = useLoad<Rule[]>('/settings/reminders');
   const [rows, setRows] = useState<Rule[]>([]);

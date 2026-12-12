@@ -342,7 +342,7 @@ export class TendersService {
    */
   async deleteTender(id: string, user: AuthUser) {
     if (user.realRole !== 'Admin' || user.viewAs) throw new ForbiddenException('Only Admin can delete a bid');
-    const t = await this.prisma.tender.findUnique({ where: { id }, select: { id: true, bidNo: true, documents: { select: { fileUrl: true } } } });
+    const t = await this.prisma.tender.findUnique({ where: { id }, select: { id: true, bidNo: true, customerName: true, documents: { select: { fileUrl: true } } } });
     if (!t) throw new NotFoundException();
     await this.prisma.tender.delete({ where: { id } }); // every related row cascades
     let files = 0;
@@ -350,7 +350,24 @@ export class TendersService {
       await this.storage.remove(d.fileUrl).then(() => files++).catch(() => {}); // the record is gone either way
     }
     this.logger.warn(`Bid ${t.bidNo} (${id}) deleted permanently by ${user.name}, ${files} file(s) removed`);
+    // Kept with no bid attached, so it survives the delete; Admin sees it in Settings → Deleted bids
+    await this.prisma.activityLog.create({
+      data: { tenderId: null, userId: user.id, action: 'BID_DELETED', details: { bidNo: t.bidNo, customerName: t.customerName, files } },
+    }).catch((e) => this.logger.error(`Could not record the delete of ${t.bidNo}: ${(e as Error).message}`));
     return { id, bidNo: t.bidNo, files };
+  }
+
+  /** Admin only: bids deleted for good, newest first. */
+  async deletedBids(user: AuthUser) {
+    if (user.realRole !== 'Admin' || user.viewAs) throw new ForbiddenException('Only Admin can see deleted bids');
+    const rows = await this.prisma.activityLog.findMany({
+      where: { action: 'BID_DELETED', tenderId: null }, orderBy: { createdAt: 'desc' }, take: 500,
+      select: { id: true, createdAt: true, details: true, user: { select: { name: true } } },
+    });
+    return rows.map((r) => {
+      const d = (r.details ?? {}) as { bidNo?: string; customerName?: string | null; files?: number };
+      return { id: r.id, at: r.createdAt, by: r.user.name, bidNo: d.bidNo ?? '', customerName: d.customerName ?? null, files: d.files ?? 0 };
+    });
   }
 
   /** Remove a wrongly uploaded application or TEC document while those steps are still open. */

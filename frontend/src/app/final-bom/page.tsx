@@ -126,9 +126,11 @@ function BomDrawer({ tenderId, onClose, onSaved }: { tenderId: string; onClose: 
     try {
       await api(`/final-bom/${d.tenderId}`, {
         method: 'PUT',
-        body: { lines: lines.map((l) => ({ section: l.section, item: l.item, orderedQty: l.orderedQty })), ...(erpName !== undefined ? { erpBomName: erpName } : {}) },
+        body: { lines: lines.map((l) => ({ section: l.section, item: l.item, orderedQty: l.orderedQty, ...(l.key ? { was: l.key } : {}) })), ...(erpName !== undefined ? { erpBomName: erpName } : {}) },
       });
       setErpName(undefined);
+      // The saved names are now the names on file, so a later rename still finds its delivered quantity
+      setLines(lines.map((l) => ({ ...l, section: l.section.trim().toUpperCase(), item: l.item.trim(), key: `${l.section.trim().toUpperCase()}|${l.item.trim()}` })));
       if (file) {
         const fd = new FormData();
         fd.append('file', file);

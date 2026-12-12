@@ -45,6 +45,12 @@ export class TendersController {
     return this.tenders.counts(u);
   }
 
+  /** Admin only (checked in the service): record of bids deleted for good. */
+  @Get('deleted')
+  deleted(@CurrentUser() u: AuthUser) {
+    return this.tenders.deletedBids(u);
+  }
+
   @Get(':id')
   get(@Param('id') id: string, @CurrentUser() u: AuthUser) {
     return this.tenders.get(id, u);
