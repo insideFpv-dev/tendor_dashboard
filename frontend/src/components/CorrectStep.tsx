@@ -2,6 +2,7 @@
 
 import { IconPencil } from '@tabler/icons-react';
 import { useState } from 'react';
+import { DateTime24 } from '@/components/ui';
 import { api } from '@/lib/api';
 import { fmtDate, fmtDateTime, fromIstInput, toIstInput } from '@/lib/ist';
 import { amountError, nameError, phoneError, placeError, rangeError } from '@/lib/rules';
@@ -113,8 +114,12 @@ export function CorrectStep({ tender, step, onDone }: { tender: Tender; step: nu
           return (
             <div key={f.key} className={`field ${err ? 'bad' : ''}`}>
               <label htmlFor={`c-${f.key}`}>{f.label}</label>
-              <input id={`c-${f.key}`} type={type} value={values[f.key] ?? ''} aria-invalid={err ? true : undefined}
-                onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
+              {type === 'datetime-local' ? (
+                <DateTime24 id={`c-${f.key}`} value={values[f.key] ?? ''} invalid={!!err} onChange={(v) => setValues({ ...values, [f.key]: v })} />
+              ) : (
+                <input id={`c-${f.key}`} type={type} value={values[f.key] ?? ''} aria-invalid={err ? true : undefined}
+                  onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
+              )}
               {err && <span className="err">{err}</span>}
             </div>
           );

@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { ItemsCard } from '@/components/TenderExtras';
 import { SpecsCard } from '@/components/SpecsCard';
+import { DateTime24 } from '@/components/ui';
 import { api, errorData } from '@/lib/api';
 import { fromIstInput, toIstInput } from '@/lib/ist';
 import { amountError, bidNoError, placeError, rangeError } from '@/lib/rules';
@@ -167,8 +168,12 @@ function NewTender() {
               return (
                 <div key={f.key} className={`field ${empty || wrong ? 'bad' : ''}`}>
                   <label className={REQUIRED.includes(f.key) ? 'req' : ''} htmlFor={f.key}>{f.label}</label>
-                  <input id={f.key} type={f.type} value={values[f.key] ?? ''} aria-invalid={empty || wrong ? true : undefined}
-                    onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
+                  {f.type === 'datetime-local' ? (
+                    <DateTime24 id={f.key} value={values[f.key] ?? ''} invalid={!!(empty || wrong)} onChange={(v) => setValues({ ...values, [f.key]: v })} />
+                  ) : (
+                    <input id={f.key} type={f.type} value={values[f.key] ?? ''} aria-invalid={empty || wrong ? true : undefined}
+                      onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
+                  )}
                   {wrong ? <span className="err">{wrong}</span> : empty && <span className="err">Not found in the PDF. Please fill this in.</span>}
                 </div>
               );

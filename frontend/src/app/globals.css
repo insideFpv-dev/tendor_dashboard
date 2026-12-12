@@ -1578,3 +1578,9 @@ ul.act.corr li { line-height: 1.5; }
 .fs-table td.num-l { font-variant-numeric: tabular-nums; }
 .fs-earlier { margin: 10px 0 0; }
 .bp-df .bp-ro { margin-right: auto; align-self: center; }
+
+/* Date + 24-hour time (DateTime24): same on every computer and phone */
+.dt24 { display: flex; gap: 6px; align-items: center; }
+.dt24 input[type=date] { flex: 1 1 auto; min-width: 0; }
+.dt24 select { flex: 0 0 auto; width: auto; padding-right: 6px; }
+.dt24-shown { color: var(--muted); }

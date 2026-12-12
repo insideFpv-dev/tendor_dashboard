@@ -4,6 +4,7 @@ import { IconArrowRight, IconArrowUpRight, IconCheck } from '@tabler/icons-react
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import type { Employee } from '@/lib/types';
+import { fmtDateTime, fromIstInput } from '@/lib/ist';
 
 /** Active employees, for the people pickers. */
 export function useEmployees() {
@@ -107,6 +108,8 @@ export function Field(props: {
       {props.textarea ? (
         <textarea id={id} rows={3} value={props.value} onChange={(e) => props.onChange(e.target.value)} placeholder={props.placeholder}
           maxLength={props.maxLength} aria-invalid={props.error ? true : undefined} />
+      ) : props.type === 'datetime-local' ? (
+        <DateTime24 id={id} value={props.value} onChange={props.onChange} invalid={!!props.error} describedBy={props.error ? `${id}-err` : undefined} />
       ) : (
         <input id={id} type={props.type ?? 'text'} value={props.value} onChange={(e) => props.onChange(e.target.value)}
           inputMode={props.inputMode} min={props.min} max={props.max} maxLength={props.maxLength} placeholder={props.placeholder}
@@ -114,6 +117,54 @@ export function Field(props: {
       )}
       {props.error ? <span className="err" id={`${id}-err`}>{props.error}</span> : props.hint && <span className="hint">{props.hint}</span>}
     </div>
+  );
+}
+
+const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+const MINUTES = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0'));
+
+/**
+ * Date and 24-hour time, the same on every computer and phone (the browser's own date-time box
+ * follows the computer's language and can show 12-hour AM/PM). Value: "YYYY-MM-DDTHH:mm" in IST,
+ * the same as a datetime-local box; empty until both the date and the hour are chosen.
+ */
+export function DateTime24(props: { id?: string; value: string; onChange: (v: string) => void; invalid?: boolean; describedBy?: string }) {
+  const split = (v: string) => {
+    const [d = '', t = ''] = v ? v.split('T') : [];
+    const [h = '', m = ''] = t.split(':');
+    return { d, h, m: m.slice(0, 2) };
+  };
+  const [parts, setParts] = useState(() => split(props.value));
+  // Follow a value set from outside (a form reset or a value read from the PDF)
+  useEffect(() => {
+    const cur = parts.d && parts.h ? `${parts.d}T${parts.h}:${parts.m || '00'}` : '';
+    if (props.value !== cur) setParts(split(props.value));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.value]);
+  const set = (patch: Partial<typeof parts>) => {
+    const next = { ...parts, ...patch };
+    setParts(next);
+    props.onChange(next.d && next.h ? `${next.d}T${next.h}:${next.m || '00'}` : '');
+  };
+  const minutes = parts.m && !MINUTES.includes(parts.m) ? [...MINUTES, parts.m].sort() : MINUTES;
+  const shown = props.value ? fmtDateTime(fromIstInput(props.value)) : '';
+  return (
+    <>
+      <div className="dt24">
+        <input id={props.id} type="date" value={parts.d} onChange={(e) => set({ d: e.target.value })}
+          aria-invalid={props.invalid || undefined} aria-describedby={props.describedBy} />
+        <select aria-label="Hour (24-hour)" value={parts.h} onChange={(e) => set({ h: e.target.value })}>
+          <option value="">HH</option>
+          {HOURS.map((h) => <option key={h} value={h}>{h}</option>)}
+        </select>
+        <span aria-hidden="true">:</span>
+        <select aria-label="Minute" value={parts.m || (parts.h ? '00' : '')} onChange={(e) => set({ m: e.target.value })}>
+          <option value="">MM</option>
+          {minutes.map((m) => <option key={m} value={m}>{m}</option>)}
+        </select>
+      </div>
+      {shown && <span className="hint dt24-shown">{shown}</span>}
+    </>
   );
 }
 
