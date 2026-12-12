@@ -63,6 +63,20 @@ const STATUS_TEXT: Record<StepStatus, [string, string]> = {
   done: ['Completed', 'good'], now: ['Action required', 'pending'], todo: ['To do', 'pending'], optional: ['Optional', ''],
   locked: ['Locked', ''], skipped: ['Skipped', ''], closed: ['Closed here', 'bad'],
 };
+/**
+ * Step 6 is split: Sales gives the date, place, PM and Sales attendees; Tech picks the Tech attendees.
+ * Someone who does only one side and has done it sees who the step waits for, not "Action required".
+ */
+function splitWait(t: Tender, n: number, can: (p: string) => boolean): [string, string] | null {
+  if (n !== 6 || t.steps[5]?.status !== 'now') return null;
+  const sales = can('tec_team.edit'), tech = can('tec_tech.edit');
+  if (sales === tech) return null; // Admin (both) or neither
+  const salesDone = !!t.tecDateTime && !!t.projectManager && (t.tecAttendees.some((a) => a.side === 'SALES') || t.tecOtherSales.length > 0);
+  const techDone = t.tecAttendees.some((a) => a.side === 'TECH') || t.tecOtherTech.length > 0;
+  if (sales && salesDone && !techDone) return ['Waiting for Tech', ''];
+  if (tech && techDone && !salesDone) return ['Waiting for Sales', ''];
+  return null;
+}
 const WIDE = new Set([1, 2, 4, 6, 8, 9]);
 const WIDER = new Set([4, 8]); // Apply on GeM: documents and summary side by side
 type DrawerId = number | 'queries' | 'tecdocs';
@@ -556,7 +570,7 @@ function PhasePane({ t, reload, phase, canSee, onOpen }: {
           <thead><tr><th>Activity</th><th>Department</th><th>Assignee</th><th>Status</th><th className="r">Action</th></tr></thead>
           <tbody>
             {rows.map((s) => {
-              const [st, cls] = s.status === 'now' && !(canAct(s.n) && live) ? ['In progress', 'pending'] : STATUS_TEXT[s.status];
+              const [st, cls] = (live && splitWait(t, s.n, can)) || (s.status === 'now' && !(canAct(s.n) && live) ? ['In progress', 'pending'] : STATUS_TEXT[s.status]);
               const cur = s.status === 'now' && live;
               const open = rowOpen(s);
               return (
@@ -649,7 +663,7 @@ function StepDrawer({ t, id, reload, canSee, onClose }: { t: Tender; id: DrawerI
   const s = typeof id === 'number' ? t.steps[id - 1] : undefined;
   const phase = typeof id === 'number' ? PHASES.find((x) => x.steps.includes(id)) : PHASES[1];
   const title = typeof id === 'number' ? (ROW_TITLE[id] ?? s?.title ?? '') : id === 'queries' ? 'Clarification Queries' : 'TEC Documents';
-  const [st, cls] = s ? STATUS_TEXT[s.status] : ['', ''];
+  const [st, cls] = s ? (splitWait(t, s.n, can) ?? STATUS_TEXT[s.status]) : ['', ''];
   const admin = can('act_correct.view');
   return (
     <div className="bp-ov" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
