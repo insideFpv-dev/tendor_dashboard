@@ -26,7 +26,9 @@ bootstrap();
  * so its policy is strict. HSTS is sent only when HTTPS is on (COOKIE_SECURE=true).
  */
 function securityHeaders(req: { path: string }, res: { setHeader: (k: string, v: string) => void }, next: () => void) {
-  const isFile = req.path.startsWith('/api/files'); // documents open inside the app's preview window
+  // Documents open inside the app's preview window (or a new tab): a strict CSP there stops the
+  // browser's own PDF and picture viewer from showing them
+  const isFile = req.path.startsWith('/api/files') || /^\/api\/employee-documents\/[^/]+\/file$/.test(req.path);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Cross-Origin-Resource-Policy', isFile ? 'cross-origin' : 'same-site');

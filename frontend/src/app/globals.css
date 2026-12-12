@@ -1584,3 +1584,8 @@ ul.act.corr li { line-height: 1.5; }
 .dt24 input[type=date] { flex: 1 1 auto; min-width: 0; }
 .dt24 select { flex: 0 0 auto; width: auto; padding-right: 6px; }
 .dt24-shown { color: var(--muted); }
+
+/* Employee ID preview inside its record */
+.emp-preview { margin-top: 14px; border: 1px solid var(--line, #E5E5E5); border-radius: 8px; overflow: hidden; background: var(--surface-2); }
+.emp-preview img { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; }
+.emp-preview iframe { display: block; width: 100%; height: 70vh; border: 0; }

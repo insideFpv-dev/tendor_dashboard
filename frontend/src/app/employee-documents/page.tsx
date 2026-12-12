@@ -13,7 +13,7 @@ import { fmtDate, fmtDateTime } from '@/lib/types';
 type EType = 'AADHAAR' | 'COMPANY_ID' | 'POLICE_VERIFICATION';
 const TYPE_LABEL: Record<EType, string> = { AADHAAR: 'Aadhaar card', COMPANY_ID: 'Company ID card', POLICE_VERIFICATION: 'Police verification' };
 interface Row {
-  id: string; userId: string; type: EType; maskedNumber: string | null; validUntil: string | null; fileName: string | null; missing: boolean;
+  id: string; userId: string; type: EType; maskedNumber: string | null; validUntil: string | null; fileName: string | null; mimeType?: string | null; missing: boolean;
   employee: { id: string; name: string; department: string }; entryPasses: number;
   status: 'VALID' | 'EXPIRING' | 'EXPIRED' | 'NO_EXPIRY' | 'MISSING'; daysLeft: number | null; createdAt?: string;
 }
@@ -48,7 +48,9 @@ function EmployeeDocuments() {
     setSelected(null);
     reload();
   }
-  const open = (r: Row, download: boolean) => window.open(`${apiUrl()}/api/employee-documents/${r.id}/file${download ? '?download=1' : ''}`, '_blank', 'noopener');
+  const fileUrl = (r: Row, download: boolean) => `${apiUrl()}/api/employee-documents/${r.id}/file${download ? '?download=1' : ''}`;
+  const open = (r: Row, download: boolean) => window.open(fileUrl(r, download), '_blank', 'noopener');
+  const [preview, setPreview] = useState<string | null>(null); // shown only when asked: each view is logged
 
   return (
     <>
@@ -86,26 +88,36 @@ function EmployeeDocuments() {
         ]}
         note="Missing rows are people without an Aadhaar card on file: click one to add it. Every view, download and send is logged."
         empty={<><h3>No employee documents yet</h3><div>Add Aadhaar cards, company ID cards and police verifications for people who attend TECs and ATPs.</div></>}
-        below={(
-          <>
-            {sel && (
-              <div className="card">
-                <h2>{TYPE_LABEL[sel.type]} · {sel.employee.name}<Status r={sel} /></h2>
-                <dl className="facts">
-                  <div><dt>Number</dt><dd className="mono">{sel.maskedNumber ?? '—'}</dd></div>
-                  <div><dt>Valid until</dt><dd>{sel.validUntil ? fmtDate(sel.validUntil) : '—'}</dd></div>
-                  <div><dt>Department</dt><dd>{sel.employee.department}</dd></div>
-                  <div><dt>Sent for entry passes</dt><dd>{sel.entryPasses}</dd></div>
-                  <div><dt>File</dt><dd>{sel.fileName}</dd></div>
-                  {sel.createdAt && <div><dt>Added</dt><dd>{fmtDate(sel.createdAt)}</dd></div>}
-                </dl>
-                <div className="row" style={{ marginTop: 12 }}>
-                  <button type="button" className="btn sm" onClick={() => open(sel, false)}>View</button>
-                  {can('act_download.view') && <button type="button" className="btn sm" onClick={() => open(sel, true)}>Download</button>}
-                  {can('employee_docs.edit') && <button type="button" className="btn ghost sm" onClick={() => remove(sel)}>Delete</button>}
-                </div>
+        panel={sel && (
+          <div className="card">
+            <h2>{TYPE_LABEL[sel.type]} · {sel.employee.name}<Status r={sel} /></h2>
+            <dl className="facts">
+              <div><dt>Number</dt><dd className="mono">{sel.maskedNumber ?? '—'}</dd></div>
+              <div><dt>Valid until</dt><dd>{sel.validUntil ? fmtDate(sel.validUntil) : '—'}</dd></div>
+              <div><dt>Department</dt><dd>{sel.employee.department}</dd></div>
+              <div><dt>Sent for entry passes</dt><dd>{sel.entryPasses}</dd></div>
+              <div><dt>File</dt><dd>{sel.fileName}</dd></div>
+              {sel.createdAt && <div><dt>Added</dt><dd>{fmtDate(sel.createdAt)}</dd></div>}
+            </dl>
+            <div className="row" style={{ marginTop: 12 }}>
+              <button type="button" className="btn sm" aria-pressed={preview === sel.id} onClick={() => setPreview(preview === sel.id ? null : sel.id)}>{preview === sel.id ? 'Hide' : 'View'}</button>
+              <button type="button" className="btn ghost sm" onClick={() => open(sel, false)}>Open in New Tab</button>
+              {can('act_download.view') && <button type="button" className="btn sm" onClick={() => open(sel, true)}>Download</button>}
+              {can('employee_docs.edit') && <button type="button" className="btn ghost sm" onClick={() => remove(sel)}>Delete</button>}
+            </div>
+            {preview === sel.id && (
+              <div className="emp-preview">
+                {sel.mimeType?.startsWith('image/')
+                  ? <img src={fileUrl(sel, false)} alt={`${TYPE_LABEL[sel.type]} of ${sel.employee.name}`} />
+                  : <iframe src={can('act_download.view') ? fileUrl(sel, false) : `${fileUrl(sel, false)}#toolbar=0&navpanes=0`} title={`${TYPE_LABEL[sel.type]} of ${sel.employee.name}`} />}
               </div>
             )}
+          </div>
+        )}
+        onClosePanel={() => { setSelected(null); setPreview(null); }}
+        backLabel="Employee documents"
+        below={(
+          <>
             {showLog && <AccessLog />}
           </>
         )}
