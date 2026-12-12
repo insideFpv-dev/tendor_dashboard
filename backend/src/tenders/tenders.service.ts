@@ -178,8 +178,15 @@ export class TendersService {
       : [];
     const entryPass = Object.fromEntries(tender.tecAttendees.map((a) => [a.user.id, hasEntryPassId(idDocs.filter((d) => d.userId === a.user.id), now) ? 'ON_FILE' : 'MISSING']));
 
+    // Whether each half of the TEC team is in: sent as yes/no, so a Tech user (who can't see the Sales
+    // attendees) still sees that Sales has done its part
+    const tecSides = {
+      sales: !!tender.tecDateTime && !!tender.projectManagerId && (tender.tecAttendees.some((a) => a.side === 'SALES') || tender.tecOtherSales.length > 0),
+      tech: tender.tecAttendees.some((a) => a.side === 'TECH') || tender.tecOtherTech.length > 0,
+    };
     return redactTender({
       ...tender,
+      tecSides,
       entryPass,
       competitors,
       documents: markDuplicates(tender.documents)

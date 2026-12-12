@@ -63,6 +63,14 @@ const STATUS_TEXT: Record<StepStatus, [string, string]> = {
   done: ['Completed', 'good'], now: ['Action required', 'pending'], todo: ['To do', 'pending'], optional: ['Optional', ''],
   locked: ['Locked', ''], skipped: ['Skipped', ''], closed: ['Closed here', 'bad'],
 };
+/** Each half of the TEC team: from the server (it can see both halves), else worked out here. */
+function tecSidesOf(t: Tender) {
+  return t.tecSides ?? {
+    sales: !!t.tecDateTime && !!t.projectManager && (t.tecAttendees.some((a) => a.side === 'SALES') || t.tecOtherSales.length > 0),
+    tech: t.tecAttendees.some((a) => a.side === 'TECH') || t.tecOtherTech.length > 0,
+  };
+}
+
 /**
  * Step 6 is split: Sales gives the date, place, PM and Sales attendees; Tech picks the Tech attendees.
  * Someone who does only one side and has done it sees who the step waits for, not "Action required".
@@ -71,8 +79,7 @@ function splitWait(t: Tender, n: number, can: (p: string) => boolean): [string, 
   if (n !== 6 || t.steps[5]?.status !== 'now') return null;
   const sales = can('tec_team.edit'), tech = can('tec_tech.edit');
   if (sales === tech) return null; // Admin (both) or neither
-  const salesDone = !!t.tecDateTime && !!t.projectManager && (t.tecAttendees.some((a) => a.side === 'SALES') || t.tecOtherSales.length > 0);
-  const techDone = t.tecAttendees.some((a) => a.side === 'TECH') || t.tecOtherTech.length > 0;
+  const { sales: salesDone, tech: techDone } = tecSidesOf(t);
   if (sales && salesDone && !techDone) return ['Waiting for Tech', ''];
   if (tech && techDone && !salesDone) return ['Waiting for Sales', ''];
   return null;
@@ -492,8 +499,7 @@ const AFTER: Record<number, string> = {
 function rowNote(t: Tender, s: StepRow): string {
   if (s.status === 'locked') return AFTER[s.n] ?? '';
   if (s.status === 'skipped') return 'Not reached: the bid closed first';
-  const tecSales = t.tecAttendees.some((a) => a.side === 'SALES') || t.tecOtherSales.length > 0;
-  const tecTech = t.tecAttendees.some((a) => a.side === 'TECH') || t.tecOtherTech.length > 0;
+  const { sales: tecSales, tech: tecTech } = tecSidesOf(t);
   const openQ = (t.queries ?? []).filter((q) => !q.repliedAt).length;
   const others = t.competitors.filter((c) => !c.isUs).length;
   const us = t.competitors.find((c) => c.isUs);
@@ -554,8 +560,7 @@ function PhasePane({ t, reload, phase, canSee, onOpen }: {
     return () => onOpen(s.n);
   }
   const assignee = (s: StepRow) => s.done?.by ?? (s.n === 2 || s.n === 3 ? t.techAssignee?.name : s.n <= 9 ? t.owner?.name : null) ?? '—';
-  const tecSales = t.tecAttendees.some((a) => a.side === 'SALES') || t.tecOtherSales.length > 0;
-  const tecTech = t.tecAttendees.some((a) => a.side === 'TECH') || t.tecOtherTech.length > 0;
+  const { sales: tecSales, tech: tecTech } = tecSidesOf(t);
   const us = t.competitors.find((c) => c.isUs);
 
   const table = (

@@ -150,6 +150,8 @@ export interface Tender extends Omit<TenderRow, 'tec' | 'competitorCount' | 'our
   tecAttendees: { side: 'TECH' | 'SALES'; user: { id: string; name: string } }[];
   tecOtherTech: string[];
   tecOtherSales: string[];
+  /** Whether each half of the TEC team is in (shown to both sides, even when the other half's names are hidden) */
+  tecSides?: { sales: boolean; tech: boolean };
   documents: TenderDocument[];
   techDecisions: { decision: 'YES' | 'NO' | 'ON_HOLD'; reason: string | null; reviewOn: string | null; createdAt: string; decidedBy: { name: string } }[];
   specRequirements: SpecRow[];
