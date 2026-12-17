@@ -4,7 +4,7 @@ import { IconSend, IconUpload } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Fragment, Suspense, useEffect, useState } from 'react';
-import { SpecsCard } from '@/components/SpecsCard';
+import { SpecsCard, specsMissing } from '@/components/SpecsCard';
 import { DateTime24 } from '@/components/ui';
 import { api, errorData } from '@/lib/api';
 import { fromIstInput, toIstInput } from '@/lib/ist';
@@ -189,10 +189,12 @@ function NewTender() {
               <span className="hint">Customer name and address come from the Beneficiary: text before the first comma is the name, the rest is the address.</span>
             </div>
           </div>
-          {full && <SpecsCard t={full} />}
+          {full && <SpecsCard t={full} reload={() => loadFull(full.id)} />}
           <div className="row end" style={{ justifyContent: 'space-between' }}>
-            <span style={{ color: 'var(--muted)' }}>Tech is notified and sees the tech spec, item, quantity and closing date only.</span>
-            <button type="button" className="btn pri" disabled={busy || !values.bidNo || !values.bidEndDate || FIELDS.some((f) => !(noPrebid && PREBID_KEYS.includes(f.key)) && CHECK[f.key]?.(values[f.key] ?? ''))} onClick={sendToTech}>
+            {full && specsMissing(full.specs).length > 0
+              ? <span className="dh-note warn">Missing standard specs: {specsMissing(full.specs).join(', ')}.</span>
+              : <span style={{ color: 'var(--muted)' }}>Tech is notified and sees the tech spec, item, quantity and closing date only.</span>}
+            <button type="button" className="btn pri" disabled={busy || !values.bidNo || !values.bidEndDate || (!!full && specsMissing(full.specs).length > 0) || FIELDS.some((f) => !(noPrebid && PREBID_KEYS.includes(f.key)) && CHECK[f.key]?.(values[f.key] ?? ''))} onClick={sendToTech}>
               {busy ? <span className="spin" /> : <IconSend className="i" stroke={1.8} />} Save and send to Tech
             </button>
           </div>

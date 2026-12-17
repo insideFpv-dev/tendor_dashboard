@@ -7,20 +7,29 @@ import { useAuth } from '@/lib/auth';
 import type { SpecKey, Specs, SpecsStatus, SpecValue, Tender } from '@/lib/types';
 import { announceSaved, Dialog, Footer } from './ui';
 
-/** Same order and units as backend documents/spec-parser.ts SPEC_FIELDS. */
-export const SPEC_FIELDS: { key: SpecKey; label: string; unit: string; text?: boolean }[] = [
+/** Same keys and units as backend documents/spec-parser.ts SPEC_FIELDS. All are required. */
+export const SPEC_FIELDS: { key: SpecKey; label: string; unit: string }[] = [
   { key: 'rangeKm', label: 'Range', unit: 'km' },
   { key: 'flightTimeMin', label: 'Flight time', unit: 'min' },
   { key: 'payloadKg', label: 'Payload', unit: 'kg' },
   { key: 'weightKg', label: 'Weight / MTOW', unit: 'kg' },
-  { key: 'maxSpeedKmph', label: 'Max speed', unit: 'km/h' },
   { key: 'altitudeM', label: 'Operating altitude', unit: 'm' },
-  { key: 'windKmph', label: 'Wind resistance', unit: 'km/h' },
   { key: 'tempMinC', label: 'Min temperature', unit: '°C' },
   { key: 'tempMaxC', label: 'Max temperature', unit: '°C' },
-  { key: 'warrantyYears', label: 'Warranty', unit: 'years' },
-  { key: 'ipRating', label: 'IP rating', unit: '', text: true },
 ];
+/** Shown as one row/tile: the operating temperature range. */
+const SINGLE = SPEC_FIELDS.filter((f) => f.key !== 'tempMinC' && f.key !== 'tempMaxC');
+
+/** Labels of the required specs still empty (same as the backend's specsMissing). */
+export function specsMissing(specs: Specs | null | undefined): string[] {
+  const empty = (k: SpecKey) => specs?.[k]?.value == null || specs?.[k]?.value === '';
+  const out = SINGLE.filter(({ key }) => empty(key)).map((f) => f.label);
+  if (empty('tempMinC') || empty('tempMaxC')) out.push('Operating temperature');
+  return out;
+}
+
+const tempText = (s: Specs) => (s.tempMinC == null && s.tempMaxC == null ? '—'
+  : `${s.tempMinC?.value ?? '?'} to ${s.tempMaxC?.value ?? '?'} °C`);
 
 export const specText = (v: SpecValue | undefined, unit: string) =>
   v == null ? '—' : `${v.bound ? `${v.bound} ` : ''}${v.value}${unit ? ` ${unit}` : ''}`;
@@ -101,17 +110,17 @@ export function SpecsCard({ t, reload }: { t: Pick<Tender, 'id' | 'specs' | 'spe
     }
   }
 
-  // Range, flight time and payload always show (— until found or entered); the rest only when found
-  const CORE: SpecKey[] = ['rangeKm', 'flightTimeMin', 'payloadKg'];
+  // All required: every spec shows (— until found or entered), temperature as one range
   const found = SPEC_FIELDS.filter(({ key }) => specs[key] != null);
-  const shown = SPEC_FIELDS.filter(({ key }) => CORE.includes(key) || specs[key] != null);
+  const missing = specsMissing(specs);
+  const rowMissing = SPEC_FIELDS.filter(({ key }) => !rows[key]?.value?.trim()).length > 0;
   const [cls, label] = status ? STATUS[status] : ['', ''];
   const badge = specs.edited && status !== 'READING' ? <span className="st st-purple">Checked by team</span> : status ? <span className={`st ${cls}`}>{label}</span> : null;
 
   return (
-    <div className={`subcard sp-card hl-sec${status === 'READING' ? '' : !found.length || status === 'FAILED' || (!specs.edited && status === 'DONE') ? ' warn' : ' ok'}`}>
+    <div className={`subcard sp-card hl-sec${status === 'READING' ? '' : missing.length || status === 'FAILED' || (!specs.edited && status === 'DONE') ? ' warn' : ' ok'}`}>
       <div className="sp-head">
-        <h3 className="sub">Standard Specs</h3>
+        <h3 className="sub">Standard Specs <span className="req-star">*</span></h3>
         {badge}
         <span className="sp-grow" />
         {canEdit && status !== 'READING' && (
@@ -124,22 +133,31 @@ export function SpecsCard({ t, reload }: { t: Pick<Tender, 'id' | 'specs' | 'spe
 
       {editing && (
         <Dialog title="Edit standard specs" wide onClose={() => setEditing(false)}>
+          <p className="hint" style={{ margin: '-4px 0 12px' }}>From the tech specification (data sheet). All are required before the bid goes to Tech.</p>
           <div className="sp-edit">
-            {SPEC_FIELDS.map(({ key, label: l, unit, text }) => (
+            {SINGLE.map(({ key, label: l, unit }) => (
               <label key={key} className="sp-erow">
-                <span className="sp-l">{l}</span>
-                {!text ? (
-                  <select className="cin sp-b" aria-label={`${l}: limit`} value={rows[key]?.bound ?? ''} onChange={(e) => setRows({ ...rows, [key]: { ...rows[key], bound: e.target.value as Row['bound'] } })}>
-                    <option value="">=</option><option value="≥">≥ min</option><option value="≤">≤ max</option>
-                  </select>
-                ) : <span />}
-                <input className="cin" aria-label={l} inputMode={text ? 'text' : 'decimal'} value={rows[key]?.value ?? ''} placeholder={text ? 'e.g. IP54' : ''}
+                <span className="sp-l">{l} <span className="req-star">*</span></span>
+                <select className="cin sp-b" aria-label={`${l}: limit`} value={rows[key]?.bound ?? ''} onChange={(e) => setRows({ ...rows, [key]: { ...rows[key], bound: e.target.value as Row['bound'] } })}>
+                  <option value="">=</option><option value="≥">≥ min</option><option value="≤">≤ max</option>
+                </select>
+                <input className="cin" aria-label={l} inputMode="decimal" value={rows[key]?.value ?? ''}
                   onChange={(e) => setRows({ ...rows, [key]: { ...rows[key], value: e.target.value } })} />
                 <span className="sp-u">{unit}</span>
               </label>
             ))}
+            <div className="sp-erow sp-temp">
+              <span className="sp-l">Operating temperature <span className="req-star">*</span></span>
+              <input className="cin" aria-label="Min temperature" inputMode="decimal" placeholder="Min" value={rows.tempMinC?.value ?? ''}
+                onChange={(e) => setRows({ ...rows, tempMinC: { ...rows.tempMinC, bound: '', value: e.target.value } })} />
+              <span className="sp-to">to</span>
+              <input className="cin" aria-label="Max temperature" inputMode="decimal" placeholder="Max" value={rows.tempMaxC?.value ?? ''}
+                onChange={(e) => setRows({ ...rows, tempMaxC: { ...rows.tempMaxC, bound: '', value: e.target.value } })} />
+              <span className="sp-u">°C</span>
+            </div>
           </div>
-          <Footer error={error} busy={busy} label="Save specs" onClick={save} note="Leave a value empty if the spec doesn't give it">
+          <Footer error={error} busy={busy} label="Save specs" onClick={save} disabled={rowMissing}
+            note={rowMissing ? `Missing: ${specsMissing(Object.fromEntries(SPEC_FIELDS.map(({ key }) => [key, rows[key]?.value?.trim() ? { value: rows[key]!.value } : undefined])) as Specs).join(', ')}.` : undefined}>
             <button type="button" className="btn ghost" onClick={() => setEditing(false)}>Cancel</button>
           </Footer>
         </Dialog>
@@ -149,14 +167,19 @@ export function SpecsCard({ t, reload }: { t: Pick<Tender, 'id' | 'specs' | 'spe
       ) : (
         <>
           <dl className="sp-grid">
-            {shown.map(({ key, label: l, unit }) => (
+            {SINGLE.map(({ key, label: l, unit }) => (
               <div key={key} className={`sp-item${specs[key] == null ? ' empty' : ''}`} title={specs[key]?.line ? `From the tech spec: ${specs[key]!.line}` : undefined}>
                 <dt>{l}</dt>
                 <dd>{specText(specs[key], unit)}</dd>
               </div>
             ))}
+            <div className={`sp-item${specs.tempMinC == null && specs.tempMaxC == null ? ' empty' : ''}`} title={specs.tempMinC?.line ? `From the tech spec: ${specs.tempMinC.line}` : undefined}>
+              <dt>Operating temperature</dt>
+              <dd>{tempText(specs)}</dd>
+            </div>
           </dl>
-          {!found.length && <p className="hint sp-note">{status === 'FAILED' ? 'The tech specification could not be read.' : status ? 'No standard specs were found in the tech specification.' : 'Not read yet.'}{canEdit ? ' Use Edit to enter them.' : ''}</p>}
+          {missing.length > 0 && <p className="hint sp-note sp-missing">Missing: {missing.join(', ')}.{canEdit ? ' Use Edit to enter them from the data sheet.' : ''}</p>}
+          {!found.length && status === 'FAILED' && <p className="hint sp-note">The tech specification could not be read.</p>}
           {found.length > 0 && !specs.edited && status === 'DONE' && <p className="hint sp-note">Read by OCR: check against the PDF before relying on it. Hover a value to see the line it came from.</p>}
         </>
       )}

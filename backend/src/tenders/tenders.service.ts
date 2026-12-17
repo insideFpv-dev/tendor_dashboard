@@ -9,7 +9,7 @@ import { assertCanDownload } from '../documents/download';
 import { hasEntryPassId } from '../records/doc-rules';
 import { contentMatches, isPdf, markDuplicates, sha256 } from '../documents/file-checks';
 import { ExtractionService } from '../documents/extraction.service';
-import { parseSpecs, SPEC_FIELDS } from '../documents/spec-parser';
+import { parseSpecs, SPEC_FIELDS, standardSpecs } from '../documents/spec-parser';
 import { specText } from '../documents/spec-reader';
 import { StorageService } from '../documents/documents.module';
 import { factsOf, FlowService, ownerOf } from '../flow/flow.service';
@@ -458,7 +458,7 @@ export class TendersService {
   private async readSpecs(id: string, pdf: Buffer) {
     try {
       const { text, ocr } = await specText(pdf);
-      const found = parseSpecs(text);
+      const found = standardSpecs(parseSpecs(text));
       const t = await this.prisma.tender.findUnique({ where: { id }, select: { specs: true } });
       if (!t) return;
       // Values Sales already typed in stay; only empty ones are filled from the new reading
@@ -501,7 +501,7 @@ export class TendersService {
     for (const { key } of SPEC_FIELDS) {
       const v = input?.[key] as { value?: unknown; bound?: unknown } | null | undefined;
       if (v == null || v.value == null || v.value === '') continue;
-      const value = key === 'ipRating' ? String(v.value).toUpperCase().replace(/\s|-/g, '').slice(0, 8) : Number(v.value);
+      const value = Number(v.value);
       if (typeof value === 'number' && !Number.isFinite(value)) throw new BadRequestException(`${key} must be a number`);
       specs[key] = { value, ...(v.bound === '≥' || v.bound === '≤' ? { bound: v.bound } : {}) };
     }

@@ -887,3 +887,12 @@ test('specs: nothing found in text without specs', async () => {
   const { parseSpecs } = await import('../src/documents/spec-parser');
   assert.deepEqual(parseSpecs('Bid document\nQuantity 1000\nDelivery 90 days'), {});
 });
+
+test('specs: only the kept specs, all required (temperature as one)', async () => {
+  const { standardSpecs, specsMissing } = await import('../src/documents/spec-parser');
+  const kept = standardSpecs({ rangeKm: { value: 2 }, maxSpeedKmph: { value: 60 }, ipRating: { value: 'IP53' } });
+  assert.deepEqual(Object.keys(kept), ['rangeKm']);
+  assert.deepEqual(specsMissing(kept), ['Flight time', 'Payload', 'Weight / MTOW', 'Operating altitude', 'Operating temperature']);
+  assert.deepEqual(specsMissing({ rangeKm: { value: 2 }, flightTimeMin: { value: 20 }, payloadKg: { value: 1 }, weightKg: { value: 2 }, altitudeM: { value: 500 }, tempMinC: { value: -20 }, tempMaxC: { value: 40 } }), []);
+  assert.equal(specsMissing(null).length, 6); // five specs + temperature
+});

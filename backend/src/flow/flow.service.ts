@@ -3,6 +3,7 @@ import { Prisma, Tender } from '@prisma/client';
 import { AuthUser } from '../auth/guards';
 import { P } from '../auth/permissions';
 import { addDays } from '../common/dates';
+import { specsMissing } from '../documents/spec-parser';
 import { fmtIst, fmtIstDate, fmtIstRange, startOfIstDay } from '../common/ist';
 import { NotificationsService } from '../notifications/notifications.module';
 import { PrismaService } from '../prisma/prisma.module';
@@ -50,6 +51,9 @@ export class FlowService {
     if (t.bidNo.startsWith('DRAFT-') || !t.bidEndDate) {
       throw new BadRequestException('Bid No and Bid Submission Deadline are required before sending to Tech');
     }
+    // Standard specs from the tech specification (data sheet) are required
+    const missingSpecs = specsMissing(t.specs);
+    if (missingSpecs.length) throw new BadRequestException(`Enter the standard specs before sending to Tech: ${missingSpecs.join(', ')}`);
     const customerId = await this.linkCustomer(t);
     await this.prisma.tender.update({ where: { id }, data: { currentStep: 2, status: 'PENDING_TECH_REVIEW', customerId } });
     await this.done(id, 1, user);

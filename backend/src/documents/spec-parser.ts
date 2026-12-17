@@ -25,20 +25,35 @@ export interface SpecValue {
 
 export type Specs = Partial<Record<SpecKey, SpecValue>>;
 
-/** Order and labels shown in the dashboard. */
+/**
+ * The standard specs the dashboard keeps (order and labels as shown). All are required before the bid
+ * goes to Tech. The parser also reads speed, wind, warranty and IP rating, but those aren't kept.
+ */
 export const SPEC_FIELDS: { key: SpecKey; label: string; unit: string }[] = [
   { key: 'rangeKm', label: 'Range', unit: 'km' },
   { key: 'flightTimeMin', label: 'Flight time', unit: 'min' },
   { key: 'payloadKg', label: 'Payload', unit: 'kg' },
   { key: 'weightKg', label: 'Weight / MTOW', unit: 'kg' },
-  { key: 'maxSpeedKmph', label: 'Max speed', unit: 'km/h' },
   { key: 'altitudeM', label: 'Operating altitude', unit: 'm' },
-  { key: 'windKmph', label: 'Wind resistance', unit: 'km/h' },
   { key: 'tempMinC', label: 'Min temperature', unit: '°C' },
   { key: 'tempMaxC', label: 'Max temperature', unit: '°C' },
-  { key: 'warrantyYears', label: 'Warranty', unit: 'years' },
-  { key: 'ipRating', label: 'IP rating', unit: '' },
 ];
+
+/** Only the kept specs, from a parse. */
+export function standardSpecs(all: Specs): Specs {
+  const out: Specs = {};
+  for (const { key } of SPEC_FIELDS) if (all[key]) out[key] = all[key];
+  return out;
+}
+
+/** Labels of the required specs that are still empty ([] = complete). */
+export function specsMissing(specs: unknown): string[] {
+  const s = (specs ?? {}) as Record<string, { value?: unknown } | undefined>;
+  const empty = (k: SpecKey) => s[k]?.value == null || s[k]?.value === '';
+  const out = SPEC_FIELDS.filter(({ key }) => key !== 'tempMinC' && key !== 'tempMaxC' && empty(key)).map((f) => f.label);
+  if (empty('tempMinC') || empty('tempMaxC')) out.push('Operating temperature');
+  return out;
+}
 
 const NUM = String.raw`(\d+(?:\.\d+)?)`;
 const END = String.raw`(?![a-z])`; // "m" must not be the start of "mins", "mah", "mhz"…
