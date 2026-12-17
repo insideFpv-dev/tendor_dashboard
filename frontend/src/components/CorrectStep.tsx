@@ -100,13 +100,13 @@ export function CorrectStep({ tender, step, onDone }: { tender: Tender; step: nu
   if (!open) {
     return (
       <button type="button" className="btn sm" onClick={() => setOpen(true)}>
-        <IconPencil className="i" stroke={1.8} /> Correct
+        <IconPencil className="i" stroke={1.8} /> Edit
       </button>
     );
   }
   return (
     <div className="correct-box">
-      <h3>Correct this step <small>Admin only. The old and new values and your reason are kept in the log.</small></h3>
+      <h3>Edit this step <small>Admin only. The old and new values and your reason are kept in the log.</small></h3>
       <div className="form">
         {fields.map((f) => {
           const err = values[f.key] !== initial[f.key] ? check(f, values[f.key] ?? '') : '';

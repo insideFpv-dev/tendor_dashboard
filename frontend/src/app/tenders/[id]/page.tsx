@@ -682,8 +682,8 @@ function StepDrawer({ t, id, reload, canSee, onClose }: { t: Tender; id: DrawerI
           <button ref={closeRef} type="button" className="bp-x" aria-label="Close" onClick={onClose}><IconX className="i" stroke={2} /></button>
         </header>
         <div className="bp-db">
-          {typeof id === 'number' ? <StepBody t={t} n={id} reload={reload} canSee={canSee} /> : id === 'queries' ? <QueriesCard t={t} reload={reload} /> : <TecDocs t={t} reload={reload} />}
           {s && admin && canCorrectStep(s.n) && (s.status === 'done' || s.status === 'closed') && <div className="bp-correct"><CorrectStep tender={t} step={s.n} onDone={reload} /></div>}
+          {typeof id === 'number' ? <StepBody t={t} n={id} reload={reload} canSee={canSee} /> : id === 'queries' ? <QueriesCard t={t} reload={reload} /> : <TecDocs t={t} reload={reload} />}
         </div>
         <footer className="bp-df">
           {s?.status === 'done' && !(admin && canCorrectStep(s.n))
