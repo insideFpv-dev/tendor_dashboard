@@ -1669,3 +1669,13 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .card.cg-card.has, .bp-db .card.cg-card.has { background: var(--surface); }
 .hl-sec > h3.sub:first-child, .hl-sec .sp-head h3.sub { margin-top: 0; }
 .sp-item { text-align: left; }
+
+/* Inputs: always a visible edge, so boxes don't vanish on grey panels */
+.field input, .field select, .field textarea, select, .cin, .inp input { border-color: #DCDDE0; }
+.field input[type=checkbox], .field input[type=radio] { border-color: initial; }
+[data-theme=dark] .field input, [data-theme=dark] .field select, [data-theme=dark] .field textarea, [data-theme=dark] select, [data-theme=dark] .cin { border-color: #3A3D44; }
+/* Grey panels holding a form: inputs turn white so they stand out */
+.correct-box input:not([type=checkbox]):not([type=radio]), .correct-box select, .correct-box textarea,
+.so-foot input, .so-foot select, .bp-ev input, .bp-ev select { background: var(--surface); }
+/* Admin "Edit this step" box: a white section with an amber edge, like the other highlighted sections */
+.correct-box { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--warn); }
