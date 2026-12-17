@@ -1636,8 +1636,8 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .bp-dh-act { display: flex; align-items: center; gap: 12px; flex: none; }
 
 /* Corrigenda card: quiet amber cue (left edge + icon); stronger once the buyer has published changes */
-.cg-card { border-left: 3px solid color-mix(in srgb, var(--warn) 45%, var(--line)); }
-.cg-card.has { border-left-color: var(--warn); background: linear-gradient(90deg, color-mix(in srgb, var(--warn-bg) 70%, transparent), transparent 40%); }
+.card.cg-card, .bp-db .card.cg-card { border-left: 3px solid color-mix(in srgb, var(--warn) 45%, var(--line)); }
+.card.cg-card.has, .bp-db .card.cg-card.has { border-left-color: var(--warn); background: linear-gradient(90deg, color-mix(in srgb, var(--warn-bg) 70%, transparent), transparent 40%); }
 .cg-head { display: flex; align-items: center; gap: 12px; }
 .cg-head + .tw { margin-top: 12px; }
 .cg-ic { color: var(--warn); flex: none; }
