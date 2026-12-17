@@ -158,7 +158,8 @@ export default function TenderPage() {
     <div className="bp">
       <div className="bp-eyebrow">{open ? 'Bid' : 'Tender record'}</div>
       <div className="bp-head">
-        <h1>{t.itemCategory ?? 'Item not set'}</h1>
+        {/* Customer is the title; the item (drone) goes in the line under it. Without Bid upload access: the item */}
+        <h1>{fullBid && t.customerName ? t.customerName : t.itemCategory ?? 'Item not set'}</h1>
         {actions.length > 0 && <ActionsMenu actions={actions} />}
       </div>
       <div className="bp-sub">
@@ -166,7 +167,7 @@ export default function TenderPage() {
         {won && current && t.currentStep <= 16 && <span className="bp-pill warn">{current.title} · Action required</span>}
         {won && t.currentStep > 16 && <span className="bp-pill good">Paid</span>}
         <span className="mono">{t.bidNo}</span>
-        {fullBid && t.customerName && <><span aria-hidden="true">·</span><span>{t.customerName}</span></>}
+        {fullBid && t.customerName && t.itemCategory && <><span aria-hidden="true">·</span><span className="bp-item" title={t.itemCategory}>{t.itemCategory}</span></>}
         <span aria-hidden="true">·</span><span>Qty {t.quantity ?? '—'}</span>
         {tags.map((x) => <span key={x} className="bp-tag">{x}</span>)}
       </div>

@@ -1679,3 +1679,4 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .so-foot input, .so-foot select, .bp-ev input, .bp-ev select { background: var(--surface); }
 /* Admin "Edit this step" box: a white section with an amber edge, like the other highlighted sections */
 .correct-box { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--warn); }
+.bp-sub .bp-item { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
