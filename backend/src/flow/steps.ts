@@ -60,7 +60,7 @@ export type Action =
 
 const STEP_OF_ACTION: Record<Action, number> = {
   submit: 1, review: 2, cost: 3, apply: 4, prebid: 5, tecSales: 6, tecTech: 6,
-  competitors: 7, qualification: 8, representation: 8, query: 0, ra: 9, final: 9, noBid: 0, cancel: 0, corrigendum: 0,
+  competitors: 7, qualification: 8, representation: 8, query: 0, ra: 9, final: 9, noBid: 0, cancel: 0, reopen: 0, corrigendum: 0,
 };
 
 const STATE_WORD: Record<State, string> = {
