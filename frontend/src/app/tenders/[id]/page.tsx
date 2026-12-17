@@ -720,6 +720,7 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
       const spec = t.documents.filter((d) => d.type === 'TECH_SPEC' || d.type === 'BID_DOCUMENT' || d.type === 'OTHER');
       return (
         <>
+          {at(1) && can('bid_upload.edit') && <div className="row end" style={{ margin: '-6px 0 14px' }}><Link className="btn pri" href={`/tenders/new?id=${t.id}`}>Check details and send to Tech<Arr /></Link></div>}
           <dl className="facts">
             <Fact t="Bid no." v={<span className="mono">{t.bidNo}</span>} />
             <Fact t="Item" v={t.itemCategory} />
@@ -740,7 +741,6 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
           </dl>
           <SpecsCard t={t} reload={reload} />
           <div style={{ marginTop: 14 }}><DocList tender={t} docs={spec} empty="No documents" /></div>
-          {at(1) && can('bid_upload.edit') && <div className="row end" style={{ marginTop: 12 }}><Link className="btn pri" href={`/tenders/new?id=${t.id}`}>Check details and send to Tech</Link></div>}
           {can('bid_upload.view') && <div style={{ marginTop: 16 }}><CorrigendaCard t={t} reload={reload} /></div>}
         </>
       );
