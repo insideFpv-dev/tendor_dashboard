@@ -69,7 +69,9 @@ export function useStep(tenderId: string, onDone: () => void) {
  * children) moves up into the drawer header, where it stays visible however long the form is. Only the
  * first form in a drawer does this; dialogs keep their buttons in place.
  */
-export function Footer(props: { error: string; busy: boolean; disabled?: boolean; label: string; onClick: () => void; note?: React.ReactNode; children?: React.ReactNode }) {
+export function Footer(props: { error: string; busy: boolean; disabled?: boolean; label: string; onClick: () => void; note?: React.ReactNode; children?: React.ReactNode;
+  /** Light the button up (green, with a short pulse) once everything it needs is filled in */
+  highlight?: boolean }) {
   const anchor = useRef<HTMLSpanElement>(null);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   // In a step drawer a refused save shows as a pop-up (the button is up in the header, far from the form)
@@ -87,7 +89,7 @@ export function Footer(props: { error: string; busy: boolean; disabled?: boolean
   const buttons = (
     <div className="row">
       {props.children}
-      <button type="button" className="btn pri" disabled={props.busy || props.disabled} onClick={props.onClick}>
+      <button type="button" className={`btn pri${props.highlight && !props.disabled && !props.busy ? ' ready' : ''}`} disabled={props.busy || props.disabled} onClick={props.onClick}>
         {props.busy ? <span className="spin" /> : <IconCheck className="i" stroke={2} />} {props.label}
       </button>
     </div>

@@ -1733,3 +1733,9 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .chip.tone-bad[aria-pressed=true] { background: #B6313D; border-color: #B6313D; color: #fff; }
 .chip.tone-warn[aria-pressed=true] { background: #C47A16; border-color: #C47A16; color: #fff; }
 .fs-metrics label .fs-edit { float: right; margin: -6px -8px 0 0; padding: 2px 8px; font-size: 12px; }
+
+/* A form's button once everything is filled in: green, with a short pulse to draw the eye */
+.btn.pri.ready { background: #1F7A4D; border-color: #1F7A4D; color: #fff; box-shadow: 0 0 0 0 rgba(31, 122, 77, .45); animation: ready-pulse 1.4s ease-out 2; }
+.btn.pri.ready:hover { background: #18663F; }
+@keyframes ready-pulse { 0% { box-shadow: 0 0 0 0 rgba(31, 122, 77, .45); } 100% { box-shadow: 0 0 0 10px rgba(31, 122, 77, 0); } }
+@media (prefers-reduced-motion: reduce) { .btn.pri.ready { animation: none; } }

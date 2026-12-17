@@ -98,7 +98,7 @@ export function CostForm({ tender, onDone }: Props) {
             error={amountError(costPrice)} hint="Total cost to supply the full quantity. Sales does not see this." />
         </div>
       )}
-      <Footer error={error} busy={busy} label="Save cost price"
+      <Footer error={error} busy={busy} label="Save cost price" highlight
         note={missingNote([
           [per.has ? per.complete && !per.bad : !!costPrice && !amountError(costPrice), per.has ? 'the cost per unit for every item' : 'the cost price'],
           [!lines.some((i) => !(Number(i.quantity) >= 1)), 'a quantity for every BOM line'],
