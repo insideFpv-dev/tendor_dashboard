@@ -11,10 +11,10 @@ export const CORRECTABLE: Record<number, string[]> = {
   3: ['costPrice'],
   4: ['quotedPrice'],
   5: ['prebidDateTime', 'prebidVenue', 'prebidSkipReason'],
-  6: ['tecDateTime', 'tecVenue'],
+  6: ['tecDateTime', 'tecDateTo', 'tecVenue'],
   8: ['disqualifyReason'],
 };
-export const DATE_FIELDS = ['bidReleaseDate', 'bidEndDate', 'bidOpeningAt', 'prebidDateTime', 'tecDateTime'];
+export const DATE_FIELDS = ['bidReleaseDate', 'bidEndDate', 'bidOpeningAt', 'prebidDateTime', 'tecDateTime', 'tecDateTo'];
 
 /** A step is finished when the tender has moved past it, or the tender closed at it. Pre-bid: once recorded. */
 export function isStepFinished(step: number, t: { currentStep: number; state: string; prebidRecorded?: boolean }): boolean {

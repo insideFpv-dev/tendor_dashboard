@@ -12,7 +12,7 @@ import { ExtractionService } from '../documents/extraction.service';
 import { parseSpecs, SPEC_FIELDS } from '../documents/spec-parser';
 import { specText } from '../documents/spec-reader';
 import { StorageService } from '../documents/documents.module';
-import { factsOf, ownerOf } from '../flow/flow.service';
+import { factsOf, FlowService, ownerOf } from '../flow/flow.service';
 import { redactTender } from '../flow/redact';
 import { nextAction, STEPS, stepStatus } from '../flow/steps';
 import { NotificationsService } from '../notifications/notifications.module';
@@ -46,6 +46,7 @@ export class TendersService {
     private extraction: ExtractionService,
     private notifications: NotificationsService,
     private calendar: CalendarSyncService,
+    private flow: FlowService,
   ) {}
 
   // ───────────────────────── Reading ─────────────────────────
@@ -325,7 +326,8 @@ export class TendersService {
       }));
     }
     await this.log(id, user.id, 'DOCUMENTS_UPLOADED', { type, files: saved.map((d) => d.fileName) });
-    const what = { TEC_DOCUMENT: 'TEC document', CORRIGENDUM: 'corrigendum file', REPRESENTATION_LETTER: 'representation letter' }[type as string] ?? 'application document';
+    if (type === 'PREBID_MOM') await this.flow.prebidMomAdded(id, user);
+    const what = { PREBID_MOM: 'pre-bid minutes file', TEC_DOCUMENT: 'TEC document', CORRIGENDUM: 'corrigendum file', REPRESENTATION_LETTER: 'representation letter' }[type as string] ?? 'application document';
     await this.notifications.notify({
       target: { roles: ['Admin'], userIds: [ownerOf(t)] }, actorId: user.id, tenderId: id,
       type: 'DOCUMENTS_UPLOADED',
@@ -557,10 +559,10 @@ export class TendersService {
       }),
     ]);
     // Keep the TEC on the calendar in line with a corrected date or place
-    if ('tecDateTime' in data || 'tecVenue' in data) {
+    if ('tecDateTime' in data || 'tecDateTo' in data || 'tecVenue' in data) {
       await this.prisma.calendarEvent.updateMany({
         where: { tenderId: id, kind: 'TEC', status: 'SCHEDULED' },
-        data: { ...(data.tecDateTime ? { start: data.tecDateTime as Date } : {}), ...('tecVenue' in data ? { location: data.tecVenue as string } : {}) },
+        data: { ...(data.tecDateTime ? { start: data.tecDateTime as Date } : {}), ...(data.tecDateTo ? { end: new Date((data.tecDateTo as Date).getTime() + 86_400_000) } : {}), ...('tecVenue' in data ? { location: data.tecVenue as string } : {}) },
       });
       await this.calendar.syncTender(id);
     }

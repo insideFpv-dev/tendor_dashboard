@@ -11,6 +11,7 @@ export const DOC_LABEL: Record<TenderDocument['type'], string> = {
   BID_DOCUMENT: 'Bid document',
   TECH_SPEC: 'Technical specification',
   BID_SUBMISSION: 'Bid document (submission)',
+  PREBID_MOM: 'Pre-bid MOM',
   TEC_DOCUMENT: 'TEC document',
   ORDER_DOCUMENT: 'Order document',
   OTHER: 'Other',

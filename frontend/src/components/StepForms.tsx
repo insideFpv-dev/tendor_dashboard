@@ -3,14 +3,14 @@
 import { IconPlus, IconTrash, IconX } from '@tabler/icons-react';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
-import { fromIstInput, toIstInput } from '@/lib/ist';
+import { fmtRange, fromIstInput, toIstInput } from '@/lib/ist';
 import { amountError, futureError, placeError } from '@/lib/rules';
 import { fmtDateTime, inr, SPEC_LABEL, type SpecRow, type Tender } from '@/lib/types';
 import { DocList, DocUploader } from './Documents';
 import { Margin } from './Margin';
 import { CompanyDocsOnBid, usePerItem } from './TenderExtras';
 import { PeoplePicker } from './PeoplePicker';
-import { Choice, Field, Footer, ofRole, useEmployees, useStep } from './ui';
+import { announceSaved, Choice, Field, Footer, ofRole, useEmployees, useStep } from './ui';
 
 type Props = { tender: Tender; onDone: () => void };
 
@@ -240,6 +240,7 @@ export function PrebidForm({ tender, onDone }: Props) {
         {kind === 'not_attending' && <Field label="Reason for not attending" required full value={reason} onChange={setReason} maxLength={1000} />}
       </div>
       <Footer error={error} busy={busy} label={initialKind ? 'Update pre-bid' : 'Save pre-bid'} disabled={!ok}
+        note={kind === 'attending' ? 'Then attach the minutes of the meeting (MOM): the step finishes once it is in.' : undefined}
         onClick={() => submit('prebid', {
           kind,
           prebidDateTime: kind !== 'no_prebid' ? fromIstInput(when) : undefined,
@@ -254,66 +255,90 @@ export function PrebidForm({ tender, onDone }: Props) {
 
 // ───────────── Step 6 · TEC team: Sales half ─────────────
 
-export function TecSalesForm({ tender, onDone }: Props) {
-  const { submit, error, busy } = useStep(tender.id, onDone);
+/**
+ * Step 6 · the TEC team in one form: dates (from and to, no time), place, project manager and the
+ * attendees. Sales fills its half, Tech its own; someone with both permissions saves both at once.
+ */
+export function TecTeamForm({ tender, onDone, sales, tech }: Props & { sales: boolean; tech: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const employees = useEmployees();
-  const [when, setWhen] = useState(toIstInput(tender.tecDateTime, 'datetime-local'));
+  const [from, setFrom] = useState(toIstInput(tender.tecDateTime, 'date'));
+  const [to, setTo] = useState(toIstInput(tender.tecDateTo ?? tender.tecDateTime, 'date'));
   const [venue, setVenue] = useState(tender.tecVenue ?? '');
   const [pm, setPm] = useState(tender.projectManager?.id ?? '');
   const [ids, setIds] = useState<string[]>(tender.tecAttendees.filter((a) => a.side === 'SALES').map((a) => a.user.id));
   const [others, setOthers] = useState<string[]>(tender.tecOtherSales ?? []);
+  const [techIds, setTechIds] = useState<string[]>(tender.tecAttendees.filter((a) => a.side === 'TECH').map((a) => a.user.id));
+  const [techOthers, setTechOthers] = useState<string[]>(tender.tecOtherTech ?? []);
   const pmChoices = [...ofRole(employees, 'Tech'), ...ofRole(employees, 'Sales')];
-  const saved = !!tender.tecDateTime && !!tender.projectManager;
+  const today = toIstInput(new Date().toISOString(), 'date');
+  const fromErr = from && from < today ? 'The TEC can’t start before today' : '';
+  const toErr = from && to && to < from ? 'Can’t be before the start date' : '';
+  const salesOk = !!from && !!venue.trim() && !!pm && ids.length + others.length > 0 && !fromErr && !toErr && !placeError(venue);
+  const techOk = techIds.length + techOthers.length > 0;
+  const ok = (!sales || salesOk) && (!tech || techOk);
+  const saved = sales ? !!tender.tecDateTime && !!tender.projectManager : tender.tecAttendees.some((a) => a.side === 'TECH');
+
+  async function save() {
+    setBusy(true);
+    setError('');
+    try {
+      if (sales) {
+        await api(`/tenders/${tender.id}/tec-sales`, { method: 'POST', body: {
+          tecDateTime: fromIstInput(from), tecDateTo: fromIstInput(to || from), tecVenue: venue.trim(), projectManagerId: pm, salesAttendeeIds: ids, otherSalesAttendees: others,
+        } });
+      }
+      if (tech) await api(`/tenders/${tender.id}/tec-tech`, { method: 'POST', body: { techAttendeeIds: techIds, otherTechAttendees: techOthers } });
+      announceSaved('TEC team saved');
+      onDone();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <>
+      {!sales && (
+        <dl className="facts" style={{ marginBottom: 14 }}>
+          <div><dt>TEC dates</dt><dd>{tender.tecDateTime ? fmtRange(tender.tecDateTime, tender.tecDateTo) : 'Not set yet by Sales'}</dd></div>
+          <div><dt>TEC place</dt><dd>{tender.tecVenue ?? 'Not set yet by Sales'}</dd></div>
+        </dl>
+      )}
       <div className="form">
-        <Field label="TEC date and time" required type="datetime-local" value={when} onChange={setWhen} error={futureError(fromIstInput(when))} />
-        <Field label="TEC place" required value={venue} onChange={setVenue} error={placeError(venue)} maxLength={200} />
-        <div className="field">
-          <label className="req" htmlFor="pm">Project manager</label>
-          <select id="pm" value={pm} onChange={(e) => setPm(e.target.value)}>
-            <option value="">Choose…</option>
-            {['Tech', 'Sales'].map((role) => (
-              <optgroup key={role} label={role}>
-                {pmChoices.filter((e) => e.role.name === role).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
-              </optgroup>
-            ))}
-          </select>
-        </div>
-        <PeoplePicker label="Attending from Sales" required options={ofRole(employees, 'Sales')} value={ids} onChange={setIds}
-          allowOthers others={others} onOthersChange={setOthers}
-          placeholder="Type a name and press Enter, or pick from Sales" emptyText="Type a name and press Enter" />
+        {sales && (
+          <>
+            <Field label="TEC from" required type="date" value={from} onChange={(v) => { setFrom(v); if (!to || to < v) setTo(v); }} error={fromErr} />
+            <Field label="TEC to" required type="date" value={to} onChange={setTo} error={toErr} hint="Same as From for a one-day TEC." />
+            <Field label="TEC place" required value={venue} onChange={setVenue} error={placeError(venue)} maxLength={200} />
+            <div className="field">
+              <label className="req" htmlFor="pm">Project manager</label>
+              <select id="pm" value={pm} onChange={(e) => setPm(e.target.value)}>
+                <option value="">Choose…</option>
+                {['Tech', 'Sales'].map((role) => (
+                  <optgroup key={role} label={role}>
+                    {pmChoices.filter((e) => e.role.name === role).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
+            <PeoplePicker label="Attending from Sales" required options={ofRole(employees, 'Sales')} value={ids} onChange={setIds}
+              allowOthers others={others} onOthersChange={setOthers}
+              placeholder="Type a name and press Enter, or pick from Sales" emptyText="Type a name and press Enter" />
+          </>
+        )}
+        {tech && (
+          <PeoplePicker label="Attending from Tech" required options={ofRole(employees, 'Tech')} value={techIds} onChange={setTechIds}
+            allowOthers others={techOthers} onOthersChange={setTechOthers}
+            placeholder="Type a name and press Enter, or pick from Tech" emptyText="Type a name and press Enter"
+            hint="For the presentation or demonstration. People with a login get a reminder the day before." />
+        )}
       </div>
-      <Footer error={error} busy={busy} label={saved ? 'Update TEC details' : 'Save TEC details'}
-        note="Tech picks its own attendees. The step is done when both are in."
-        disabled={!when || !venue.trim() || !pm || ids.length + others.length === 0 || !!futureError(fromIstInput(when)) || !!placeError(venue)}
-        onClick={() => submit('tec-sales', { tecDateTime: fromIstInput(when), tecVenue: venue.trim(), projectManagerId: pm, salesAttendeeIds: ids, otherSalesAttendees: others })} />
-    </>
-  );
-}
-
-// ───────────── Step 6 · TEC team: Tech half ─────────────
-
-export function TecTechForm({ tender, onDone }: Props) {
-  const { submit, error, busy } = useStep(tender.id, onDone);
-  const employees = useEmployees();
-  const [ids, setIds] = useState<string[]>(tender.tecAttendees.filter((a) => a.side === 'TECH').map((a) => a.user.id));
-  const [others, setOthers] = useState<string[]>(tender.tecOtherTech ?? []);
-  return (
-    <>
-      <dl className="facts" style={{ marginBottom: 14 }}>
-        <div><dt>TEC date and time</dt><dd>{fmtDateTime(tender.tecDateTime)}</dd></div>
-        <div><dt>TEC place</dt><dd>{tender.tecVenue ?? 'Not set yet by Sales'}</dd></div>
-      </dl>
-      <div className="form">
-        <PeoplePicker label="Attending from Tech" required options={ofRole(employees, 'Tech')} value={ids} onChange={setIds}
-          allowOthers others={others} onOthersChange={setOthers}
-          placeholder="Type a name and press Enter, or pick from Tech" emptyText="Type a name and press Enter"
-          hint="For the presentation or demonstration. People with a login get a reminder the day before." />
-      </div>
-      <Footer error={error} busy={busy} label="Save Tech attendees" disabled={ids.length + others.length === 0}
-        onClick={() => submit('tec-tech', { techAttendeeIds: ids, otherTechAttendees: others })} />
+      <Footer error={error} busy={busy} label={saved ? 'Update TEC team' : 'Save TEC team'} disabled={!ok}
+        note={sales && !tech ? 'Tech picks its own attendees. The step is done when both are in.' : !sales && tech ? 'Sales sets the dates, place and project manager.' : undefined}
+        onClick={save} />
     </>
   );
 }

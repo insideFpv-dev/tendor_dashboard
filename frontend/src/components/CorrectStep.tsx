@@ -29,7 +29,7 @@ const FIELDS: Record<number, FieldDef[]> = {
     { key: 'prebidDateTime', label: 'Pre-bid date and time', kind: 'datetime-local' }, { key: 'prebidVenue', label: 'Pre-bid venue', kind: 'place' },
     { key: 'prebidSkipReason', label: 'Reason for not attending', kind: 'text' },
   ],
-  6: [{ key: 'tecDateTime', label: 'TEC date and time', kind: 'datetime-local' }, { key: 'tecVenue', label: 'TEC place', kind: 'place' }],
+  6: [{ key: 'tecDateTime', label: 'TEC from', kind: 'date' }, { key: 'tecDateTo', label: 'TEC to', kind: 'date' }, { key: 'tecVenue', label: 'TEC place', kind: 'place' }],
   8: [{ key: 'disqualifyReason', label: 'Reason we were not qualified', kind: 'text' }],
 };
 const LABEL = Object.fromEntries(Object.values(FIELDS).flat().map((f) => [f.key, f]));

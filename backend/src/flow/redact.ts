@@ -38,7 +38,7 @@ export function redactTender<T extends Record<string, unknown>>(t: T, permission
   }
   // 6 · TEC team: Sales half (PM, Sales attendees) and Tech half; the date and place go to both
   const tecAny = can(P.tecTeam.view) || can(P.tecTech.view);
-  if (!tecAny) clear('tecDateTime', 'tecVenue');
+  if (!tecAny) clear('tecDateTime', 'tecDateTo', 'tecVenue');
   if (!can(P.tecTeam.view)) {
     clear('projectManager', 'projectManagerId', 'tecOtherSales');
     if (Array.isArray(out.tecAttendees)) {

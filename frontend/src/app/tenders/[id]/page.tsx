@@ -7,10 +7,11 @@ import { useEffect, useRef, useState } from 'react';
 import { CorrectStep, canCorrectStep, fieldLabel, showValue } from '@/components/CorrectStep';
 import { AddOrderDialog } from '@/components/AddOrder';
 import { DocActions, DocList, DocUploader } from '@/components/Documents';
+import { fmtRange } from '@/lib/ist';
 import { Margin } from '@/components/Margin';
 import { SpecsCard } from '@/components/SpecsCard';
 import {
-  ApplyForm, CompetitorsForm, CostForm, FinalForm, PrebidForm, QualificationForm, ReviewForm, TecSalesForm, TecTechForm,
+  ApplyForm, CompetitorsForm, CostForm, FinalForm, PrebidForm, QualificationForm, ReviewForm, TecTeamForm,
 } from '@/components/StepForms';
 import {
   CancelDialog, CompanyDocsOnBid, CorrigendaCard, EntryPassTable, ItemsTable, MatchingOfferCard, NoBidDialog, QueriesCard, RaCard, RepresentationCard,
@@ -256,7 +257,8 @@ function BidFacts({ t, reload, canSee, onFiles }: { t: Tender; reload: () => voi
   const future = (d: string | null | undefined) => !!d && new Date(d).getTime() > now;
   const meeting = t.state !== 'OPEN' ? null
     : future(t.prebidDateTime) && t.prebidHeld !== false ? { label: 'Pre-bid', at: t.prebidDateTime!, where: t.prebidVenue }
-      : future(t.tecDateTime) ? { label: 'TEC', at: t.tecDateTime!, where: t.tecVenue } : null;
+      // TEC: dates only, shown until its last day ends
+      : t.tecDateTime && future(new Date(new Date(t.tecDateTo ?? t.tecDateTime).getTime() + 86_400_000).toISOString()) ? { label: 'TEC', at: t.tecDateTime, to: t.tecDateTo ?? t.tecDateTime, where: t.tecVenue } : null;
   const soon = (d: string | null | undefined) => !!d && new Date(d).getTime() - now < 2 * 86_400_000 && new Date(d).getTime() > now;
   const daysLeft = t.bidEndDate ? Math.ceil((new Date(t.bidEndDate).getTime() - now) / 86_400_000) : null;
   const dups = t.documents.filter((d) => d.duplicateOf).length;
@@ -277,7 +279,7 @@ function BidFacts({ t, reload, canSee, onFiles }: { t: Tender; reload: () => voi
       {meeting && (
         <div className="bp-f">
           <label>{meeting.label} Meeting</label>
-          <b className={soon(meeting.at) ? 'urgent' : ''}>{fmtShort(meeting.at)}</b>
+          <b className={soon(meeting.at) ? 'urgent' : ''}>{'to' in meeting ? fmtRange(meeting.at, meeting.to) : fmtShort(meeting.at)}</b>
           {meeting.where && <small title={meeting.where}>{meeting.where}</small>}
         </div>
       )}
@@ -510,7 +512,7 @@ function rowNote(t: Tender, s: StepRow): string {
     case 4: return t.appliedAt ? `Applied ${fmtShort(t.appliedAt, false)}` : 'Tender submission';
     case 5: return t.prebidHeld === false ? 'No pre-bid' : t.prebidAttending === false ? 'Not attending'
       : t.prebidDateTime ? `${fmtShort(t.prebidDateTime)}${t.prebidAttendees.length ? ` · ${names(t.prebidAttendees, t.prebidOtherAttendees)}` : ''}` : 'Meeting participation';
-    case 6: return `${t.tecDateTime ? `${fmtShort(t.tecDateTime)} · ` : ''}${Number(tecSales) + Number(tecTech)} of 2 sides confirmed`;
+    case 6: return `${t.tecDateTime ? `${fmtRange(t.tecDateTime, t.tecDateTo)} · ` : ''}${Number(tecSales) + Number(tecTech)} of 2 sides confirmed`;
     case 7: return others ? `${others} recorded` : 'Who else is at the TEC';
     case 8: {
       const docs = t.documents.filter((d) => d.type === 'TEC_DOCUMENT').length;
@@ -623,7 +625,7 @@ function PhasePane({ t, reload, phase, canSee, onOpen }: {
           </div>
           <aside className="bp-side">
             <h3>TEC Meeting</h3>
-            <div className="bp-kv"><span>Date and time</span><b>{t.tecDateTime ? fmtShort(t.tecDateTime) : 'Not set'}</b></div>
+            <div className="bp-kv"><span>Dates</span><b>{t.tecDateTime ? fmtRange(t.tecDateTime, t.tecDateTo) : 'Not set'}</b></div>
             <div className="bp-kv"><span>Place</span><b>{t.tecVenue ?? '—'}</b></div>
             {can('tec_team.view') && <div className="bp-kv"><span>Project manager</span><b>{t.projectManager?.name ?? '—'}</b></div>}
             <div className="bp-kv"><span>Sales</span><span className={`bp-st ${tecSales ? 'good' : 'pending'}`}><i />{tecSales ? 'Confirmed' : 'Pending'}</span></div>
@@ -797,7 +799,7 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
       })() : <Waiting t={t} n={4} who="Sales" />;
     case 5: {
       const beforeClose = !t.bidEndDate || new Date() < new Date(t.bidEndDate);
-      return (
+      const body = (
         <Editable canEdit={open && (beforeClose || t.currentStep === 5) && can('prebid.edit')} hasValue={t.prebidHeld != null || t.prebidAttending != null}
           form={<PrebidForm tender={t} onDone={reload} />}
           summary={t.prebidHeld === false ? <p style={{ margin: 0 }}>No pre-bid meeting for this bid.</p> : (
@@ -809,6 +811,21 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
             </dl>
           )} />
       );
+      const mom = t.documents.filter((d) => d.type === 'PREBID_MOM');
+      const momEdit = open && t.currentStep <= 9 && can('prebid.edit');
+      return (
+        <>
+          {body}
+          {t.prebidAttending === true && (
+            <div className="subcard" style={{ marginTop: 16 }}>
+              <h3 className="sub">Minutes of the Meeting (MOM) <span className="req-star">*</span></h3>
+              <p className="hint" style={{ margin: '0 0 8px' }}>{mom.length ? 'Attached. The pre-bid step is done.' : 'Required: the pre-bid step finishes once the MOM is attached.'}</p>
+              {momEdit && <div style={{ marginBottom: 10 }}><DocUploader tender={t} type="PREBID_MOM" label="Attach the MOM" onDone={reload} /></div>}
+              <DocList tender={t} docs={mom} empty="No MOM attached yet." canRemove={momEdit} onChanged={reload} />
+            </div>
+          )}
+        </>
+      );
     }
     case 6: {
       const tecSteps = open && (t.currentStep === 6 || t.currentStep === 7);
@@ -817,25 +834,17 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
       return (
         <>
           <dl className="facts" style={{ marginBottom: 14 }}>
-            <Fact t="TEC date and time" v={fmtDateTime(t.tecDateTime)} />
+            <Fact t="TEC dates" v={fmtRange(t.tecDateTime, t.tecDateTo)} />
             <Fact t="TEC place" v={t.tecVenue} />
             {can('tec_team.view') && <Fact t="Project manager" v={t.projectManager?.name} />}
             {can('tec_team.view') && <Fact t="Attending from Sales" v={names(tecSales, t.tecOtherSales)} />}
             <Fact t="Attending from Tech" v={names(tecTech, t.tecOtherTech)} />
           </dl>
           <EntryPassTable tenderId={t.id} people={t.tecAttendees.map((a) => ({ userId: a.user.id, name: a.user.name, side: a.side === 'TECH' ? 'Tech' : 'Sales', status: t.entryPass?.[a.user.id] ?? 'MISSING' }))} />
-          {tecSteps && can('tec_team.edit') && (
+          {tecSteps && (can('tec_team.edit') || can('tec_tech.edit')) && (
             <div className="subcard">
-              <h3 className="sub">Sales: date, place, project manager and Sales attendees</h3>
-              <Editable canEdit hasValue={!!t.tecDateTime && !!t.projectManager && tecSales.length + t.tecOtherSales.length > 0}
-                form={<TecSalesForm tender={t} onDone={reload} />} summary={null} changeLabel="Change Sales details" />
-            </div>
-          )}
-          {tecSteps && can('tec_tech.edit') && (
-            <div className="subcard">
-              <h3 className="sub">Tech: who from Tech goes</h3>
-              <Editable canEdit hasValue={tecTech.length + t.tecOtherTech.length > 0}
-                form={<TecTechForm tender={t} onDone={reload} />} summary={null} changeLabel="Change Tech attendees" />
+              <Editable canEdit hasValue={can('tec_team.edit') ? !!t.tecDateTime && !!t.projectManager && tecSales.length + t.tecOtherSales.length > 0 : tecTech.length + t.tecOtherTech.length > 0}
+                form={<TecTeamForm tender={t} onDone={reload} sales={can('tec_team.edit')} tech={can('tec_tech.edit')} />} summary={null} changeLabel="Edit TEC team" />
             </div>
           )}
           {!tecSteps && t.steps[5]!.status !== 'done' && <Waiting t={t} n={6} who="Sales and Tech" />}

@@ -71,7 +71,8 @@ export class PrebidDto {
 
 // Step 6 · TEC team, Sales half: date, place, project manager, Sales attendees
 export class TecSalesDto {
-  @IsDateString() tecDateTime!: string;
+  @IsDateString() tecDateTime!: string; // first day of the TEC (date only)
+  @IsOptional() @IsDateString() tecDateTo?: string; // last day; defaults to the first
   @PlaceText() tecVenue!: string;
   @IsString() projectManagerId!: string;
   @IsArray() @IsString({ each: true }) salesAttendeeIds!: string[];

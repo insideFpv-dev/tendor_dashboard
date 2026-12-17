@@ -46,6 +46,7 @@ enum DocumentType {
   CORRIGENDUM         // a change to the bid on GeM
   REPRESENTATION_LETTER // step 8: representation against a disqualification
   BUYER_LETTER        // quantity change, extension approval
+  PREBID_MOM      // step 5: minutes of the pre-bid meeting (required when we attend)
   TEC_DOCUMENT    // uploaded by Sales after the TEC (minutes, letters, competitor sheets…)
   ORDER_DOCUMENT
   OTHER
@@ -232,7 +233,8 @@ model Tender {
 
   // Stage 4 — Quotation (Sales), incl. TEC date/time and venue
   quotedPrice Decimal?  @db.Decimal(14, 2)
-  tecDateTime DateTime?
+  tecDateTime DateTime? // TEC first day (IST midnight; no time)
+  tecDateTo   DateTime? // TEC last day (IST midnight); same as tecDateTime for a one-day TEC
   tecVenue    String?
 
   // Stage 5 — Costing (Tech) — cost price is ENTERED by Tech (not calculated from the BOM)

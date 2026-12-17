@@ -69,7 +69,10 @@ export function GlobalSearch({ sections }: { sections: Section[] }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'g') {
+      const el = e.target as HTMLElement | null;
+      const typing = !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+      // Ctrl + G anywhere; "/" when not typing in a box
+      if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'g') || (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey)) {
         e.preventDefault();
         input.current?.focus();
       }
@@ -109,7 +112,7 @@ export function GlobalSearch({ sections }: { sections: Section[] }) {
       <label>
         <IconSearch size={15} stroke={1.8} />
         <span className="sr">Search</span>
-        <input ref={input} type="search" placeholder="Search or type a command (Ctrl + G)" value={q}
+        <input ref={input} type="search" placeholder="Search or type a command ( / or Ctrl + G)" value={q}
           onFocus={load} onChange={(e) => { setQ(e.target.value); setActive(0); setOpen(true); }}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, hits.length - 1)); }

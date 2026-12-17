@@ -5,11 +5,12 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { api } from '@/lib/api';
 import { DocList } from '@/components/Documents';
-import { CostForm, ReviewForm, TecTechForm } from '@/components/StepForms';
+import { CostForm, ReviewForm, TecTeamForm } from '@/components/StepForms';
 import { ListHead, ListView, Who } from '@/components/ListView';
 import { announceSaved, useEmployees, useLoad } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { fmtDateTime, fmtShort, waited, type Tender, type TenderRow, tenderDefaults } from '@/lib/types';
+import { fmtRange } from '@/lib/ist';
 
 type Task = 'review' | 'hold' | 'cost' | 'tec';
 const TASK: Record<Task, [string, string]> = {
@@ -62,7 +63,7 @@ export default function TechDesk() {
           { key: 'qty', label: 'Qty', num: true, render: (x) => x.t.quantity ?? '—' },
           { key: 'task', label: 'Task', render: (x) => <span className={TASK[x.task][1]}>{TASK[x.task][0]}</span> },
           { key: 'bid', label: 'Bid No', render: (x) => <span className="mono">{x.t.bidNo}</span> },
-          { key: 'closes', label: 'Bid Closes', render: (x) => (x.task === 'tec' ? `TEC ${fmtShort(x.t.tecDateTime)}` : fmtShort(x.t.bidEndDate)) },
+          { key: 'closes', label: 'Bid Closes', render: (x) => (x.task === 'tec' ? `TEC ${fmtRange(x.t.tecDateTime, x.t.tecDateTo)}` : fmtShort(x.t.bidEndDate)) },
           { key: 'left', label: 'Left', num: true, render: (x) => <span style={{ fontWeight: 600, color: x.t.urgency === 'red' ? '#B42318' : x.t.urgency === 'amber' ? '#B45309' : undefined }}>{x.t.daysLeft == null ? '—' : x.t.daysLeft < 0 ? 'Closed' : `${x.t.daysLeft} d`}</span> },
           { key: 'wait', label: 'Waiting', num: true, render: (x) => <span style={waitTask(x) && x.hours > 48 ? { color: '#B42318', fontWeight: 600 } : undefined}>{x.task === 'tec' ? '—' : waited(x.t.atStepSince)}</span> },
           { key: 'who', label: 'Assigned', render: (x) => (can('tech_assign.view') && (x.task === 'review' || x.task === 'cost' || x.task === 'hold')
@@ -111,7 +112,7 @@ function Work({ id, task, canReview, canCost, canTec, onDone }: { id: string; ta
       <div style={{ marginBottom: 14 }}><DocList tender={t} docs={spec} empty="No tech spec uploaded" /></div>
       {(task === 'review' || task === 'hold') && (canReview ? <ReviewForm key={t.id} tender={t} onDone={done} /> : <p className="muted">You can view this review but not decide it.</p>)}
       {task === 'cost' && (canCost ? <CostForm key={t.id} tender={t} onDone={done} /> : <p className="muted">You can view this step but not enter the cost price.</p>)}
-      {task === 'tec' && (canTec ? <TecTechForm key={t.id} tender={t} onDone={done} /> : <p className="muted">You can view this step but not pick attendees.</p>)}
+      {task === 'tec' && (canTec ? <TecTeamForm key={t.id} tender={t} onDone={done} sales={false} tech /> : <p className="muted">You can view this step but not pick attendees.</p>)}
     </div>
   );
 }

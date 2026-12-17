@@ -186,7 +186,7 @@ export class WorkService {
         if (within(t.bidEndDate) && t.currentStep <= 9) events.push({ ...base, kind: 'Bid closes', at: t.bidEndDate, allDay: false, place: null, google: null });
         if (within(t.bidOpeningAt) && can(P.bidUpload.view)) events.push({ ...base, kind: 'Bid opens', at: t.bidOpeningAt, allDay: false, place: null, google: null });
         if (within(t.prebidDateTime) && (can(P.prebid.view) || can(P.bidUpload.view))) events.push({ ...base, kind: 'Pre-bid', at: t.prebidDateTime, allDay: false, place: t.prebidVenue, google: null });
-        if (within(t.tecDateTime) && (can(P.tecTeam.view) || can(P.tecTech.view))) events.push({ ...base, kind: 'TEC', at: t.tecDateTime, allDay: false, place: t.tecVenue, google: g(t.calendarEvents[0]) });
+        if (within(t.tecDateTime) && (can(P.tecTeam.view) || can(P.tecTech.view))) events.push({ ...base, kind: 'TEC', at: t.tecDateTime, allDay: true, place: t.tecVenue, google: g(t.calendarEvents[0]) });
         if (can(P.tecOutcome.view) || can(P.techReview.view)) for (const q of t.queries) if (within(q.replyDue)) events.push({ ...base, kind: 'Clarification due', at: q.replyDue, allDay: false, place: null, google: null });
         if (t.representation?.outcome === 'PENDING' && within(t.representation.deadline) && can(P.tecOutcome.view)) events.push({ ...base, kind: 'Representation due', at: t.representation.deadline, allDay: false, place: null, google: null });
         if (within(t.raResult?.at ?? null) && can(P.finalPrices.view)) events.push({ ...base, kind: 'Reverse auction', at: t.raResult!.at!, allDay: false, place: null, google: null });

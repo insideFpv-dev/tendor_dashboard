@@ -3,7 +3,7 @@ import { Prisma, Tender } from '@prisma/client';
 import { AuthUser } from '../auth/guards';
 import { P } from '../auth/permissions';
 import { addDays } from '../common/dates';
-import { fmtIst, fmtIstDate, startOfIstDay } from '../common/ist';
+import { fmtIst, fmtIstDate, fmtIstRange, startOfIstDay } from '../common/ist';
 import { NotificationsService } from '../notifications/notifications.module';
 import { PrismaService } from '../prisma/prisma.module';
 import { RemindersService } from '../reminders/reminders.module';
@@ -156,7 +156,9 @@ export class FlowService {
     if (!docs) throw new BadRequestException('Attach the application documents first (technical bid, BOQ, certificates…)');
     const total = this.perItem(t, dto.prices, dto.quotedPrice, 'quoted');
     // Pre-bid is required: if it isn't recorded yet, the flow waits for it before the TEC team
-    const prebidDone = t.prebidHeld === false || t.prebidAttending != null;
+    // Attending needs the minutes of the meeting (MOM) too
+    const mom = t.prebidAttending === true ? await this.prisma.tenderDocument.count({ where: { tenderId: id, type: 'PREBID_MOM' } }) : 0;
+    const prebidDone = t.prebidHeld === false || t.prebidAttending === false || (t.prebidAttending === true && mom > 0);
     await this.prisma.$transaction([
       ...(dto.prices ?? []).map((p) => this.prisma.bidItem.update({ where: { id: p.itemId }, data: { quotedPerUnit: p.perUnit } })),
       this.prisma.tender.update({ where: { id }, data: { quotedPrice: total, appliedAt: new Date(), currentStep: prebidDone ? 6 : 5, status: 'TEAM_ASSIGNMENT' } }),
@@ -195,8 +197,12 @@ export class FlowService {
       this.prisma.calendarEvent.deleteMany({ where: { tenderId: id, kind: 'PREBID' } }),
       ...(when ? [this.prisma.calendarEvent.create({ data: { tenderId: id, kind: 'PREBID', start: when, location: dto.prebidVenue } })] : []),
     ]);
-    await this.done(id, 5, user, dto.kind.toUpperCase());
-    if (t.currentStep === 5) await this.prisma.tender.update({ where: { id }, data: { currentStep: 6, status: 'TEAM_ASSIGNMENT' } });
+    // Attending: the step finishes once the minutes of the meeting (MOM) are attached
+    const mom = await this.prisma.tenderDocument.count({ where: { tenderId: id, type: 'PREBID_MOM' } });
+    if (!attending || mom > 0) {
+      await this.done(id, 5, user, dto.kind.toUpperCase());
+      if (t.currentStep === 5) await this.prisma.tender.update({ where: { id }, data: { currentStep: 6, status: 'TEAM_ASSIGNMENT' } });
+    }
     if (attending && ids.length) {
       await this.notifications.notify({
         target: { roles: ['Admin'], userIds: ids }, actorId: user.id, tenderId: id, type: 'PREBID_ATTENDEE',
@@ -209,28 +215,40 @@ export class FlowService {
     }
   }
 
+  /** The pre-bid minutes were attached: finish step 5 if we attended and the flow waits on it. */
+  async prebidMomAdded(id: string, user: AuthUser) {
+    const t = await this.prisma.tender.findUnique({ where: { id }, select: { currentStep: true, state: true, prebidAttending: true } });
+    if (!t || t.prebidAttending !== true) return;
+    const already = await this.prisma.tenderStepLog.count({ where: { tenderId: id, step: 5, action: 'DONE' } });
+    if (!already) await this.done(id, 5, user, 'ATTENDING');
+    if (t.state === 'OPEN' && t.currentStep === 5) await this.prisma.tender.update({ where: { id }, data: { currentStep: 6, status: 'TEAM_ASSIGNMENT' } });
+  }
+
   // ──────────────── Step 6 · TEC team: Sales half and Tech half ────────────────
 
   async tecSales(id: string, user: AuthUser, dto: TecSalesDto) {
     const t = await this.load(id, user, 'tecSales');
-    const tecDateTime = new Date(dto.tecDateTime);
-    if (tecDateTime <= new Date()) throw new BadRequestException('The TEC date and time must be in the future');
+    // Dates only (IST midnight): first and last day of the TEC
+    const tecDateTime = startOfIstDay(new Date(dto.tecDateTime));
+    const tecDateTo = startOfIstDay(new Date(dto.tecDateTo ?? dto.tecDateTime));
+    if (tecDateTime < startOfIstDay(new Date())) throw new BadRequestException('The TEC can’t start before today');
+    if (tecDateTo < tecDateTime) throw new BadRequestException('The TEC end date can’t be before its start date');
     const others = clean(dto.otherSalesAttendees);
     if (dto.salesAttendeeIds.length + others.length === 0) throw new BadRequestException('Choose who from Sales goes to the TEC');
     await this.prisma.$transaction([
       this.prisma.tender.update({
-        where: { id }, data: { tecDateTime, tecVenue: dto.tecVenue, projectManagerId: dto.projectManagerId, tecOtherSales: others },
+        where: { id }, data: { tecDateTime, tecDateTo, tecVenue: dto.tecVenue, projectManagerId: dto.projectManagerId, tecOtherSales: others },
       }),
       this.prisma.tecAttendee.deleteMany({ where: { tenderId: id, side: 'SALES' } }),
       this.prisma.tecAttendee.createMany({
         data: dto.salesAttendeeIds.map((userId) => ({ tenderId: id, userId, side: 'SALES' as const })), skipDuplicates: true,
       }),
     ]);
-    await this.syncTecEvent(id, tecDateTime, dto.tecVenue);
+    await this.syncTecEvent(id, tecDateTime, dto.tecVenue, tecDateTo);
     await this.notifications.notify({
       target: { roles: ['Admin'], userIds: [dto.projectManagerId, ...dto.salesAttendeeIds], permissions: [P.tecTech.edit] },
       actorId: user.id, tenderId: id, type: 'TEC_SET',
-      message: `TEC for ${t.bidNo}: ${fmtIst(tecDateTime)} at ${dto.tecVenue}.`,
+      message: `TEC for ${t.bidNo}: ${fmtIstRange(tecDateTime, tecDateTo)} at ${dto.tecVenue}.`,
     });
     await this.remindTec(t, tecDateTime, dto.tecVenue, dto.salesAttendeeIds);
     await this.completeTecTeamIfReady(id, user);
@@ -250,7 +268,7 @@ export class FlowService {
     await this.notifications.notify({
       target: { roles: ['Admin'], userIds: [ownerOf(t), ...dto.techAttendeeIds] }, actorId: user.id, tenderId: id,
       type: 'TEC_TECH_ATTENDEES',
-      message: `Tech TEC attendees for ${t.bidNo}${t.tecDateTime ? ` (${fmtIst(t.tecDateTime)} at ${t.tecVenue})` : ''} updated.`,
+      message: `Tech TEC attendees for ${t.bidNo}${t.tecDateTime ? ` (${fmtIstRange(t.tecDateTime, t.tecDateTo)} at ${t.tecVenue})` : ''} updated.`,
     });
     if (t.tecDateTime) await this.remindTec(t, t.tecDateTime, t.tecVenue ?? '', dto.techAttendeeIds);
     await this.calendar.syncTender(id); // adds the new attendees to the invite
@@ -619,7 +637,7 @@ export class FlowService {
         competitors: { select: { competitorId: true, competitor: { select: { isOurCompany: true } } } },
         representation: { select: { outcome: true } },
         items: { select: { id: true, qty: true } },
-        documents: { where: { type: 'TEC_DOCUMENT' }, select: { type: true } },
+        documents: { where: { type: { in: ['TEC_DOCUMENT', 'PREBID_MOM'] } }, select: { type: true } },
       },
     });
     if (!t) throw new NotFoundException();
@@ -680,11 +698,13 @@ export class FlowService {
   }
 
   /** The TEC on the calendar (Google Calendar sync comes in Phase 5). */
-  private async syncTecEvent(id: string, start: Date, location: string) {
+  private async syncTecEvent(id: string, start: Date, location: string, lastDay?: Date) {
+    // Ends at the end of the TEC's last day (IST)
+    const end = lastDay ? new Date(lastDay.getTime() + 24 * 3600 * 1000) : null;
     const existing = await this.prisma.calendarEvent.findFirst({ where: { tenderId: id, kind: 'TEC', status: 'SCHEDULED' } });
     const ev = existing
-      ? await this.prisma.calendarEvent.update({ where: { id: existing.id }, data: { start, end: null, location } })
-      : await this.prisma.calendarEvent.create({ data: { tenderId: id, kind: 'TEC', start, location } });
+      ? await this.prisma.calendarEvent.update({ where: { id: existing.id }, data: { start, end, location } })
+      : await this.prisma.calendarEvent.create({ data: { tenderId: id, kind: 'TEC', start, end, location } });
     await this.calendar.sync(ev.id); // Google Calendar invite to the group and attendees, when switched on
   }
 
@@ -692,7 +712,7 @@ export class FlowService {
     if (!userIds.length) return;
     await this.reminders.schedule({
       tenderId: t.id, userIds, date: when, event: 'TEC',
-      message: `TEC for ${t.bidNo} at ${venue}, ${fmtIst(when)}`,
+      message: `TEC for ${t.bidNo} at ${venue}, ${fmtIstDate(when)}`,
     });
   }
 
@@ -755,6 +775,7 @@ export function factsOf(t: Tender & {
     representationPending: t.representation?.outcome === 'PENDING',
     epbgDone: !!t.supplyOrder?.epbg,
     tecDocs: t.documents ? t.documents.filter((d) => d.type === 'TEC_DOCUMENT').length : undefined,
+    prebidMom: t.documents ? t.documents.filter((d) => d.type === 'PREBID_MOM').length : undefined,
   };
 }
 

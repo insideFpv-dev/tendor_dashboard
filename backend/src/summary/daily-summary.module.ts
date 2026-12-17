@@ -9,7 +9,7 @@ import { Cron } from '@nestjs/schedule';
 import { AuthModule, AuthService } from '../auth/auth.module';
 import { AuthUser, CurrentUser, JwtAuthGuard, PermissionsGuard, RequirePermissions } from '../auth/guards';
 import { P } from '../auth/permissions';
-import { fmtIst, fmtIstDate, istParts } from '../common/ist';
+import { fmtIst, fmtIstDate, fmtIstRange, istParts } from '../common/ist';
 import { MailService } from '../mail/mail.module';
 import { PrismaService } from '../prisma/prisma.module';
 import { STEPS } from '../flow/steps';
@@ -72,14 +72,14 @@ export class DailySummaryService {
       if (can(P.tecTeam.view) || can(P.tecTech.view)) {
         const tecs = await this.prisma.tender.findMany({
           where: { AND: [live, { state: 'OPEN', tecDateTime: { gte: now, lte: in7 } }] }, orderBy: { tecDateTime: 'asc' },
-          select: { id: true, bidNo: true, customerName: true, itemCategory: true, tecDateTime: true, tecVenue: true, tecAttendees: { select: { userId: true } } },
+          select: { id: true, bidNo: true, customerName: true, itemCategory: true, tecDateTime: true, tecDateTo: true, tecVenue: true, tecAttendees: { select: { userId: true } } },
         });
         const ids = tecs.flatMap((t) => t.tecAttendees.map((a) => a.userId));
         const docs = ids.length ? await this.prisma.employeeDocument.findMany({ where: { userId: { in: ids } }, select: { userId: true, type: true, validUntil: true } }) : [];
         for (const t of tecs) {
           const missing = t.tecAttendees.filter((a) => !hasEntryPassId(docs.filter((d) => d.userId === a.userId), now)).length;
           idsMissing += missing;
-          lines.push({ text: `TEC ${fmtIst(t.tecDateTime)}${t.tecVenue ? ` at ${t.tecVenue}` : ''}: ${label(t)}${missing ? ` (${missing} ID${missing > 1 ? 's' : ''} missing for the gate pass)` : ''}`, href: `/tenders/${t.id}?tab=tec` });
+          lines.push({ text: `TEC ${fmtIstRange(t.tecDateTime, t.tecDateTo)}${t.tecVenue ? ` at ${t.tecVenue}` : ''}: ${label(t)}${missing ? ` (${missing} ID${missing > 1 ? 's' : ''} missing for the gate pass)` : ''}`, href: `/tenders/${t.id}?tab=tec` });
         }
       }
       if (can(P.atp.view)) {

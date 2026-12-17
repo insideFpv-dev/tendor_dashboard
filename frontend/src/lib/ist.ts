@@ -26,6 +26,14 @@ export function fmtDateTime(v: string | Date | null | undefined): string {
   return `${p.d} ${MONTHS[p.m]} ${p.y} ${pad(p.h)}:${pad(p.min)} IST`;
 }
 
+/** A date range: "18 Dec 2026", or "18 Dec 2026 – 20 Dec 2026". */
+export function fmtRange(from: string | Date | null | undefined, to?: string | Date | null): string {
+  if (!from) return '—';
+  const a = fmtDate(from);
+  const b = to ? fmtDate(to) : a;
+  return a === b ? a : `${a} – ${b}`;
+}
+
 /** API value → what a <input type="date"> or "datetime-local"> should show, in IST. */
 export function toIstInput(v: string | null | undefined, kind: 'date' | 'datetime-local'): string {
   if (!v) return '';

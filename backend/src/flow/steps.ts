@@ -48,7 +48,8 @@ export interface FlowFacts {
   qualified: boolean | null; // step 8 result for us
   representationPending?: boolean; // disqualified, representation not decided yet
   epbgDone?: boolean; // step 12 runs alongside delivery
-  tecDocs?: number; // TEC documents uploaded (the reverse auction waits for them); undefined = not loaded
+  tecDocs?: number;
+  prebidMom?: number; // pre-bid minutes uploaded (step 5 needs them when we attend); undefined = not loaded // TEC documents uploaded (the reverse auction waits for them); undefined = not loaded
 }
 
 export interface Fmt { dateTime: (d: Date) => string; date: (d: Date) => string; startOfDay: (d: Date) => Date }
@@ -95,7 +96,7 @@ export function blockedReason(action: Action, f: FlowFacts, now: Date, fmt: Fmt)
       return null;
     case 'tecSales':
     case 'tecTech':
-      if (f.currentStep === 5) return 'Record the pre-bid first: attending, not attending, or no pre-bid.';
+      if (f.currentStep === 5) return 'Record the pre-bid first: attending (with the minutes of the meeting), not attending, or no pre-bid.';
       if (f.currentStep < 6) return 'The TEC team unlocks once the bid is applied on GeM.';
       if (f.currentStep > 7) return 'The TEC team can’t be changed after the TEC result is recorded.';
       return null;
@@ -136,7 +137,8 @@ export function stepStatus(n: number, f: FlowFacts): StepStatus {
   const won = isWon(f.state);
   if (n === 5) {
     // Required (Dec 2026). Can be recorded early; after Apply on GeM the flow waits for it.
-    if (f.prebid !== 'none') return 'done';
+    // Attending: done once the minutes of the meeting (MOM) are attached
+    if (f.prebid !== 'none' && !(f.prebid === 'attending' && f.prebidMom === 0)) return 'done';
     if (f.state !== 'OPEN' && !won) return 'skipped';
     if (f.currentStep === 5) return 'now';
     return f.currentStep > 9 ? 'skipped' : 'todo';

@@ -8,7 +8,7 @@ export const FIELD_LABELS: Record<string, string> = {
   customerName: 'Customer name', customerAddress: 'Customer address', prebidDateTime: 'Pre-bid date and time',
   prebidVenue: 'Pre-bid venue', reason: 'Reason', reviewOn: 'Review date',
   secondInChargeName: '2IC name', secondInChargePhone: '2IC phone', coName: 'CO name', coPhone: 'CO phone',
-  prebidSkipReason: 'Reason for not attending', quotedPrice: 'Quoted price', tecDateTime: 'TEC date and time',
+  prebidSkipReason: 'Reason for not attending', quotedPrice: 'Quoted price', tecDateTime: 'TEC from', tecDateTo: 'TEC to',
   tecVenue: 'TEC venue', description: 'Item description', make: 'Manufacturer / Brand', unitCost: 'Unit cost',
   costPrice: 'Cost price', projectManagerId: 'Project manager', bidderName: 'Bidder name',
   disqualifyReason: 'Reason for disqualification', finalPrice: 'Final price', orderNo: 'Order no',

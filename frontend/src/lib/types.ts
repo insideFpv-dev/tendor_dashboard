@@ -52,7 +52,8 @@ export interface TenderRow {
   currentStep: number;
   state: TenderState;
   onHold: boolean;
-  tecDateTime: string | null;
+  tecDateTime: string | null; // TEC first day (date only)
+  tecDateTo?: string | null; // TEC last day
   tecVenue: string | null;
   qualified: boolean | null;
   quotedPrice: string | null;
@@ -82,7 +83,7 @@ export interface TenderRow {
 
 export interface TenderDocument {
   id: string;
-  type: 'BID_DOCUMENT' | 'TECH_SPEC' | 'BID_SUBMISSION' | 'TEC_DOCUMENT' | 'ORDER_DOCUMENT' | 'OTHER'
+  type: 'BID_DOCUMENT' | 'TECH_SPEC' | 'BID_SUBMISSION' | 'PREBID_MOM' | 'TEC_DOCUMENT' | 'ORDER_DOCUMENT' | 'OTHER'
     | 'DELIVERY_CHALLAN' | 'ACCEPTANCE_LETTER' | 'TRAINING_SHEET' | 'ATP_CERTIFICATE' | 'ATP_PHOTO'
     | 'PERFORMANCE_CERTIFICATE' | 'EPBG_DOCUMENT' | 'INVOICE_DOCUMENT' | 'CRAC_CERTIFICATE' | 'PAYMENT_DOCUMENT' | 'CORRIGENDUM' | 'REPRESENTATION_LETTER' | 'BUYER_LETTER';
   stage?: 'BID' | 'TEC' | 'ORDER' | 'DELIVERY' | 'ATP';

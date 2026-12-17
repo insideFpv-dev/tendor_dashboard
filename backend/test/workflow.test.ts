@@ -355,6 +355,9 @@ test('14-step flow: steps unlock in order and on their dates (Part B, audit A2)'
   assert.equal(st(5, { currentStep: 5 }), 'now');
   assert.equal(st(7, { currentStep: 5 }), 'todo');
   assert.equal(st(5, { currentStep: 7, prebid: 'attending' }), 'done');
+  // Attending needs the minutes of the meeting before the step is done
+  assert.equal(st(5, { currentStep: 5, prebid: 'attending', prebidMom: 0 }), 'now');
+  assert.equal(st(5, { currentStep: 5, prebid: 'attending', prebidMom: 1 }), 'done');
   assert.deepEqual([1, 2, 3].map((n) => st(n, { currentStep: 2, state: 'NO_BID' })), ['done', 'closed', 'skipped']);
   assert.deepEqual([10, 11, 12].map((n) => st(n, { currentStep: 11, state: 'WON' })), ['done', 'now', 'locked']);
 });

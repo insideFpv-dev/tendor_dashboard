@@ -26,6 +26,14 @@ export function fmtIst(v: Date | string | null | undefined): string {
   return `${p.d} ${MONTHS[p.m]} ${p.y} ${String(p.h).padStart(2, '0')}:${String(p.min).padStart(2, '0')} IST`;
 }
 
+/** A date range: "18 Dec 2026", or "18 Dec 2026 – 20 Dec 2026" when the days differ. */
+export function fmtIstRange(from: Date | string | null | undefined, to?: Date | string | null): string {
+  if (!from) return '—';
+  const a = fmtIstDate(from);
+  const b = to ? fmtIstDate(to) : a;
+  return a === b ? a : `${a} – ${b}`;
+}
+
 /** Midnight IST at the start of the IST day containing `v` (as a UTC Date). */
 export function startOfIstDay(v: Date): Date {
   const p = istParts(v);

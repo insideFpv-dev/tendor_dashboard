@@ -29,6 +29,8 @@ export const BID_DOCUMENT_TITLES = [
 export const UPLOAD_RULES: Partial<Record<DocumentType, { edit: string | string[]; steps: number[]; folder: string }>> = {
   // Step 4: application documents (technical bid, BOQ, EMD, certificates…); more can follow until final bidding
   BID_SUBMISSION: { edit: P.apply.edit, steps: [4, 5, 6, 7, 8, 9], folder: 'bid-submission' },
+  // Minutes of the pre-bid meeting: required to finish step 5 when we attend
+  PREBID_MOM: { edit: P.prebid.edit, steps: [1, 2, 3, 4, 5, 6, 7, 8, 9], folder: 'prebid' },
   // At and after the TEC (minutes, letters, competitor sheets…)
   TEC_DOCUMENT: { edit: [P.tecTeam.edit, P.tecOutcome.edit], steps: [6, 7, 8, 9], folder: 'tec' }, // the reverse auction waits for them
   // Changes the buyer publishes before the bid closes
@@ -44,6 +46,7 @@ export const VIEW_PERMISSION: Record<DocumentType, string[]> = {
   TECH_SPEC: [P.bidUpload.view, P.techReview.view],
   BID_SUBMISSION: [P.apply.view],
   TEC_DOCUMENT: [P.tecTeam.view, P.tecOutcome.view],
+  PREBID_MOM: [P.prebid.view],
   ORDER_DOCUMENT: [P.supplyOrders.view],
   OTHER: [P.bidUpload.view],
   DELIVERY_CHALLAN: [P.delivery.view],

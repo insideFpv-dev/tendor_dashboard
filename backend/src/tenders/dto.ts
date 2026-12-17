@@ -92,6 +92,7 @@ export class CorrectionFieldsDto extends UpdateBidFieldsDto {
   @IsOptional() @RequiredText(1000) prebidSkipReason?: string;
   @IsOptional() @IsNumber() @Min(1) @Max(MAX_RUPEES) quotedPrice?: number;
   @IsOptional() @IsDateString() tecDateTime?: string;
+  @IsOptional() @IsDateString() tecDateTo?: string;
   @IsOptional() @PlaceText() tecVenue?: string;
   @IsOptional() @IsNumber() @Min(1) @Max(MAX_RUPEES) costPrice?: number;
   @IsOptional() @RequiredText(1000) disqualifyReason?: string;
