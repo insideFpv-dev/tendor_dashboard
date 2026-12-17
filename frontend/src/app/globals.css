@@ -1658,3 +1658,12 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .pb-toggle b { font-size: 13.5px; color: var(--ink); font-weight: 600; }
 .pb-toggle small { font-size: 12px; color: var(--text); font-weight: 400; }
 .pb-toggle.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); }
+
+/* Highlighted sections inside a step (Standard Specs, MOM, RA, representation, matching offer, entry pass,
+   corrigenda): a card with a coloured left edge. Amber = needs a look or an action, green = done, grey-amber = info. */
+.subcard.hl-sec, .sp-card.hl-sec { border: 1px solid var(--line); border-left: 3px solid color-mix(in srgb, var(--warn) 40%, var(--line));
+  border-radius: 10px; padding: 14px 16px; margin-top: 16px; background: var(--surface); box-shadow: none; }
+.subcard.hl-sec.warn, .sp-card.hl-sec.warn { border-left-color: var(--warn);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--warn-bg) 70%, transparent), transparent 40%), var(--surface); }
+.subcard.hl-sec.ok, .sp-card.hl-sec.ok { border-left-color: color-mix(in srgb, var(--good) 70%, var(--line)); }
+.hl-sec > h3.sub:first-child, .hl-sec .sp-head h3.sub { margin-top: 0; }

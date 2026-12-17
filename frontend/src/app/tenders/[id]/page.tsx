@@ -821,7 +821,7 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
         <>
           {body}
           {t.prebidAttending === true && (
-            <div className="subcard" style={{ marginTop: 16 }}>
+            <div className={`subcard hl-sec${mom.length ? ' ok' : ' warn'}`}>
               <h3 className="sub">Minutes of the Meeting (MOM) <span className="req-star">*</span></h3>
               <p className="hint" style={{ margin: '0 0 8px' }}>{mom.length ? 'Attached. The pre-bid step is done.' : 'Required: the pre-bid step finishes once the MOM is attached.'}</p>
               {momEdit && <div style={{ marginBottom: 10 }}><DocUploader tender={t} type="PREBID_MOM" label="Attach the MOM" onDone={reload} /></div>}

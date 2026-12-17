@@ -339,7 +339,7 @@ export function RepresentationCard({ t, reload }: Props) {
   const letters = t.documents.filter((d) => d.type === 'REPRESENTATION_LETTER');
   const post = (outcome: keyof typeof REP_LABEL) => run(() => api(`/tenders/${t.id}/representation`, { body: { outcome, filedOn: fromIstInput(filedOn) } }), 'Representation saved');
   return (
-    <div className="subcard">
+    <div className={`subcard hl-sec${r?.outcome === 'PENDING' || !r ? ' warn' : ''}`}>
       <h3 className="sub">Representation against the disqualification</h3>
       <dl className="facts">
         <Fact t="Disqualified on" v={fmtDate(r.disqualifiedOn)} />
@@ -385,7 +385,7 @@ export function RaCard({ t, reload }: Props) {
   if (!t.reverseAuction && !ra) return null; // the bid has no RA
   if (canEdit && (editing || !ra)) {
     return (
-      <div className="subcard">
+      <div className="subcard hl-sec warn">
         <h3 className="sub">Reverse auction</h3>
         <div className="form">
           <Field label="RA date and time" type="datetime-local" value={at} onChange={setAt} />
@@ -414,7 +414,7 @@ export function RaCard({ t, reload }: Props) {
     );
   }
   return (
-    <div className="subcard">
+    <div className={`subcard hl-sec${ra ? ' ok' : ''}`}>
       <h3 className="sub">Reverse auction</h3>
       {ra ? (
         <dl className="facts">
@@ -445,7 +445,7 @@ export function MatchingOfferCard({ t, reload }: Props) {
   const { busy, error, run } = useSave(reload);
   if (!m && !canRecord) return null;
   return (
-    <div className="subcard">
+    <div className={`subcard hl-sec${m ? ' ok' : ' warn'}`}>
       <h3 className="sub">Matching offer</h3>
       {!m && (
         <>
@@ -678,7 +678,7 @@ export function EntryPassTable({ people, tenderId, supplyOrderId, bare }: { peop
   );
   if (bare) return body;
   return (
-    <div className="subcard">
+    <div className="subcard hl-sec">
       <h3 className="sub">Aadhaar for Entry Pass <span className="hint">· Units ask for attendees&apos; Aadhaar for gate passes. It comes from Employee documents.</span></h3>
       {body}
     </div>

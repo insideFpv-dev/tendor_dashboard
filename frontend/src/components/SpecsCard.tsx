@@ -109,7 +109,7 @@ export function SpecsCard({ t, reload }: { t: Pick<Tender, 'id' | 'specs' | 'spe
   const badge = specs.edited && status !== 'READING' ? <span className="st st-purple">Checked by team</span> : status ? <span className={`st ${cls}`}>{label}</span> : null;
 
   return (
-    <div className="subcard sp-card">
+    <div className={`subcard sp-card hl-sec${status === 'READING' ? '' : !found.length || status === 'FAILED' || (!specs.edited && status === 'DONE') ? ' warn' : ' ok'}`}>
       <div className="sp-head">
         <h3 className="sub">Standard Specs</h3>
         {badge}
