@@ -1634,3 +1634,17 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .gsearch-list li.on { background: var(--accent-soft); }
 .gsearch-list li.on .k { color: var(--accent-ink); }
 .bp-dh-act { display: flex; align-items: center; gap: 12px; flex: none; }
+
+/* Corrigenda card: quiet amber cue (left edge + icon); stronger once the buyer has published changes */
+.cg-card { border-left: 3px solid color-mix(in srgb, var(--warn) 45%, var(--line)); }
+.cg-card.has { border-left-color: var(--warn); background: linear-gradient(90deg, color-mix(in srgb, var(--warn-bg) 70%, transparent), transparent 40%); }
+.cg-head { display: flex; align-items: center; gap: 12px; }
+.cg-head + .tw { margin-top: 12px; }
+.cg-ic { color: var(--warn); flex: none; }
+.cg-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cg-t b { font-size: 14.5px; color: var(--ink); }
+.cg-t small { font-size: 12px; color: var(--muted); }
+.cg-card.has .cg-t small { color: var(--warn); font-weight: 550; }
+.cg-count { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; background: var(--warn); color: #fff; font-size: 12px; font-weight: 650; display: grid; place-items: center; }
+.cg-up { margin-top: 12px; }
+.cg-up .drop { padding-top: 9px; padding-bottom: 9px; }

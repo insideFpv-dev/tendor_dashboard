@@ -6,7 +6,7 @@
  * no-bid / cancel dialogs with their category and date.
  */
 
-import { IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconFileAlert, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -161,11 +161,20 @@ export function CorrigendaCard({ t, reload }: Props) {
   const [adding, setAdding] = useState(false);
   if (!t.corrigenda.length && !canAdd) return null;
   const files = t.documents.filter((d) => d.type === 'CORRIGENDUM');
+  const n = t.corrigenda.length;
+  const specChanged = t.corrigenda.some((c) => c.specChanged);
   return (
-    <div className="card">
-      <h2>Corrigenda <small>Changes the buyer published on GeM</small>
-        {canAdd && <button type="button" className="btn sm" onClick={() => setAdding(true)}>Add corrigendum</button>}</h2>
-      {t.corrigenda.length ? (
+    <div className={`card cg-card${n ? ' has' : ''}`}>
+      <div className="cg-head">
+        <IconFileAlert className="cg-ic" size={18} stroke={1.8} />
+        <div className="cg-t">
+          <b>Corrigenda</b>
+          <small>{n ? `${n} change${n === 1 ? '' : 's'} published by the buyer${specChanged ? ' · spec changed, recheck with Tech' : ''}` : 'Changes the buyer publishes on GeM. None so far.'}</small>
+        </div>
+        {n > 0 && <span className="cg-count">{n}</span>}
+        {canAdd && <button type="button" className="btn sm" onClick={() => setAdding(true)}><IconPlus className="i" stroke={2} /> Add corrigendum</button>}
+      </div>
+      {n > 0 && (
         <div className="tw">
           <table>
             <thead><tr><th>Issued</th><th>What changed</th><th>New Bid Submission Deadline</th><th>Spec changed</th></tr></thead>
@@ -179,13 +188,9 @@ export function CorrigendaCard({ t, reload }: Props) {
             </tbody>
           </table>
         </div>
-      ) : <p className="muted" style={{ margin: 0 }}>None so far.</p>}
-      {(files.length > 0 || canAdd) && (
-        <div style={{ marginTop: 12 }}>
-          <DocList tender={t} docs={files} empty="No corrigendum files" canRemove={canAdd} onChanged={reload} />
-          {canAdd && <div style={{ marginTop: 8 }}><DocUploader tender={t} type="CORRIGENDUM" onDone={reload} /></div>}
-        </div>
       )}
+      {files.length > 0 && <div style={{ marginTop: 12 }}><DocList tender={t} docs={files} empty="" canRemove={canAdd} onChanged={reload} /></div>}
+      {canAdd && <div className="cg-up"><DocUploader tender={t} type="CORRIGENDUM" label="Attach the corrigendum PDF" onDone={reload} /></div>}
       {adding && <CorrigendumDialog t={t} reload={reload} onClose={() => setAdding(false)} />}
     </div>
   );
