@@ -170,6 +170,7 @@ export function ApplyForm({ tender, onDone }: Props) {
   // Autosave the quoted price (or per-unit prices) 0.8 s after typing stops; 'Mark as applied' is still separate
   const draftKey = per.has ? JSON.stringify(per.body.filter((p) => p.perUnit > 0)) : String(price);
   const [saved, setSaved] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [saveErr, setSaveErr] = useState('');
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
@@ -178,7 +179,7 @@ export function ApplyForm({ tender, onDone }: Props) {
     setSaved('saving');
     const timer = setTimeout(() => {
       api(`/tenders/${tender.id}/quote-draft`, { method: 'PUT', body: per.has ? { prices: per.body.filter((p) => p.perUnit > 0) } : { quotedPrice: Number(price) } })
-        .then(() => { setSaved('saved'); onDone(); }).catch(() => setSaved('error'));
+        .then(() => { setSaved('saved'); onDone(); }).catch((e) => { setSaveErr((e as Error).message); setSaved('error'); });
     }, 800);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -222,7 +223,7 @@ export function ApplyForm({ tender, onDone }: Props) {
           </div>
         )}
         <div className="ap-stat"><span className="muted">Recorded quotation</span><b>{quote > 0 ? inr(quote) : '—'}</b></div>
-        {saved !== 'idle' && <p className={`hint ap-saved ${saved}`}>{saved === 'saving' ? 'Saving…' : saved === 'saved' ? '✓ Saved' : 'Could not save the price. Check the connection.'}</p>}
+        {saved !== 'idle' && <p className={`hint ap-saved ${saved}`}>{saved === 'saving' ? 'Saving…' : saved === 'saved' ? '✓ Saved' : `Price not saved: ${saveErr || 'check the connection'}`}</p>}
         <h3 className="sub" style={{ marginTop: 16 }}>Submission Checklist</h3>
         <div className="ap-checks">{checks.map(([ok, l]) => <div key={l} className={ok ? 'ok' : ''}><i>{ok ? '✓' : ''}</i>{l}</div>)}</div>
         <p className="hint" style={{ marginBottom: 0 }}>Mark as applied only after submitting on GeM. This is the internal record, not the GeM submission.</p>

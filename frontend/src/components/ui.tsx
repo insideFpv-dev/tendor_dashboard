@@ -72,6 +72,9 @@ export function useStep(tenderId: string, onDone: () => void) {
 export function Footer(props: { error: string; busy: boolean; disabled?: boolean; label: string; onClick: () => void; note?: React.ReactNode; children?: React.ReactNode }) {
   const anchor = useRef<HTMLSpanElement>(null);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  // In a step drawer a refused save shows as a pop-up (the button is up in the header, far from the form)
+  const [seen, setSeen] = useState('');
+  useEffect(() => { if (!props.error || props.busy) setSeen(''); }, [props.error, props.busy]); // a new try shows it again
   useEffect(() => {
     const el = anchor.current;
     const drawer = el?.closest('[role="dialog"]');
@@ -92,7 +95,13 @@ export function Footer(props: { error: string; busy: boolean; disabled?: boolean
   return (
     <>
       <span ref={anchor} hidden />
-      {props.error && <div className="alert bad" role="alert" style={{ marginTop: 16 }}>{props.error}</div>}
+      {props.error && !slot && <div className="alert bad" role="alert" style={{ marginTop: 16 }}>{props.error}</div>}
+      {props.error && slot && seen !== props.error && (
+        <Dialog title="Can’t save this step" onClose={() => setSeen(props.error)}>
+          <div className="alert bad" role="alert" style={{ margin: 0 }}>{props.error}</div>
+          <div className="row end" style={{ marginTop: 16 }}><button type="button" className="btn pri" autoFocus onClick={() => setSeen(props.error)}>OK</button></div>
+        </Dialog>
+      )}
       {slot ? createPortal(
         // In the drawer header: the button, and under it what is still missing (amber while it can't be pressed)
         <div className="dh-foot">
