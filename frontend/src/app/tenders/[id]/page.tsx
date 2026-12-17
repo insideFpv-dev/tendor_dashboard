@@ -477,7 +477,7 @@ function Outcome({ t, phases, onTab, onReopen }: { t: Tender; phases: { id: Tab;
     OPEN: '', WON: 'Tender won · insideFPV is L1',
     WON_MATCHED: `Tender won by matching L1${t.matchingOffer?.quantityAwarded ? ` · ${t.matchingOffer.quantityAwarded} units awarded` : ''}`,
     LOST: 'Tender lost', DISQUALIFIED: 'Disqualified',
-    NO_BID: `No-bid${t.noBidCategory ? ` · ${NO_BID_CATEGORY[t.noBidCategory] ?? t.noBidCategory}` : ''}`,
+    NO_BID: `No-Bid${t.noBidCategory ? ` · ${NO_BID_CATEGORY[t.noBidCategory] ?? t.noBidCategory}` : ''}`,
     CANCELLED: `Cancelled by the buyer${t.cancelledOn ? ` on ${fmtDate(t.cancelledOn)}` : ''}`,
   }[t.state];
   const left = (p: (typeof phases)[number]) => p.steps.filter((s) => s.status !== 'done' && s.status !== 'skipped').length;
