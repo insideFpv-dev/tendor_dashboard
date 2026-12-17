@@ -16,65 +16,33 @@ type Props = { tender: Tender; onDone: () => void };
 
 // ───────────── Step 2 · Tech: feasibility ─────────────
 
-const blankRow = (): SpecRow => ({ text: '', result: 'MET', note: '' });
 
 export function ReviewForm({ tender, onDone }: Props) {
   const { submit, error, busy } = useStep(tender.id, onDone);
-  const [rows, setRows] = useState<SpecRow[]>(
-    tender.specRequirements.length ? tender.specRequirements.map((r) => ({ ...r, note: r.note ?? '' })) : [blankRow(), blankRow(), blankRow()],
-  );
   const [decision, setDecision] = useState<'YES' | 'NO' | 'ON_HOLD' | null>(null);
   const [reason, setReason] = useState('');
   const [reviewOn, setReviewOn] = useState('');
-  const filled = rows.filter((r) => r.text.trim());
-  const notMet = filled.filter((r) => r.result !== 'MET').length;
-  const set = (i: number, patch: Partial<SpecRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
   return (
     <>
-      <h3 className="sub">Spec requirements</h3>
-      <p className="hint" style={{ margin: '0 0 8px' }}>One line per requirement from the tech spec, and whether we meet it.</p>
-      <div className="tw" style={{ margin: '0 -20px 12px' }}>
-        <table>
-          <thead><tr><th>Requirement</th><th style={{ width: 150 }}>We</th><th>Note <span className="hint">(optional)</span></th><th style={{ width: 48 }} /></tr></thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={i}>
-                <td><input className="cin" aria-label={`Requirement ${i + 1}`} placeholder="e.g. Flight time ≥ 30 min" value={r.text} maxLength={500} onChange={(e) => set(i, { text: e.target.value })} /></td>
-                <td>
-                  <select className="cin" aria-label={`Result ${i + 1}`} value={r.result} onChange={(e) => set(i, { result: e.target.value as SpecRow['result'] })}>
-                    {Object.entries(SPEC_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                  </select>
-                </td>
-                <td><input className="cin" aria-label={`Note ${i + 1}`} value={r.note ?? ''} maxLength={500} onChange={(e) => set(i, { note: e.target.value })} /></td>
-                <td>
-                  <button type="button" className="btn ghost sm" aria-label={`Remove requirement ${i + 1}`} disabled={rows.length === 1}
-                    onClick={() => setRows(rows.filter((_, j) => j !== i))}><IconTrash className="i" stroke={1.8} /></button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <button type="button" className="btn sm" onClick={() => setRows([...rows, blankRow()])}><IconPlus className="i" stroke={2} /> Add requirement</button>
-
-      <div className="form" style={{ marginTop: 18 }}>
+      <div className="form">
         <div className="field full">
           <Choice label="Decision" value={decision} onChange={setDecision}
             options={[{ value: 'YES', label: 'Yes, we can' }, { value: 'NO', label: 'No' }, { value: 'ON_HOLD', label: 'On hold' }]} />
           <span className="hint">
             {decision === 'NO' ? 'Closes the bid as no-bid.' : decision === 'ON_HOLD' ? 'Parks the bid until the review date; you get a reminder that day.'
-              : `Yes moves it to cost price.${notMet ? ` ${notMet} requirement${notMet === 1 ? ' is' : 's are'} not fully met.` : ''}`}
+              : 'Yes moves it to cost price.'}
           </span>
         </div>
         {decision && decision !== 'YES' && <Field label="Reason" required full textarea value={reason} onChange={setReason} maxLength={1000} />}
         {decision === 'ON_HOLD' && <Field label="Review on" type="date" value={reviewOn} onChange={setReviewOn} hint="Leave empty for 3 days from today." />}
       </div>
       <Footer error={error} busy={busy} label="Save decision"
-        note={missingNote([[filled.length > 0, 'at least one requirement'], [!!decision, 'the decision (Yes, No or On hold)'], [!decision || decision === 'YES' || reason.trim().length >= 3, 'the reason']])}
-        disabled={!decision || !filled.length || (decision !== 'YES' && reason.trim().length < 3)}
+        note={missingNote([[!!decision, 'the decision (Yes, No or On hold)'], [!decision || decision === 'YES' || reason.trim().length >= 3, 'the reason']])}
+        disabled={!decision || (decision !== 'YES' && reason.trim().length < 3)}
+        // No spec requirement rows any more (the standard specs cover them): sent as a quick decision
         onClick={() => submit('review', {
-          requirements: filled.map((r) => ({ text: r.text.trim(), result: r.result, note: r.note?.trim() || undefined })),
+          quick: true,
           decision, reason: decision === 'YES' ? undefined : reason.trim(), reviewOn: fromIstInput(reviewOn),
         })} />
     </>
