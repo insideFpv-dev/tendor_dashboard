@@ -1723,3 +1723,12 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .form-foot > .hint { flex: 1; min-width: 0; margin: 0; }
 .form-foot > .hint.warn { color: var(--warn); font-weight: 550; }
 .form-foot > .row { flex: none; flex-wrap: nowrap; gap: 8px; margin-left: auto; }
+
+/* Coloured choice chips: soft tint, solid when picked */
+.chip.tone-good { background: #EAF6EF; border-color: #BFE3CC; color: #1F7A4D; font-weight: 550; }
+.chip.tone-bad { background: #FDEDEF; border-color: #F2C3C9; color: #B6313D; font-weight: 550; }
+.chip.tone-warn { background: #FFF4E2; border-color: #F1D4A3; color: #9A5B12; font-weight: 550; }
+.chip.tone-good:hover { background: #DDF0E5; } .chip.tone-bad:hover { background: #FBE0E4; } .chip.tone-warn:hover { background: #FDEBCB; }
+.chip.tone-good[aria-pressed=true] { background: #1F7A4D; border-color: #1F7A4D; color: #fff; }
+.chip.tone-bad[aria-pressed=true] { background: #B6313D; border-color: #B6313D; color: #fff; }
+.chip.tone-warn[aria-pressed=true] { background: #C47A16; border-color: #C47A16; color: #fff; }

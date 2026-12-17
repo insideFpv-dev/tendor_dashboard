@@ -121,13 +121,14 @@ export function Footer(props: { error: string; busy: boolean; disabled?: boolean
 }
 
 /** Harbor chips used as a single choice. */
-export function Choice<T extends string>(props: { label: string; value: T | null; options: { value: T; label: string }[]; onChange: (v: T) => void; required?: boolean }) {
+/** tone colours an option: green for yes / go, red for no, amber for wait (soft tint, solid when picked). */
+export function Choice<T extends string>(props: { label: string; value: T | null; options: { value: T; label: string; tone?: 'good' | 'bad' | 'warn' }[]; onChange: (v: T) => void; required?: boolean }) {
   return (
     <div className="field">
       <label className={props.required === false ? '' : 'req'}>{props.label}</label>
       <div className="chips" role="group" aria-label={props.label}>
         {props.options.map((o) => (
-          <button key={o.value} type="button" className="chip" aria-pressed={props.value === o.value} onClick={() => props.onChange(o.value)}>
+          <button key={o.value} type="button" className={`chip${o.tone ? ` tone-${o.tone}` : ''}`} aria-pressed={props.value === o.value} onClick={() => props.onChange(o.value)}>
             {o.label}
           </button>
         ))}

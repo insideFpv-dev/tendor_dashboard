@@ -28,7 +28,7 @@ export function ReviewForm({ tender, onDone }: Props) {
       <div className="form">
         <div className="field full">
           <Choice label="Decision" value={decision} onChange={setDecision}
-            options={[{ value: 'YES', label: 'Yes, we can' }, { value: 'NO', label: 'No' }, { value: 'ON_HOLD', label: 'On hold' }]} />
+            options={[{ value: 'YES', label: 'Yes, We Can', tone: 'good' }, { value: 'NO', label: 'No', tone: 'bad' }, { value: 'ON_HOLD', label: 'On Hold', tone: 'warn' }]} />
           <span className="hint">
             {decision === 'NO' ? 'Closes the bid as no-bid.' : decision === 'ON_HOLD' ? 'Parks the bid until the review date; you get a reminder that day.'
               : 'Yes moves it to cost price.'}
@@ -230,7 +230,7 @@ export function PrebidForm({ tender, onDone }: Props) {
       <div className="form">
         <div className="field full">
           <Choice label="Pre-bid meeting" value={kind} onChange={setKind}
-            options={[{ value: 'attending', label: 'We are attending' }, { value: 'not_attending', label: 'Not attending' }, { value: 'no_prebid', label: 'No pre-bid for this bid' }]} />
+            options={[{ value: 'attending', label: 'We Are Attending', tone: 'good' }, { value: 'not_attending', label: 'Not Attending', tone: 'bad' }, { value: 'no_prebid', label: 'No Pre-Bid for This Bid', tone: 'warn' }]} />
         </div>
         {kind && kind !== 'no_prebid' && (
           <>
@@ -430,7 +430,7 @@ export function QualificationForm({ tender, onDone }: Props) {
   return (
     <>
       <div className="form">
-        <Choice label="Was insideFPV qualified?" value={we} onChange={setWe} options={[{ value: 'YES', label: 'Yes' }, { value: 'NO', label: 'No' }]} />
+        <Choice label="Was insideFPV qualified?" value={we} onChange={setWe} options={[{ value: 'YES', label: 'Yes', tone: 'good' }, { value: 'NO', label: 'No', tone: 'bad' }]} />
         {we === 'NO' && <Field label="Reason" required value={reason} onChange={setReason} maxLength={1000} />}
         {we === 'NO' && <Field label="Representation deadline" type="datetime-local" value={deadline} onChange={setDeadline}
           hint={deadline ? 'The bid stays open while the representation is pending.' : 'From GeM. Leave empty if there is no window: the bid closes as disqualified.'} />}
