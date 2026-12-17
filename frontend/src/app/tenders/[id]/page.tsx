@@ -163,7 +163,7 @@ export default function TenderPage() {
         {actions.length > 0 && <ActionsMenu actions={actions} />}
       </div>
       <div className="bp-sub">
-        {open ? <span className={`bp-st ${statusCls}`}><i />{statusText}</span> : <span className={`bp-pill ${won ? 'good' : t.state === 'CANCELLED' || t.state === 'NO_BID' ? 'warn' : statusCls}`}>{won ? '✓ ' : ''}{STATE_LABEL[t.state]}</span>}
+        {open ? <span className={`bp-st ${statusCls}`}><i />{statusText}</span> : <span className={`bp-pill ${won ? 'good' : t.state === 'CANCELLED' || t.state === 'NO_BID' ? 'closed' : statusCls}`}>{won ? '✓ ' : ''}{STATE_LABEL[t.state]}</span>}
         {won && current && t.currentStep <= 16 && <span className="bp-pill warn">{current.title} · Action required</span>}
         {won && t.currentStep > 16 && <span className="bp-pill good">Paid</span>}
         <span className="mono">{t.bidNo}</span>

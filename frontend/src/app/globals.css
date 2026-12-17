@@ -1706,11 +1706,12 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .uploader .drop.saved-doc { border-style: solid; cursor: default; color: var(--text); }
 .uploader .drop.saved-doc .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Outcome card: coloured left edge; cancelled / no-bid stand out in amber */
+/* Outcome card: coloured left edge; cancelled / no-bid stand out in red */
 .bp-outcome { border-left-width: 3px; }
 .bp-outcome.good { border-left-color: var(--good); }
 .bp-outcome.bad { border-left-color: #B6313D; }
-.bp-outcome.closed { border-color: color-mix(in srgb, var(--warn) 30%, var(--line)); border-left-color: var(--warn); background: var(--warn-bg); }
-.bp-outcome.closed b { color: var(--warn); }
-.bp-outcome.closed .bp-oc-i { background: var(--warn); color: #fff; }
+.bp-outcome.closed { border-color: #F2D9DC; border-left-color: #B6313D; background: #FDF1F2; }
+.bp-outcome.closed b { color: #B6313D; }
+.bp-outcome.closed .bp-oc-i { background: #B6313D; color: #fff; }
 .bp-outcome.closed p { color: var(--text); }
+.bp-pill.closed { background: #FCEBED; color: #B6313D; }
