@@ -190,7 +190,7 @@ function DetailsTab({ o, reload, removeDoc, lateDays }: { o: Order; reload: () =
   ];
   return (
     <>
-      {o.stage === 'SUPPLY_ORDER' && can('supply_orders.edit') && <div className="so-banner"><ConfirmOrder o={o} reload={reload} /></div>}
+      {o.stage === 'SUPPLY_ORDER' && can('supply_orders.edit') && <div className="so-banner hl"><ConfirmOrder o={o} reload={reload} /></div>}
       <Sec title="Order Particulars" sub="Contract record from the supply order"
         action={early && lateDays > 0 ? <Status ok={false} text={`${lateDays} days overdue`} /> : undefined}>
         <div className="so-grid">{fields.map(([l, v]) => <div key={l} className="so-fact"><span>{l}</span><b>{v}</b></div>)}</div>
@@ -310,7 +310,7 @@ function EpbgTab({ o, reload, removeDoc }: { o: Order; reload: () => void; remov
   const reminder = e ? new Date(new Date(e.validUntil).getTime() - 60 * DAY).toISOString() : null;
   return (
     <>
-      <div className="so-banner">
+      <div className={`so-banner${!complete && o.stage !== 'SUPPLY_ORDER' ? ' hl' : ''}`}>
         <div>
           <div className="bp-eyebrow">Accounts · alongside delivery</div>
           <b>{complete ? 'ePBG recorded' : e ? 'Attach the ePBG document' : 'Record the performance bank guarantee'}</b>
@@ -859,7 +859,7 @@ function AtpSection({ o, reload, removeDoc, google, canva }: { o: Order; reload:
   ];
   return (
     <>
-      <div className="so-banner">
+      <div className={`so-banner${!done && o.stage !== 'SUPPLY_ORDER' ? ' hl' : ''}`}>
         <div>
           <div className="bp-eyebrow">Tech + Sales{o.stage === 'DELIVERY' ? ' · alongside delivery' : ''}</div>
           <b>{title}</b>
@@ -1042,7 +1042,7 @@ function InvoiceSection({ o, reload, removeDoc }: { o: Order; reload: () => void
   const facts = (rows: [string, React.ReactNode][]) => <div className="so-grid two">{rows.map(([l, v]) => <div key={l} className="so-fact"><span>{l}</span><b>{v}</b></div>)}</div>;
   return (
     <>
-      <div className="so-banner">
+      <div className={`so-banner${!done && open ? ' hl' : ''}`}>
         <div>
           <div className="bp-eyebrow">Accounts</div>
           <b>CRAC &amp; Invoice</b>
@@ -1157,7 +1157,7 @@ function PaymentSection({ o, reload, removeDoc }: { o: Order; reload: () => void
   const pct = total ? Math.min(100, ((st.cash + st.accepted) / total) * 100) : 0;
   return (
     <>
-      <div className="so-banner">
+      <div className={`so-banner${!done ? ' hl' : ''}`}>
         <div>
           <div className="bp-eyebrow">Accounts</div>
           <b>Payment Received</b>

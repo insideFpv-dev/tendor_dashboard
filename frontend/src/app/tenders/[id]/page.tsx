@@ -603,8 +603,8 @@ function PhasePane({ t, reload, phase, canSee, onOpen }: {
   return (
     <div className="bp-pane">
       {(now || needOrder) && (
-        <div className="bp-next">
-          <span className="bp-ni" aria-hidden="true">→</span>
+        <div className={`bp-next${now && t.next.blocked ? ' blocked' : ''}`}>
+          <span className="bp-ni" aria-hidden="true">{now && t.next.blocked ? '!' : '→'}</span>
           <div className="bp-nt">
             <small>Next Action</small>
             <b>{now ? (ROW_TITLE[now.n] ?? now.title) : 'Supply order'}</b>

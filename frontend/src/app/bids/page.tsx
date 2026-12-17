@@ -363,7 +363,7 @@ function BidPanel({ t, canNoBid, onNoBid }: { t: TenderRow; canNoBid: boolean; o
           ))}
         </ol>
       </div>
-      <div>
+      <div className={`na-box${t.next.blocked ? ' blocked' : ''}`}>
         <div className="eyebrow-sm">Next action</div>
         <b className="ink" style={{ display: 'block', margin: '4px 0 8px' }}>{t.next.who}: {t.next.text}</b>
         {t.next.blocked && <div className="alert bad" style={{ marginBottom: 10 }}>{t.next.blocked}</div>}
