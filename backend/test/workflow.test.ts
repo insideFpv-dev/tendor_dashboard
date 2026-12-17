@@ -73,6 +73,7 @@ test('parses a real GeM bid (GEM/2026/B/8247394, garbled Hindi, values on later 
   assert.deepEqual(missing, []);
   // Phase 2: more from the bid
   assert.equal(fields.bidOpeningAt?.toISOString(), '2026-12-19T08:30:00.000Z'); // 19-12-2026 14:00 IST
+  assert.equal(fields.deliveryMonths, 1); // Delivery Days 30 in the consignee table
   assert.equal(fields.offerValidityDays, 180);
   assert.deepEqual([fields.ministry, fields.department, fields.organisation], ['Ministry Of Defence', 'Department Of Military Affairs', 'Indian Army']);
   assert.deepEqual([fields.reverseAuction, fields.raRule, fields.bidType], [true, 'H1-Highest Priced Bid Elimination', 'Two Packet Bid']);

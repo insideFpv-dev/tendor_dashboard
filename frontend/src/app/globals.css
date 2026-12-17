@@ -1615,3 +1615,4 @@ ul.act.corr li { line-height: 1.5; }
 /* Number boxes: no up/down arrows anywhere (values are typed) */
 input[type=number] { -moz-appearance: textfield; appearance: textfield; }
 input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.sp-item.empty dd { color: var(--muted); font-weight: 500; }

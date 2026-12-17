@@ -7,7 +7,7 @@
 
 export const CORRECTABLE: Record<number, string[]> = {
   1: ['bidNo', 'bidReleaseDate', 'bidEndDate', 'bidOpeningAt', 'quantity', 'itemCategory', 'emdAmount', 'epbgPercent',
-      'epbgDuration', 'customerName', 'customerAddress', 'prebidDateTime', 'prebidVenue', 'offerValidityDays'],
+      'epbgDuration', 'customerName', 'customerAddress', 'prebidDateTime', 'prebidVenue', 'offerValidityDays', 'deliveryMonths'],
   3: ['costPrice'],
   4: ['quotedPrice'],
   5: ['prebidDateTime', 'prebidVenue', 'prebidSkipReason'],

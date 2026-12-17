@@ -101,7 +101,10 @@ export function SpecsCard({ t, reload }: { t: Pick<Tender, 'id' | 'specs' | 'spe
     }
   }
 
+  // Range, flight time and payload always show (— until found or entered); the rest only when found
+  const CORE: SpecKey[] = ['rangeKm', 'flightTimeMin', 'payloadKg'];
   const found = SPEC_FIELDS.filter(({ key }) => specs[key] != null);
+  const shown = SPEC_FIELDS.filter(({ key }) => CORE.includes(key) || specs[key] != null);
   const [cls, label] = status ? STATUS[status] : ['', ''];
   const badge = specs.edited && status !== 'READING' ? <span className="st st-purple">Checked by team</span> : status ? <span className={`st ${cls}`}>{label}</span> : null;
 
@@ -142,19 +145,18 @@ export function SpecsCard({ t, reload }: { t: Pick<Tender, 'id' | 'specs' | 'spe
         </>
       ) : status === 'READING' && !found.length ? (
         <p className="hint sp-wait"><span className="spin" /> Reading the tech specification. Scanned pages take a minute or two.</p>
-      ) : !found.length ? (
-        <p className="hint">{status === 'FAILED' ? 'The tech specification could not be read.' : status ? 'No standard specs were found in the tech specification.' : 'Not read yet.'}{canEdit ? ' Use Edit to enter them.' : ''}</p>
       ) : (
         <>
           <dl className="sp-grid">
-            {found.map(({ key, label: l, unit }) => (
-              <div key={key} className="sp-item" title={specs[key]?.line ? `From the tech spec: ${specs[key]!.line}` : undefined}>
+            {shown.map(({ key, label: l, unit }) => (
+              <div key={key} className={`sp-item${specs[key] == null ? ' empty' : ''}`} title={specs[key]?.line ? `From the tech spec: ${specs[key]!.line}` : undefined}>
                 <dt>{l}</dt>
                 <dd>{specText(specs[key], unit)}</dd>
               </div>
             ))}
           </dl>
-          {!specs.edited && status === 'DONE' && <p className="hint sp-note">Read by OCR: check against the PDF before relying on it. Hover a value to see the line it came from.</p>}
+          {!found.length && <p className="hint sp-note">{status === 'FAILED' ? 'The tech specification could not be read.' : status ? 'No standard specs were found in the tech specification.' : 'Not read yet.'}{canEdit ? ' Use Edit to enter them.' : ''}</p>}
+          {found.length > 0 && !specs.edited && status === 'DONE' && <p className="hint sp-note">Read by OCR: check against the PDF before relying on it. Hover a value to see the line it came from.</p>}
         </>
       )}
       {!editing && error && <div className="alert bad" role="alert" style={{ marginTop: 10 }}>{error}</div>}

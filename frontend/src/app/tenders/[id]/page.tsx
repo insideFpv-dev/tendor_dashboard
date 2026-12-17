@@ -729,7 +729,7 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
                 <Fact t="Released" v={fmtDate(t.bidReleaseDate)} />
                 <Fact t="EMD" v={inr(t.emdAmount)} />
                 <Fact t="ePBG" v={t.epbgPercent ? `${Number(t.epbgPercent)}% for ${t.epbgDuration ?? '—'} months` : '—'} />
-                <Fact t="Offer validity" v={t.offerValidityDays ? `${t.offerValidityDays} days` : null} />
+                <Fact t="Delivery time" v={t.deliveryMonths ? `${t.deliveryMonths} month${t.deliveryMonths === 1 ? '' : 's'}` : null} />
                 <Fact t="Reverse auction" v={t.reverseAuction == null ? null : t.reverseAuction ? 'Yes' : 'No'} />
                 <Fact t="Customer" v={t.customer ? <Link href={`/customers?id=${t.customer.id}`}>{t.customerName}</Link> : t.customerName} />
                 <Fact t="Address" v={t.customerAddress} />

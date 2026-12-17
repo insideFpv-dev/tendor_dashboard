@@ -23,6 +23,7 @@ export interface ExtractedBid {
   // More from the bid (rebuild brief Part E). Optional: not listed as "missing" when absent.
   bidOpeningAt?: Date;
   offerValidityDays?: number;
+  deliveryMonths?: number;
   ministry?: string;
   department?: string;
   organisation?: string;
@@ -38,7 +39,7 @@ export interface ExtractedBid {
 
 /** Read when present; a bid without them isn't "missing" anything. */
 const EXTRA_FIELDS: (keyof ExtractedBid)[] = [
-  'bidOpeningAt', 'offerValidityDays', 'ministry', 'department', 'organisation', 'reverseAuction', 'raRule',
+  'bidOpeningAt', 'offerValidityDays', 'deliveryMonths', 'ministry', 'department', 'organisation', 'reverseAuction', 'raRule',
   'bidType', 'pastPerformancePct', 'experienceYears', 'miiClass1Required', 'mseRelaxation', 'startupRelaxation',
 ];
 
@@ -74,6 +75,7 @@ export function parseGemBidText(text: string): ExtractionResult {
     ...splitBeneficiary(beneficiary(t)),
     ...extras(t),
   };
+  fields.deliveryMonths = deliveryMonths(t, fields.quantity);
   for (const k of EXTRA_FIELDS) if (fields[k] === undefined || fields[k] === '') delete fields[k];
 
   const missing = ALL_FIELDS.filter((k) => fields[k] === undefined || fields[k] === '');
@@ -87,6 +89,20 @@ function sameLine(t: string, label: RegExp): string | undefined {
   return v && !/^\*+$/.test(v) ? v : undefined;
 }
 const yesNo = (v: string | undefined) => (v === undefined ? undefined : /^yes/i.test(v) ? true : /^no/i.test(v) ? false : undefined);
+
+/**
+ * Delivery time in months, from the consignee table's "Delivery Days" column. The PDF text runs
+ * the row's cells together ("…Dehradun100030" = quantity 1000, 30 days), so the days are what
+ * follows the quantity. 30 days = 1 month, kept to one decimal.
+ */
+function deliveryMonths(t: string, quantity: number | undefined): number | undefined {
+  const at = t.search(/Delivery\s*Days/i);
+  if (at < 0 || !quantity) return undefined;
+  const row = new RegExp(`${quantity}(\\d{1,4})(?!\\d)`).exec(t.slice(at, at + 600).replace(/,/g, ''));
+  const days = row ? Number(row[1]) : NaN;
+  if (!(days > 0 && days <= 1500)) return undefined;
+  return Math.round((days / 30) * 10) / 10;
+}
 
 /** Ministry, RA, bid type, experience, MII/MSE/startup… (rebuild brief Part E) */
 function extras(t: string): Partial<ExtractedBid> {

@@ -258,7 +258,8 @@ model Tender {
 
   // More from the bid PDF
   bidOpeningAt       DateTime?
-  offerValidityDays  Int?
+  offerValidityDays  Int?     // no longer shown or asked for (replaced by deliveryMonths)
+  deliveryMonths     Float?   // delivery time from the bid, in months (GeM gives days: 30 days = 1 month)
   ministry           String?
   department         String?
   organisation       String?

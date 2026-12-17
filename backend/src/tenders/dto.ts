@@ -40,6 +40,7 @@ export class UpdateBidFieldsDto {
   @IsOptional() @PlaceText() prebidVenue?: string;
   @IsOptional() @IsDateString() bidOpeningAt?: string;
   @IsOptional() @IsInt() @Min(1) @Max(1000) offerValidityDays?: number;
+  @IsOptional() @IsNumber() @Min(0.1) @Max(120) deliveryMonths?: number;
 }
 
 // Documents — multipart form: type, titles (JSON array, one per file, same order), files[]
