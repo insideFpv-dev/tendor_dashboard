@@ -192,7 +192,7 @@ function NewTender() {
           {full && <SpecsCard t={full} reload={() => loadFull(full.id)} />}
           <div className="row end" style={{ justifyContent: 'space-between' }}>
             {full && specsMissing(full.specs).length > 0
-              ? <span className="dh-note warn">Missing standard specs: {specsMissing(full.specs).join(', ')}.</span>
+              ? <span className="send-miss">Enter the standard specs above before sending to Tech.</span>
               : <span style={{ color: 'var(--muted)' }}>Tech is notified and sees the tech spec, item, quantity and closing date only.</span>}
             <button type="button" className="btn pri" disabled={busy || !values.bidNo || !values.bidEndDate || (!!full && specsMissing(full.specs).length > 0) || FIELDS.some((f) => !(noPrebid && PREBID_KEYS.includes(f.key)) && CHECK[f.key]?.(values[f.key] ?? ''))} onClick={sendToTech}>
               {busy ? <span className="spin" /> : <IconSend className="i" stroke={1.8} />} Save and send to Tech

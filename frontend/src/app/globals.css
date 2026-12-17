@@ -1701,3 +1701,5 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .sp-card .sp-item { padding: 8px 10px; min-width: 0; }
 .sp-card .sp-item dt, .sp-card .sp-item dd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 760px) { .sp-card .sp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.send-miss { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 6px; background: var(--warn-bg); color: var(--warn); font-size: 13px; font-weight: 550; }
+.card > .row.end:has(.send-miss) { align-items: center; }
