@@ -520,7 +520,11 @@ export class TendersService {
       const other = await this.prisma.tender.findUnique({ where: { bidNo: dto.bidNo } });
       if (other && other.id !== id) throw new ConflictException({ statusCode: 409, message: `Bid ${dto.bidNo} is already in the dashboard.`, existingId: other.id });
     }
-    const tender = await this.prisma.tender.update({ where: { id }, data: dto });
+    // "No pre-bid" on the check form records step 5 as no pre-bid (and clears its date and place)
+    const { noPrebid, ...fields } = dto;
+    const prebid = noPrebid === true ? { prebidHeld: false, prebidAttending: null, prebidDateTime: null, prebidVenue: null }
+      : noPrebid === false && t.prebidHeld === false ? { prebidHeld: null } : {};
+    const tender = await this.prisma.tender.update({ where: { id }, data: { ...fields, ...prebid } });
     await this.log(id, user.id, 'FIELDS_UPDATED', dto);
     return { ...tender, rawExtractedText: undefined };
   }

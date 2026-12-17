@@ -1621,3 +1621,5 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .uploader .drop.has { border-style: solid; }
 .uploader .up-type { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .uploader .up-type select { min-width: 280px; }
+.cb-line { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ink); cursor: pointer; font-weight: 500; }
+.cb-line input { width: 16px; height: 16px; accent-color: var(--accent); }

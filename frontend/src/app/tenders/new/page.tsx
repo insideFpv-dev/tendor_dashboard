@@ -29,6 +29,7 @@ const FIELDS: { key: string; label: string; type: 'text' | 'number' | 'date' | '
   { key: 'prebidVenue', label: 'Pre-bid venue', type: 'text' },
 ];
 const REQUIRED = ['bidNo', 'bidEndDate'];
+const PREBID_KEYS = ['prebidDateTime', 'prebidVenue'];
 
 /** Same checks as the API; '' means fine. */
 const CHECK: Record<string, (v: string) => string> = {
@@ -55,6 +56,7 @@ function NewTender() {
   const [tenderId, setTenderId] = useState<string | null>(null);
   const [values, setValues] = useState<Values>({});
   const [missing, setMissing] = useState<string[]>([]);
+  const [noPrebid, setNoPrebid] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [existingId, setExistingId] = useState<string | null>(null);
@@ -74,6 +76,7 @@ function NewTender() {
         if (t.currentStep !== 1) return router.replace(`/tenders/${draftId}`);
         setTenderId(draftId);
         setValues(toFormValues(t));
+        setNoPrebid(t.prebidHeld === false);
         setMissing(FIELDS.map((f) => f.key).filter((k) => t[k] == null || String(t[k]).startsWith('DRAFT-')));
       })
       .catch((e) => setError((e as Error).message));
@@ -110,7 +113,9 @@ function NewTender() {
     setBusy(true);
     setError('');
     try {
-      await api(`/tenders/${tenderId}`, { method: 'PATCH', body: fromFormValues(values) });
+      const body = fromFormValues(values);
+      if (noPrebid) { delete body.prebidDateTime; delete body.prebidVenue; }
+      await api(`/tenders/${tenderId}`, { method: 'PATCH', body: { ...body, noPrebid } });
       await api(`/tenders/${tenderId}/submit`, { method: 'POST' });
       router.push(`/tenders/${tenderId}`);
     } catch (e) {
@@ -153,7 +158,7 @@ function NewTender() {
             </small>
           </h2>
           <div className="form">
-            {FIELDS.map((f) => {
+            {FIELDS.filter((f) => !(noPrebid && PREBID_KEYS.includes(f.key))).map((f) => {
               const empty = missing.includes(f.key) && !values[f.key];
               const wrong = CHECK[f.key]?.(values[f.key] ?? '') ?? '';
               return (
@@ -170,13 +175,16 @@ function NewTender() {
               );
             })}
             <div className="field full">
+              <label className="cb-line"><input type="checkbox" checked={noPrebid} onChange={(e) => setNoPrebid(e.target.checked)} /> No pre-bid meeting for this bid</label>
+            </div>
+            <div className="field full">
               <span className="hint">Customer name and address come from the Beneficiary: text before the first comma is the name, the rest is the address.</span>
             </div>
           </div>
           {full && <SpecsCard t={full} />}
           <div className="row end" style={{ justifyContent: 'space-between' }}>
             <span style={{ color: 'var(--muted)' }}>Tech is notified and sees the tech spec, item, quantity and closing date only.</span>
-            <button type="button" className="btn pri" disabled={busy || !values.bidNo || !values.bidEndDate || FIELDS.some((f) => CHECK[f.key]?.(values[f.key] ?? ''))} onClick={sendToTech}>
+            <button type="button" className="btn pri" disabled={busy || !values.bidNo || !values.bidEndDate || FIELDS.some((f) => !(noPrebid && PREBID_KEYS.includes(f.key)) && CHECK[f.key]?.(values[f.key] ?? ''))} onClick={sendToTech}>
               {busy ? <span className="spin" /> : <IconSend className="i" stroke={1.8} />} Save and send to Tech
             </button>
           </div>
