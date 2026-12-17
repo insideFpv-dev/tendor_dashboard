@@ -220,7 +220,8 @@ export function Kpi(props: { label: string; value: React.ReactNode; note?: React
 /** A centred dialog (Esc or the backdrop closes it). */
 export function Dialog(props: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && props.onClose();
+    // Esc closes only this pop-up, not the step drawer under it
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); props.onClose(); } };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [props]);

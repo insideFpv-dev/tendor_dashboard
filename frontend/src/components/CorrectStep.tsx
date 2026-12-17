@@ -2,7 +2,7 @@
 
 import { IconPencil } from '@tabler/icons-react';
 import { useState } from 'react';
-import { DateTime24 } from '@/components/ui';
+import { DateTime24, Dialog } from '@/components/ui';
 import { api } from '@/lib/api';
 import { fmtDate, fmtDateTime, fromIstInput, toIstInput } from '@/lib/ist';
 import { amountError, nameError, phoneError, placeError, rangeError } from '@/lib/rules';
@@ -97,16 +97,19 @@ export function CorrectStep({ tender, step, onDone }: { tender: Tender; step: nu
     }
   }
 
-  if (!open) {
-    return (
-      <button type="button" className="btn sm" onClick={() => setOpen(true)}>
-        <IconPencil className="i" stroke={1.8} /> Edit
-      </button>
-    );
-  }
+  const button = (
+    <button type="button" className="btn sm" onClick={() => setOpen(true)}>
+      <IconPencil className="i" stroke={1.8} /> Edit
+    </button>
+  );
+  if (!open) return button;
+  // Changing saved information opens as a pop-up over the step, not inline
   return (
-    <div className="correct-box">
-      <h3>Edit this step <small>Admin only. The old and new values and your reason are kept in the log.</small></h3>
+    <>
+    {button}
+    <Dialog title="Edit this step" onClose={close} wide>
+    <div className="correct-pop">
+      <p className="hint" style={{ margin: '-4px 0 14px' }}>Admin only. The old and new values and your reason are kept in the log.</p>
       <div className="form">
         {fields.map((f) => {
           const err = values[f.key] !== initial[f.key] ? check(f, values[f.key] ?? '') : '';
@@ -137,5 +140,7 @@ export function CorrectStep({ tender, step, onDone }: { tender: Tender; step: nu
         </button>
       </div>
     </div>
+    </Dialog>
+    </>
   );
 }
