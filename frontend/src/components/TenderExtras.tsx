@@ -383,10 +383,8 @@ export function RaCard({ t, reload }: Props) {
   const [rank, setRank] = useState(ra?.closingRank ? String(ra.closingRank) : '');
   const { busy, error, run } = useSave(() => { setEditing(false); reload(); });
   if (!t.reverseAuction && !ra) return null; // the bid has no RA
-  if (canEdit && (editing || !ra)) {
-    return (
-      <div className="subcard hl-sec warn">
-        <h3 className="sub">Reverse auction</h3>
+  const raForm = (
+    <>
         <div className="form">
           <Field label="RA date and time" type="datetime-local" value={at} onChange={setAt} />
           <div className="field">
@@ -410,6 +408,13 @@ export function RaCard({ t, reload }: Props) {
           }), 'RA saved')}>
           {ra && <button type="button" className="btn ghost" onClick={() => setEditing(false)}>Cancel</button>}
         </Footer>
+    </>
+  );
+  if (canEdit && !ra) {
+    return (
+      <div className="subcard hl-sec warn">
+        <h3 className="sub">Reverse auction</h3>
+        {raForm}
       </div>
     );
   }
@@ -426,6 +431,7 @@ export function RaCard({ t, reload }: Props) {
         </dl>
       ) : <p className="muted" style={{ margin: 0 }}>The bid has a reverse auction; details are entered at final bidding.</p>}
       {canEdit && ra && <div className="row" style={{ justifyContent: "flex-end", marginTop: 12 }}><button type="button" className="btn sm" onClick={() => setEditing(true)}>Change</button></div>}
+      {canEdit && ra && editing && <Dialog title="Change reverse auction" wide onClose={() => setEditing(false)}>{raForm}</Dialog>}
     </div>
   );
 }

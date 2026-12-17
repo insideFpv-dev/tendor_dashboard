@@ -888,7 +888,7 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
       const openQs = (t.queries ?? []).filter((q) => !q.repliedAt).length;
       const raReady = t.qualified === true && tecDocs.length > 0;
       const canEditTec = open && can('tec_outcome.edit') && !t.representation && t.qualified != null && (t.currentStep === 8 || t.currentStep === 9);
-      const form = (at(8) && can('tec_outcome.edit') && !t.next.blocked && !t.representation && t.qualified == null) || tecEdit;
+      const form = at(8) && can('tec_outcome.edit') && !t.next.blocked && !t.representation && t.qualified == null;
       return (
         <>
           {!form && t.qualified != null && (
@@ -901,10 +901,8 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
           )}
           <div className="tq-layout">
             <section className="ap-panel">
-              {form ? <>
-                {tecEdit && <div className="bp-editbar"><span>Editing the TEC result</span><button type="button" className="linkish" onClick={() => setTecEdit(false)}>Cancel</button></div>}
-                <QualificationForm tender={t} onDone={() => { setTecEdit(false); reload(); }} />
-              </> : t.qualified != null ? (
+              {tecEdit && <Dialog title="Edit TEC result" wide onClose={() => setTecEdit(false)}><QualificationForm tender={t} onDone={() => { setTecEdit(false); reload(); }} /></Dialog>}
+              {form ? <QualificationForm tender={t} onDone={reload} /> : t.qualified != null ? (
                 <>
                   <div className="ap-ph"><div><h3>TEC Result</h3><p>Recorded technical evaluation outcome.</p></div>
                     {canEditTec && <button type="button" className="btn sm" onClick={() => setTecEdit(true)}><IconPencil className="i" stroke={1.8} /> Edit</button>}</div>
@@ -1012,22 +1010,15 @@ function Editable(props: { canEdit: boolean; form: React.ReactNode; summary: Rea
     window.addEventListener('step-saved', close);
     return () => window.removeEventListener('step-saved', close);
   }, []);
-  if (props.canEdit && (!props.hasValue || editing)) {
-    return (
-      <>
-        {props.hasValue && (
-          <div className="bp-editbar"><span>Editing</span><button type="button" className="linkish" onClick={() => setEditing(false)}>Cancel</button></div>
-        )}
-        {props.form}
-      </>
-    );
-  }
+  // First entry: the form in place. Changing what is saved: a pop-up over the step, the saved values stay visible
+  if (props.canEdit && !props.hasValue) return <>{props.form}</>;
   return (
     <>
       {props.summary}
       {props.canEdit && props.hasValue && (
         <div className="bp-actions"><button type="button" className="btn sm" onClick={() => setEditing(true)}><IconPencil className="i" stroke={1.8} /> {props.changeLabel ?? 'Change'}</button></div>
       )}
+      {props.canEdit && editing && <Dialog title={props.changeLabel ?? 'Change'} wide onClose={() => setEditing(false)}>{props.form}</Dialog>}
     </>
   );
 }

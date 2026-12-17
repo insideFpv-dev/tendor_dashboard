@@ -15,13 +15,14 @@ interface FieldDef { key: string; label: string; kind: Kind }
 /** What Admin can correct on each finished step (same list as backend/src/tenders/corrections.ts). */
 const FIELDS: Record<number, FieldDef[]> = {
   1: [
-    { key: 'bidNo', label: 'Bid No', kind: 'text' }, { key: 'bidReleaseDate', label: 'Bid Publish Date', kind: 'date' },
-    { key: 'bidEndDate', label: 'Bid Submission Deadline', kind: 'datetime-local' }, { key: 'bidOpeningAt', label: 'Bid Live Date and Time', kind: 'datetime-local' },
-    { key: 'quantity', label: 'Quantity', kind: 'number' }, { key: 'itemCategory', label: 'Item category', kind: 'text' },
-    { key: 'emdAmount', label: 'EMD amount (₹)', kind: 'money' }, { key: 'epbgPercent', label: 'ePBG %', kind: 'number' },
-    { key: 'epbgDuration', label: 'ePBG duration (months)', kind: 'number' }, { key: 'deliveryMonths', label: 'Delivery time (months)', kind: 'number' },
-    { key: 'customerName', label: 'Customer name', kind: 'text' }, { key: 'customerAddress', label: 'Customer address', kind: 'text' },
+    // Same order as the upload check form: most important first, in pairs
+    { key: 'bidNo', label: 'Bid No', kind: 'text' }, { key: 'bidEndDate', label: 'Bid Submission Deadline', kind: 'datetime-local' },
+    { key: 'itemCategory', label: 'Item category', kind: 'text' }, { key: 'quantity', label: 'Quantity', kind: 'number' },
     { key: 'prebidDateTime', label: 'Pre-bid date and time', kind: 'datetime-local' }, { key: 'prebidVenue', label: 'Pre-bid venue', kind: 'place' },
+    { key: 'customerName', label: 'Customer name', kind: 'text' }, { key: 'customerAddress', label: 'Customer address', kind: 'text' },
+    { key: 'emdAmount', label: 'EMD amount (₹)', kind: 'money' }, { key: 'deliveryMonths', label: 'Delivery time (months)', kind: 'number' },
+    { key: 'epbgPercent', label: 'ePBG %', kind: 'number' }, { key: 'epbgDuration', label: 'ePBG duration (months)', kind: 'number' },
+    { key: 'bidOpeningAt', label: 'Bid Live Date and Time', kind: 'datetime-local' }, { key: 'bidReleaseDate', label: 'Bid Publish Date', kind: 'date' },
   ],
   3: [{ key: 'costPrice', label: 'Cost price (₹)', kind: 'money' }],
   4: [{ key: 'quotedPrice', label: 'Quoted price (₹)', kind: 'money' }],

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import type { SpecKey, Specs, SpecsStatus, SpecValue, Tender } from '@/lib/types';
-import { announceSaved, Footer } from './ui';
+import { announceSaved, Dialog, Footer } from './ui';
 
 /** Same order and units as backend documents/spec-parser.ts SPEC_FIELDS. */
 export const SPEC_FIELDS: { key: SpecKey; label: string; unit: string; text?: boolean }[] = [
@@ -114,7 +114,7 @@ export function SpecsCard({ t, reload }: { t: Pick<Tender, 'id' | 'specs' | 'spe
         <h3 className="sub">Standard Specs</h3>
         {badge}
         <span className="sp-grow" />
-        {canEdit && !editing && status !== 'READING' && (
+        {canEdit && status !== 'READING' && (
           <>
             {!specs.edited && <button type="button" className="btn ghost sm" onClick={reread} title="Read the tech specification again"><IconRefresh className="i" stroke={1.8} /> Read again</button>}
             <button type="button" className="btn sm" onClick={startEdit}><IconPencil className="i" stroke={1.8} /> Edit</button>
@@ -122,8 +122,8 @@ export function SpecsCard({ t, reload }: { t: Pick<Tender, 'id' | 'specs' | 'spe
         )}
       </div>
 
-      {editing ? (
-        <>
+      {editing && (
+        <Dialog title="Edit standard specs" wide onClose={() => setEditing(false)}>
           <div className="sp-edit">
             {SPEC_FIELDS.map(({ key, label: l, unit, text }) => (
               <label key={key} className="sp-erow">
@@ -142,8 +142,9 @@ export function SpecsCard({ t, reload }: { t: Pick<Tender, 'id' | 'specs' | 'spe
           <Footer error={error} busy={busy} label="Save specs" onClick={save} note="Leave a value empty if the spec doesn't give it">
             <button type="button" className="btn ghost" onClick={() => setEditing(false)}>Cancel</button>
           </Footer>
-        </>
-      ) : status === 'READING' && !found.length ? (
+        </Dialog>
+      )}
+      {status === 'READING' && !found.length ? (
         <p className="hint sp-wait"><span className="spin" /> Reading the tech specification. Scanned pages take a minute or two.</p>
       ) : (
         <>
