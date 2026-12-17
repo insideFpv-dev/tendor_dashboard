@@ -133,7 +133,7 @@ export function SpecsCard({ t, reload }: { t: Pick<Tender, 'id' | 'specs' | 'spe
 
       {editing && (
         <Dialog title="Edit standard specs" wide onClose={() => setEditing(false)}>
-          <p className="hint" style={{ margin: '-4px 0 12px' }}>From the tech specification (data sheet). All are required before the bid goes to Tech.</p>
+          <p className="hint" style={{ margin: '-4px 0 12px' }}>From the tech specification (data sheet). Save what you have; all are required before the bid goes to Tech.</p>
           <div className="sp-edit">
             {SINGLE.map(({ key, label: l, unit }) => (
               <label key={key} className="sp-erow">
@@ -156,8 +156,8 @@ export function SpecsCard({ t, reload }: { t: Pick<Tender, 'id' | 'specs' | 'spe
               <span className="sp-u">°C</span>
             </div>
           </div>
-          <Footer error={error} busy={busy} label="Save specs" onClick={save} disabled={rowMissing}
-            note={rowMissing ? `Missing: ${specsMissing(Object.fromEntries(SPEC_FIELDS.map(({ key }) => [key, rows[key]?.value?.trim() ? { value: rows[key]!.value } : undefined])) as Specs).join(', ')}.` : undefined}>
+          <Footer error={error} busy={busy} label="Save specs" onClick={save}
+            note={rowMissing ? `Can be saved now. Still needed before sending to Tech: ${specsMissing(Object.fromEntries(SPEC_FIELDS.map(({ key }) => [key, rows[key]?.value?.trim() ? { value: rows[key]!.value } : undefined])) as Specs).join(', ')}.` : undefined}>
             <button type="button" className="btn ghost" onClick={() => setEditing(false)}>Cancel</button>
           </Footer>
         </Dialog>
