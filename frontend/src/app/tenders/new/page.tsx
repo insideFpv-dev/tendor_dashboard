@@ -12,16 +12,16 @@ import { amountError, bidNoError, placeError, rangeError } from '@/lib/rules';
 import { tenderDefaults, type Tender } from '@/lib/types';
 
 // Step 1 · Sales: upload two PDFs → check the extracted fields → send to Tech
-// Most important first, in pairs (two columns): bid and deadline, what and how many, who, pre-bid, money, dates
+// Most important first, in pairs (two columns): bid and deadline, what and how many, pre-bid, who, money, dates
 const FIELDS: { key: string; label: string; type: 'text' | 'number' | 'date' | 'datetime-local' }[] = [
   { key: 'bidNo', label: 'Bid No', type: 'text' },
   { key: 'bidEndDate', label: 'Bid Submission Deadline', type: 'datetime-local' },
   { key: 'itemCategory', label: 'Item category', type: 'text' },
   { key: 'quantity', label: 'Quantity', type: 'number' },
-  { key: 'customerName', label: 'Customer name', type: 'text' },
-  { key: 'customerAddress', label: 'Customer address', type: 'text' },
   { key: 'prebidDateTime', label: 'Pre-bid date and time', type: 'datetime-local' },
   { key: 'prebidVenue', label: 'Pre-bid venue', type: 'text' },
+  { key: 'customerName', label: 'Customer name', type: 'text' },
+  { key: 'customerAddress', label: 'Customer address', type: 'text' },
   { key: 'emdAmount', label: 'EMD amount (₹)', type: 'number' },
   { key: 'deliveryMonths', label: 'Delivery time (months)', type: 'number' },
   { key: 'epbgPercent', label: 'ePBG %', type: 'number' },
@@ -164,9 +164,12 @@ function NewTender() {
               const wrong = CHECK[f.key]?.(values[f.key] ?? '') ?? '';
               return (
                 <Fragment key={f.key}>
-                {f.key === 'prebidDateTime' || (noPrebid && f.key === 'emdAmount') ? (
+                {f.key === 'prebidDateTime' || (noPrebid && f.key === 'customerName') ? (
                   <div className="field full">
-                    <label className="cb-line"><input type="checkbox" checked={noPrebid} onChange={(e) => setNoPrebid(e.target.checked)} /> No pre-bid meeting for this bid</label>
+                    <label className={`pb-toggle${noPrebid ? ' on' : ''}`}>
+                      <input type="checkbox" checked={noPrebid} onChange={(e) => setNoPrebid(e.target.checked)} />
+                      <span><b>No pre-bid meeting for this bid</b><small>{noPrebid ? 'Pre-bid is recorded as not held; no date or venue needed.' : 'Tick if the bid has no pre-bid; otherwise enter its date and venue below.'}</small></span>
+                    </label>
                   </div>
                 ) : null}
                 <div className={`field ${empty || wrong ? 'bad' : ''}`}>
