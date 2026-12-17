@@ -93,11 +93,13 @@ export function Footer(props: { error: string; busy: boolean; disabled?: boolean
     <>
       <span ref={anchor} hidden />
       {props.error && <div className="alert bad" role="alert" style={{ marginTop: 16 }}>{props.error}</div>}
-      {slot ? (
-        <>
-          {props.note && <div className="row" style={{ marginTop: 12 }}><span className="hint">{props.note}</span></div>}
-          {createPortal(buttons, slot)}
-        </>
+      {slot ? createPortal(
+        // In the drawer header: the button, and under it what is still missing (amber while it can't be pressed)
+        <div className="dh-foot">
+          {buttons}
+          {props.note && <span className={`dh-note${props.disabled ? ' warn' : ''}`}>{props.note}</span>}
+        </div>,
+        slot,
       ) : (
         <div className="row end" style={{ justifyContent: props.note || props.children ? 'space-between' : 'flex-end' }}>
           {props.note ? <span className="hint">{props.note}</span> : <span />}
