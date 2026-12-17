@@ -194,7 +194,7 @@ export function ApplyForm({ tender, onDone }: Props) {
         <p className="hint" style={{ marginBottom: 0 }}>Mark as applied only after submitting on GeM. This is the internal record, not the GeM submission.</p>
       </aside></div>
 
-      <Footer error={error} busy={busy} label="✓ Mark as applied on GeM"
+      <Footer error={error} busy={busy} label="Mark as applied on GeM"
         note={!total ? 'Attach at least one document and enter the quoted price.' : !priced ? 'Enter the quoted price.' : 'Ready to record the GeM submission.'}
         disabled={!total || !priced}
         onClick={() => submit('apply', per.has ? { prices: per.body } : { quotedPrice: Number(price) })} />

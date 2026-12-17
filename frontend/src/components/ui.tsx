@@ -1,7 +1,8 @@
 'use client';
 
 import { IconArrowRight, IconArrowUpRight, IconCheck } from '@tabler/icons-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { api } from '@/lib/api';
 import type { Employee } from '@/lib/types';
 import { fmtDateTime, fromIstInput } from '@/lib/ist';
@@ -63,19 +64,46 @@ export function useStep(tenderId: string, onDone: () => void) {
   return { submit, error, busy };
 }
 
+/**
+ * A form's error, note and Save button. Inside a step drawer the Save button (and any buttons passed as
+ * children) moves up into the drawer header, where it stays visible however long the form is. Only the
+ * first form in a drawer does this; dialogs keep their buttons in place.
+ */
 export function Footer(props: { error: string; busy: boolean; disabled?: boolean; label: string; onClick: () => void; note?: React.ReactNode; children?: React.ReactNode }) {
+  const anchor = useRef<HTMLSpanElement>(null);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const el = anchor.current;
+    const drawer = el?.closest('[role="dialog"]');
+    const target = drawer?.classList.contains('bp-drawer') ? drawer.querySelector<HTMLElement>('.bp-dh-slot') : null;
+    if (!target || target.dataset.claimed) return;
+    target.dataset.claimed = '1';
+    setSlot(target);
+    return () => { delete target.dataset.claimed; };
+  }, []);
+  const buttons = (
+    <div className="row">
+      {props.children}
+      <button type="button" className="btn pri" disabled={props.busy || props.disabled} onClick={props.onClick}>
+        {props.busy ? <span className="spin" /> : <IconCheck className="i" stroke={2} />} {props.label}
+      </button>
+    </div>
+  );
   return (
     <>
+      <span ref={anchor} hidden />
       {props.error && <div className="alert bad" role="alert" style={{ marginTop: 16 }}>{props.error}</div>}
-      <div className="row end" style={{ justifyContent: props.note || props.children ? 'space-between' : 'flex-end' }}>
-        {props.note ? <span className="hint">{props.note}</span> : <span />}
-        <div className="row">
-          {props.children}
-          <button type="button" className="btn pri" disabled={props.busy || props.disabled} onClick={props.onClick}>
-            {props.busy ? <span className="spin" /> : <IconCheck className="i" stroke={2} />} {props.label}
-          </button>
+      {slot ? (
+        <>
+          {props.note && <div className="row" style={{ marginTop: 12 }}><span className="hint">{props.note}</span></div>}
+          {createPortal(buttons, slot)}
+        </>
+      ) : (
+        <div className="row end" style={{ justifyContent: props.note || props.children ? 'space-between' : 'flex-end' }}>
+          {props.note ? <span className="hint">{props.note}</span> : <span />}
+          {buttons}
         </div>
-      </div>
+      )}
     </>
   );
 }

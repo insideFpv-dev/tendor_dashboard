@@ -683,6 +683,8 @@ function StepDrawer({ t, id, reload, canSee, onClose }: { t: Tender; id: DrawerI
             {s && <div className="bp-dsub"><span className={`bp-st ${cls}`}><i />{st}</span>{s.done && <span className="muted">{s.done.by} · {fmtDateTime(s.done.at)}</span>}</div>}
           </div>
           <div className="bp-dh-act">
+            {/* A form's Save button moves here (Footer), so it is always visible */}
+            <div className="bp-dh-slot" />
             {id === 1 && t.state === 'OPEN' && t.currentStep === 1 && can('bid_upload.edit') && (
               <Link className="btn pri" href={`/tenders/new?id=${t.id}`}>Check details and send to Tech<Arr /></Link>
             )}
