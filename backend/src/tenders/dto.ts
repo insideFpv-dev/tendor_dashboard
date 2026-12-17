@@ -40,7 +40,7 @@ export class UpdateBidFieldsDto {
   @IsOptional() @PlaceText() prebidVenue?: string;
   @IsOptional() @IsDateString() bidOpeningAt?: string;
   @IsOptional() @IsInt() @Min(1) @Max(1000) offerValidityDays?: number;
-  @IsOptional() @IsNumber() @Min(0.1) @Max(120) deliveryMonths?: number;
+  @IsOptional() @IsInt() @Min(1) @Max(3650) deliveryDays?: number;
   // "No pre-bid for this bid" ticked on the check form (true clears it again)
   @IsOptional() @IsBoolean() noPrebid?: boolean;
 }

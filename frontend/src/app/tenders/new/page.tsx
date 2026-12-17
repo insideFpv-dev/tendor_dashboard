@@ -24,7 +24,7 @@ const FIELDS: { key: string; label: string; type: 'text' | 'number' | 'date' | '
   { key: 'customerName', label: 'Customer name', type: 'text' },
   { key: 'customerAddress', label: 'Customer address', type: 'text' },
   { key: 'emdAmount', label: 'EMD amount (₹)', type: 'number' },
-  { key: 'deliveryMonths', label: 'Delivery time (months)', type: 'number' },
+  { key: 'deliveryDays', label: 'Delivery time (days)', type: 'number' },
   { key: 'epbgPercent', label: 'ePBG %', type: 'number' },
   { key: 'epbgDuration', label: 'ePBG duration (months)', type: 'number' },
   { key: 'bidOpeningAt', label: 'Bid Live Date and Time', type: 'datetime-local' },
@@ -40,7 +40,7 @@ const CHECK: Record<string, (v: string) => string> = {
   emdAmount: (v) => amountError(v, { min: 0 }),
   epbgPercent: (v) => rangeError(v, 0, 100, '%'),
   epbgDuration: (v) => rangeError(v, 0, 120, ' months'),
-  deliveryMonths: (v) => rangeError(v, 0.1, 120, ' months'),
+  deliveryDays: (v) => rangeError(v, 1, 3650, ' days'),
   prebidVenue: placeError,
 };
 

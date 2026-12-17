@@ -16,7 +16,7 @@ export function redactTender<T extends Record<string, unknown>>(t: T, permission
   if (!can(P.bidUpload.view)) {
     clear(
       'bidReleaseDate', 'bidOpeningAt', 'emdAmount', 'epbgPercent', 'epbgDuration', 'customerName', 'customerAddress',
-      'customer', 'customerId', 'offerValidityDays', 'deliveryMonths', 'ministry', 'department', 'organisation', 'reverseAuction', 'raRule',
+      'customer', 'customerId', 'offerValidityDays', 'deliveryDays', 'ministry', 'department', 'organisation', 'reverseAuction', 'raRule',
       'bidType', 'pastPerformancePct', 'experienceYears', 'miiClass1Required', 'mseRelaxation', 'startupRelaxation',
       'secondInChargeName', 'secondInChargePhone', 'coName', 'coPhone',
     );

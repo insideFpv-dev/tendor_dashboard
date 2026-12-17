@@ -137,7 +137,7 @@ export interface Tender extends Omit<TenderRow, 'tec' | 'competitorCount' | 'our
   bidReleaseDate: string | null;
   bidOpeningAt: string | null;
   offerValidityDays: number | null;
-  deliveryMonths: number | null;
+  deliveryDays: number | null;
   epbgPercent: string | null;
   epbgDuration: number | null;
   ministry: string | null;

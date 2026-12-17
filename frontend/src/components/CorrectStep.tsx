@@ -20,7 +20,7 @@ const FIELDS: Record<number, FieldDef[]> = {
     { key: 'itemCategory', label: 'Item category', kind: 'text' }, { key: 'quantity', label: 'Quantity', kind: 'number' },
     { key: 'prebidDateTime', label: 'Pre-bid date and time', kind: 'datetime-local' }, { key: 'prebidVenue', label: 'Pre-bid venue', kind: 'place' },
     { key: 'customerName', label: 'Customer name', kind: 'text' }, { key: 'customerAddress', label: 'Customer address', kind: 'text' },
-    { key: 'emdAmount', label: 'EMD amount (₹)', kind: 'money' }, { key: 'deliveryMonths', label: 'Delivery time (months)', kind: 'number' },
+    { key: 'emdAmount', label: 'EMD amount (₹)', kind: 'money' }, { key: 'deliveryDays', label: 'Delivery time (days)', kind: 'number' },
     { key: 'epbgPercent', label: 'ePBG %', kind: 'number' }, { key: 'epbgDuration', label: 'ePBG duration (months)', kind: 'number' },
     { key: 'bidOpeningAt', label: 'Bid Live Date and Time', kind: 'datetime-local' }, { key: 'bidReleaseDate', label: 'Bid Publish Date', kind: 'date' },
   ],
