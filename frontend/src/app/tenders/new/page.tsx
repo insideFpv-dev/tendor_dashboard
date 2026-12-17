@@ -79,6 +79,12 @@ function NewTender() {
       .catch((e) => setError((e as Error).message));
   }, [draftId, router]);
 
+  // Both files in: upload and read straight away (no button)
+  useEffect(() => {
+    if (bidDoc && techSpec && !tenderId && !busy) void upload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bidDoc, techSpec]);
+
   async function upload() {
     if (!bidDoc || !techSpec) return;
     setBusy(true);
@@ -131,25 +137,11 @@ function NewTender() {
       <div className="card">
         <h2>1. Upload the bid</h2>
         <div className="form">
-          <div className="field">
-            <label className="req" htmlFor="bidDoc">Bid document (PDF)</label>
-            <input id="bidDoc" type="file" accept="application/pdf" disabled={!!tenderId} onChange={(e) => setBidDoc(e.target.files?.[0] ?? null)} />
-            <span className="hint">The system reads the bid details from this file.</span>
-          </div>
-          <div className="field">
-            <label className="req" htmlFor="techSpec">Technical specification (PDF)</label>
-            <input id="techSpec" type="file" accept="application/pdf" disabled={!!tenderId} onChange={(e) => setTechSpec(e.target.files?.[0] ?? null)} />
-            <span className="hint">Sent to Tech for their review.</span>
-          </div>
+          <PdfDrop id="bidDoc" label="Bid document (PDF)" hint="The system reads the bid details from this file." file={bidDoc} disabled={!!tenderId || busy} onPick={setBidDoc} />
+          <PdfDrop id="techSpec" label="Technical specification (PDF)" hint="Sent to Tech for their review; standard specs are read from it." file={techSpec} disabled={!!tenderId || busy} onPick={setTechSpec} />
         </div>
-        {!tenderId && (
-          <div className="row end">
-            <button type="button" className="btn pri" disabled={!bidDoc || !techSpec || busy} onClick={upload}>
-              {busy ? <span className="spin" /> : <IconUpload className="i" stroke={1.8} />}
-              {busy ? 'Reading bid document…' : 'Upload and read'}
-            </button>
-          </div>
-        )}
+        {busy && !tenderId && <p className="hint" style={{ marginTop: 10 }}><span className="spin" /> Uploading and reading the bid document…</p>}
+        {!tenderId && !busy && (bidDoc || techSpec) && !(bidDoc && techSpec) && <p className="hint" style={{ marginTop: 10 }}>Uploads as soon as both files are in.</p>}
       </div>
 
       {tenderId && (
@@ -218,4 +210,24 @@ function fromFormValues(v: Values): Record<string, unknown> {
     else out[f.key] = raw;
   }
   return out;
+}
+
+/** A drop box for one PDF: click to choose or drag it in; shows the chosen file. */
+function PdfDrop({ id, label, hint, file, disabled, onPick }: { id: string; label: string; hint: string; file: File | null; disabled: boolean; onPick: (f: File | null) => void }) {
+  const [over, setOver] = useState(false);
+  const pick = (f: File | undefined | null) => { if (f && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name))) onPick(f); };
+  return (
+    <div className="field uploader">
+      <label className="req" htmlFor={id}>{label}</label>
+      <label className={`drop${over ? ' over' : ''}${file ? ' has' : ''}`}
+        onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => { e.preventDefault(); setOver(false); if (!disabled) pick(e.dataTransfer.files[0]); }}>
+        <IconUpload className="i" stroke={1.8} />
+        {file ? <span><b>{file.name}</b> · {Math.round(file.size / 1024)} KB</span> : <span><b>Choose a PDF</b> or drop it here</span>}
+        <input id={id} type="file" accept="application/pdf" disabled={disabled} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+      </label>
+      <span className="hint">{hint}</span>
+    </div>
+  );
 }

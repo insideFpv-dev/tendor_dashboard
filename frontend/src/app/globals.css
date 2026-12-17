@@ -1617,3 +1617,7 @@ ul.act.corr li { line-height: 1.5; }
 input[type=number] { -moz-appearance: textfield; appearance: textfield; }
 input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .sp-item.empty dd { color: var(--muted); font-weight: 500; }
+.uploader .drop.over { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+.uploader .drop.has { border-style: solid; }
+.uploader .up-type { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.uploader .up-type select { min-width: 280px; }

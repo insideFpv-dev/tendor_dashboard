@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDateTime, type TenderDocument } from '@/lib/types';
+import { announceSaved } from './ui';
 
 export const DOC_LABEL: Record<TenderDocument['type'], string> = {
   BID_DOCUMENT: 'Bid document',
@@ -222,7 +223,27 @@ export function DocList(props: {
   );
 }
 
-/** Pick several files, give each a type/title, upload them in one go. */
+/** Bid file type from its name, e.g. "turnover-CA.pdf" → the turnover certificate; else the file name. */
+function guessBidTitle(fileName: string): string {
+  const n = fileName.toLowerCase();
+  const rules: [RegExp, string][] = [
+    [/oem.*turnover|turnover.*oem/, 'OEM annual turnover'],
+    [/turnover|\bca\b/, 'Bidder turnover (CA certificate, last 3 years)'],
+    [/past.?perf|performance.?cert/, 'Past performance (order + performance certificate)'],
+    [/experience|supply.?order/, 'Experience (supply orders, last 3 years)'],
+    [/oem|authori[sz]ation/, 'OEM authorisation / OEM declaration'],
+    [/mii|make.?in.?india|local.?content|class.?1/, 'Make in India Class-1 local content certificate'],
+    [/dpiit|startup/, 'DPIIT startup recognition'],
+    [/technical|boq|datasheet|compliance/, 'Technical bid (BoQ compliance, datasheet)'],
+  ];
+  const hit = rules.find(([re]) => re.test(n));
+  return hit && BID_TITLES.includes(hit[1]) ? hit[1] : fileName.replace(/\.[^.]+$/, '');
+}
+
+/**
+ * Drop or choose files: they upload straight away, titled by file name. Bid files take the type
+ * chosen beside the drop box, or one guessed from the file name.
+ */
 export function DocUploader(props: {
   tender: { id: string }; type: TenderDocument['type']; onDone: () => void;
   /** Upload somewhere else (order documents: /orders/:id/documents) */
@@ -232,23 +253,23 @@ export function DocUploader(props: {
   /** Extra form fields, e.g. { consignmentId } for a lot's challan */
   fields?: Record<string, string>;
 }) {
-  const [items, setItems] = useState<{ file: File; title: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [bidType, setBidType] = useState('');
+  const [over, setOver] = useState(false);
   const isBid = props.type === 'BID_SUBMISSION';
 
-  function add(files: FileList | null) {
+  function add(files: FileList | File[] | null) {
     if (!files) return;
-    const tooBig = [...files].filter((f) => f.size > MAX_BYTES).map((f) => f.name);
+    const all = [...files];
+    const tooBig = all.filter((f) => f.size > MAX_BYTES).map((f) => f.name);
     setError(tooBig.length ? `Larger than 25 MB, not added: ${tooBig.join(', ')}` : '');
-    const ok = [...files].filter((f) => f.size <= MAX_BYTES);
-    const picked = ok.map((file) => ({ file, title: isBid ? '' : file.name.replace(/\.[^.]+$/, '') })).slice(0, 20);
-    // Bid files need a document type first; everything else uploads at once, titled by file name
-    if (isBid) setItems((prev) => [...prev, ...picked].slice(0, 20));
-    else if (picked.length) void upload(picked, !tooBig.length);
+    const picked = all.filter((f) => f.size <= MAX_BYTES).slice(0, 20)
+      .map((file) => ({ file, title: isBid ? (bidType || guessBidTitle(file.name)) : file.name.replace(/\.[^.]+$/, '') }));
+    if (picked.length) void upload(picked, !tooBig.length);
   }
 
-  async function upload(list = items, clearError = true) {
+  async function upload(list: { file: File; title: string }[], clearError = true) {
     setBusy(true);
     if (clearError) setError('');
     try {
@@ -258,7 +279,7 @@ export function DocUploader(props: {
       Object.entries(props.fields ?? {}).forEach(([k, v]) => fd.append(k, v));
       list.forEach((i) => fd.append('files', i.file));
       await api(props.endpoint ?? `/tenders/${props.tender.id}/documents`, { body: fd });
-      setItems([]);
+      announceSaved(`${list.length} file${list.length === 1 ? '' : 's'} uploaded`);
       props.onDone();
     } catch (e) {
       setError((e as Error).message);
@@ -267,60 +288,30 @@ export function DocUploader(props: {
     }
   }
 
-  const missingTitle = isBid && items.some((i) => !i.title.trim());
-
   return (
     <div className="uploader">
-      <label className="drop">
+      {isBid && (
+        <div className="up-type">
+          <span className="hint">Document type</span>
+          <TitlePicker value={bidType} onChange={setBidType} auto />
+        </div>
+      )}
+      <label className={`drop${over ? ' over' : ''}`}
+        onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => { e.preventDefault(); setOver(false); if (!busy) add(e.dataTransfer.files); }}>
         <IconUpload className="i" stroke={1.8} />
-        {busy && !isBid ? <span><span className="spin" /> Uploading…</span>
+        {busy ? <span><span className="spin" /> Uploading…</span>
           : <span><b>{props.label ?? 'Choose files'}</b> or drop them here · PDF, Word, Excel, JPG, PNG, ZIP · up to 25 MB each</span>}
         <input type="file" multiple accept={ACCEPT} disabled={busy} onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
       </label>
-
-      {items.length > 0 && (
-        <div className="tw" style={{ margin: '12px -20px 0' }}>
-          <table>
-            <thead><tr><th>File</th><th style={{ width: 300 }}>{isBid ? 'Document type' : 'Title'}</th><th style={{ width: 56 }} /></tr></thead>
-            <tbody>
-              {items.map((it, i) => (
-                <tr key={`${it.file.name}-${i}`}>
-                  <td className="t" style={{ whiteSpace: 'normal' }}>{it.file.name} <span style={{ color: 'var(--muted)', fontWeight: 400 }}>· {kb(it.file.size)}</span></td>
-                  <td>
-                    {isBid ? (
-                      <TitlePicker value={it.title} onChange={(v) => setItems(items.map((x, j) => (j === i ? { ...x, title: v } : x)))} />
-                    ) : (
-                      <input className="cin" aria-label={`Title for ${it.file.name}`} value={it.title}
-                        onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
-                    )}
-                  </td>
-                  <td>
-                    <button type="button" className="btn ghost sm" aria-label={`Don’t upload ${it.file.name}`} onClick={() => setItems(items.filter((_, j) => j !== i))}>
-                      <IconX className="i" stroke={1.8} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
       {error && <div className="alert bad" role="alert" style={{ marginTop: 10 }}>Error: {error}</div>}
-      {items.length > 0 && (
-        <div className="row" style={{ marginTop: 12, justifyContent: 'flex-end' }}>
-          {missingTitle && <span className="hint">Choose a type for every file.</span>}
-          <button type="button" className="btn pri" disabled={busy || missingTitle} onClick={() => upload()}>
-            {busy ? <span className="spin" /> : <IconUpload className="i" stroke={1.8} />} Upload {items.length} file{items.length === 1 ? '' : 's'}
-          </button>
-        </div>
-      )}
     </div>
   );
 }
 
 /** Dropdown of common bid document types, with "Other" for a typed name. */
-function TitlePicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function TitlePicker({ value, onChange, auto }: { value: string; onChange: (v: string) => void; auto?: boolean }) {
   const known = BID_TITLES.includes(value);
   const [other, setOther] = useState(!known && value !== '');
   return (
@@ -333,7 +324,7 @@ function TitlePicker({ value, onChange }: { value: string; onChange: (v: string)
           if (e.target.value === '__other') { setOther(true); onChange(''); } else { setOther(false); onChange(e.target.value); }
         }}
       >
-        <option value="">Choose…</option>
+        <option value="">{auto ? 'From the file name' : 'Choose…'}</option>
         {BID_TITLES.map((t) => <option key={t} value={t}>{t}</option>)}
         <option value="__other">Other…</option>
       </select>
