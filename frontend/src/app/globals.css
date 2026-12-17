@@ -1719,3 +1719,7 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 /* No-bid reasons in red wherever they are listed */
 .reason-red, .reason-red .linkish { color: #B6313D; }
 .so-metrics.fs-metrics { grid-template-columns: 1fr 1fr 1fr; }
+.form-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; }
+.form-foot > .hint { flex: 1; min-width: 0; margin: 0; }
+.form-foot > .hint.warn { color: var(--warn); font-weight: 550; }
+.form-foot > .row { flex: none; flex-wrap: nowrap; gap: 8px; margin-left: auto; }

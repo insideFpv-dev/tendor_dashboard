@@ -110,8 +110,9 @@ export function Footer(props: { error: string; busy: boolean; disabled?: boolean
         </div>,
         slot,
       ) : (
-        <div className="row end" style={{ justifyContent: props.note || props.children ? 'space-between' : 'flex-end' }}>
-          {props.note ? <span className="hint">{props.note}</span> : <span />}
+        // Note on the left (wraps if long), buttons always together on the right
+        <div className="form-foot">
+          {props.note ? <span className={`hint${props.disabled ? ' warn' : ''}`}>{props.note}</span> : <span />}
           {buttons}
         </div>
       )}
