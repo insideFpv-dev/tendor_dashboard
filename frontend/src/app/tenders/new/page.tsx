@@ -4,7 +4,6 @@ import { IconSend, IconUpload } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
-import { ItemsCard } from '@/components/TenderExtras';
 import { SpecsCard } from '@/components/SpecsCard';
 import { DateTime24 } from '@/components/ui';
 import { api, errorData } from '@/lib/api';
@@ -182,7 +181,6 @@ function NewTender() {
               <span className="hint">Customer name and address come from the Beneficiary: text before the first comma is the name, the rest is the address.</span>
             </div>
           </div>
-          {full && <ItemsCard t={full} reload={() => loadFull(full.id, true)} />}
           {full && <SpecsCard t={full} />}
           <div className="row end" style={{ justifyContent: 'space-between' }}>
             <span style={{ color: 'var(--muted)' }}>Tech is notified and sees the tech spec, item, quantity and closing date only.</span>

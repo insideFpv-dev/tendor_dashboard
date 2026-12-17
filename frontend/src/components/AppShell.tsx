@@ -35,6 +35,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     api<{ tasks: { locked: boolean }[] }>('/me/work').then((w) => setWorkCount(w.tasks.filter((t) => !t.locked).length)).catch(() => {});
   }, [user, path]);
 
+  // Number boxes: the mouse wheel scrolls the page, never changes the value
+  useEffect(() => {
+    const wheel = () => {
+      const el = document.activeElement;
+      if (el instanceof HTMLInputElement && el.type === 'number') el.blur();
+    };
+    document.addEventListener('wheel', wheel, { passive: true });
+    return () => document.removeEventListener('wheel', wheel);
+  }, []);
+
   // light / dark theme, remembered per browser (Harbor's data-theme switch)
   useEffect(() => {
     try {

@@ -13,7 +13,7 @@ import {
   ApplyForm, CompetitorsForm, CostForm, FinalForm, PrebidForm, QualificationForm, ReviewForm, TecSalesForm, TecTechForm,
 } from '@/components/StepForms';
 import {
-  CancelDialog, CompanyDocsOnBid, CorrigendaCard, EntryPassTable, ItemsCard, ItemsTable, MatchingOfferCard, NoBidDialog, QueriesCard, RaCard, RepresentationCard,
+  CancelDialog, CompanyDocsOnBid, CorrigendaCard, EntryPassTable, ItemsTable, MatchingOfferCard, NoBidDialog, QueriesCard, RaCard, RepresentationCard,
 } from '@/components/TenderExtras';
 import { setCrumb } from '@/components/TopBar';
 import { Activity } from '@/components/Activity';
@@ -736,7 +736,6 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
               </>
             )}
           </dl>
-          <ItemsCard t={t} reload={reload} />
           <SpecsCard t={t} reload={reload} />
           <div style={{ marginTop: 14 }}><DocList tender={t} docs={spec} empty="No documents" /></div>
           {at(1) && can('bid_upload.edit') && <div className="row end" style={{ marginTop: 12 }}><Link className="btn pri" href={`/tenders/new?id=${t.id}`}>Check details and send to Tech</Link></div>}

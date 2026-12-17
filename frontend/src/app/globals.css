@@ -1611,3 +1611,7 @@ ul.act.corr li { line-height: 1.5; }
 .bp-next.blocked .bp-nt small, .na-box.blocked .eyebrow-sm { color: var(--warn); }
 [data-theme=dark] .bp-next, [data-theme=dark] .so-banner.hl { background: var(--accent-soft); }
 [data-theme=dark] .bp-next.blocked { background: var(--warn-bg); }
+
+/* Number boxes: no up/down arrows anywhere (values are typed) */
+input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
