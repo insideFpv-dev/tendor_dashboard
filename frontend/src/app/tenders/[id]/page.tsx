@@ -143,7 +143,7 @@ export default function TenderPage() {
   const [statusText, statusCls] = won && t.currentStep > 16 ? ['Completed and paid', 'good']
     : open ? [current?.title ?? 'In progress', '']
       : won ? [`${STATE_LABEL[t.state]} · ${current?.title ?? ''}`, 'good']
-        : [STATE_LABEL[t.state], t.state === 'NO_BID' || t.state === 'CANCELLED' ? '' : 'bad'];
+        : [STATE_LABEL[t.state], t.state === 'NO_BID' ? '' : 'bad'];
   const tags = [
     t.onHold && 'On hold',
   ].filter(Boolean) as string[];

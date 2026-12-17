@@ -447,7 +447,7 @@ function GroupTable({ a, k, go, money, today }: { a: Rec[]; k: 'owner' | 'team' 
   );
 }
 
-const OUT_CLS: Record<string, string> = { Won: 'good', Lost: 'bad', Open: 'pending', Passed: '', Cancelled: '' };
+const OUT_CLS: Record<string, string> = { Won: 'good', Lost: 'bad', Open: 'pending', Passed: '', Cancelled: 'bad' };
 
 function Records({ list, page, setPage, onOpen, money }: { list: Rec[]; page: number; setPage: (n: number) => void; onOpen: (r: Rec) => void; money: (n: number) => string }) {
   const n = 25;
