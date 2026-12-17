@@ -1658,14 +1658,14 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .pb-toggle.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); }
 
 /* Highlighted sections inside a step (Standard Specs, MOM, RA, representation, matching offer, entry pass,
-   corrigenda): a plain white card with a short straight bar on the left. Amber = needs a look or an action,
-   green = done, grey = information. No tint: the bar and the status badge carry it. */
+   corrigenda): a plain white card with a coloured left edge. Amber = needs a look or an action,
+   green = done, grey = information. No background tint. */
 .subcard.hl-sec, .sp-card.hl-sec, .card.cg-card, .bp-db .card.cg-card {
   position: relative; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px 14px 18px; margin-top: 16px;
   background: var(--surface); box-shadow: none; }
-.hl-sec::before, .cg-card::before { content: ''; position: absolute; left: -1px; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--line); }
-.hl-sec.warn::before, .cg-card.has::before { background: var(--warn); }
-.hl-sec.ok::before { background: var(--good); }
+.subcard.hl-sec, .sp-card.hl-sec, .card.cg-card, .bp-db .card.cg-card { border-left: 3px solid var(--line); padding-left: 16px; }
+.subcard.hl-sec.warn, .sp-card.hl-sec.warn, .card.cg-card.has, .bp-db .card.cg-card.has { border-left-color: var(--warn); }
+.subcard.hl-sec.ok, .sp-card.hl-sec.ok { border-left-color: var(--good); }
 .card.cg-card.has, .bp-db .card.cg-card.has { background: var(--surface); }
 .hl-sec > h3.sub:first-child, .hl-sec .sp-head h3.sub { margin-top: 0; }
 .sp-item { text-align: left; }
