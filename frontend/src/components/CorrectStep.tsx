@@ -15,8 +15,8 @@ interface FieldDef { key: string; label: string; kind: Kind }
 /** What Admin can correct on each finished step (same list as backend/src/tenders/corrections.ts). */
 const FIELDS: Record<number, FieldDef[]> = {
   1: [
-    { key: 'bidNo', label: 'Bid No', kind: 'text' }, { key: 'bidReleaseDate', label: 'Bid release date', kind: 'date' },
-    { key: 'bidEndDate', label: 'Bid end date and time', kind: 'datetime-local' }, { key: 'bidOpeningAt', label: 'Bid opening date and time', kind: 'datetime-local' },
+    { key: 'bidNo', label: 'Bid No', kind: 'text' }, { key: 'bidReleaseDate', label: 'Bid Publish Date', kind: 'date' },
+    { key: 'bidEndDate', label: 'Bid Submission Deadline', kind: 'datetime-local' }, { key: 'bidOpeningAt', label: 'Bid Live Date and Time', kind: 'datetime-local' },
     { key: 'quantity', label: 'Quantity', kind: 'number' }, { key: 'itemCategory', label: 'Item category', kind: 'text' },
     { key: 'emdAmount', label: 'EMD amount (₹)', kind: 'money' }, { key: 'epbgPercent', label: 'ePBG %', kind: 'number' },
     { key: 'epbgDuration', label: 'ePBG duration (months)', kind: 'number' }, { key: 'deliveryMonths', label: 'Delivery time (months)', kind: 'number' },

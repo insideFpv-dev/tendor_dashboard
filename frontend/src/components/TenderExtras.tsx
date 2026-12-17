@@ -168,7 +168,7 @@ export function CorrigendaCard({ t, reload }: Props) {
       {t.corrigenda.length ? (
         <div className="tw">
           <table>
-            <thead><tr><th>Issued</th><th>What changed</th><th>New bid end</th><th>Spec changed</th></tr></thead>
+            <thead><tr><th>Issued</th><th>What changed</th><th>New Bid Submission Deadline</th><th>Spec changed</th></tr></thead>
             <tbody>
               {t.corrigenda.map((c) => (
                 <tr key={c.id}>
@@ -203,8 +203,8 @@ function CorrigendumDialog({ t, reload, onClose }: Props & { onClose: () => void
       <div className="form">
         <Field label="Issued on" required type="date" value={issuedOn} onChange={setIssuedOn} />
         <Field label="What changed" required full textarea value={summary} onChange={setSummary} maxLength={2000} />
-        <Field label="New bid end" type="datetime-local" value={newEnd} onChange={setNewEnd} hint="Moves the bid's closing date and its reminders." />
-        <Field label="New bid opening" type="datetime-local" value={newOpen} onChange={setNewOpen} />
+        <Field label="New Bid Submission Deadline" type="datetime-local" value={newEnd} onChange={setNewEnd} hint="Moves the bid's closing date and its reminders." />
+        <Field label="New Bid Live Date and Time" type="datetime-local" value={newOpen} onChange={setNewOpen} />
         <label className="full row" style={{ gap: 8, gridColumn: "1 / -1" }}><input type="checkbox" checked={spec} onChange={(e) => setSpec(e.target.checked)} /> The tech spec changed (sends the bid back to Tech for feasibility if it is before applying)</label>
       </div>
       <Footer error={error} busy={busy} label="Save corrigendum" disabled={!issuedOn || summary.trim().length < 3}

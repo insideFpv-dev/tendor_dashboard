@@ -722,11 +722,11 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
             <Fact t="Bid no." v={<span className="mono">{t.bidNo}</span>} />
             <Fact t="Item" v={t.itemCategory} />
             <Fact t="Quantity" v={t.quantity} />
-            <Fact t="Bid closes" v={fmtDateTime(t.bidEndDate)} />
+            <Fact t="Bid Submission Deadline" v={fmtDateTime(t.bidEndDate)} />
             {canSee(1) && can('bid_upload.view') && (
               <>
-                <Fact t="Bid opens" v={fmtDateTime(t.bidOpeningAt)} />
-                <Fact t="Released" v={fmtDate(t.bidReleaseDate)} />
+                <Fact t="Bid Live Date and Time" v={fmtDateTime(t.bidOpeningAt)} />
+                <Fact t="Bid Publish Date" v={fmtDate(t.bidReleaseDate)} />
                 <Fact t="EMD" v={inr(t.emdAmount)} />
                 <Fact t="ePBG" v={t.epbgPercent ? `${Number(t.epbgPercent)}% for ${t.epbgDuration ?? '—'} months` : '—'} />
                 <Fact t="Delivery time" v={t.deliveryMonths ? `${t.deliveryMonths} month${t.deliveryMonths === 1 ? '' : 's'}` : null} />

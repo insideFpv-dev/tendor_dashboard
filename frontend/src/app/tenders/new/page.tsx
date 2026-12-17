@@ -14,9 +14,9 @@ import { tenderDefaults, type Tender } from '@/lib/types';
 // Step 1 · Sales: upload two PDFs → check the extracted fields → send to Tech
 const FIELDS: { key: string; label: string; type: 'text' | 'number' | 'date' | 'datetime-local' }[] = [
   { key: 'bidNo', label: 'Bid No', type: 'text' },
-  { key: 'bidReleaseDate', label: 'Bid release date', type: 'date' },
-  { key: 'bidEndDate', label: 'Bid end date and time', type: 'datetime-local' },
-  { key: 'bidOpeningAt', label: 'Bid opening date and time', type: 'datetime-local' },
+  { key: 'bidReleaseDate', label: 'Bid Publish Date', type: 'date' },
+  { key: 'bidEndDate', label: 'Bid Submission Deadline', type: 'datetime-local' },
+  { key: 'bidOpeningAt', label: 'Bid Live Date and Time', type: 'datetime-local' },
   { key: 'quantity', label: 'Quantity', type: 'number' },
   { key: 'itemCategory', label: 'Item category', type: 'text' },
   { key: 'emdAmount', label: 'EMD amount (₹)', type: 'number' },

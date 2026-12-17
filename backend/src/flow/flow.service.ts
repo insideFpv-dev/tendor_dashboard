@@ -48,7 +48,7 @@ export class FlowService {
   async submit(id: string, user: AuthUser) {
     const t = await this.load(id, user, 'submit');
     if (t.bidNo.startsWith('DRAFT-') || !t.bidEndDate) {
-      throw new BadRequestException('Bid No and Bid end date are required before sending to Tech');
+      throw new BadRequestException('Bid No and Bid Submission Deadline are required before sending to Tech');
     }
     const customerId = await this.linkCustomer(t);
     await this.prisma.tender.update({ where: { id }, data: { currentStep: 2, status: 'PENDING_TECH_REVIEW', customerId } });
