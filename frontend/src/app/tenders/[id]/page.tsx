@@ -1039,16 +1039,13 @@ function Editable(props: { canEdit: boolean; form: React.ReactNode; summary: Rea
  * then the requirements table. Earlier decisions (e.g. On hold before Yes) are listed under it.
  */
 function Feasibility({ t }: { t: Tender }) {
-  const reqs = t.specRequirements;
   const [d, ...earlier] = t.techDecisions; // newest first
-  if (!d && !reqs.length) return null;
+  if (!d) return null;
   const look = {
     YES: ['Feasible', 'good', <IconCircleCheck key="i" size={15} stroke={1.8} />],
     NO: ['Not feasible', 'bad', <IconCircleX key="i" size={15} stroke={1.8} />],
     ON_HOLD: ['On hold', 'warn', <IconAlertTriangle key="i" size={15} stroke={1.8} />],
   } as const;
-  const met = reqs.filter((r) => r.result === 'MET').length;
-  const pct = reqs.length ? Math.round((met / reqs.length) * 100) : 0;
   const time = (iso: string) => fmtDateTime(iso).replace(/^.*?(\d{1,2}:\d{2}.*)$/, '$1');
   return (
     <>
@@ -1058,36 +1055,9 @@ function Feasibility({ t }: { t: Tender }) {
           {d ? <span className={`fs-pill ${look[d.decision][1]}`}>{look[d.decision][2]}{look[d.decision][0]}</span> : <strong className="sm">—</strong>}
           {d && (d.reason || d.reviewOn) && <small>{d.reason}{d.reviewOn ? `${d.reason ? ' · ' : ''}Review on ${fmtDate(d.reviewOn)}` : ''}</small>}
         </div>
-        <div>
-          <label>Requirements met</label>
-          <strong>{met} <span>/ {reqs.length}</span></strong>
-          <span className={`fs-bar${pct < 100 ? ' part' : ''}`} role="progressbar" aria-label="Requirements met" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></span>
-        </div>
         <div><label>Verified by</label><strong className="sm">{d?.decidedBy.name ?? '—'}</strong><small>Technical</small></div>
         <div><label>Verified on</label><strong className="sm">{d ? fmtDate(d.createdAt) : '—'}</strong>{d && <small>{time(d.createdAt)}</small>}</div>
       </div>
-
-      {reqs.length > 0 && (
-        <>
-          <div className="fs-sh"><h3>Specification requirements</h3><span className="muted">{reqs.length} requirement{reqs.length === 1 ? '' : 's'}</span></div>
-          <div className="tw fs-table">
-            <table>
-              <colgroup><col style={{ width: '7%' }} /><col style={{ width: '43%' }} /><col style={{ width: '23%' }} /><col style={{ width: '27%' }} /></colgroup>
-              <thead><tr><th>#</th><th>Requirement</th><th>Compliance</th><th>Note</th></tr></thead>
-              <tbody>
-                {reqs.map((r, i) => (
-                  <tr key={i}>
-                    <td className="muted num-l">{String(i + 1).padStart(2, '0')}</td>
-                    <td className="wrap strong">{r.text}</td>
-                    <td><span className={`fs-pill dot ${r.result === 'MET' ? 'good' : r.result === 'DEVIATION' ? 'warn' : 'bad'}`}><i />{SPEC_LABEL[r.result]}</span></td>
-                    <td className="wrap">{r.note ? <span className="spec-note"><IconNote size={15} stroke={1.8} />{r.note}</span> : <span className="muted">—</span>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
 
       {earlier.length > 0 && (
         <p className="hint fs-earlier">Earlier: {earlier.map((x) => `${look[x.decision][0]} by ${x.decidedBy.name} on ${fmtDateTime(x.createdAt)}${x.reason ? ` (${x.reason})` : ''}`).join(' · ')}</p>

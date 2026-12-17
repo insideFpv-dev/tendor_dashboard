@@ -1718,3 +1718,4 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 
 /* No-bid reasons in red wherever they are listed */
 .reason-red, .reason-red .linkish { color: #B6313D; }
+.so-metrics.fs-metrics { grid-template-columns: 1fr 1fr 1fr; }
