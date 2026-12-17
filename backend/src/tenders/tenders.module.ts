@@ -170,6 +170,14 @@ export class TendersController {
     return this.flow.submit(id, u);
   }
 
+  // Tech changes its feasibility decision (after Yes, before applying on GeM)
+  @Post(':id/review-edit')
+  @HttpCode(204)
+  @RequirePermissions(P.techReview.edit)
+  reviewEdit(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: ReviewDto) {
+    return this.flow.reviewEdit(id, u, { ...dto, quick: true });
+  }
+
   @Post(':id/review')
   @HttpCode(204)
   @RequirePermissions(P.techReview.edit)

@@ -17,7 +17,8 @@ type Props = { tender: Tender; onDone: () => void };
 // ───────────── Step 2 · Tech: feasibility ─────────────
 
 
-export function ReviewForm({ tender, onDone }: Props) {
+/** path 'review-edit': Tech changes its decision after Yes (before applying on GeM). */
+export function ReviewForm({ tender, onDone, path = 'review' }: Props & { path?: 'review' | 'review-edit' }) {
   const { submit, error, busy } = useStep(tender.id, onDone);
   const [decision, setDecision] = useState<'YES' | 'NO' | 'ON_HOLD' | null>(null);
   const [reason, setReason] = useState('');
@@ -41,7 +42,7 @@ export function ReviewForm({ tender, onDone }: Props) {
         note={missingNote([[!!decision, 'the decision (Yes, No or On hold)'], [!decision || decision === 'YES' || reason.trim().length >= 3, 'the reason']])}
         disabled={!decision || (decision !== 'YES' && reason.trim().length < 3)}
         // No spec requirement rows any more (the standard specs cover them): sent as a quick decision
-        onClick={() => submit('review', {
+        onClick={() => submit(path, {
           quick: true,
           decision, reason: decision === 'YES' ? undefined : reason.trim(), reviewOn: fromIstInput(reviewOn),
         })} />

@@ -131,6 +131,43 @@ export class FlowService {
     }
   }
 
+  /**
+   * Tech changes a Yes before the bid is applied: No closes it as no-bid; On hold takes it back to
+   * Feasibility until the review date; Yes again just records it. Every decision stays in the history.
+   */
+  async reviewEdit(id: string, user: AuthUser, dto: ReviewDto) {
+    const t = await this.load(id, user, 'reviewEdit');
+    let reviewOn: Date | undefined;
+    if (dto.decision === 'ON_HOLD') {
+      const days = Number(await this.prisma.getSetting('ON_HOLD_DEFAULT_REMINDER_DAYS', '3'));
+      reviewOn = dto.reviewOn ? new Date(dto.reviewOn) : addDays(new Date(), days);
+      if (reviewOn < startOfIstDay(new Date())) throw new BadRequestException('The review date must be today or later');
+    }
+    if (dto.decision !== 'YES' && !(dto.reason?.trim().length)) throw new BadRequestException('Enter the reason');
+    await this.prisma.$transaction([
+      this.prisma.techDecision.create({ data: { tenderId: id, decision: dto.decision, reason: dto.reason, reviewOn, decidedById: user.id } }),
+      ...(dto.decision === 'NO'
+        ? [this.prisma.tender.update({ where: { id }, data: { state: 'NO_BID', noBidReason: dto.reason, onHold: false, status: 'NOT_BIDDING' } })]
+        : dto.decision === 'ON_HOLD'
+          ? [this.prisma.tender.update({ where: { id }, data: { currentStep: 2, onHold: true, status: 'ON_HOLD' } })]
+          : []),
+    ]);
+    await this.prisma.activityLog.create({
+      data: { tenderId: id, userId: user.id, action: 'DECISION_CHANGED', details: { to: dto.decision, reason: dto.reason ?? null } as Prisma.InputJsonValue },
+    });
+    if (dto.decision === 'NO') await this.done(id, t.currentStep, user, 'NO_BID');
+    if (dto.decision === 'ON_HOLD') {
+      await this.reminders.schedule({ tenderId: id, userIds: [user.id], date: reviewOn!, daysBefore: [0], message: `On-hold review: decide on bid ${t.bidNo}` });
+    }
+    await this.notifications.notify({
+      target: { roles: ['Admin'], userIds: [ownerOf(t)] }, actorId: user.id, tenderId: id, email: dto.decision === 'NO',
+      type: 'TECH_DECISION_CHANGED',
+      message: dto.decision === 'NO' ? `Tech changed ${t.bidNo} to No: closed as no-bid. ${dto.reason}`
+        : dto.decision === 'ON_HOLD' ? `Tech put ${t.bidNo} back on hold until ${fmtIstDate(reviewOn)}: ${dto.reason}`
+          : `Tech confirmed Yes for ${t.bidNo}.`,
+    });
+  }
+
   // ──────────────── Step 3 · Tech: cost price (and BOM) ────────────────
 
   async cost(id: string, user: AuthUser, dto: CostDto) {

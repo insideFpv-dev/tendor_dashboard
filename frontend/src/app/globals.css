@@ -1732,3 +1732,4 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .chip.tone-good[aria-pressed=true] { background: #1F7A4D; border-color: #1F7A4D; color: #fff; }
 .chip.tone-bad[aria-pressed=true] { background: #B6313D; border-color: #B6313D; color: #fff; }
 .chip.tone-warn[aria-pressed=true] { background: #C47A16; border-color: #C47A16; color: #fff; }
+.fs-metrics label .fs-edit { float: right; margin: -6px -8px 0 0; padding: 2px 8px; font-size: 12px; }

@@ -56,11 +56,11 @@ export interface Fmt { dateTime: (d: Date) => string; date: (d: Date) => string;
 
 export type Action =
   | 'submit' | 'review' | 'cost' | 'apply' | 'prebid' | 'tecSales' | 'tecTech'
-  | 'competitors' | 'qualification' | 'representation' | 'query' | 'ra' | 'final' | 'noBid' | 'cancel' | 'reopen' | 'corrigendum';
+  | 'competitors' | 'qualification' | 'representation' | 'query' | 'ra' | 'final' | 'noBid' | 'cancel' | 'reopen' | 'reviewEdit' | 'corrigendum';
 
 const STEP_OF_ACTION: Record<Action, number> = {
   submit: 1, review: 2, cost: 3, apply: 4, prebid: 5, tecSales: 6, tecTech: 6,
-  competitors: 7, qualification: 8, representation: 8, query: 0, ra: 9, final: 9, noBid: 0, cancel: 0, reopen: 0, corrigendum: 0,
+  competitors: 7, qualification: 8, representation: 8, query: 0, ra: 9, final: 9, noBid: 0, cancel: 0, reopen: 0, reviewEdit: 0, corrigendum: 0,
 };
 
 const STATE_WORD: Record<State, string> = {
@@ -86,6 +86,9 @@ export function blockedReason(action: Action, f: FlowFacts, now: Date, fmt: Fmt)
   const bidClosed = !!f.bidEndDate && now >= f.bidEndDate;
 
   switch (action) {
+    // Tech changes its feasibility decision: after Yes, until the bid is applied on GeM
+    case 'reviewEdit':
+      return f.currentStep === 3 || f.currentStep === 4 ? null : 'The feasibility decision can be changed only before the bid is applied on GeM.';
     case 'noBid':
       return f.currentStep <= 4 ? null : 'A tender can be marked no-bid only before applying on GeM. Use Cancelled by buyer if the buyer cancelled it.';
     case 'corrigendum':

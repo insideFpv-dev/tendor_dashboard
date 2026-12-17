@@ -766,7 +766,7 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
     case 2:
       return at(2) && can('tech_review.edit') ? <><SpecsCard t={t} reload={reload} /><ReviewForm tender={t} onDone={reload} /></> : (
         <>
-          <Feasibility t={t} />
+          <Feasibility t={t} reload={reload} />
           <SpecsCard t={t} reload={reload} />
           {!t.techDecisions.length && <Waiting t={t} n={2} who="Tech" />}
         </>
@@ -1038,7 +1038,11 @@ function Editable(props: { canEdit: boolean; form: React.ReactNode; summary: Rea
  * Step 2 record: Tech's final decision, how many spec requirements are met, who verified it and when,
  * then the requirements table. Earlier decisions (e.g. On hold before Yes) are listed under it.
  */
-function Feasibility({ t }: { t: Tender }) {
+function Feasibility({ t, reload }: { t: Tender; reload: () => void }) {
+  const { can } = useAuth();
+  const [editing, setEditing] = useState(false);
+  // Tech can change a Yes until the bid is applied on GeM
+  const canEdit = t.state === 'OPEN' && (t.currentStep === 3 || t.currentStep === 4) && can('tech_review.edit');
   const [d, ...earlier] = t.techDecisions; // newest first
   if (!d) return null;
   const look = {
@@ -1051,7 +1055,7 @@ function Feasibility({ t }: { t: Tender }) {
     <>
       <div className="so-metrics fs-metrics">
         <div>
-          <label>Final decision</label>
+          <label>Final decision{canEdit && <button type="button" className="btn ghost sm fs-edit" onClick={() => setEditing(true)}><IconPencil className="i" stroke={1.8} /> Edit</button>}</label>
           {d ? <span className={`fs-pill ${look[d.decision][1]}`}>{look[d.decision][2]}{look[d.decision][0]}</span> : <strong className="sm">—</strong>}
           {d && (d.reason || d.reviewOn) && <small>{d.reason}{d.reviewOn ? `${d.reason ? ' · ' : ''}Review on ${fmtDate(d.reviewOn)}` : ''}</small>}
         </div>
@@ -1059,6 +1063,7 @@ function Feasibility({ t }: { t: Tender }) {
         <div><label>Verified on</label><strong className="sm">{d ? fmtDate(d.createdAt) : '—'}</strong>{d && <small>{time(d.createdAt)}</small>}</div>
       </div>
 
+      {editing && <Dialog title="Change feasibility decision" wide onClose={() => setEditing(false)}><ReviewForm tender={t} path="review-edit" onDone={() => { setEditing(false); reload(); }} /></Dialog>}
       {earlier.length > 0 && (
         <p className="hint fs-earlier">Earlier: {earlier.map((x) => `${look[x.decision][0]} by ${x.decidedBy.name} on ${fmtDateTime(x.createdAt)}${x.reason ? ` (${x.reason})` : ''}`).join(' · ')}</p>
       )}
