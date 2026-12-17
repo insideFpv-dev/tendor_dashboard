@@ -3,7 +3,7 @@
 import { IconSend, IconUpload } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useState } from 'react';
+import { Fragment, Suspense, useEffect, useState } from 'react';
 import { SpecsCard } from '@/components/SpecsCard';
 import { DateTime24 } from '@/components/ui';
 import { api, errorData } from '@/lib/api';
@@ -12,21 +12,22 @@ import { amountError, bidNoError, placeError, rangeError } from '@/lib/rules';
 import { tenderDefaults, type Tender } from '@/lib/types';
 
 // Step 1 · Sales: upload two PDFs → check the extracted fields → send to Tech
+// Most important first, in pairs (two columns): bid and deadline, what and how many, who, pre-bid, money, dates
 const FIELDS: { key: string; label: string; type: 'text' | 'number' | 'date' | 'datetime-local' }[] = [
   { key: 'bidNo', label: 'Bid No', type: 'text' },
-  { key: 'bidReleaseDate', label: 'Bid Publish Date', type: 'date' },
   { key: 'bidEndDate', label: 'Bid Submission Deadline', type: 'datetime-local' },
-  { key: 'bidOpeningAt', label: 'Bid Live Date and Time', type: 'datetime-local' },
-  { key: 'quantity', label: 'Quantity', type: 'number' },
   { key: 'itemCategory', label: 'Item category', type: 'text' },
-  { key: 'emdAmount', label: 'EMD amount (₹)', type: 'number' },
-  { key: 'epbgPercent', label: 'ePBG %', type: 'number' },
-  { key: 'epbgDuration', label: 'ePBG duration (months)', type: 'number' },
-  { key: 'deliveryMonths', label: 'Delivery time (months)', type: 'number' },
+  { key: 'quantity', label: 'Quantity', type: 'number' },
   { key: 'customerName', label: 'Customer name', type: 'text' },
   { key: 'customerAddress', label: 'Customer address', type: 'text' },
   { key: 'prebidDateTime', label: 'Pre-bid date and time', type: 'datetime-local' },
   { key: 'prebidVenue', label: 'Pre-bid venue', type: 'text' },
+  { key: 'emdAmount', label: 'EMD amount (₹)', type: 'number' },
+  { key: 'deliveryMonths', label: 'Delivery time (months)', type: 'number' },
+  { key: 'epbgPercent', label: 'ePBG %', type: 'number' },
+  { key: 'epbgDuration', label: 'ePBG duration (months)', type: 'number' },
+  { key: 'bidOpeningAt', label: 'Bid Live Date and Time', type: 'datetime-local' },
+  { key: 'bidReleaseDate', label: 'Bid Publish Date', type: 'date' },
 ];
 const REQUIRED = ['bidNo', 'bidEndDate'];
 const PREBID_KEYS = ['prebidDateTime', 'prebidVenue'];
@@ -162,7 +163,13 @@ function NewTender() {
               const empty = missing.includes(f.key) && !values[f.key];
               const wrong = CHECK[f.key]?.(values[f.key] ?? '') ?? '';
               return (
-                <div key={f.key} className={`field ${empty || wrong ? 'bad' : ''}`}>
+                <Fragment key={f.key}>
+                {f.key === 'prebidDateTime' || (noPrebid && f.key === 'emdAmount') ? (
+                  <div className="field full">
+                    <label className="cb-line"><input type="checkbox" checked={noPrebid} onChange={(e) => setNoPrebid(e.target.checked)} /> No pre-bid meeting for this bid</label>
+                  </div>
+                ) : null}
+                <div className={`field ${empty || wrong ? 'bad' : ''}`}>
                   <label className={REQUIRED.includes(f.key) ? 'req' : ''} htmlFor={f.key}>{f.label}</label>
                   {f.type === 'datetime-local' ? (
                     <DateTime24 id={f.key} value={values[f.key] ?? ''} invalid={!!(empty || wrong)} onChange={(v) => setValues({ ...values, [f.key]: v })} />
@@ -172,11 +179,9 @@ function NewTender() {
                   )}
                   {wrong ? <span className="err">{wrong}</span> : empty && <span className="err">Not found in the PDF. Please fill this in.</span>}
                 </div>
+                </Fragment>
               );
             })}
-            <div className="field full">
-              <label className="cb-line"><input type="checkbox" checked={noPrebid} onChange={(e) => setNoPrebid(e.target.checked)} /> No pre-bid meeting for this bid</label>
-            </div>
             <div className="field full">
               <span className="hint">Customer name and address come from the Beneficiary: text before the first comma is the name, the rest is the address.</span>
             </div>

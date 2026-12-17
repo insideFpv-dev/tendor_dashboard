@@ -723,19 +723,19 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
           {at(1) && can('bid_upload.edit') && <div className="row end" style={{ margin: '-6px 0 14px' }}><Link className="btn pri" href={`/tenders/new?id=${t.id}`}>Check details and send to Tech<Arr /></Link></div>}
           <dl className="facts">
             <Fact t="Bid no." v={<span className="mono">{t.bidNo}</span>} />
+            <Fact t="Bid Submission Deadline" v={fmtDateTime(t.bidEndDate)} />
             <Fact t="Item" v={t.itemCategory} />
             <Fact t="Quantity" v={t.quantity} />
-            <Fact t="Bid Submission Deadline" v={fmtDateTime(t.bidEndDate)} />
             {canSee(1) && can('bid_upload.view') && (
               <>
-                <Fact t="Bid Live Date and Time" v={fmtDateTime(t.bidOpeningAt)} />
-                <Fact t="Bid Publish Date" v={fmtDate(t.bidReleaseDate)} />
-                <Fact t="EMD" v={inr(t.emdAmount)} />
-                <Fact t="ePBG" v={t.epbgPercent ? `${Number(t.epbgPercent)}% for ${t.epbgDuration ?? '—'} months` : '—'} />
-                <Fact t="Delivery time" v={t.deliveryMonths ? `${t.deliveryMonths} month${t.deliveryMonths === 1 ? '' : 's'}` : null} />
-                <Fact t="Reverse auction" v={t.reverseAuction == null ? null : t.reverseAuction ? 'Yes' : 'No'} />
                 <Fact t="Customer" v={t.customer ? <Link href={`/customers?id=${t.customer.id}`}>{t.customerName}</Link> : t.customerName} />
                 <Fact t="Address" v={t.customerAddress} />
+                <Fact t="EMD" v={inr(t.emdAmount)} />
+                <Fact t="Delivery time" v={t.deliveryMonths ? `${t.deliveryMonths} month${t.deliveryMonths === 1 ? '' : 's'}` : null} />
+                <Fact t="ePBG" v={t.epbgPercent ? `${Number(t.epbgPercent)}% for ${t.epbgDuration ?? '—'} months` : '—'} />
+                <Fact t="Reverse auction" v={t.reverseAuction == null ? null : t.reverseAuction ? 'Yes' : 'No'} />
+                <Fact t="Bid Live Date and Time" v={fmtDateTime(t.bidOpeningAt)} />
+                <Fact t="Bid Publish Date" v={fmtDate(t.bidReleaseDate)} />
               </>
             )}
           </dl>
