@@ -174,7 +174,7 @@ export function SpecsCard({ t, reload }: { t: Pick<Tender, 'id' | 'specs' | 'spe
               </div>
             ))}
             <div className={`sp-item${specs.tempMinC == null && specs.tempMaxC == null ? ' empty' : ''}`} title={specs.tempMinC?.line ? `From the tech spec: ${specs.tempMinC.line}` : undefined}>
-              <dt>Operating temperature</dt>
+              <dt title="Operating temperature">Temperature</dt>
               <dd>{tempText(specs)}</dd>
             </div>
           </dl>
