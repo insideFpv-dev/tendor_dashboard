@@ -70,7 +70,7 @@ export function useStep(tenderId: string, onDone: () => void) {
  * first form in a drawer does this; dialogs keep their buttons in place.
  */
 export function Footer(props: { error: string; busy: boolean; disabled?: boolean; label: string; onClick: () => void; note?: React.ReactNode; children?: React.ReactNode;
-  /** Light the button up (green, with a short pulse) once everything it needs is filled in */
+  /** Light the button up (brand accent, short pulse) once everything it needs is filled in */
   highlight?: boolean }) {
   const anchor = useRef<HTMLSpanElement>(null);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
