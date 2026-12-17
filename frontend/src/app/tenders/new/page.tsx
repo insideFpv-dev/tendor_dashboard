@@ -1,6 +1,7 @@
 'use client';
 
-import { IconSend, IconUpload } from '@tabler/icons-react';
+import { IconFileTypePdf, IconSend, IconUpload } from '@tabler/icons-react';
+import { DocActions } from '@/components/Documents';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Fragment, Suspense, useEffect, useState } from 'react';
@@ -9,7 +10,7 @@ import { DateTime24 } from '@/components/ui';
 import { api, errorData } from '@/lib/api';
 import { fromIstInput, toIstInput } from '@/lib/ist';
 import { amountError, bidNoError, placeError, rangeError } from '@/lib/rules';
-import { tenderDefaults, type Tender } from '@/lib/types';
+import { tenderDefaults, type Tender, type TenderDocument } from '@/lib/types';
 
 // Step 1 · Sales: upload two PDFs → check the extracted fields → send to Tech
 // Most important first, in pairs (two columns): bid and deadline, what and how many, pre-bid, who, money, dates
@@ -143,8 +144,10 @@ function NewTender() {
       <div className="card">
         <h2>1. Upload the bid</h2>
         <div className="form">
-          <PdfDrop id="bidDoc" label="Bid document (PDF)" hint="The system reads the bid details from this file." file={bidDoc} disabled={!!tenderId || busy} onPick={setBidDoc} />
-          <PdfDrop id="techSpec" label="Technical specification (PDF)" hint="Sent to Tech for their review; standard specs are read from it." file={techSpec} disabled={!!tenderId || busy} onPick={setTechSpec} />
+          <PdfDrop id="bidDoc" label="Bid document (PDF)" hint="The system reads the bid details from this file." file={bidDoc} disabled={!!tenderId || busy} onPick={setBidDoc}
+            tender={full} saved={full?.documents.find((d) => d.type === 'BID_DOCUMENT')} />
+          <PdfDrop id="techSpec" label="Technical specification (PDF)" hint="Sent to Tech for their review; standard specs are read from it." file={techSpec} disabled={!!tenderId || busy} onPick={setTechSpec}
+            tender={full} saved={full?.documents.find((d) => d.type === 'TECH_SPEC')} />
         </div>
         {busy && !tenderId && <p className="hint" style={{ marginTop: 10 }}><span className="spin" /> Uploading and reading the bid document…</p>}
         {!tenderId && !busy && (bidDoc || techSpec) && !(bidDoc && techSpec) && <p className="hint" style={{ marginTop: 10 }}>Uploads as soon as both files are in.</p>}
@@ -231,9 +234,26 @@ function fromFormValues(v: Values): Record<string, unknown> {
 }
 
 /** A drop box for one PDF: click to choose or drag it in; shows the chosen file. */
-function PdfDrop({ id, label, hint, file, disabled, onPick }: { id: string; label: string; hint: string; file: File | null; disabled: boolean; onPick: (f: File | null) => void }) {
+function PdfDrop({ id, label, hint, file, disabled, onPick, tender, saved }: {
+  id: string; label: string; hint: string; file: File | null; disabled: boolean; onPick: (f: File | null) => void;
+  /** Already uploaded with this bid (opening a saved bid to check and send): shown with Preview and Download */
+  tender?: { id: string } | null; saved?: TenderDocument;
+}) {
   const [over, setOver] = useState(false);
   const pick = (f: File | undefined | null) => { if (f && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name))) onPick(f); };
+  if (saved && tender && !file) {
+    return (
+      <div className="field uploader">
+        <label className="req">{label}</label>
+        <div className="drop has saved-doc">
+          <IconFileTypePdf className="i" stroke={1.8} />
+          <span className="grow"><b>{saved.fileName}</b>{saved.size ? ` · ${Math.round(saved.size / 1024)} KB` : ''} · Uploaded</span>
+          <DocActions tender={tender} doc={saved} />
+        </div>
+        <span className="hint">{hint}</span>
+      </div>
+    );
+  }
   return (
     <div className="field uploader">
       <label className="req" htmlFor={id}>{label}</label>

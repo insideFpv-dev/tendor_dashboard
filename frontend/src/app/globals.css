@@ -1703,3 +1703,5 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 @media (max-width: 760px) { .sp-card .sp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .send-miss { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 6px; background: var(--warn-bg); color: var(--warn); font-size: 13px; font-weight: 550; }
 .card > .row.end:has(.send-miss) { align-items: center; }
+.uploader .drop.saved-doc { border-style: solid; cursor: default; color: var(--text); }
+.uploader .drop.saved-doc .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
