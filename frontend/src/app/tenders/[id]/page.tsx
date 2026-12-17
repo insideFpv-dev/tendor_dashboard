@@ -18,7 +18,7 @@ import {
 } from '@/components/TenderExtras';
 import { setCrumb } from '@/components/TopBar';
 import { Activity } from '@/components/Activity';
-import { announceSaved, Arr, Dialog, Fact, useEmployees, useLoad } from '@/components/ui';
+import { ReasonDialog, announceSaved, Arr, Dialog, Fact, useEmployees, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
@@ -106,7 +106,7 @@ export default function TenderPage() {
   const tabParam = TAB_ALIAS[search.get('tab') ?? ''] ?? null;
   const [tab, setTab] = useState<Tab>(tabParam ?? 'bid');
   const [drawer, setDrawer] = useState<DrawerId | null>(null);
-  const [dialog, setDialog] = useState<'nobid' | 'cancel' | 'delete' | null>(null);
+  const [dialog, setDialog] = useState<'nobid' | 'cancel' | 'delete' | 'reopen' | null>(null);
 
   // Open on the tab of the current step the first time
   useEffect(() => {
@@ -147,9 +147,11 @@ export default function TenderPage() {
   const tags = [
     t.onHold && 'On hold',
   ].filter(Boolean) as string[];
+  const closedEarly = t.state === 'NO_BID' || t.state === 'CANCELLED';
   const actions = [
     open && t.currentStep <= 4 && can('bid_upload.edit') && can('act_cancel.view') && { label: 'Mark as No-Bid', run: () => setDialog('nobid') },
     (open || (won && t.currentStep < 17)) && can('bid_upload.edit') && can('act_cancel.view') && { label: 'Cancelled by Buyer', run: () => setDialog('cancel') },
+    closedEarly && can('bid_upload.edit') && can('act_cancel.view') && { label: 'Reopen Bid', run: () => setDialog('reopen') },
     user?.realRole === 'Admin' && !user?.viewAs && { label: 'Delete Bid Permanently', run: () => setDialog('delete') },
   ].filter(Boolean) as { label: string; run: () => void }[];
   const phase = PHASES.find((x) => x.id === tab);
@@ -173,7 +175,7 @@ export default function TenderPage() {
       </div>
 
       <BidFacts t={t} reload={reload} canSee={canSee} onFiles={() => choose('docs')} />
-      <Outcome t={t} phases={phases.map((x) => ({ id: x.id, label: x.label, steps: t.steps.filter((st) => x.steps.includes(st.n) && canSee(st.n)) }))} onTab={choose} />
+      <Outcome t={t} phases={phases.map((x) => ({ id: x.id, label: x.label, steps: t.steps.filter((st) => x.steps.includes(st.n) && canSee(st.n)) }))} onTab={choose} onReopen={closedEarly && can('bid_upload.edit') && can('act_cancel.view') ? () => setDialog('reopen') : undefined} />
 
       <nav className="bp-tabs" role="tablist" aria-label="Bid sections">
         {phases.map((x) => {
@@ -201,6 +203,12 @@ export default function TenderPage() {
       {drawer != null && <StepDrawer t={t} id={drawer} reload={reload} canSee={canSee} onClose={() => setDrawer(null)} />}
       {dialog === 'nobid' && <NoBidDialog t={t} reload={reload} onClose={() => setDialog(null)} />}
       {dialog === 'cancel' && <CancelDialog t={t} reload={reload} onClose={() => setDialog(null)} />}
+      {dialog === 'reopen' && (
+        <ReasonDialog title={`Reopen ${t.bidNo}`} label="Why is it being reopened?" action="Reopen Bid"
+          intro={`The bid goes back to ${current?.title ?? 'the step it was closed at'} and its steps unlock again. The ${t.state === 'NO_BID' ? 'no-bid' : 'cancellation'} stays in the activity log.`}
+          onSubmit={async (reason) => { await api(`/tenders/${t.id}/reopen`, { body: { reason } }); announceSaved('Bid reopened'); reload(); }}
+          onClose={() => setDialog(null)} />
+      )}
       {dialog === 'delete' && <DeleteBidDialog t={t} onClose={() => setDialog(null)} onDeleted={() => router.replace('/bids')} />}
     </div>
   );
@@ -462,7 +470,7 @@ function TechPick({ t, reload }: { t: Tender; reload: () => void }) {
   );
 }
 
-function Outcome({ t, phases, onTab }: { t: Tender; phases: { id: Tab; label: string; steps: { n: number; status: string }[] }[]; onTab: (x: Tab) => void }) {
+function Outcome({ t, phases, onTab, onReopen }: { t: Tender; phases: { id: Tab; label: string; steps: { n: number; status: string }[] }[]; onTab: (x: Tab) => void; onReopen?: () => void }) {
   if (t.state === 'OPEN') return null;
   const won = isWon(t.state);
   const title = {
@@ -484,6 +492,7 @@ function Outcome({ t, phases, onTab }: { t: Tender; phases: { id: Tab; label: st
       <span className="bp-oc-i" aria-hidden="true">{won ? '✓' : '×'}</span>
       <div><b>{title}</b>{detail && <p>{detail}</p>}</div>
       {won && next && <button type="button" className="linkish" onClick={() => onTab(next.id)}>View remaining activity<Arr /></button>}
+      {onReopen && <button type="button" className="btn sm" onClick={onReopen}>Reopen Bid</button>}
     </div>
   );
 }
@@ -694,7 +703,7 @@ function StepDrawer({ t, id, reload, canSee, onClose }: { t: Tender; id: DrawerI
           </div>
         </header>
         <div className="bp-db">
-          {s && admin && canCorrectStep(s.n) && (s.status === 'done' || s.status === 'closed') && <div className="bp-correct"><CorrectStep tender={t} step={s.n} onDone={reload} /></div>}
+          {s && admin && canCorrectStep(s.n) && (s.status === 'done' || s.status === 'closed') && t.state !== 'NO_BID' && t.state !== 'CANCELLED' && <div className="bp-correct"><CorrectStep tender={t} step={s.n} onDone={reload} /></div>}
           {typeof id === 'number' ? <StepBody t={t} n={id} reload={reload} canSee={canSee} /> : id === 'queries' ? <QueriesCard t={t} reload={reload} /> : <TecDocs t={t} reload={reload} />}
         </div>
         <footer className="bp-df">

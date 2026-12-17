@@ -642,6 +642,35 @@ export class FlowService {
     });
   }
 
+  /**
+   * Reopen a no-bid or cancelled tender: back to the step it was closed at (a won order that was
+   * cancelled goes back to Won). Reasons are cleared; the close and the reopen stay in the log.
+   */
+  async reopen(id: string, user: AuthUser, dto: { reason?: string }) {
+    const t = await this.load(id, user, 'reopen');
+    const won = t.currentStep >= 11;
+    const byStep: Record<number, 'DRAFT' | 'PENDING_TECH_REVIEW' | 'COSTING' | 'QUOTATION' | 'TEAM_ASSIGNMENT' | 'TEC' | 'TEC_OUTCOME'> = {
+      1: 'DRAFT', 2: 'PENDING_TECH_REVIEW', 3: 'COSTING', 4: 'QUOTATION', 5: 'TEAM_ASSIGNMENT', 6: 'TEAM_ASSIGNMENT', 7: 'TEC', 8: 'TEC_OUTCOME',
+    };
+    const status = won ? 'ORDER_RECEIVED' : byStep[Number(t.currentStep)] ?? 'RESULT_AWAITED';
+    const matched = won ? await this.prisma.matchingOffer.count({ where: { tenderId: id, decision: 'ACCEPT' } }).catch(() => 0) : 0;
+    await this.prisma.tender.update({
+      where: { id },
+      data: {
+        state: won ? (matched ? 'WON_MATCHED' : 'WON') : 'OPEN', status,
+        noBidReason: null, noBidCategory: null, cancelledOn: null, cancelReason: null,
+        ...(t.lostReason?.startsWith('Cancelled: ') ? { lostReason: null } : {}),
+      },
+    });
+    await this.prisma.activityLog.create({
+      data: { tenderId: id, userId: user.id, action: 'REOPENED', details: { from: t.state, step: t.currentStep, reason: dto.reason ?? null } as Prisma.InputJsonValue },
+    });
+    await this.notifications.notify({
+      target: { roles: ['Admin'], userIds: [ownerOf(t), ...(await this.teamIds(id))] }, actorId: user.id, tenderId: id,
+      type: 'REOPENED', message: `${t.bidNo} was reopened${dto.reason ? `: ${dto.reason}` : ''}`,
+    });
+  }
+
   // ───────────────────────── helpers ─────────────────────────
 
   /** Loads a tender for an action: visible to the user, and the step rules allow it now. */

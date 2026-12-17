@@ -305,6 +305,14 @@ export class TendersController {
     return this.flow.noBid(id, u, dto);
   }
 
+  // Reopen a no-bid or cancelled tender (same people who can close it)
+  @Post(':id/reopen')
+  @HttpCode(204)
+  @RequirePermissions(P.bidUpload.edit, P.actCancel.view)
+  reopen(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: { reason?: string }) {
+    return this.flow.reopen(id, u, { reason: typeof dto?.reason === 'string' ? dto.reason.slice(0, 1000) : undefined });
+  }
+
   @Post(':id/cancel')
   @HttpCode(204)
   @RequirePermissions(P.bidUpload.edit, P.actCancel.view)

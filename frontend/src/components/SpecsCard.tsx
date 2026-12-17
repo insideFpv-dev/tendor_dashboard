@@ -48,9 +48,10 @@ type Row = { bound: '' | '≥' | '≤'; value: string };
  * uploads it. Reading a scanned spec takes a minute or so, so this card checks back until it's done.
  * Sales or Tech correct the values; a value Sales typed in isn't replaced by a later reading.
  */
-export function SpecsCard({ t, reload }: { t: Pick<Tender, 'id' | 'specs' | 'specsStatus'>; reload?: () => void }) {
+export function SpecsCard({ t, reload }: { t: Pick<Tender, 'id' | 'specs' | 'specsStatus'> & { state?: Tender['state'] }; reload?: () => void }) {
   const { can } = useAuth();
-  const canEdit = can('bid_upload.edit') || can('tech_review.edit');
+  const closed = t.state === 'NO_BID' || t.state === 'CANCELLED'; // reopen the tender to change anything
+  const canEdit = !closed && (can('bid_upload.edit') || can('tech_review.edit'));
   const [specs, setSpecs] = useState<Specs>(t.specs ?? {});
   const [status, setStatus] = useState<SpecsStatus | null>(t.specsStatus ?? null);
   const [editing, setEditing] = useState(false);

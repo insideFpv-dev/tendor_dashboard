@@ -56,7 +56,7 @@ export interface Fmt { dateTime: (d: Date) => string; date: (d: Date) => string;
 
 export type Action =
   | 'submit' | 'review' | 'cost' | 'apply' | 'prebid' | 'tecSales' | 'tecTech'
-  | 'competitors' | 'qualification' | 'representation' | 'query' | 'ra' | 'final' | 'noBid' | 'cancel' | 'corrigendum';
+  | 'competitors' | 'qualification' | 'representation' | 'query' | 'ra' | 'final' | 'noBid' | 'cancel' | 'reopen' | 'corrigendum';
 
 const STEP_OF_ACTION: Record<Action, number> = {
   submit: 1, review: 2, cost: 3, apply: 4, prebid: 5, tecSales: 6, tecTech: 6,
@@ -80,6 +80,8 @@ export function blockedReason(action: Action, f: FlowFacts, now: Date, fmt: Fmt)
   if (action === 'cancel') {
     return f.state === 'OPEN' || (isWon(f.state) && f.currentStep < PAID_STEP) ? null : `This tender is ${STATE_WORD[f.state]}, so it can't be cancelled.`;
   }
+  // Reopen: only a no-bid or a cancelled tender
+  if (action === 'reopen') return f.state === 'NO_BID' || f.state === 'CANCELLED' ? null : 'Only a no-bid or cancelled tender can be reopened.';
   if (f.state !== 'OPEN') return `This tender is ${STATE_WORD[f.state]}, so its bid steps are closed.`;
   const bidClosed = !!f.bidEndDate && now >= f.bidEndDate;
 
@@ -139,6 +141,7 @@ export function stepStatus(n: number, f: FlowFacts): StepStatus {
     // Required (Dec 2026). Can be recorded early; after Apply on GeM the flow waits for it.
     // Attending: done once the minutes of the meeting (MOM) are attached
     if (f.prebid !== 'none' && !(f.prebid === 'attending' && f.prebidMom === 0)) return 'done';
+    if (f.state === 'NO_BID' || f.state === 'CANCELLED') return 'locked';
     if (f.state !== 'OPEN' && !won) return 'skipped';
     if (f.currentStep === 5) return 'now';
     return f.currentStep > 9 ? 'skipped' : 'todo';
@@ -155,7 +158,8 @@ export function stepStatus(n: number, f: FlowFacts): StepStatus {
   if (f.state !== 'OPEN') {
     if (n < f.currentStep) return 'done';
     if (n === f.currentStep) return 'closed';
-    return 'skipped';
+    // No-bid / cancelled: everything after is locked until the tender is reopened
+    return f.state === 'NO_BID' || f.state === 'CANCELLED' ? 'locked' : 'skipped';
   }
   if (n < f.currentStep) return 'done';
   if (n === f.currentStep) return 'now';

@@ -32,6 +32,7 @@ export function planCorrection(
   changes: Record<string, unknown>,
   current: Record<string, unknown>,
 ): { field: string; oldValue: unknown; newValue: unknown }[] {
+  if (t.state === 'NO_BID' || t.state === 'CANCELLED') throw 'This tender is closed. Reopen it to change anything.';
   if (!CORRECTABLE[step]) throw 'This step has nothing that can be corrected here.';
   if (!isStepFinished(step, t)) throw 'Only finished steps can be corrected. Use the step’s own form instead.';
   const unknown = Object.keys(changes).filter((k) => !CORRECTABLE[step]!.includes(k));

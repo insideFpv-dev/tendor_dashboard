@@ -358,7 +358,10 @@ test('14-step flow: steps unlock in order and on their dates (Part B, audit A2)'
   // Attending needs the minutes of the meeting before the step is done
   assert.equal(st(5, { currentStep: 5, prebid: 'attending', prebidMom: 0 }), 'now');
   assert.equal(st(5, { currentStep: 5, prebid: 'attending', prebidMom: 1 }), 'done');
-  assert.deepEqual([1, 2, 3].map((n) => st(n, { currentStep: 2, state: 'NO_BID' })), ['done', 'closed', 'skipped']);
+  assert.deepEqual([1, 2, 3].map((n) => st(n, { currentStep: 2, state: 'NO_BID' })), ['done', 'closed', 'locked']);
+  // Reopen: only a no-bid or cancelled tender
+  assert.equal(f.blockedReason('reopen', at(2, { state: 'NO_BID' }), dec5, fmt), null);
+  assert.notEqual(f.blockedReason('reopen', at(6), dec5, fmt), null);
   assert.deepEqual([10, 11, 12].map((n) => st(n, { currentStep: 11, state: 'WON' })), ['done', 'now', 'locked']);
 });
 

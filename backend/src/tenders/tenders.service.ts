@@ -496,7 +496,8 @@ export class TendersService {
   /** Sales (or Tech) corrects the standard specs. Empty values are removed. */
   async updateSpecs(id: string, user: AuthUser, input: Record<string, unknown>) {
     this.assertSpecsAccess(user);
-    await this.loadVisible(id, user);
+    const t = await this.loadVisible(id, user);
+    if (t.state === 'NO_BID' || t.state === 'CANCELLED') throw new ConflictException('This tender is closed. Reopen it to change anything.');
     const specs: Record<string, unknown> = { edited: true };
     for (const { key } of SPEC_FIELDS) {
       const v = input?.[key] as { value?: unknown; bound?: unknown } | null | undefined;
