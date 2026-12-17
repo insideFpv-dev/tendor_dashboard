@@ -681,7 +681,12 @@ function StepDrawer({ t, id, reload, canSee, onClose }: { t: Tender; id: DrawerI
             <h2 id="bp-dt">{title}</h2>
             {s && <div className="bp-dsub"><span className={`bp-st ${cls}`}><i />{st}</span>{s.done && <span className="muted">{s.done.by} · {fmtDateTime(s.done.at)}</span>}</div>}
           </div>
-          <button ref={closeRef} type="button" className="bp-x" aria-label="Close" onClick={onClose}><IconX className="i" stroke={2} /></button>
+          <div className="bp-dh-act">
+            {id === 1 && t.state === 'OPEN' && t.currentStep === 1 && can('bid_upload.edit') && (
+              <Link className="btn pri" href={`/tenders/new?id=${t.id}`}>Check details and send to Tech<Arr /></Link>
+            )}
+            <button ref={closeRef} type="button" className="bp-x" aria-label="Close" onClick={onClose}><IconX className="i" stroke={2} /></button>
+          </div>
         </header>
         <div className="bp-db">
           {s && admin && canCorrectStep(s.n) && (s.status === 'done' || s.status === 'closed') && <div className="bp-correct"><CorrectStep tender={t} step={s.n} onDone={reload} /></div>}
@@ -720,7 +725,6 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
       const spec = t.documents.filter((d) => d.type === 'TECH_SPEC' || d.type === 'BID_DOCUMENT' || d.type === 'OTHER');
       return (
         <>
-          {at(1) && can('bid_upload.edit') && <div className="row end" style={{ margin: '-6px 0 14px' }}><Link className="btn pri" href={`/tenders/new?id=${t.id}`}>Check details and send to Tech<Arr /></Link></div>}
           <dl className="facts">
             <Fact t="Bid no." v={<span className="mono">{t.bidNo}</span>} />
             <Fact t="Bid Submission Deadline" v={fmtDateTime(t.bidEndDate)} />
