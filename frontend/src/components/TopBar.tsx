@@ -62,6 +62,7 @@ export function GlobalSearch({ sections }: { sections: Section[] }) {
   const router = useRouter();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [active, setActive] = useState(0);
   const [bids, setBids] = useState<SearchRow[] | null>(null);
   const [orders, setOrders] = useState<{ id: string; orderNo: string | null; tender: SearchRow }[] | null>(null);
@@ -104,21 +105,24 @@ export function GlobalSearch({ sections }: { sections: Section[] }) {
     router.push(h.href);
     setQ('');
     setOpen(false);
+    setFocused(false);
     input.current?.blur();
   }
 
   return (
-    <div className="gsearch" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false); }}>
+    <div className={`gsearch${focused ? ' active' : ''}`} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) { setOpen(false); setFocused(false); } }}>
+      {/* Dims the page while searching, so the box and its results stand out */}
+      {focused && <div className="gs-scrim" aria-hidden onMouseDown={(e) => { e.preventDefault(); input.current?.blur(); setFocused(false); setOpen(false); }} />}
       <label>
         <IconSearch size={15} stroke={1.8} />
         <span className="sr">Search</span>
         <input ref={input} type="search" placeholder="Search or type a command ( / or Ctrl + G)" value={q}
-          onFocus={load} onChange={(e) => { setQ(e.target.value); setActive(0); setOpen(true); }}
+          onFocus={() => { setFocused(true); load(); }} onChange={(e) => { setQ(e.target.value); setActive(0); setOpen(true); }}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, hits.length - 1)); }
             if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
             if (e.key === 'Enter') { e.preventDefault(); go(hits[active]); }
-            if (e.key === 'Escape') { setOpen(false); input.current?.blur(); }
+            if (e.key === 'Escape') { setOpen(false); setFocused(false); input.current?.blur(); }
           }}
           role="combobox" aria-expanded={open && hits.length > 0} aria-controls="gsearch-list" aria-autocomplete="list" />
       </label>

@@ -1623,3 +1623,13 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .uploader .up-type select { min-width: 280px; }
 .cb-line { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ink); cursor: pointer; font-weight: 500; }
 .cb-line input { width: 16px; height: 16px; accent-color: var(--accent); }
+
+/* Global search: above sticky filter bars and table headers; highlighted while open */
+.tb { z-index: 35; }
+.tb:has(.gsearch.active) { z-index: 60; }
+.gs-scrim { position: fixed; inset: 0; z-index: 0; background: rgba(15, 23, 42, .28); }
+.gsearch.active label, .gsearch.active .gsearch-list { position: relative; z-index: 1; }
+.gsearch.active .gsearch-list { position: absolute; }
+.gsearch.active label { background: var(--surface); box-shadow: 0 0 0 2px var(--accent), 0 8px 24px rgba(0, 0, 0, .18); color: var(--accent-ink); }
+.gsearch-list li.on { background: var(--accent-soft); }
+.gsearch-list li.on .k { color: var(--accent-ink); }
