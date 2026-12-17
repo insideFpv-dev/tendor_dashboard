@@ -27,7 +27,7 @@ export const specText = (v: SpecValue | undefined, unit: string) =>
 
 const STATUS: Record<SpecsStatus, [string, string]> = {
   READING: ['st-blue', 'Reading tech spec…'],
-  DONE: ['st-green', 'Read from tech spec'],
+  DONE: ['st-orange', 'Read from tech spec · check'],
   NONE: ['st-orange', 'Nothing found'],
   FAILED: ['st-red', 'Could not read'],
 };
