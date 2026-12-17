@@ -1692,3 +1692,7 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .sp-erow.sp-temp { grid-template-columns: 140px 1fr 20px 1fr 46px; }
 .sp-to { font-size: 12px; color: var(--muted); text-align: center; }
 .sp-missing { color: var(--warn); font-weight: 550; }
+/* Spec edit rows: labels on one line, same label width on every row */
+.sp-erow { grid-template-columns: 172px 82px 1fr 40px; }
+.sp-erow.sp-temp { grid-template-columns: 172px 1fr 18px 1fr 40px; }
+.sp-erow .sp-l { white-space: nowrap; }
