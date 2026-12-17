@@ -71,6 +71,7 @@ export function ReviewForm({ tender, onDone }: Props) {
         {decision === 'ON_HOLD' && <Field label="Review on" type="date" value={reviewOn} onChange={setReviewOn} hint="Leave empty for 3 days from today." />}
       </div>
       <Footer error={error} busy={busy} label="Save decision"
+        note={missingNote([[filled.length > 0, 'at least one requirement'], [!!decision, 'the decision (Yes, No or On hold)'], [!decision || decision === 'YES' || reason.trim().length >= 3, 'the reason']])}
         disabled={!decision || !filled.length || (decision !== 'YES' && reason.trim().length < 3)}
         onClick={() => submit('review', {
           requirements: filled.map((r) => ({ text: r.text.trim(), result: r.result, note: r.note?.trim() || undefined })),
@@ -129,6 +130,10 @@ export function CostForm({ tender, onDone }: Props) {
         </div>
       )}
       <Footer error={error} busy={busy} label="Save cost price"
+        note={missingNote([
+          [per.has ? per.complete && !per.bad : !!costPrice && !amountError(costPrice), per.has ? 'the cost per unit for every item' : 'the cost price'],
+          [!lines.some((i) => !(Number(i.quantity) >= 1)), 'a quantity for every BOM line'],
+        ])}
         disabled={(per.has ? !per.complete || per.bad : !costPrice || !!amountError(costPrice)) || lines.some((i) => !(Number(i.quantity) >= 1))}
         onClick={() => submit('cost', {
           ...(per.has ? { prices: per.body } : { costPrice: Number(costPrice) }),
@@ -136,6 +141,17 @@ export function CostForm({ tender, onDone }: Props) {
         })} />
     </>
   );
+}
+
+/**
+ * The note under a form's button: what is still missing, from its checks (each [done, what is missing]),
+ * so the reason a step isn't complete changes as the user fills it in. All done: the `ready` text.
+ */
+export function missingNote(checks: [boolean, string][], ready?: string): string | undefined {
+  const left = checks.filter(([ok]) => !ok).map(([, what]) => what);
+  if (!left.length) return ready;
+  const list = left.length === 1 ? left[0]! : `${left.slice(0, -1).join(', ')} and ${left[left.length - 1]}`;
+  return `Missing: ${list}.`;
 }
 
 // ───────────── Step 4 · Sales: apply on GeM ─────────────
@@ -213,7 +229,11 @@ export function ApplyForm({ tender, onDone }: Props) {
       </aside></div>
 
       <Footer error={error} busy={busy} label="Mark as applied on GeM"
-        note={!total ? 'Attach at least one document and enter the quoted price.' : !priced ? 'Enter the quoted price.' : 'Ready to record the GeM submission.'}
+        note={missingNote([
+          [total > 0, 'an application document'],
+          [docs.every((d) => !!d.title), 'a type for every uploaded document'],
+          [priced, per.has ? 'the quoted price for every item' : 'the quoted price'],
+        ], 'Ready to record the GeM submission.')}
         disabled={!total || !priced}
         onClick={() => submit('apply', per.has ? { prices: per.body } : { quotedPrice: Number(price) })} />
     </>
@@ -258,7 +278,10 @@ export function PrebidForm({ tender, onDone }: Props) {
         {kind === 'not_attending' && <Field label="Reason for not attending" required full value={reason} onChange={setReason} maxLength={1000} />}
       </div>
       <Footer error={error} busy={busy} label={initialKind ? 'Update pre-bid' : 'Save pre-bid'} disabled={!ok}
-        note={kind === 'attending' ? 'Then attach the minutes of the meeting (MOM): the step finishes once it is in.' : undefined}
+        note={!kind ? 'Missing: whether there is a pre-bid and if we attend.'
+          : kind === 'attending' ? missingNote([[!!when, 'the date and time'], [!!venue.trim() && !placeError(venue), 'the place'], [ids.length + others.length > 0, 'who will attend']],
+            'Then attach the minutes of the meeting (MOM): the step finishes once it is in.')
+          : kind === 'not_attending' ? missingNote([[reason.trim().length >= 3, 'the reason for not attending']]) : undefined}
         onClick={() => submit('prebid', {
           kind,
           prebidDateTime: kind !== 'no_prebid' ? fromIstInput(when) : undefined,
@@ -355,7 +378,10 @@ export function TecTeamForm({ tender, onDone, sales, tech }: Props & { sales: bo
         )}
       </div>
       <Footer error={error} busy={busy} label={saved ? 'Update TEC team' : 'Save TEC team'} disabled={!ok}
-        note={sales && !tech ? 'Tech picks its own attendees. The step is done when both are in.' : !sales && tech ? 'Sales sets the dates, place and project manager.' : undefined}
+        note={missingNote([
+          ...(sales ? [[!!from && !fromErr, 'the TEC start date'], [!toErr, 'a valid end date'], [!!venue.trim() && !placeError(venue), 'the TEC place'], [!!pm, 'the project manager'], [ids.length + others.length > 0, 'who attends from Sales']] as [boolean, string][] : []),
+          ...(tech ? [[techOk, 'who attends from Tech']] as [boolean, string][] : []),
+        ], sales && !tech ? 'Tech picks its own attendees. The step is done when both are in.' : !sales && tech ? 'Sales sets the dates, place and project manager.' : undefined)}
         onClick={save} />
     </>
   );
@@ -416,7 +442,7 @@ export function CompetitorsForm({ tender, onDone }: Props) {
         )}
         <span className="hint">Picked from the Competitors list, so the same company isn’t entered twice. insideFPV is added automatically.</span>
       </div>
-      <Footer error={error} busy={busy} label="Save competitors" disabled={!picked.length}
+      <Footer error={error} busy={busy} label="Save competitors" disabled={!picked.length} note={missingNote([[picked.length > 0, 'at least one competitor']])}
         onClick={() => submit('competitors', { competitors: picked.map((p) => (p.competitorId ? { competitorId: p.competitorId } : { name: p.name })) })} />
     </>
   );
@@ -460,6 +486,7 @@ export function QualificationForm({ tender, onDone }: Props) {
         </table>
       </div>
       <Footer error={error} busy={busy} label="Save TEC result" disabled={!we || !allMarked || (we === 'NO' && reason.trim().length < 3)}
+        note={missingNote([[!!we, 'whether insideFPV qualified'], [allMarked, 'qualified or not for every competitor'], [we !== 'NO' || reason.trim().length >= 3, 'the reason for disqualification']])}
         onClick={() => submit('qualification', {
           weQualified: we === 'YES', disqualifyReason: we === 'NO' ? reason.trim() : undefined,
           representationDeadline: we === 'NO' ? fromIstInput(deadline) : undefined,
@@ -511,6 +538,7 @@ export function FinalForm({ tender, onDone }: Props) {
         </div>
       )}
       <Footer error={error} busy={busy} label="Save final prices" disabled={!us || !price[us.competitorId] || bad}
+        note={missingNote([[!!us && !!price[us.competitorId], 'insideFPV’s final price'], [!bad, 'valid amounts']])}
         onClick={() => submit('final', { bidders: rows.map((c) => ({ competitorId: c.competitorId, finalPrice: price[c.competitorId] ? Number(price[c.competitorId]) : undefined })) })} />
     </>
   );
