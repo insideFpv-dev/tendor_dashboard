@@ -1696,3 +1696,8 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .sp-erow { grid-template-columns: 172px 82px 1fr 40px; }
 .sp-erow.sp-temp { grid-template-columns: 172px 1fr 18px 1fr 40px; }
 .sp-erow .sp-l { white-space: nowrap; }
+/* Standard Specs tiles: all six on one line */
+.sp-card .sp-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.sp-card .sp-item { padding: 8px 10px; min-width: 0; }
+.sp-card .sp-item dt, .sp-card .sp-item dd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) { .sp-card .sp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
