@@ -35,7 +35,7 @@ const SHORT: Record<number, string> = {
 };
 const live = (t: TenderRow) => t.state === 'OPEN' || isWon(t.state);
 function stageOf(t: TenderRow): { phase: string; label: string; cls: string } {
-  if (!live(t)) return { phase: 'Closed', label: STATE_LABEL[t.state], cls: t.state === 'NO_BID' ? 'st-grey' : 'st-red' };
+  if (!live(t)) return { phase: 'Closed', label: STATE_LABEL[t.state], cls: 'st-red' };
   if (t.currentStep > 16) return { phase: 'Done', label: 'Paid', cls: 'st-green' };
   const ph = PHASES.find((x) => (x.steps as readonly number[]).includes(t.currentStep)) ?? PHASES[0];
   return { phase: ph.label, label: t.currentStep <= 4 ? STAGE[t.currentStep]![0] : SHORT[t.currentStep] ?? STEP_TITLES[t.currentStep] ?? '', cls: ph.cls };

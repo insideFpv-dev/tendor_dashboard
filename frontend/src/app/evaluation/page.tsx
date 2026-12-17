@@ -14,7 +14,7 @@ function stage(t: TenderRow): [string, string] {
   if (t.state === 'LOST') return ['Lost', 'st-grey'];
   if (t.state === 'DISQUALIFIED') return ['Disqualified', 'st-grey'];
   if (t.state === 'CANCELLED') return ['Cancelled', 'st-red'];
-  if (t.state === 'NO_BID') return ['No-bid', 'st-grey'];
+  if (t.state === 'NO_BID') return ['No-bid', 'st-red'];
   if (t.representationPending) return ['Represent.', 'st-orange'];
   if (t.matchingPending) return ['Matching', 'st-purple'];
   if (t.openQueries) return ['Query due', 'st-red'];

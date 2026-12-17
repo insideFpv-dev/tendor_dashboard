@@ -1713,5 +1713,8 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .bp-outcome.closed { border-color: #F2D9DC; border-left-color: #B6313D; background: #FDF1F2; }
 .bp-outcome.closed b { color: #B6313D; }
 .bp-outcome.closed .bp-oc-i { background: #B6313D; color: #fff; }
-.bp-outcome.closed p { color: var(--text); }
+.bp-outcome.closed p { color: #B6313D; }
 .bp-pill.closed { background: #FCEBED; color: #B6313D; }
+
+/* No-bid reasons in red wherever they are listed */
+.reason-red, .reason-red .linkish { color: #B6313D; }

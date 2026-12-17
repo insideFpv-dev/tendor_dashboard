@@ -447,7 +447,7 @@ function GroupTable({ a, k, go, money, today }: { a: Rec[]; k: 'owner' | 'team' 
   );
 }
 
-const OUT_CLS: Record<string, string> = { Won: 'good', Lost: 'bad', Open: 'pending', Passed: '', Cancelled: 'bad' };
+const OUT_CLS: Record<string, string> = { Won: 'good', Lost: 'bad', Open: 'pending', Passed: 'bad', Cancelled: 'bad' };
 
 function Records({ list, page, setPage, onOpen, money }: { list: Rec[]; page: number; setPage: (n: number) => void; onOpen: (r: Rec) => void; money: (n: number) => string }) {
   const n = 25;
@@ -496,7 +496,7 @@ function RecordDrawer({ r, money, cv, onClose, onDrill }: { r: Rec; money: (n: n
     ['Delivery deadline', fmt(r.deliveryDue)], ['Delivered', fmt(r.delivered)], ['ATP completed', fmt(r.atp)],
     ['Invoice', fmt(r.invoice)], ['Payment due', fmt(r.payDue)], ['Paid', fmt(r.paid)],
     ['Received', r.received != null ? money(r.received, cv.payment) : '—'], ['ePBG valid until', fmt(r.epbg)],
-    ['Loss / pass reason', r.reason ? drillBtn(r.reason, `reason:${r.reason}`) : '—'],
+    ['Loss / pass reason', r.reason ? <span key="rr" className={r.outcome === 'Passed' ? 'reason-red' : ''}>{drillBtn(r.reason, `reason:${r.reason}`)}</span> : '—'],
   ];
   return (
     <div className="bp-ov" onClick={onClose}>

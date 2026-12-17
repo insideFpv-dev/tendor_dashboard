@@ -253,7 +253,7 @@ export const STATE_LABEL: Record<TenderState, string> = {
   OPEN: 'Open', NO_BID: 'No-bid', WON: 'Won', WON_MATCHED: 'Won (matched L1)', LOST: 'Lost', DISQUALIFIED: 'Disqualified', CANCELLED: 'Cancelled',
 };
 export const STATE_PILL: Record<TenderState, string> = {
-  OPEN: 'pill p-info', NO_BID: 'pill p-mute', WON: 'pill p-good', WON_MATCHED: 'pill p-good', LOST: 'pill p-bad', DISQUALIFIED: 'pill p-bad', CANCELLED: 'pill p-bad',
+  OPEN: 'pill p-info', NO_BID: 'pill p-bad', WON: 'pill p-good', WON_MATCHED: 'pill p-good', LOST: 'pill p-bad', DISQUALIFIED: 'pill p-bad', CANCELLED: 'pill p-bad',
 };
 export const STEPS_TOTAL = 16;
 export const STEP_TITLES = [
