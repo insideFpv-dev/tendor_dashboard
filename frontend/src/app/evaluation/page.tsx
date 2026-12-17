@@ -10,15 +10,15 @@ const DAY = 86_400_000;
 
 /** Where an applied bid stands, as one coloured label (brief v2 mockup 03). */
 function stage(t: TenderRow): [string, string] {
-  if (isWon(t.state)) return t.hasOrder ? ['Won', 'st-green'] : ['Won · no SO', 'st-red'];
+  if (isWon(t.state)) return t.hasOrder ? ['Won', 'st-green'] : ['Won · No SO', 'st-red'];
   if (t.state === 'LOST') return ['Lost', 'st-grey'];
   if (t.state === 'DISQUALIFIED') return ['Disqualified', 'st-grey'];
   if (t.state === 'CANCELLED') return ['Cancelled', 'st-red'];
-  if (t.state === 'NO_BID') return ['No-bid', 'st-red'];
+  if (t.state === 'NO_BID') return ['No-Bid', 'st-red'];
   if (t.representationPending) return ['Represent.', 'st-orange'];
   if (t.matchingPending) return ['Matching', 'st-purple'];
-  if (t.openQueries) return ['Query due', 'st-red'];
-  return ({ 4: ['Applied', 'st-grey'], 5: ['Pre-bid', 'st-orange'], 6: ['TEC team', 'st-orange'], 7: ['Competitors', 'st-blue'], 8: ['TEC result', 'st-blue'], 9: ['RA', 'st-purple'], 10: ['Result', 'st-purple'] } as Record<number, [string, string]>)[t.currentStep] ?? ['In progress', 'st-grey'];
+  if (t.openQueries) return ['Query Due', 'st-red'];
+  return ({ 4: ['Applied', 'st-grey'], 5: ['Pre-Bid', 'st-orange'], 6: ['TEC Team', 'st-orange'], 7: ['Competitors', 'st-blue'], 8: ['TEC Result', 'st-blue'], 9: ['RA', 'st-purple'], 10: ['Result', 'st-purple'] } as Record<number, [string, string]>)[t.currentStep] ?? ['In Progress', 'st-grey'];
 }
 const LOSS: Record<string, string> = { PRICE: 'Priced Above L1', DISQUALIFIED: 'Disqualified at TEC', DECLINED_MATCHING: 'Declined Matching Offer' };
 

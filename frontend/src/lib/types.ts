@@ -250,7 +250,7 @@ export interface PaymentRec {
 // ── labels ──
 
 export const STATE_LABEL: Record<TenderState, string> = {
-  OPEN: 'Open', NO_BID: 'No-bid', WON: 'Won', WON_MATCHED: 'Won (matched L1)', LOST: 'Lost', DISQUALIFIED: 'Disqualified', CANCELLED: 'Cancelled',
+  OPEN: 'Open', NO_BID: 'No-Bid', WON: 'Won', WON_MATCHED: 'Won (Matched L1)', LOST: 'Lost', DISQUALIFIED: 'Disqualified', CANCELLED: 'Cancelled',
 };
 export const STATE_PILL: Record<TenderState, string> = {
   OPEN: 'pill p-info', NO_BID: 'pill p-bad', WON: 'pill p-good', WON_MATCHED: 'pill p-good', LOST: 'pill p-bad', DISQUALIFIED: 'pill p-bad', CANCELLED: 'pill p-bad',

@@ -192,7 +192,7 @@ function DetailsTab({ o, reload, removeDoc, lateDays }: { o: Order; reload: () =
     <>
       {o.stage === 'SUPPLY_ORDER' && can('supply_orders.edit') && <div className="so-banner hl"><ConfirmOrder o={o} reload={reload} /></div>}
       <Sec title="Order Particulars" sub="Contract record from the supply order"
-        action={early && lateDays > 0 ? <Status ok={false} text={`${lateDays} days overdue`} /> : undefined}>
+        action={early && lateDays > 0 ? <Status ok={false} text={`${lateDays} Days Overdue`} /> : undefined}>
         <div className="so-grid">{fields.map(([l, v]) => <div key={l} className="so-fact"><span>{l}</span><b>{v}</b></div>)}</div>
         {o.erpError && <div className="alert warn" style={{ marginTop: 10 }}>Bid no. and customer were not written to ERPNext: {o.erpError}</div>}
       </Sec>
@@ -340,7 +340,7 @@ function EpbgTab({ o, reload, removeDoc }: { o: Order; reload: () => void; remov
       </div>
       <div className="so-foot">
         <div><b>{complete ? '✓ ePBG done' : 'ePBG checklist'}</b><span className="muted">{e ? '✓ Details recorded' : 'Details pending'} · {files.length ? '✓ Document attached' : 'Document pending'}</span></div>
-        <Status ok={complete ? true : null} text={complete ? 'Completed' : 'Action required'} />
+        <Status ok={complete ? true : null} text={complete ? 'Completed' : 'Action Required'} />
       </div>
       {dlg === 'details' && <EpbgDialog o={o} reload={reload} onClose={() => setDlg(null)} />}
       {dlg === 'doc' && <FilesDialog o={o} title="ePBG Document" type="EPBG_DOCUMENT" editable={canEdit} reload={reload} removeDoc={removeDoc} onClose={() => setDlg(null)} />}
@@ -590,16 +590,16 @@ function WarrantyTab({ o, reload, removeDoc }: { o: Order; reload: () => void; r
   const endIso = ends ? toIstInput(ends, 'date') : null;
   const reminder = endIso ? minusDaysIso(endIso, 90) : null;
   const left = endIso ? Math.round((new Date(`${endIso}T00:00:00Z`).getTime() - new Date(`${today}T00:00:00Z`).getTime()) / DAY) : null;
-  const w: [string, boolean | null] = !o.warrantyMonths || !endIso ? ['Not recorded', null] : start && toIstInput(start, 'date') > today ? ['Scheduled', null] : left! <= 0 ? ['Expired', false] : left! <= 90 ? ['Expiring soon', null] : ['Active', true];
+  const w: [string, boolean | null] = !o.warrantyMonths || !endIso ? ['Not Recorded', null] : start && toIstInput(start, 'date') > today ? ['Scheduled', null] : left! <= 0 ? ['Expired', false] : left! <= 90 ? ['Expiring Soon', null] : ['Active', true];
   const received = !!a?.perfCertReceivedOn && files.length > 0;
-  const c: [string, boolean | null] = received ? ['Received', true] : a?.perfCertRequestedOn ? ['Requested', null] : ['Not asked yet', null];
+  const c: [string, boolean | null] = received ? ['Received', true] : a?.perfCertRequestedOn ? ['Requested', null] : ['Not Asked Yet', null];
   const fact = (l: string, v: React.ReactNode) => <div key={l} className="so-fact"><span>{l}</span><b>{v}</b></div>;
   const step = (n: number, label: string, done: boolean, cur: boolean) => <span className={`wt-step${done ? ' done' : cur ? ' cur' : ''}`}><i>{done ? '✓' : n}</i>{label}</span>;
   return (
     <>
       <div className="so-banner">
         <div><div className="bp-eyebrow">Post-delivery</div><b>Warranty</b><span className="muted">Warranty validity and the buyer-issued performance certificate.</span></div>
-        <Status ok={received && w[0] === 'Expired' ? true : null} text={received && w[0] === 'Expired' ? 'Records complete' : 'Tracking'} />
+        <Status ok={received && w[0] === 'Expired' ? true : null} text={received && w[0] === 'Expired' ? 'Records Complete' : 'Tracking'} />
       </div>
       <div className="so-metrics">
         <div><label>Warranty duration</label><strong className="sm">{o.warrantyMonths ? `${o.warrantyMonths} months` : 'Not recorded'}</strong><small>From completion</small></div>
@@ -1206,7 +1206,7 @@ function PaymentSection({ o, reload, removeDoc }: { o: Order; reload: () => void
                   <tr key={d.id}>
                     <td>{DED_LABEL[d.type] ?? d.type}{d.note && <small className="bp-why">{d.note}</small>}</td>
                     <td className="mono">{d.ref}</td>
-                    <td><Status ok={d.status === 'ACCEPTED' ? true : null} text={d.status === 'ACCEPTED' ? 'Accepted' : 'Pending review'} /></td>
+                    <td><Status ok={d.status === 'ACCEPTED' ? true : null} text={d.status === 'ACCEPTED' ? 'Accepted' : 'Pending Review'} /></td>
                     <td className="r">{inr(num(d.amount))}</td>
                     {editable && <td className="r"><button type="button" className="linkish" disabled={busy}
                       onClick={() => run(() => api(`/orders/${o.id}/deductions/${d.id}`, { method: 'PATCH', body: { status: d.status === 'ACCEPTED' ? 'PENDING' : 'ACCEPTED' } }), d.status === 'ACCEPTED' ? 'Back to review' : 'Deduction accepted')}>

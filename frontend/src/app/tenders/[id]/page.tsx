@@ -61,8 +61,8 @@ const DEPT: Record<number, string> = {
   11: 'Sales', 12: 'Accounts', 13: 'Sales', 14: 'Tech + Sales', 15: 'Accounts', 16: 'Accounts',
 };
 const STATUS_TEXT: Record<StepStatus, [string, string]> = {
-  done: ['Completed', 'good'], now: ['Action required', 'pending'], todo: ['To do', 'pending'], optional: ['Optional', ''],
-  locked: ['Locked', ''], skipped: ['Skipped', ''], closed: ['Closed here', 'bad'],
+  done: ['Completed', 'good'], now: ['Action Required', 'pending'], todo: ['To Do', 'pending'], optional: ['Optional', ''],
+  locked: ['Locked', ''], skipped: ['Skipped', ''], closed: ['Closed Here', 'bad'],
 };
 /** Each half of the TEC team: from the server (it can see both halves), else worked out here. */
 function tecSidesOf(t: Tender) {
@@ -148,7 +148,7 @@ export default function TenderPage() {
     t.onHold && 'On hold',
   ].filter(Boolean) as string[];
   const actions = [
-    open && t.currentStep <= 4 && can('bid_upload.edit') && can('act_cancel.view') && { label: 'Mark as No-bid', run: () => setDialog('nobid') },
+    open && t.currentStep <= 4 && can('bid_upload.edit') && can('act_cancel.view') && { label: 'Mark as No-Bid', run: () => setDialog('nobid') },
     (open || (won && t.currentStep < 17)) && can('bid_upload.edit') && can('act_cancel.view') && { label: 'Cancelled by Buyer', run: () => setDialog('cancel') },
     user?.realRole === 'Admin' && !user?.viewAs && { label: 'Delete Bid Permanently', run: () => setDialog('delete') },
   ].filter(Boolean) as { label: string; run: () => void }[];
@@ -164,7 +164,7 @@ export default function TenderPage() {
       </div>
       <div className="bp-sub">
         {open ? <span className={`bp-st ${statusCls}`}><i />{statusText}</span> : <span className={`bp-pill ${won ? 'good' : t.state === 'CANCELLED' || t.state === 'NO_BID' ? 'closed' : statusCls}`}>{won ? '✓ ' : ''}{STATE_LABEL[t.state]}</span>}
-        {won && current && t.currentStep <= 16 && <span className="bp-pill warn">{current.title} · Action required</span>}
+        {won && current && t.currentStep <= 16 && <span className="bp-pill warn">{current.title} · Action Required</span>}
         {won && t.currentStep > 16 && <span className="bp-pill good">Paid</span>}
         <span className="mono">{t.bidNo}</span>
         {fullBid && t.customerName && t.itemCategory && <><span aria-hidden="true">·</span><span className="bp-item" title={t.itemCategory}>{t.itemCategory}</span></>}
@@ -580,7 +580,7 @@ function PhasePane({ t, reload, phase, canSee, onOpen }: {
           <thead><tr><th>Activity</th><th>Department</th><th>Assignee</th><th>Status</th><th className="r">Action</th></tr></thead>
           <tbody>
             {rows.map((s) => {
-              const [st, cls] = (live && splitWait(t, s.n, can)) || (s.status === 'now' && !(canAct(s.n) && live) ? ['In progress', 'pending'] : STATUS_TEXT[s.status]);
+              const [st, cls] = (live && splitWait(t, s.n, can)) || (s.status === 'now' && !(canAct(s.n) && live) ? ['In Progress', 'pending'] : STATUS_TEXT[s.status]);
               const cur = s.status === 'now' && live;
               const open = rowOpen(s);
               return (

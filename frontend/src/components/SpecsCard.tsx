@@ -35,10 +35,10 @@ export const specText = (v: SpecValue | undefined, unit: string) =>
   v == null ? '—' : `${v.bound ? `${v.bound} ` : ''}${v.value}${unit ? ` ${unit}` : ''}`;
 
 const STATUS: Record<SpecsStatus, [string, string]> = {
-  READING: ['st-blue', 'Reading tech spec…'],
-  DONE: ['st-orange', 'Read from tech spec · check'],
-  NONE: ['st-orange', 'Nothing found'],
-  FAILED: ['st-red', 'Could not read'],
+  READING: ['st-blue', 'Reading Tech Spec…'],
+  DONE: ['st-orange', 'Read from Tech Spec · Check'],
+  NONE: ['st-orange', 'Nothing Found'],
+  FAILED: ['st-red', 'Could Not Read'],
 };
 
 type Row = { bound: '' | '≥' | '≤'; value: string };
@@ -115,7 +115,7 @@ export function SpecsCard({ t, reload }: { t: Pick<Tender, 'id' | 'specs' | 'spe
   const missing = specsMissing(specs);
   const rowMissing = SPEC_FIELDS.filter(({ key }) => !rows[key]?.value?.trim()).length > 0;
   const [cls, label] = status ? STATUS[status] : ['', ''];
-  const badge = specs.edited && status !== 'READING' ? <span className="st st-purple">Checked by team</span> : status ? <span className={`st ${cls}`}>{label}</span> : null;
+  const badge = specs.edited && status !== 'READING' ? <span className="st st-purple">Checked by Team</span> : status ? <span className={`st ${cls}`}>{label}</span> : null;
 
   return (
     <div className={`subcard sp-card hl-sec${status === 'READING' ? '' : missing.length || status === 'FAILED' || (!specs.edited && status === 'DONE') ? ' warn' : ' ok'}`}>

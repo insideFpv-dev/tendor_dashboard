@@ -13,7 +13,7 @@ import { useAuth } from '@/lib/auth';
 import { daysLeftLabel, fmtDateTime, fmtShort, initials, inr, isWon, STATE_LABEL, STEP_TITLES, waited, type Tender, type TenderRow } from '@/lib/types';
 
 const STAGE: Record<number, [string, string]> = {
-  1: ['Check details', 'st-grey'], 2: ['Tech review', 'st-orange'], 3: ['Cost price', 'st-blue'], 4: ['Apply on GeM', 'st-purple'],
+  1: ['Check Details', 'st-grey'], 2: ['Tech Review', 'st-orange'], 3: ['Cost Price', 'st-blue'], 4: ['Apply on GeM', 'st-purple'],
 };
 /** Every bid's phase and step: Bid (1–4), Evaluation (5–10), Order (11–14), Money (15–16), Paid, or Closed. */
 const PHASES = [
@@ -256,7 +256,7 @@ export default function BidsPage() {
           onSubmit={async (reason) => { await api(`/tenders/${reject.id}/review`, { body: { quick: true, decision: 'NO', reason } }); announceSaved('Rejected: marked no-bid'); reload(); }} />
       )}
       {noBid && (
-        <ReasonDialog title={`Mark ${noBid.bidNo} as no-bid`} intro="The bid closes and stays in the records with your reason." label="Reason" action="Mark as No-bid" danger
+        <ReasonDialog title={`Mark ${noBid.bidNo} as No-Bid`} intro="The bid closes and stays in the records with your reason." label="Reason" action="Mark as No-Bid" danger
           onClose={() => setNoBid(null)}
           onSubmit={async (reason) => { await api(`/tenders/${noBid.id}/no-bid`, { body: { reason } }); setSelected(null); reload(); }} />
       )}
@@ -267,16 +267,16 @@ export default function BidsPage() {
 /** Tags as a second line under the title (no extra columns, so no sideways scrolling). */
 function Tags({ t }: { t: TenderRow }) {
   const tags: [string, string][] = [];
-  if (t.atRisk) tags.push(['At risk', 'ltag red']);
-  if (t.onHold) tags.push(['On hold', 'ltag']);
+  if (t.atRisk) tags.push(['At Risk', 'ltag red']);
+  if (t.onHold) tags.push(['On Hold', 'ltag']);
   if (!tags.length) return null;
   return <span className="tgs">{tags.map(([l, c]) => <span key={l} className={c}>{l}</span>)}</span>;
 }
 
 function BidCard({ t, on, stage, onClick }: { t: TenderRow; on: boolean; stage: string; onClick: () => void }) {
   const tags: [string, string][] = [];
-  if (t.atRisk) tags.push(['At risk', 'tag bad-solid']);
-  if (t.onHold) tags.push(['On hold', 'tag warn']);
+  if (t.atRisk) tags.push(['At Risk', 'tag bad-solid']);
+  if (t.onHold) tags.push(['On Hold', 'tag warn']);
   if (t.currentStep === 2 && !t.onHold) tags.push([`Waiting ${waited(t.atStepSince).toLowerCase()}`, 'tag bad']);
   tags.push([stage, 'tag']);
   if (t.currentStep === 4 && t.quotedPrice) tags.push(['Quoted', 'tag good']);
@@ -370,7 +370,7 @@ function BidPanel({ t, canNoBid, onNoBid }: { t: TenderRow; canNoBid: boolean; o
         {t.atRisk && !t.next.blocked && <div className="alert bad" style={{ marginBottom: 10 }}>Not applied yet, and the bid closes in {t.daysLeft} day{t.daysLeft === 1 ? '' : 's'}.</div>}
         <div className="row">
           <Link className="btn pri" href={`/tenders/${t.id}`}>Open tender</Link>
-          {canNoBid && <button type="button" className="btn" onClick={onNoBid}>Mark as No-bid</button>}
+          {canNoBid && <button type="button" className="btn" onClick={onNoBid}>Mark as No-Bid</button>}
         </div>
       </div>
     </div>
