@@ -12,7 +12,7 @@ import { nameKey } from '../migration/map-to-14-steps';
 import { canSeeTender } from '../tenders/visibility';
 import {
   ApplyDto, BidItemsDto, CancelDto, CompetitorsDto, CorrigendumDto, CostDto, FinalDto, ItemPriceDto, MatchingDecisionDto, MatchingOfferDto,
-  PrebidDto, QualificationDto, QueryDto, QueryReplyDto, RaDto, ReasonDto, RepresentationDto, ReviewDto, TecSalesDto, TecTechDto,
+  PrebidDto, QualificationDto, QueryDto, QueryReplyDto, QuoteDraftDto, RaDto, ReasonDto, RepresentationDto, ReviewDto, TecSalesDto, TecTechDto,
 } from './flow.dto';
 import { Action, blockedReason, FlowFacts, isWon, PAID_STEP, rank, resultOf, STEPS, tecTeamComplete } from './steps';
 
@@ -148,6 +148,20 @@ export class FlowService {
   }
 
   // ──────────────── Step 4 · Sales: apply on GeM ────────────────
+
+  /** Step 4 draft: keep the quoted price (or per-unit prices) as typed; applying is still a separate step. */
+  async quoteDraft(id: string, user: AuthUser, dto: QuoteDraftDto) {
+    const t = await this.load(id, user, 'apply');
+    const known = new Set(t.items.map((i) => i.id));
+    const prices = (dto.prices ?? []).filter((p) => known.has(p.itemId) && p.perUnit > 0);
+    const total = prices.length
+      ? Math.round(prices.reduce((sum, p) => sum + p.perUnit * (t.items.find((i) => i.id === p.itemId)?.qty ?? 0), 0) * 100) / 100
+      : dto.quotedPrice;
+    await this.prisma.$transaction([
+      ...prices.map((p) => this.prisma.bidItem.update({ where: { id: p.itemId }, data: { quotedPerUnit: p.perUnit } })),
+      this.prisma.tender.update({ where: { id }, data: { quotedPrice: total ?? null } }),
+    ]);
+  }
 
   async apply(id: string, user: AuthUser, dto: ApplyDto) {
     const t = await this.load(id, user, 'apply');

@@ -59,6 +59,12 @@ export class ApplyDto {
   @IsOptional() @IsArray() @ArrayMaxSize(200) @ValidateNested({ each: true }) @Type(() => ItemPriceDto) prices?: ItemPriceDto[];
 }
 
+// Step 4 · the quoted price saved as a draft while Sales types it (no checks on documents)
+export class QuoteDraftDto {
+  @IsOptional() @IsNumber() @Min(1) @Max(MAX_RUPEES) quotedPrice?: number;
+  @IsOptional() @IsArray() @ArrayMaxSize(200) @ValidateNested({ each: true }) @Type(() => ItemPriceDto) prices?: ItemPriceDto[];
+}
+
 // Step 5 · Pre-bid (optional): attending, not attending, or there is no pre-bid
 export class PrebidDto {
   @IsIn(['attending', 'not_attending', 'no_prebid']) kind!: 'attending' | 'not_attending' | 'no_prebid';

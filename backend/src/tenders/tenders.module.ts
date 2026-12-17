@@ -12,7 +12,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { RemindersModule } from '../reminders/reminders.module';
 import {
   ApplyDto, BidItemsDto, CancelDto, CompetitorsDto, CorrigendumDto, CostDto, FinalDto, MatchingDecisionDto, MatchingOfferDto, PrebidDto,
-  QualificationDto, QueryDto, QueryReplyDto, RaDto, ReasonDto, RepresentationDto, ReviewDto, TecSalesDto, TecTechDto,
+  QualificationDto, QueryDto, QueryReplyDto, QuoteDraftDto, RaDto, ReasonDto, RepresentationDto, ReviewDto, TecSalesDto, TecTechDto,
 } from '../flow/flow.dto';
 import { FlowService } from '../flow/flow.service';
 import { BulkOwnerDto, BulkTeamDto, CorrectDto, CoWorkersDto, SetOwnerDto, TechAssigneeDto, UploadDocumentsDto, UpdateBidFieldsDto } from './dto';
@@ -182,6 +182,14 @@ export class TendersController {
   @RequirePermissions(P.costing.edit)
   cost(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: CostDto) {
     return this.flow.cost(id, u, dto);
+  }
+
+  // Step 4: the quoted price, saved as it is typed (before 'Mark as applied')
+  @Put(':id/quote-draft')
+  @HttpCode(204)
+  @RequirePermissions(P.apply.edit)
+  quoteDraft(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: QuoteDraftDto) {
+    return this.flow.quoteDraft(id, u, dto);
   }
 
   @Post(':id/apply')

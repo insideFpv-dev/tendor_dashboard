@@ -1682,3 +1682,6 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .bp-sub .bp-item { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bp-dh-slot { display: contents; }
 .bp-dh-slot .row { gap: 8px; flex-wrap: nowrap; }
+.ap-saved { margin: 4px 0 0; font-size: 12px; text-align: right; }
+.ap-saved.saved { color: var(--good); }
+.ap-saved.error { color: var(--bad); }
