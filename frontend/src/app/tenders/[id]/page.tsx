@@ -163,7 +163,7 @@ export default function TenderPage() {
         {actions.length > 0 && <ActionsMenu actions={actions} />}
       </div>
       <div className="bp-sub">
-        {open ? <span className={`bp-st ${statusCls}`}><i />{statusText}</span> : <span className={`bp-pill ${won ? 'good' : statusCls}`}>{won ? '✓ ' : ''}{STATE_LABEL[t.state]}</span>}
+        {open ? <span className={`bp-st ${statusCls}`}><i />{statusText}</span> : <span className={`bp-pill ${won ? 'good' : t.state === 'CANCELLED' || t.state === 'NO_BID' ? 'warn' : statusCls}`}>{won ? '✓ ' : ''}{STATE_LABEL[t.state]}</span>}
         {won && current && t.currentStep <= 16 && <span className="bp-pill warn">{current.title} · Action required</span>}
         {won && t.currentStep > 16 && <span className="bp-pill good">Paid</span>}
         <span className="mono">{t.bidNo}</span>
@@ -179,9 +179,11 @@ export default function TenderPage() {
         {phases.map((x) => {
           const steps = t.steps.filter((st) => x.steps.includes(st.n) && canSee(st.n));
           const done = steps.filter((st) => st.status === 'done' || st.status === 'skipped').length;
+          // Green tick only when every activity was actually done (skipped after a cancel or no-bid isn't)
+          const allDone = steps.length > 0 && steps.every((st) => st.status === 'done');
           return (
-            <button key={x.id} type="button" role="tab" className={`bp-tab${steps.length && done === steps.length ? ' done' : ''}`} aria-selected={tab === x.id} onClick={() => choose(x.id)}>
-              {steps.length && done === steps.length ? '✓ ' : ''}{x.label}<span className="bp-count">{done}/{steps.length}</span>
+            <button key={x.id} type="button" role="tab" className={`bp-tab${allDone ? ' done' : ''}`} aria-selected={tab === x.id} onClick={() => choose(x.id)}>
+              {allDone ? '✓ ' : ''}{x.label}<span className="bp-count">{steps.filter((st) => st.status === 'done').length}/{steps.length}</span>
             </button>
           );
         })}
@@ -478,7 +480,7 @@ function Outcome({ t, phases, onTab }: { t: Tender; phases: { id: Tab; label: st
     : t.state === 'LOST' ? t.lostReason ?? '' : t.state === 'DISQUALIFIED' ? t.disqualifyReason ?? t.lostReason ?? ''
       : t.state === 'NO_BID' ? t.noBidReason ?? '' : t.cancelReason ?? t.lostReason?.replace(/^Cancelled: /, '') ?? '';
   return (
-    <div className={`bp-outcome ${won ? 'good' : t.state === 'NO_BID' || t.state === 'CANCELLED' ? '' : 'bad'}`} role="status">
+    <div className={`bp-outcome ${won ? 'good' : t.state === 'NO_BID' || t.state === 'CANCELLED' ? 'closed' : 'bad'}`} role="status">
       <span className="bp-oc-i" aria-hidden="true">{won ? '✓' : '×'}</span>
       <div><b>{title}</b>{detail && <p>{detail}</p>}</div>
       {won && next && <button type="button" className="linkish" onClick={() => onTab(next.id)}>View remaining activity<Arr /></button>}
