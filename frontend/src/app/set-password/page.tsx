@@ -35,7 +35,7 @@ export default function SetPasswordPage() {
 
   return (
     <AuthCard
-      title={forced ? 'Choose your own password' : 'Change password'}
+      title={forced ? 'Choose Your Own Password' : 'Change Password'}
       intro={forced ? 'Your account was set up with a temporary password. Choose your own to continue.' : 'Other devices will be signed out.'}
     >
       {done ? (
@@ -44,7 +44,7 @@ export default function SetPasswordPage() {
         <form onSubmit={submit} style={{ display: 'grid', gap: 14 }}>
           {error && <div className="alert bad" role="alert">Error: {error}</div>}
           <div className="field">
-            <label htmlFor="cp">{forced ? 'Temporary password' : 'Current password'}</label>
+            <label htmlFor="cp">{forced ? 'Temporary Password' : 'Current Password'}</label>
             <input id="cp" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
           </div>
           <NewPasswordFields value={next} onChange={setNext} />

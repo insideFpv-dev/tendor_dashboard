@@ -11,7 +11,7 @@ import { fromIstInput } from '@/lib/ist';
 import { fmtDate, fmtDateTime } from '@/lib/types';
 
 type EType = 'AADHAAR' | 'COMPANY_ID' | 'POLICE_VERIFICATION';
-const TYPE_LABEL: Record<EType, string> = { AADHAAR: 'Aadhaar card', COMPANY_ID: 'Company ID card', POLICE_VERIFICATION: 'Police verification' };
+const TYPE_LABEL: Record<EType, string> = { AADHAAR: 'Aadhaar Card', COMPANY_ID: 'Company ID Card', POLICE_VERIFICATION: 'Police Verification' };
 interface Row {
   id: string; userId: string; type: EType; maskedNumber: string | null; validUntil: string | null; fileName: string | null; mimeType?: string | null; missing: boolean;
   employee: { id: string; name: string; department: string }; entryPasses: number;
@@ -21,7 +21,7 @@ interface LogRow { id: string; action: string; actor: string; employee: string; 
 
 function Status({ r }: { r: Row }) {
   const [label, cls] = {
-    VALID: ['Valid', 'st-green'], NO_EXPIRY: ['On file', 'st-green'], EXPIRING: [`${r.daysLeft} d left`, 'st-orange'], EXPIRED: ['Expired', 'st-red'], MISSING: ['Missing', 'st-red'],
+    VALID: ['Valid', 'st-green'], NO_EXPIRY: ['On File', 'st-green'], EXPIRING: [`${r.daysLeft} d left`, 'st-orange'], EXPIRED: ['Expired', 'st-red'], MISSING: ['Missing', 'st-red'],
   }[r.status];
   return <span className={`st ${cls}`}>{label}</span>;
 }
@@ -55,7 +55,7 @@ function EmployeeDocuments() {
   return (
     <>
       <ListHead title="Employee Documents" sub="HR and Admin only · Aadhaar stored masked">
-        <button type="button" className="btn" aria-pressed={showLog} onClick={() => setShowLog(!showLog)}>Access log</button>
+        <button type="button" className="btn" aria-pressed={showLog} onClick={() => setShowLog(!showLog)}>Access Log</button>
         {can('employee_docs.edit') && <button type="button" className="btn pri" onClick={() => setAdding('')}><IconPlus className="i" stroke={2} /> Add Document</button>}
       </ListHead>
       {error && <div className="alert bad" role="alert">{error}</div>}
@@ -67,14 +67,14 @@ function EmployeeDocuments() {
         selectedKey={selected}
         cards={[
           { key: 'ok', label: 'On File', match: onFile, note: 'Valid IDs' },
-          { key: 'soon', label: 'Expiring in 30 Days', match: (r) => r.status === 'EXPIRING', tone: 'warn', note: 'Renew soon' },
-          { key: 'gone', label: 'Expired or Missing', match: (r) => r.status === 'EXPIRED' || r.status === 'MISSING', tone: 'bad', note: 'Needed for entry passes' },
+          { key: 'soon', label: 'Expiring in 30 Days', match: (r) => r.status === 'EXPIRING', tone: 'warn', note: 'Renew Soon' },
+          { key: 'gone', label: 'Expired or Missing', match: (r) => r.status === 'EXPIRED' || r.status === 'MISSING', tone: 'bad', note: 'Needed for Entry Passes' },
         ]}
         filters={[
           { key: 'emp', label: 'Employee', kind: 'text', value: (r) => [r.employee.name] },
           { key: 'type', label: 'Document', kind: 'select', options: (Object.keys(TYPE_LABEL) as EType[]).map((t) => ({ value: t, label: TYPE_LABEL[t] })), match: (r, v) => r.type === v },
           { key: 'dept', label: 'Department', kind: 'select', options: depts.map((d) => ({ value: d, label: d })), match: (r, v) => r.employee.department === v },
-          { key: 'status', label: 'Status', kind: 'select', options: [{ value: 'ok', label: 'On file / valid' }, { value: 'EXPIRING', label: 'Expiring' }, { value: 'EXPIRED', label: 'Expired' }, { value: 'MISSING', label: 'Missing' }], match: (r, v) => (v === 'ok' ? onFile(r) : r.status === v) },
+          { key: 'status', label: 'Status', kind: 'select', options: [{ value: 'ok', label: 'On File / Valid' }, { value: 'EXPIRING', label: 'Expiring' }, { value: 'EXPIRED', label: 'Expired' }, { value: 'MISSING', label: 'Missing' }], match: (r, v) => (v === 'ok' ? onFile(r) : r.status === v) },
         ]}
         sort={{ label: 'Status', value: (r) => ({ MISSING: 0, EXPIRED: 1, EXPIRING: 2, VALID: 3, NO_EXPIRY: 3 })[r.status] }}
         columns={[
@@ -87,15 +87,15 @@ function EmployeeDocuments() {
           { key: 'passes', label: 'Entry Passes', num: true, render: (r) => (r.missing ? '—' : r.entryPasses) },
         ]}
         note="Missing rows are people without an Aadhaar card on file: click one to add it. Every view, download and send is logged."
-        empty={<><h3>No employee documents yet</h3><div>Add Aadhaar cards, company ID cards and police verifications for people who attend TECs and ATPs.</div></>}
+        empty={<><h3>No Employee Documents Yet</h3><div>Add Aadhaar cards, company ID cards and police verifications for people who attend TECs and ATPs.</div></>}
         panel={sel && (
           <div className="card">
             <h2>{TYPE_LABEL[sel.type]} · {sel.employee.name}<Status r={sel} /></h2>
             <dl className="facts">
               <div><dt>Number</dt><dd className="mono">{sel.maskedNumber ?? '—'}</dd></div>
-              <div><dt>Valid until</dt><dd>{sel.validUntil ? fmtDate(sel.validUntil) : '—'}</dd></div>
+              <div><dt>Valid Until</dt><dd>{sel.validUntil ? fmtDate(sel.validUntil) : '—'}</dd></div>
               <div><dt>Department</dt><dd>{sel.employee.department}</dd></div>
-              <div><dt>Sent for entry passes</dt><dd>{sel.entryPasses}</dd></div>
+              <div><dt>Sent for Entry Passes</dt><dd>{sel.entryPasses}</dd></div>
               <div><dt>File</dt><dd>{sel.fileName}</dd></div>
               {sel.createdAt && <div><dt>Added</dt><dd>{fmtDate(sel.createdAt)}</dd></div>}
             </dl>
@@ -136,7 +136,7 @@ function AccessLog() {
   const { data, error } = useLoad<LogRow[]>('/employee-documents/log');
   return (
     <div className="card">
-      <h2>Access Log <small>Last 200 entries</small></h2>
+      <h2>Access Log <small>Last 200 Entries</small></h2>
       {error && <div className="alert bad">{error}</div>}
       {data && !data.length && <p className="muted" style={{ margin: 0 }}>Nothing yet.</p>}
       <ul className="act">
@@ -169,7 +169,7 @@ function AddDialog({ userId, onClose, onSaved }: { userId: string; onClose: () =
     fd.append('file', file!);
     try {
       await api('/employee-documents', { body: fd });
-      announceSaved('Document added');
+      announceSaved('Document Added');
       onSaved();
     } catch (e) {
       setError((e as Error).message);
@@ -193,10 +193,10 @@ function AddDialog({ userId, onClose, onSaved }: { userId: string; onClose: () =
             {(Object.keys(TYPE_LABEL) as EType[]).map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
           </select>
         </div>
-        <Field label={f.type === 'AADHAAR' ? 'Aadhaar number' : f.type === 'COMPANY_ID' ? 'ID number' : 'Reference number'} required={f.type === 'AADHAAR'}
+        <Field label={f.type === 'AADHAAR' ? 'Aadhaar Number' : f.type === 'COMPANY_ID' ? 'ID Number' : 'Reference Number'} required={f.type === 'AADHAAR'}
           value={f.number} onChange={set('number')} maxLength={f.type === 'AADHAAR' ? 14 : 60} inputMode={f.type === 'AADHAAR' ? 'numeric' : 'text'}
           error={aadhaarErr} hint={f.type === 'AADHAAR' ? 'Only the last 4 digits are kept (XXXX XXXX 1234). The full number is never stored.' : undefined} />
-        <Field label="Valid until" type="date" value={f.validUntil} onChange={set('validUntil')} hint={f.type === 'AADHAAR' ? 'Usually empty for Aadhaar' : 'A reminder goes 30 days before'} />
+        <Field label="Valid until" type="date" value={f.validUntil} onChange={set('validUntil')} hint={f.type === 'AADHAAR' ? 'Usually Empty for Aadhaar' : 'A Reminder Goes 30 Days Before'} />
         <div className="field full">
           <label className="req" htmlFor="ed-file">File</label>
           <input id="ed-file" type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />

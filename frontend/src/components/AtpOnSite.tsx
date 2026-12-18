@@ -148,7 +148,7 @@ export function AtpFiles({ o, editable, canPhoto, reload, removeDoc, photos: sho
     <>
       {showPhotos && (
         <>
-      <h3 className="sub" style={{ marginTop: 18 }}>Test photos <span className="hint">· Optional</span></h3>
+      <h3 className="sub" style={{ marginTop: 18 }}>Test Photos<span className="hint">· Optional</span></h3>
       <DocList tender={o.tender} docs={photos} canRemove={canPhoto} onRemove={removeDoc} onChanged={reload} empty="No photos yet" />
       {canPhoto && (
         <div className="row" style={{ marginTop: 10, flexWrap: 'wrap' }}>
@@ -160,7 +160,7 @@ export function AtpFiles({ o, editable, canPhoto, reload, removeDoc, photos: sho
         </>
       )}
 
-      <h3 className="sub" style={{ marginTop: 18 }}>Drone acceptance certificate</h3>
+      <h3 className="sub" style={{ marginTop: 18 }}>Drone Acceptance Certificate</h3>
       <DocList tender={o.tender} docs={certs} canRemove={editable} onRemove={removeDoc} onChanged={reload} empty="Not attached yet" />
       {editable && (
         <div className="row" style={{ marginTop: 10, flexWrap: 'wrap' }}>

@@ -4,7 +4,7 @@
 export default function PageError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <div className="card" role="alert" style={{ maxWidth: 760 }}>
-      <h2>This page couldn&apos;t load</h2>
+      <h2>This Page couldn&apos;t Load</h2>
       <p className="muted" style={{ marginTop: 0 }}>Send this message to whoever looks after the dashboard:</p>
       <pre style={{ whiteSpace: 'pre-wrap', fontSize: 12, background: 'var(--surface-2)', padding: 12, borderRadius: 6, overflow: 'auto' }}>
         {error.message}
@@ -13,7 +13,7 @@ export default function PageError({ error, reset }: { error: Error & { digest?: 
       </pre>
       <div className="row end">
         <button type="button" className="btn" onClick={() => window.location.reload()}>Reload</button>
-        <button type="button" className="btn pri" onClick={reset}>Try again</button>
+        <button type="button" className="btn pri" onClick={reset}>Try Again</button>
       </div>
     </div>
   );

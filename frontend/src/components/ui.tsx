@@ -33,9 +33,9 @@ export function useLoad<T>(path: string | null) {
 
 /** Messages for the "Saved" toast after each step. */
 const SAVED: Record<string, string> = {
-  review: 'Decision saved', cost: 'Cost price saved', apply: 'Marked as applied on GeM', prebid: 'Pre-bid saved',
-  'tec-sales': 'TEC details saved', 'tec-tech': 'Tech attendees saved', competitors: 'Competitors saved',
-  qualification: 'TEC result saved', final: 'Final prices saved',
+  review: 'Decision Saved', cost: 'Cost Price Saved', apply: 'Marked as Applied on GeM', prebid: 'Pre-Bid Saved',
+  'tec-sales': 'TEC Details Saved', 'tec-tech': 'Tech Attendees Saved', competitors: 'Competitors Saved',
+  qualification: 'TEC Result Saved', final: 'Final Prices Saved',
 };
 
 /** Shows the "Saved" toast and closes any open "Change" form (see SavedToast and Editable). */

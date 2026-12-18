@@ -66,10 +66,10 @@ export function CostForm({ tender, onDone }: Props) {
 
   return (
     <>
-      <h3 className="sub">Bill of materials <span className="hint">(optional)</span></h3>
+      <h3 className="sub">Bill of Materials<span className="hint">(optional)</span></h3>
       <div className="tw" style={{ margin: '0 -20px 12px' }}>
         <table>
-          <thead><tr><th>Item description</th><th>Manufacturer / brand</th><th style={{ width: 120 }}>Quantity</th><th style={{ width: 48 }} /></tr></thead>
+          <thead><tr><th>Item Description</th><th>Manufacturer / Brand</th><th style={{ width: 120 }}>Quantity</th><th style={{ width: 48 }} /></tr></thead>
           <tbody>
             {items.map((it, i) => (
               <tr key={i}>
@@ -85,10 +85,10 @@ export function CostForm({ tender, onDone }: Props) {
           </tbody>
         </table>
       </div>
-      <button type="button" className="btn sm" onClick={() => setItems([...items, { description: '', make: '', quantity: '1' }])}><IconPlus className="i" stroke={2} /> Add line</button>
+      <button type="button" className="btn sm" onClick={() => setItems([...items, { description: '', make: '', quantity: '1' }])}><IconPlus className="i" stroke={2} /> Add Line</button>
       {per.has ? (
         <div style={{ marginTop: 18 }}>
-          <h3 className="sub">Cost per unit, per item</h3>
+          <h3 className="sub">Cost per Unit, per Item</h3>
           <p className="hint" style={{ margin: '0 0 8px' }}>The total cost price is worked out from these. Sales does not see them.</p>
           {per.table('Cost')}
         </div>
@@ -134,9 +134,9 @@ export function ApplyForm({ tender, onDone }: Props) {
   const total = docs.length + company;
   const priced = per.has ? per.complete && !per.bad : !!price && !amountError(price);
   const quote = per.has ? per.total : Number(price);
-  const checks: [boolean, string][] = [[total > 0, 'At least one document attached'], [docs.every((d) => !!d.title), 'Uploaded documents have a type'], [priced, 'Quoted price entered']];
+  const checks: [boolean, string][] = [[total > 0, 'At Least One Document Attached'], [docs.every((d) => !!d.title), 'Uploaded Documents Have a Type'], [priced, 'Quoted Price Entered']];
 
-  // Autosave the quoted price (or per-unit prices) 0.8 s after typing stops; 'Mark as applied' is still separate
+  // Autosave the quoted price (or per-unit prices) 0.8 s after typing stops; 'Mark as Applied' is still separate
   const draftKey = per.has ? JSON.stringify(per.body.filter((p) => p.perUnit > 0)) : String(price);
   const [saved, setSaved] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [saveErr, setSaveErr] = useState('');
@@ -174,24 +174,24 @@ export function ApplyForm({ tender, onDone }: Props) {
 
       <aside className="ap-panel ap-sum">
         <div className="ap-ph"><h3>Application Summary</h3><span className="muted" style={{ fontSize: 12 }}>{total} file{total === 1 ? '' : 's'}</span></div>
-        <div className="ap-stat"><span className="muted">Application documents</span><b>{docs.length}</b></div>
-        <div className="ap-stat"><span className="muted">Company documents</span><b>{company}</b></div>
+        <div className="ap-stat"><span className="muted">Application Documents</span><b>{docs.length}</b></div>
+        <div className="ap-stat"><span className="muted">Company Documents</span><b>{company}</b></div>
         {tender.emdExempt && <div className="ap-note"><b>EMD exemption · recorded on the tender</b>Attach the DPIIT recognition from Company documents, and check the exemption against the bid conditions.</div>}
         {per.has ? (
           <div style={{ marginTop: 16 }}>
-            <h3 className="sub">Quoted price per unit, per item</h3>
+            <h3 className="sub">Quoted Price per Unit, per Item</h3>
             {per.table('Quoted')}
             <Margin price={String(per.total)} cost={tender.costPrice} />
           </div>
         ) : (
           <div className="ap-quote">
-            <label htmlFor="ap-price">Quoted price (₹) <span className="req-star">*</span></label>
+            <label htmlFor="ap-price">Quoted Price (₹)<span className="req-star">*</span></label>
             <div className="ap-money">₹<input id="ap-price" type="number" inputMode="numeric" min={1} placeholder="0" value={price} onChange={(e) => setPrice(e.target.value)} aria-invalid={!!(price && amountError(price))} /></div>
             <p className="hint" style={{ margin: '6px 0 0' }}>{price && amountError(price) ? <span style={{ color: 'var(--bad)' }}>{amountError(price)}</span> : <>Total price entered on GeM, for the full quantity{tender.quantity && Number(price) > 0 ? ` · ${inr(Math.round(Number(price) / tender.quantity))} per unit` : ''}.</>}</p>
             <Margin price={price} cost={tender.costPrice} />
           </div>
         )}
-        <div className="ap-stat"><span className="muted">Recorded quotation</span><b>{quote > 0 ? inr(quote) : '—'}</b></div>
+        <div className="ap-stat"><span className="muted">Recorded Quotation</span><b>{quote > 0 ? inr(quote) : '—'}</b></div>
         {saved !== 'idle' && <p className={`hint ap-saved ${saved}`}>{saved === 'saving' ? 'Saving…' : saved === 'saved' ? '✓ Saved' : `Price not saved: ${saveErr || 'check the connection'}`}</p>}
         <h3 className="sub" style={{ marginTop: 16 }}>Submission Checklist</h3>
         <div className="ap-checks">{checks.map(([ok, l]) => <div key={l} className={ok ? 'ok' : ''}><i>{ok ? '✓' : ''}</i>{l}</div>)}</div>
@@ -247,7 +247,7 @@ export function PrebidForm({ tender, onDone }: Props) {
         )}
         {kind === 'not_attending' && <Field label="Reason for not attending" required full value={reason} onChange={setReason} maxLength={1000} />}
       </div>
-      <Footer error={error} busy={busy} label={initialKind ? 'Update pre-bid' : 'Save pre-bid'} disabled={!ok}
+      <Footer error={error} busy={busy} label={initialKind ? 'Update Pre-Bid' : 'Save Pre-Bid'} disabled={!ok}
         note={!kind ? 'Missing: whether there is a pre-bid and if we attend.'
           : kind === 'attending' ? missingNote([[!!when, 'the date and time'], [!!venue.trim() && !placeError(venue), 'the place'], [ids.length + others.length > 0, 'who will attend']],
             'Then attach the minutes of the meeting (MOM): the step finishes once it is in.')
@@ -284,8 +284,8 @@ export function TecTeamForm({ tender, onDone, sales, tech }: Props & { sales: bo
   const [techOthers, setTechOthers] = useState<string[]>(tender.tecOtherTech ?? []);
   const pmChoices = [...ofRole(employees, 'Tech'), ...ofRole(employees, 'Sales')];
   const today = toIstInput(new Date().toISOString(), 'date');
-  const fromErr = from && from < today ? 'The TEC can’t start before today' : '';
-  const toErr = from && to && to < from ? 'Can’t be before the start date' : '';
+  const fromErr = from && from < today ? 'The TEC Can’t Start Before Today' : '';
+  const toErr = from && to && to < from ? 'Can’t Be Before the Start Date' : '';
   const salesOk = !!from && !!venue.trim() && !!pm && ids.length + others.length > 0 && !fromErr && !toErr && !placeError(venue);
   const techOk = techIds.length + techOthers.length > 0;
   const ok = (!sales || salesOk) && (!tech || techOk);
@@ -301,7 +301,7 @@ export function TecTeamForm({ tender, onDone, sales, tech }: Props & { sales: bo
         } });
       }
       if (tech) await api(`/tenders/${tender.id}/tec-tech`, { method: 'POST', body: { techAttendeeIds: techIds, otherTechAttendees: techOthers } });
-      announceSaved('TEC team saved');
+      announceSaved('TEC Team Saved');
       stepDone();
       onDone();
     } catch (e) {
@@ -315,8 +315,8 @@ export function TecTeamForm({ tender, onDone, sales, tech }: Props & { sales: bo
     <>
       {!sales && (
         <dl className="facts" style={{ marginBottom: 14 }}>
-          <div><dt>TEC dates</dt><dd>{tender.tecDateTime ? fmtRange(tender.tecDateTime, tender.tecDateTo) : 'Not set yet by Sales'}</dd></div>
-          <div><dt>TEC place</dt><dd>{tender.tecVenue ?? 'Not set yet by Sales'}</dd></div>
+          <div><dt>TEC Dates</dt><dd>{tender.tecDateTime ? fmtRange(tender.tecDateTime, tender.tecDateTo) : 'Not Set Yet by Sales'}</dd></div>
+          <div><dt>TEC Place</dt><dd>{tender.tecVenue ?? 'Not Set Yet by Sales'}</dd></div>
         </dl>
       )}
       <div className="form">
@@ -326,7 +326,7 @@ export function TecTeamForm({ tender, onDone, sales, tech }: Props & { sales: bo
             <Field label="TEC to" required type="date" value={to} onChange={setTo} error={toErr} hint="Same as From for a one-day TEC." />
             <Field label="TEC place" required value={venue} onChange={setVenue} error={placeError(venue)} maxLength={200} />
             <div className="field">
-              <label className="req" htmlFor="pm">Project manager</label>
+              <label className="req" htmlFor="pm">Project Manager</label>
               <select id="pm" value={pm} onChange={(e) => setPm(e.target.value)}>
                 <option value="">Choose…</option>
                 {['Tech', 'Sales'].map((role) => (
@@ -348,7 +348,7 @@ export function TecTeamForm({ tender, onDone, sales, tech }: Props & { sales: bo
             hint="For the presentation or demonstration. People with a login get a reminder the day before." />
         )}
       </div>
-      <Footer error={error} busy={busy} label={saved ? 'Update TEC team' : 'Save TEC team'} disabled={!ok}
+      <Footer error={error} busy={busy} label={saved ? 'Update TEC Team' : 'Save TEC Team'} disabled={!ok}
         note={missingNote([
           ...(sales ? [[!!from && !fromErr, 'the TEC start date'], [!toErr, 'a valid end date'], [!!venue.trim() && !placeError(venue), 'the TEC place'], [!!pm, 'the project manager'], [ids.length + others.length > 0, 'who attends from Sales']] as [boolean, string][] : []),
           ...(tech ? [[techOk, 'who attends from Tech']] as [boolean, string][] : []),
@@ -440,7 +440,7 @@ export function QualificationForm({ tender, onDone }: Props) {
       <h3 className="sub" style={{ marginTop: 16 }}>Competitors</h3>
       <div className="tw" style={{ margin: '0 -20px 8px' }}>
         <table>
-          <thead><tr><th>Competitor</th><th style={{ width: 260 }}>Technical result</th></tr></thead>
+          <thead><tr><th>Competitor</th><th style={{ width: 260 }}>Technical Result</th></tr></thead>
           <tbody>
             {others.map((c) => (
               <tr key={c.competitorId}>
@@ -448,7 +448,7 @@ export function QualificationForm({ tender, onDone }: Props) {
                 <td>
                   <div className="chips" role="group" aria-label={`Did ${c.competitor.name} qualify?`}>
                     <button type="button" className="chip" aria-pressed={q[c.competitorId] === true} onClick={() => setQ({ ...q, [c.competitorId]: true })}>Qualified</button>
-                    <button type="button" className="chip" aria-pressed={q[c.competitorId] === false} onClick={() => setQ({ ...q, [c.competitorId]: false })}>Not qualified</button>
+                    <button type="button" className="chip" aria-pressed={q[c.competitorId] === false} onClick={() => setQ({ ...q, [c.competitorId]: false })}>Not Qualified</button>
                   </div>
                 </td>
               </tr>
@@ -487,7 +487,7 @@ export function FinalForm({ tender, onDone }: Props) {
       <p className="hint" style={{ marginTop: 0 }}>Enter each qualified bidder’s final price. The lowest is L1. Leave a price empty if it isn’t known.</p>
       <div className="tw" style={{ margin: '0 -20px 12px' }}>
         <table>
-          <thead><tr><th style={{ width: 70 }}>Rank</th><th>Bidder</th><th style={{ width: 240 }}>Final price (₹)</th></tr></thead>
+          <thead><tr><th style={{ width: 70 }}>Rank</th><th>Bidder</th><th style={{ width: 240 }}>Final Price (₹)</th></tr></thead>
           <tbody>
             {[...rows].sort((a, b) => (rank[a.competitorId] ?? 99) - (rank[b.competitorId] ?? 99)).map((c) => (
               <tr key={c.competitorId}>

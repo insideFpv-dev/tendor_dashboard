@@ -109,14 +109,14 @@ export function NotificationBell() {
       {toast && (
         <div className="card toast" role="status" aria-live="polite">
           <div className="row">
-            <b style={{ color: 'var(--ink)' }}>New notification</b>
+            <b style={{ color: 'var(--ink)' }}>New Notification</b>
             <button type="button" className="btn ghost sm" aria-label="Close" onClick={() => setToast(null)}>
               <IconX className="i" stroke={1.8} />
             </button>
           </div>
           <p style={{ margin: '6px 0 10px' }}>{toast.message}</p>
           {toast.tenderId && (
-            <Link className="btn pri sm" href={`/tenders/${toast.tenderId}`}>Open tender</Link>
+            <Link className="btn pri sm" href={`/tenders/${toast.tenderId}`}>Open Tender</Link>
           )}
         </div>
       )}

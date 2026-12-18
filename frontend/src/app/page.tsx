@@ -36,7 +36,7 @@ export default function MyWork() {
     <>
       <div className="ph">
         <div>
-          <h1>{user ? `${greeting}, ${user.name.split(' ')[0]}` : 'My work'}</h1>
+          <h1>{user ? `${greeting}, ${user.name.split(' ')[0]}` : 'My Work'}</h1>
         </div>
       </div>
       {error && <div className="alert bad" role="alert">{error}</div>}
@@ -80,7 +80,7 @@ export default function MyWork() {
                 <li key={i}>
                   <span className="datechip"><b>{fmtShort(u.at, false).split(' ')[0]}</b><small>{fmtShort(u.at, false).split(' ')[1]}</small></span>
                   <div className="grow">
-                    <Link href={u.orderId && ['ATP', 'Deliver by', 'Dispatch by'].includes(u.kind) ? `/orders/${u.orderId}` : `/tenders/${u.tenderId}`}><b>{u.kind}</b></Link>
+                    <Link href={u.orderId && ['ATP', 'Deliver By', 'Dispatch By'].includes(u.kind) ? `/orders/${u.orderId}` : `/tenders/${u.tenderId}`}><b>{u.kind}</b></Link>
                     <span>{u.title}{u.place ? ` · ${u.place}` : ''} · {fmtShort(u.at)}</span>
                   </div>
                 </li>

@@ -8,46 +8,46 @@ import { fmtDateTime, type TenderDocument } from '@/lib/types';
 import { announceSaved } from './ui';
 
 export const DOC_LABEL: Record<TenderDocument['type'], string> = {
-  BID_DOCUMENT: 'Bid document',
-  TECH_SPEC: 'Technical specification',
-  BID_SUBMISSION: 'Bid document (submission)',
+  BID_DOCUMENT: 'Bid Document',
+  TECH_SPEC: 'Technical Specification',
+  BID_SUBMISSION: 'Bid Document (Submission)',
   PREBID_MOM: 'Pre-bid MOM',
-  TEC_DOCUMENT: 'TEC document',
-  ORDER_DOCUMENT: 'Order document',
+  TEC_DOCUMENT: 'TEC Document',
+  ORDER_DOCUMENT: 'Order Document',
   OTHER: 'Other',
-  DELIVERY_CHALLAN: 'Delivery challan',
-  ACCEPTANCE_LETTER: 'Acceptance letter',
-  TRAINING_SHEET: 'Training attendance sheet',
-  ATP_CERTIFICATE: 'Drone acceptance certificate',
-  ATP_PHOTO: 'ATP test photo',
-  PERFORMANCE_CERTIFICATE: 'Performance certificate',
+  DELIVERY_CHALLAN: 'Delivery Challan',
+  ACCEPTANCE_LETTER: 'Acceptance Letter',
+  TRAINING_SHEET: 'Training Attendance Sheet',
+  ATP_CERTIFICATE: 'Drone Acceptance Certificate',
+  ATP_PHOTO: 'ATP Test Photo',
+  PERFORMANCE_CERTIFICATE: 'Performance Certificate',
   EPBG_DOCUMENT: 'ePBG',
   INVOICE_DOCUMENT: 'Invoice',
-  CRAC_CERTIFICATE: 'CRAC certificate',
-  PAYMENT_DOCUMENT: 'Payment document',
+  CRAC_CERTIFICATE: 'CRAC Certificate',
+  PAYMENT_DOCUMENT: 'Payment Document',
   CORRIGENDUM: 'Corrigendum',
-  REPRESENTATION_LETTER: 'Representation letter',
-  BUYER_LETTER: 'Letter from the buyer',
+  REPRESENTATION_LETTER: 'Representation Letter',
+  BUYER_LETTER: 'Letter from the Buyer',
 };
 
 // Same choices, same order, as BID_DOCUMENT_TITLES in the backend (document-rules.ts)
 const BID_TITLES = [
-  'Technical bid (BoQ compliance, datasheet)',
-  'Experience (supply orders, last 3 years)',
-  'Past performance (order + performance certificate)',
+  'Technical Bid (BoQ Compliance, Datasheet)',
+  'Experience (Supply Orders, Last 3 Years)',
+  'Past Performance (Order + Performance Certificate)',
   'Bidder turnover (CA certificate, last 3 years)',
-  'OEM authorisation / OEM declaration',
-  'OEM annual turnover',
+  'OEM Authorisation / OEM Declaration',
+  'OEM Annual Turnover',
   'Make in India Class-1 local content certificate',
-  'DPIIT startup recognition',
-  'Udyam (MSE) certificate',
-  'Land-border country declaration (GFR 144(xi))',
-  'No land-border-country components undertaking',
-  'Not banned / debarred undertaking',
-  'GST, PAN and incorporation certificate',
-  'ISO 9001:2015 certificate',
-  'Drone type certificate (QCI) and UIN',
-  'Warranty undertaking / price break-up',
+  'DPIIT Startup Recognition',
+  'Udyam (MSE) Certificate',
+  'Land-Border Country Declaration (GFR 144(xi))',
+  'No Land-Border-Country Components Undertaking',
+  'Not Banned / Debarred Undertaking',
+  'GST, PAN and Incorporation Certificate',
+  'ISO 9001:2015 Certificate',
+  'Drone Type Certificate (QCI) and UIN',
+  'Warranty Undertaking / Price Break-Up',
 ];
 const ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.zip';
 const MAX_BYTES = 25 * 1024 * 1024;
@@ -135,7 +135,7 @@ export function DocActions({ tender, doc, onRemove, onChanged }: {
           <IconDownload className="i" stroke={1.8} />
         </button>
       )}
-      {!canDownload && !canPreview(doc) && <span className="hint" title="Ask Admin for “Download files”">No preview</span>}
+      {!canDownload && !canPreview(doc) && <span className="hint" title="Ask Admin for “Download files”">No Preview</span>}
       {onRemove && (
         <button type="button" className="btn ghost sm" disabled={busy} onClick={() => run(async () => { await onRemove(doc); onChanged?.(); })} aria-label={`Remove ${name}`} title="Remove">
           {busy ? <span className="spin" /> : <IconTrash className="i" stroke={1.8} />}
@@ -189,7 +189,7 @@ export function DocList(props: {
       {error && <div className="alert bad" role="alert" style={{ marginBottom: 10 }}>Error: {error}</div>}
       {preview && <PreviewDialog tenderId={props.tender.id} doc={preview.doc} url={preview.url} onClose={() => setPreview(null)} />}
       <ul className="list doclist">
-        {props.docs.length === 0 && <li style={{ color: 'var(--muted)' }}>{props.empty ?? 'No documents yet'}</li>}
+        {props.docs.length === 0 && <li style={{ color: 'var(--muted)' }}>{props.empty ?? 'No Documents Yet'}</li>}
         {props.docs.map((d) => (
           <li key={d.id}>
             <span className="av" style={{ borderRadius: 8 }}>
@@ -211,7 +211,7 @@ export function DocList(props: {
               <button type="button" className="btn ghost sm" disabled={busyId === d.id} onClick={() => run(d, 'download')} aria-label={`Download ${d.title ?? d.fileName}`} title="Download">
                 <IconDownload className="i" stroke={1.8} />
               </button>
-            ) : !canPreview(d) && <span className="hint" title="Ask Admin for “Download files”">No preview · download not allowed</span>}
+            ) : !canPreview(d) && <span className="hint" title="Ask Admin for “Download files”">No Preview · Download Not Allowed</span>}
             {props.canRemove && (props.onRemove || d.type === 'BID_SUBMISSION' || d.type === 'TEC_DOCUMENT') && (
               <button type="button" className="btn ghost sm" disabled={busyId === d.id} onClick={() => remove(d)} aria-label={`Remove ${d.title ?? d.fileName}`}>
                 {busyId === d.id ? <span className="spin" /> : <IconTrash className="i" stroke={1.8} />}
@@ -228,14 +228,14 @@ export function DocList(props: {
 function guessBidTitle(fileName: string): string {
   const n = fileName.toLowerCase();
   const rules: [RegExp, string][] = [
-    [/oem.*turnover|turnover.*oem/, 'OEM annual turnover'],
+    [/oem.*turnover|turnover.*oem/, 'OEM Annual Turnover'],
     [/turnover|\bca\b/, 'Bidder turnover (CA certificate, last 3 years)'],
-    [/past.?perf|performance.?cert/, 'Past performance (order + performance certificate)'],
-    [/experience|supply.?order/, 'Experience (supply orders, last 3 years)'],
-    [/oem|authori[sz]ation/, 'OEM authorisation / OEM declaration'],
+    [/past.?perf|performance.?cert/, 'Past Performance (Order + Performance Certificate)'],
+    [/experience|supply.?order/, 'Experience (Supply Orders, Last 3 Years)'],
+    [/oem|authori[sz]ation/, 'OEM Authorisation / OEM Declaration'],
     [/mii|make.?in.?india|local.?content|class.?1/, 'Make in India Class-1 local content certificate'],
-    [/dpiit|startup/, 'DPIIT startup recognition'],
-    [/technical|boq|datasheet|compliance/, 'Technical bid (BoQ compliance, datasheet)'],
+    [/dpiit|startup/, 'DPIIT Startup Recognition'],
+    [/technical|boq|datasheet|compliance/, 'Technical Bid (BoQ Compliance, Datasheet)'],
   ];
   const hit = rules.find(([re]) => re.test(n));
   return hit && BID_TITLES.includes(hit[1]) ? hit[1] : fileName.replace(/\.[^.]+$/, '');
@@ -293,7 +293,7 @@ export function DocUploader(props: {
     <div className="uploader">
       {isBid && (
         <div className="up-type">
-          <span className="hint">Document type</span>
+          <span className="hint">Document Type</span>
           <TitlePicker value={bidType} onChange={setBidType} auto />
         </div>
       )}
@@ -303,7 +303,7 @@ export function DocUploader(props: {
         onDrop={(e) => { e.preventDefault(); setOver(false); if (!busy) add(e.dataTransfer.files); }}>
         <IconUpload className="i" stroke={1.8} />
         {busy ? <span><span className="spin" /> Uploading…</span>
-          : <span><b>{props.label ?? 'Choose files'}</b> or drop them here · PDF, Word, Excel, JPG, PNG, ZIP · up to 25 MB each</span>}
+          : <span><b>{props.label ?? 'Choose Files'}</b> or drop them here · PDF, Word, Excel, JPG, PNG, ZIP · up to 25 MB each</span>}
         <input type="file" multiple accept={ACCEPT} disabled={busy} onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
       </label>
       {error && <div className="alert bad" role="alert" style={{ marginTop: 10 }}>Error: {error}</div>}
@@ -325,7 +325,7 @@ function TitlePicker({ value, onChange, auto }: { value: string; onChange: (v: s
           if (e.target.value === '__other') { setOther(true); onChange(''); } else { setOther(false); onChange(e.target.value); }
         }}
       >
-        <option value="">{auto ? 'From the file name' : 'Choose…'}</option>
+        <option value="">{auto ? 'From the File Name' : 'Choose…'}</option>
         {BID_TITLES.map((t) => <option key={t} value={t}>{t}</option>)}
         <option value="__other">Other…</option>
       </select>

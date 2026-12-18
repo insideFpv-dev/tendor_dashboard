@@ -106,7 +106,7 @@ export function PeoplePicker(props: {
               aria-expanded={open}
               aria-controls={listId}
               aria-autocomplete="list"
-              placeholder={props.placeholder ?? (props.allowOthers ? 'Search employees or type a name' : 'Search employees')}
+              placeholder={props.placeholder ?? (props.allowOthers ? 'Search Employees or Type a Name' : 'Search Employees')}
               value={query}
               onChange={(e) => { setQuery(e.target.value); setOpen(true); setActive(0); }}
               onFocus={() => setOpen(true)}
@@ -140,7 +140,7 @@ export function PeoplePicker(props: {
               <li className="pp-empty">
                 {props.options.length === 0 && !(props.allowOthers && typed.length > 1)
                   ? (props.emptyText ?? 'No employees yet. Add them on the Users page.')
-                  : q ? (props.allowOthers ? 'Type at least 2 letters to add a name' : 'No employee matches') : 'Everyone is already added'}
+                  : q ? (props.allowOthers ? 'Type at least 2 letters to add a name' : 'No Employee Matches') : 'Everyone Is Already Added'}
               </li>
             )}
           </ul>

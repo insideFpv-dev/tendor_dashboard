@@ -21,11 +21,11 @@ const istDay = (v: string | number) => new Date(new Date(v).getTime() + IST).toI
 /** Colour groups, as in the brief v2 calendar (mockup 13). */
 const GROUPS: { label: string; cls: string; kinds: string[] }[] = [
   { label: 'Meetings', cls: 'k-meet', kinds: ['Pre-bid', 'TEC'] },
-  { label: 'Deadlines', cls: 'k-dead', kinds: ['Bid closes', 'Clarification due'] },
-  { label: 'ATP / RA', cls: 'k-atp', kinds: ['ATP', 'Reverse auction', 'Matching offer due'] },
-  { label: 'Delivery', cls: 'k-del', kinds: ['Deliver by', 'Dispatch by'] },
-  { label: 'ePBG / renewals', cls: 'k-epbg', kinds: ['ePBG expires', 'Warranty ends'] },
-  { label: 'Other', cls: 'k-other', kinds: ['Bid opens', 'Representation due'] },
+  { label: 'Deadlines', cls: 'k-dead', kinds: ['Bid Closes', 'Clarification Due'] },
+  { label: 'ATP / RA', cls: 'k-atp', kinds: ['ATP', 'Reverse Auction', 'Matching Offer Due'] },
+  { label: 'Delivery', cls: 'k-del', kinds: ['Deliver By', 'Dispatch By'] },
+  { label: 'ePBG / renewals', cls: 'k-epbg', kinds: ['ePBG expires', 'Warranty Ends'] },
+  { label: 'Other', cls: 'k-other', kinds: ['Bid Opens', 'Representation Due'] },
 ];
 const kindClass = (k: string) => (k === 'Representation due' ? 'k-rep' : GROUPS.find((g) => g.kinds.includes(k))?.cls ?? 'k-other');
 

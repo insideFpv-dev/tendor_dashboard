@@ -10,12 +10,12 @@ import { announceSaved, Dialog, Footer } from './ui';
 /** Same keys and units as backend documents/spec-parser.ts SPEC_FIELDS. All are required. */
 export const SPEC_FIELDS: { key: SpecKey; label: string; unit: string }[] = [
   { key: 'rangeKm', label: 'Range', unit: 'km' },
-  { key: 'flightTimeMin', label: 'Flight time', unit: 'min' },
+  { key: 'flightTimeMin', label: 'Flight Time', unit: 'min' },
   { key: 'payloadKg', label: 'Payload', unit: 'kg' },
   { key: 'weightKg', label: 'Weight / MTOW', unit: 'kg' },
-  { key: 'altitudeM', label: 'Operating altitude', unit: 'm' },
-  { key: 'tempMinC', label: 'Min temperature', unit: '°C' },
-  { key: 'tempMaxC', label: 'Max temperature', unit: '°C' },
+  { key: 'altitudeM', label: 'Operating Altitude', unit: 'm' },
+  { key: 'tempMinC', label: 'Min Temperature', unit: '°C' },
+  { key: 'tempMaxC', label: 'Max Temperature', unit: '°C' },
 ];
 /** Shown as one row/tile: the operating temperature range. */
 const SINGLE = SPEC_FIELDS.filter((f) => f.key !== 'tempMinC' && f.key !== 'tempMaxC');
@@ -24,7 +24,7 @@ const SINGLE = SPEC_FIELDS.filter((f) => f.key !== 'tempMinC' && f.key !== 'temp
 export function specsMissing(specs: Specs | null | undefined): string[] {
   const empty = (k: SpecKey) => specs?.[k]?.value == null || specs?.[k]?.value === '';
   const out = SINGLE.filter(({ key }) => empty(key)).map((f) => f.label);
-  if (empty('tempMinC') || empty('tempMaxC')) out.push('Operating temperature');
+  if (empty('tempMinC') || empty('tempMaxC')) out.push('Operating Temperature');
   return out;
 }
 
@@ -92,7 +92,7 @@ export function SpecsCard({ t, reload }: { t: Pick<Tender, 'id' | 'specs' | 'spe
       setSpecs(r.specs);
       setStatus(r.specsStatus);
       setEditing(false);
-      announceSaved('Specs saved');
+      announceSaved('Specs Saved');
       reload?.();
     } catch (e) {
       setError((e as Error).message);
@@ -126,7 +126,7 @@ export function SpecsCard({ t, reload }: { t: Pick<Tender, 'id' | 'specs' | 'spe
         <span className="sp-grow" />
         {canEdit && status !== 'READING' && (
           <>
-            {!specs.edited && <button type="button" className="btn ghost sm" onClick={reread} title="Read the tech specification again"><IconRefresh className="i" stroke={1.8} /> Read again</button>}
+            {!specs.edited && <button type="button" className="btn ghost sm" onClick={reread} title="Read the tech specification again"><IconRefresh className="i" stroke={1.8} /> Read Again</button>}
             <button type="button" className="btn sm" onClick={startEdit}><IconPencil className="i" stroke={1.8} /> Edit</button>
           </>
         )}
@@ -148,7 +148,7 @@ export function SpecsCard({ t, reload }: { t: Pick<Tender, 'id' | 'specs' | 'spe
               </label>
             ))}
             <div className="sp-erow sp-temp">
-              <span className="sp-l">Operating temperature <span className="req-star">*</span></span>
+              <span className="sp-l">Operating Temperature<span className="req-star">*</span></span>
               <input className="cin" aria-label="Min temperature" inputMode="decimal" placeholder="Min" value={rows.tempMinC?.value ?? ''}
                 onChange={(e) => setRows({ ...rows, tempMinC: { ...rows.tempMinC, bound: '', value: e.target.value } })} />
               <span className="sp-to">to</span>

@@ -29,10 +29,10 @@ interface Data { asOf: string; can: { quoted: boolean; cost: boolean; order: boo
 const TABS = ['Overview', 'Bid & Evaluation', 'Sales Performance', 'Order & Delivery', 'Finance & Collections', 'Tender Records'] as const;
 type Tab = (typeof TABS)[number];
 const OUTCOMES = ['Open', 'Won', 'Lost', 'Passed', 'Cancelled'];
-const PRE_STAGES = ['Feasibility', 'Cost price', 'Apply on GeM', 'Pre-bid', 'TEC team', 'Competitors taking part', 'Clarifications and Qualifications', 'Reverse auction and final prices', 'Result'];
+const PRE_STAGES = ['Feasibility', 'Cost Price', 'Apply on GeM', 'Pre-bid', 'TEC Team', 'Competitors Taking Part', 'Clarifications and Qualifications', 'Reverse Auction and Final Prices', 'Result'];
 const ORDER_STAGES = ['Supply Order', 'Delivery', 'ATP', 'CRAC & Invoice', 'Payment', 'Warranty'];
-const BASIS: Record<string, string> = { uploaded: 'Bid uploaded', submitted: 'Bid submitted', resolved: 'Bid decided', so: 'Supply order issued', delivered: 'Delivery completed', invoice: 'Invoice recorded', paid: 'Fully paid' };
-const EXC: Record<string, string> = { bid: 'Bid closes in ≤ 7 days', delivery: 'Delivery overdue', payment: 'Payment overdue', epbg: 'ePBG expiry ≤ 60 days' };
+const BASIS: Record<string, string> = { uploaded: 'Bid Uploaded', submitted: 'Bid Submitted', resolved: 'Bid Decided', so: 'Supply Order Issued', delivered: 'Delivery Completed', invoice: 'Invoice Recorded', paid: 'Fully Paid' };
+const EXC: Record<string, string> = { bid: 'Bid Closes in ≤ 7 Days', delivery: 'Delivery Overdue', payment: 'Payment Overdue', epbg: 'ePBG expiry ≤ 60 days' };
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYMS = 86_400_000;
 
@@ -88,13 +88,13 @@ function rowset(a: Rec[], key: string | null, today: string) {
 }
 const ageBand = (due: string, today: string, lo: number, hi: number) => { const d = diff(today, due); return lo < 0 ? d <= 0 : d >= lo && d <= hi; };
 const DRILL_LABEL = (k: string) => ({
-  all: 'All records', pass: 'Feasible', submitted: 'Applied on GeM', qualified: 'Qualified at TEC', won: 'Won', decided: 'Won or lost', pipeline: 'Submitted, open',
-  orders: 'With a supply order', backlog: 'Not yet delivered', delivered: 'Delivered', ontime: 'Delivered on time', 'late-done': 'Delivered late', 'atp-pending': 'ATP pending',
-  invoiced: 'Invoiced', paid: 'Paid', outstanding: 'Invoice unpaid', closed: 'Passed or cancelled', ...EXC,
-} as Record<string, string>)[k] ?? (/^(submitted|resolved):\d{4}-\d{2}$/.test(k) ? `${k.startsWith('s') ? 'Submitted' : 'Won'} in ${MON[Number(k.slice(-2)) - 1]} ${k.slice(-7, -3)}` : null) ?? (k.startsWith('age:') ? `Overdue ${k.slice(4).replace('-1-0', 'not due').replace('-', '–')} days` : k.replace(/^openstage:/, 'Open at ').replace(/^(\w+):/, (_, f: string) => `${({ owner: 'PM', team: 'Team', customer: 'Customer', org: 'Organisation', stage: 'Stage', reason: 'Reason', outcome: 'Outcome' } as Record<string, string>)[f] ?? f}: `));
+  all: 'All Records', pass: 'Feasible', submitted: 'Applied on GeM', qualified: 'Qualified at TEC', won: 'Won', decided: 'Won or Lost', pipeline: 'Submitted, Open',
+  orders: 'With a Supply Order', backlog: 'Not Yet Delivered', delivered: 'Delivered', ontime: 'Delivered on Time', 'late-done': 'Delivered Late', 'atp-pending': 'ATP Pending',
+  invoiced: 'Invoiced', paid: 'Paid', outstanding: 'Invoice Unpaid', closed: 'Passed or Cancelled', ...EXC,
+} as Record<string, string>)[k] ?? (/^(submitted|resolved):\d{4}-\d{2}$/.test(k) ? `${k.startsWith('s') ? 'Submitted' : 'Won'} in ${MON[Number(k.slice(-2)) - 1]} ${k.slice(-7, -3)}` : null) ?? (k.startsWith('age:') ? `Overdue ${k.slice(4).replace('-1-0', 'not due').replace('-', '–')} days` : k.replace(/^openstage:/, 'Open At').replace(/^(\w+):/, (_, f: string) => `${({ owner: 'PM', team: 'Team', customer: 'Customer', org: 'Organisation', stage: 'Stage', reason: 'Reason', outcome: 'Outcome' } as Record<string, string>)[f] ?? f}: `));
 
 export default function ReportsPage() {
-  return <Suspense fallback={<div className="muted"><span className="spin" /> Loading reports…</div>}><Reports /></Suspense>;
+  return <Suspense fallback={<div className="muted"><span className="spin" /> Loading Reports…</div>}><Reports /></Suspense>;
 }
 
 function Reports() {
@@ -148,7 +148,7 @@ function Reports() {
   }, [all, f, today]);
 
   if (error) return <><ListHead title="Reports" /><div className="alert bad" role="alert">{error}</div></>;
-  if (!data) return <><ListHead title="Reports" /><div className="muted"><span className="spin" /> Loading reports…</div></>;
+  if (!data) return <><ListHead title="Reports" /><div className="muted"><span className="spin" /> Loading Reports…</div></>;
   const cv = data.can;
   const s = stats(a, today);
   const go = (key: string) => { setDrill(key); setTab('Tender Records'); setPage(0); window.scrollTo({ top: 0, behavior: 'smooth' }); };
@@ -157,11 +157,11 @@ function Reports() {
   const list = rowset(a, drill, today);
 
   const common: M[] = [
-    ['Submitted bids', s.submitted.length, `${a.length} bids uploaded`, 'submitted'],
-    ['Decided win rate', pct(s.won.length, s.won.length + s.lost.length), `${s.won.length} won · ${s.lost.length} lost`, 'decided'],
-    ['Won bid value', money(s.revenue), `${s.won.length} won bids`, 'won', 'green'],
-    ['Active bid pipeline', money(sum(s.pipeline, (r) => r.quoted), cv.quoted), `${s.pipeline.length} submitted, open`, 'pipeline'],
-    ['Open order book', money(sum(s.backlog, (r) => r.orderValue)), `${s.backlog.length} undelivered orders`, 'backlog'],
+    ['Submitted Bids', s.submitted.length, `${a.length} bids uploaded`, 'submitted'],
+    ['Decided Win Rate', pct(s.won.length, s.won.length + s.lost.length), `${s.won.length} won · ${s.lost.length} lost`, 'decided'],
+    ['Won Bid Value', money(s.revenue), `${s.won.length} won bids`, 'won', 'green'],
+    ['Active Bid Pipeline', money(sum(s.pipeline, (r) => r.quoted), cv.quoted), `${s.pipeline.length} submitted, open`, 'pipeline'],
+    ['Open Order Book', money(sum(s.backlog, (r) => r.orderValue)), `${s.backlog.length} undelivered orders`, 'backlog'],
     ['Receivables', money(s.outstanding, cv.payment), `${s.overdue.length} overdue invoices`, 'outstanding'],
   ];
   const trendPanel = (
@@ -172,7 +172,7 @@ function Reports() {
   );
   const exceptions = <Bars go={go} rows={Object.entries(EXC).map(([k, n]) => ({ n, v: a.filter((r) => exception(r, k, today)).length, key: k, color: k === 'delivery' || k === 'payment' ? '#C63B47' : '#BA914B' }))} />;
   const pipeline = <Bars go={go} rows={PRE_STAGES.map((n) => { const g = a.filter((r) => r.outcome === 'Open' && r.stage === n); const v = sum(g, (r) => r.quoted); return { n, v: cv.quoted ? v : g.length, label: cv.quoted ? `${g.length} · ${compact(v)}` : String(g.length), key: `openstage:${n}` }; }).filter((r) => r.label !== '0' && r.label !== '0 · ₹0')} />;
-  const ageing = <Bars go={go} rows={([['Not due', -1, 0], ['1–30 days', 1, 30], ['31–60 days', 31, 60], ['61–90 days', 61, 90], ['90+ days', 91, 99999]] as [string, number, number][]).map(([n, lo, hi], i) => {
+  const ageing = <Bars go={go} rows={([['Not Due', -1, 0], ['1–30 days', 1, 30], ['31–60 days', 31, 60], ['61–90 days', 61, 90], ['90+ days', 91, 99999]] as [string, number, number][]).map(([n, lo, hi], i) => {
     const v = sum(a.filter((r) => r.invoice && !r.paid && r.payDue && ageBand(r.payDue, today, lo, hi)), owed);
     return { n, v, label: money(v, cv.payment), key: `age:${lo}-${hi}`, color: i === 0 ? '#31845D' : '#C63B47' };
   })} />;
@@ -185,14 +185,14 @@ function Reports() {
     body = (
       <>
         <div className="rp-grid">{trendPanel}<Panel title="Tender Conversion" sub="Uploaded to won · selected cohort"><Funnel a={a} go={go} /></Panel></div>
-        <div className="rp-grid eq"><Panel title="Open Pipeline by Stage" sub={cv.quoted ? 'Quoted value · includes pre-submission bids' : 'Open bids'}>{pipeline}</Panel><Panel title="Needs Attention" sub="Click a row to see the bids">{exceptions}</Panel></div>
+        <div className="rp-grid eq"><Panel title="Open Pipeline by Stage" sub={cv.quoted ? 'Quoted Value · Includes Pre-Submission Bids' : 'Open Bids'}>{pipeline}</Panel><Panel title="Needs Attention" sub="Click a row to see the bids">{exceptions}</Panel></div>
         <div className="rp-grid eq"><Panel title="Sales Performance" sub="Won / decided bids">{group('owner')}</Panel><Panel title="Receivables Ageing" sub="Unpaid invoice balance by due date">{ageing}</Panel></div>
       </>
     );
   }
   if (tab === 'Bid & Evaluation') {
-    m = [common[0]!, common[1]!, ['TEC qualification', pct(a.filter((r) => r.qualified).length, s.submitted.length), 'Qualified / submitted', 'qualified'], ['Upload-to-win', pct(s.won.length, a.length), 'All uploaded bids', 'won'],
-      ['Tech decision time', days(s.decisionDays), 'Median upload to decision', 'pass'], ['Passed / cancelled', a.filter((r) => r.outcome === 'Passed' || r.outcome === 'Cancelled').length, 'Left out of the win rate', 'closed']];
+    m = [common[0]!, common[1]!, ['TEC Qualification', pct(a.filter((r) => r.qualified).length, s.submitted.length), 'Qualified / Submitted', 'qualified'], ['Upload-to-win', pct(s.won.length, a.length), 'All Uploaded Bids', 'won'],
+      ['Tech Decision Time', days(s.decisionDays), 'Median Upload to Decision', 'pass'], ['Passed / Cancelled', a.filter((r) => r.outcome === 'Passed' || r.outcome === 'Cancelled').length, 'Left Out of the Win Rate', 'closed']];
     body = (
       <>
         <div className="rp-grid">{trendPanel}<Panel title="Tender Conversion" sub="Cohort progress"><Funnel a={a} go={go} /></Panel></div>
@@ -204,7 +204,7 @@ function Reports() {
     );
   }
   if (tab === 'Sales Performance') {
-    m = [common[0]!, common[1]!, common[2]!, common[3]!, ['Average won value', s.won.length ? money(s.revenue / s.won.length) : '—', 'Per won bid', 'won'], ['Active customers', new Set(a.map((r) => r.customer)).size, 'In selected cohort', 'all']];
+    m = [common[0]!, common[1]!, common[2]!, common[3]!, ['Average Won Value', s.won.length ? money(s.revenue / s.won.length) : '—', 'Per Won Bid', 'won'], ['Active Customers', new Set(a.map((r) => r.customer)).size, 'In Selected Cohort', 'all']];
     body = (
       <>
         <div className="rp-grid eq"><Panel title="Sales PM Performance" sub="Click a person to see their bids">{group('owner')}</Panel><Panel title="Team Performance" sub="By the PM's role">{group('team')}</Panel></div>
@@ -215,8 +215,8 @@ function Reports() {
   if (tab === 'Order & Delivery') {
     const done = s.orders.filter((r) => r.delivered);
     const on = done.filter((r) => r.deliveryDue && r.delivered! <= r.deliveryDue);
-    m = [['Supply orders', s.orders.length, `${money(sum(s.orders, (r) => r.orderValue))} order value`, 'orders'], common[4]!, ['Delivered orders', done.length, 'Delivery marked done', 'delivered'],
-      ['On-time delivery', pct(on.length, done.length), 'Delivered orders only', 'ontime'], ['Overdue deliveries', s.late.length, 'Past approved deadline', 'delivery', 'red'], ['ATP pending', a.filter((r) => r.delivered && !r.atp).length, 'Delivered, acceptance pending', 'atp-pending']];
+    m = [['Supply Orders', s.orders.length, `${money(sum(s.orders, (r) => r.orderValue))} order value`, 'orders'], common[4]!, ['Delivered Orders', done.length, 'Delivery Marked Done', 'delivered'],
+      ['On-Time Delivery', pct(on.length, done.length), 'Delivered Orders Only', 'ontime'], ['Overdue Deliveries', s.late.length, 'Past Approved Deadline', 'delivery', 'red'], ['ATP Pending', a.filter((r) => r.delivered && !r.atp).length, 'Delivered, Acceptance Pending', 'atp-pending']];
     body = (
       <>
         <div className="rp-grid eq">
@@ -224,7 +224,7 @@ function Reports() {
           <Panel title="Needs Attention" sub="Deadline exceptions">{exceptions}</Panel>
         </div>
         <div className="rp-grid eq">
-          <Panel title="Delivery Performance" sub="On time against late, completed deliveries"><Bars go={go} rows={[{ n: 'On time', v: on.length, color: '#31845D', key: 'ontime' }, { n: 'Late', v: done.length - on.length, color: '#C63B47', key: 'late-done' }]} /></Panel>
+          <Panel title="Delivery Performance" sub="On time against late, completed deliveries"><Bars go={go} rows={[{ n: 'On Time', v: on.length, color: '#31845D', key: 'ontime' }, { n: 'Late', v: done.length - on.length, color: '#C63B47', key: 'late-done' }]} /></Panel>
           <Panel title="Open Order Book by PM" sub="Undelivered order value"><Bars go={go} rows={owners.map((n) => { const v = sum(s.backlog.filter((r) => r.owner === n), (r) => r.orderValue); return { n, v, label: money(v), key: `owner:${n}` }; }).filter((r) => r.v)} /></Panel>
         </div>
       </>
@@ -232,10 +232,10 @@ function Reports() {
   }
   if (tab === 'Finance & Collections') {
     const paidRows = a.filter((r) => r.paid && r.delivered);
-    m = [['Invoiced value', money(sum(s.invoiced, (r) => r.orderValue), cv.payment), `${s.invoiced.length} invoices`, 'invoiced'], ['Payments received', money(s.received, cv.payment), 'Against recorded invoices', 'paid', 'green'], common[5]!,
-      ['Overdue balance', money(sum(s.overdue, owed), cv.payment), `${s.overdue.length} invoices`, 'payment', 'red'],
-      ['Gross bid margin', cv.cost ? (s.margin == null ? '—' : `${s.margin.toFixed(1)}%`) : '—', cv.cost ? 'Average on won bids' : 'Needs cost access', 'won'],
-      ['Delivery to payment', days(avg(paidRows.map((r) => diff(r.paid!, r.delivered!)))), 'Average · paid orders', 'paid']];
+    m = [['Invoiced Value', money(sum(s.invoiced, (r) => r.orderValue), cv.payment), `${s.invoiced.length} invoices`, 'invoiced'], ['Payments Received', money(s.received, cv.payment), 'Against Recorded Invoices', 'paid', 'green'], common[5]!,
+      ['Overdue Balance', money(sum(s.overdue, owed), cv.payment), `${s.overdue.length} invoices`, 'payment', 'red'],
+      ['Gross Bid Margin', cv.cost ? (s.margin == null ? '—' : `${s.margin.toFixed(1)}%`) : '—', cv.cost ? 'Average on Won Bids' : 'Needs Cost Access', 'won'],
+      ['Delivery to Payment', days(avg(paidRows.map((r) => diff(r.paid!, r.delivered!)))), 'Average · Paid Orders', 'paid']];
     const custs = [...new Set(s.invoiced.map((r) => r.customer))].map((n) => ({ n, v: sum(s.invoiced.filter((r) => r.customer === n && !r.paid), owed), key: `customer:${n}` })).filter((r) => r.v).sort((x, y) => y.v - x.v).slice(0, 8);
     body = (
       <>
@@ -251,7 +251,7 @@ function Reports() {
   return (
     <div className="rp">
       <ListHead title="Reports" sub="Performance, bottlenecks and cash across the tender lifecycle">
-        <button type="button" className="btn" onClick={() => setDefs(true)}>Metric definitions</button>
+        <button type="button" className="btn" onClick={() => setDefs(true)}>Metric Definitions</button>
         {can('act_export.view') && <button type="button" className="btn pri" onClick={() => exportCsv(list, drill)}>↓ Export CSV</button>}
       </ListHead>
 
@@ -261,10 +261,10 @@ function Reports() {
 
       <div className="rp-filters2">
         <div className="rp-fl">
-          <Sel label="Period · cohort" value={f.period} onChange={set('period')} opts={[['12', 'Last 12 months'], ['6', 'Last 6 months'], ['3', 'Last 3 months'], ['fy', `FY ${fyLabel(today)} to date`], ['all', 'All dates'], ['custom', 'Custom dates']]} />
+          <Sel label="Period · cohort" value={f.period} onChange={set('period')} opts={[['12', 'Last 12 Months'], ['6', 'Last 6 Months'], ['3', 'Last 3 Months'], ['fy', `FY ${fyLabel(today)} to date`], ['all', 'All Dates'], ['custom', 'Custom Dates']]} />
           <Sel label="Sales PM" value={f.owner} onChange={set('owner')} opts={[['', 'All PMs'], ...owners.map((o) => [o, o] as [string, string])]} />
           <div className="rp-fb">
-            <button type="button" className="btn sm" onClick={() => setMore(!more)}>{more ? 'Fewer filters ▴' : 'More filters ▾'}</button>
+            <button type="button" className="btn sm" onClick={() => setMore(!more)}>{more ? 'Fewer Filters ▴' : 'More Filters ▾'}</button>
             <button type="button" className="linkish" onClick={() => { setF({ ...f, period: '12', owner: '', basis: 'uploaded', team: '', stage: '', outcome: '', value: '', ra: '', exc: '', q: '' }); setDrill(null); setPage(0); }}>Reset</button>
           </div>
         </div>
@@ -277,18 +277,18 @@ function Reports() {
         {more && (
           <div className="rp-fl">
             <Sel label="Date basis" value={f.basis} onChange={set('basis')} opts={Object.entries(BASIS)} />
-            <Sel label="Team" value={f.team} onChange={set('team')} opts={[['', 'All teams'], ...teams.map((t) => [t, t] as [string, string])]} />
-            <Sel label="Current stage" value={f.stage} onChange={set('stage')} opts={[['', 'All stages'], ...stages.map((t) => [t, t] as [string, string])]} />
-            <Sel label="Bid outcome" value={f.outcome} onChange={set('outcome')} opts={[['', 'All outcomes'], ...OUTCOMES.map((t) => [t, t] as [string, string])]} />
-            {cv.quoted && <Sel label="Bid value" value={f.value} onChange={set('value')} opts={[['', 'All values'], ['small', 'Below ₹10 L'], ['mid', '₹10 L–₹1 Cr'], ['large', '₹1 Cr and above'], ['missing', 'Value not recorded']]} />}
-            <Sel label="Reverse auction" value={f.ra} onChange={set('ra')} opts={[['', 'All'], ['Yes', 'Applicable'], ['No', 'Not applicable']]} />
+            <Sel label="Team" value={f.team} onChange={set('team')} opts={[['', 'All Teams'], ...teams.map((t) => [t, t] as [string, string])]} />
+            <Sel label="Current stage" value={f.stage} onChange={set('stage')} opts={[['', 'All Stages'], ...stages.map((t) => [t, t] as [string, string])]} />
+            <Sel label="Bid outcome" value={f.outcome} onChange={set('outcome')} opts={[['', 'All Outcomes'], ...OUTCOMES.map((t) => [t, t] as [string, string])]} />
+            {cv.quoted && <Sel label="Bid value" value={f.value} onChange={set('value')} opts={[['', 'All Values'], ['small', 'Below ₹10 L'], ['mid', '₹10 L–₹1 Cr'], ['large', '₹1 Cr and above'], ['missing', 'Value Not Recorded']]} />}
+            <Sel label="Reverse auction" value={f.ra} onChange={set('ra')} opts={[['', 'All'], ['Yes', 'Applicable'], ['No', 'Not Applicable']]} />
             <Sel label="Exception" value={f.exc} onChange={set('exc')} opts={[['', 'All'], ...Object.entries(EXC)]} />
             <div className="rp-f wide"><label htmlFor="rp-q">Search</label><input id="rp-q" placeholder="Bid no., order no., customer" value={f.q} onChange={(e) => set('q')(e.target.value)} /></div>
           </div>
         )}
         <div className="rp-meta">
           <span>{a.length} of {all.length} bids</span><span>· Date basis: {BASIS[f.basis]}</span>
-          {chips.map((k) => <button key={k} type="button" className="rp-chip" onClick={() => set(k)('')}>{k === 'exc' ? EXC[f.exc] : k === 'value' ? 'Value band' : f[k]} ×</button>)}
+          {chips.map((k) => <button key={k} type="button" className="rp-chip" onClick={() => set(k)('')}>{k === 'exc' ? EXC[f.exc] : k === 'value' ? 'Value Band' : f[k]} ×</button>)}
         </div>
       </div>
 
@@ -296,7 +296,7 @@ function Reports() {
         <section className="rp-panel">
           <div className="rp-ph">
             <div><h2>{drill ? DRILL_LABEL(drill) : 'Tender Records'}</h2><p>{list.length} matching bid{list.length === 1 ? '' : 's'}</p></div>
-            {drill ? <button type="button" className="linkish" onClick={() => { setDrill(null); setPage(0); }}>Clear drill-down ×</button> : <span className="muted" style={{ fontSize: 12 }}>Click a row for details</span>}
+            {drill ? <button type="button" className="linkish" onClick={() => { setDrill(null); setPage(0); }}>Clear Drill-Down ×</button> : <span className="muted" style={{ fontSize: 12 }}>Click a Row for Details</span>}
           </div>
           <Records list={list} page={page} setPage={setPage} onOpen={setOpen} money={money} />
         </section>
@@ -359,7 +359,7 @@ function Sel({ label, value, onChange, opts }: { label: string; value: string; o
 }
 
 function Bars({ rows, go }: { rows: { n: string; v: number; label?: string; key?: string; color?: string }[]; go: (k: string) => void }) {
-  if (!rows.length) return <div className="rp-empty">No matching bids</div>;
+  if (!rows.length) return <div className="rp-empty">No Matching Bids</div>;
   const max = Math.max(1, ...rows.map((r) => r.v));
   return (
     <div className="rp-rows">
@@ -433,14 +433,14 @@ function GroupTable({ a, k, go, money, today }: { a: Rec[]; k: 'owner' | 'team' 
   return (
     <div className="rp-tw">
       <table className="rp-table">
-        <thead><tr><th>{head}</th><th className="num">Submitted</th><th className="num">Won</th><th className="num">Win rate</th><th className="num">Won value</th></tr></thead>
+        <thead><tr><th>{head}</th><th className="num">Submitted</th><th className="num">Won</th><th className="num">Win Rate</th><th className="num">Won Value</th></tr></thead>
         <tbody>
           {keys.length ? keys.map(({ key, s }) => (
             <tr key={key} className="click" onClick={() => go(`${k}:${key}`)}>
               <td><span className="linkish">{key}</span></td><td className="num">{s.submitted.length}</td><td className="num">{s.won.length}</td>
               <td className="num">{pct(s.won.length, s.won.length + s.lost.length)}</td><td className="num">{money(s.revenue)}</td>
             </tr>
-          )) : <tr><td colSpan={5} className="rp-empty">No matching bids</td></tr>}
+          )) : <tr><td colSpan={5} className="rp-empty">No Matching Bids</td></tr>}
         </tbody>
       </table>
     </div>
@@ -457,7 +457,7 @@ function Records({ list, page, setPage, onOpen, money }: { list: Rec[]; page: nu
     <>
       <div className="rp-tw tall">
         <table className="rp-table">
-          <thead><tr><th>Bid</th><th>Customer</th><th>Sales PM</th><th>Current stage</th><th>Outcome</th><th className="num">Value</th><th>Bid closes</th><th className="r">Action</th></tr></thead>
+          <thead><tr><th>Bid</th><th>Customer</th><th>Sales PM</th><th>Current Stage</th><th>Outcome</th><th className="num">Value</th><th>Bid Closes</th><th className="r">Action</th></tr></thead>
           <tbody>
             {part.length ? part.map((r) => (
               <tr key={r.id} className="click" onClick={() => onOpen(r)}>
@@ -468,7 +468,7 @@ function Records({ list, page, setPage, onOpen, money }: { list: Rec[]; page: nu
                 <td className="num">{value(r) ? money(value(r)) : '—'}</td><td>{fmt(r.close)}</td>
                 <td className="r"><button type="button" className="linkish" onClick={(e) => { e.stopPropagation(); onOpen(r); }}>View<Arr up /></button></td>
               </tr>
-            )) : <tr><td colSpan={8} className="rp-empty">No matching bids</td></tr>}
+            )) : <tr><td colSpan={8} className="rp-empty">No Matching Bids</td></tr>}
           </tbody>
         </table>
       </div>
@@ -488,27 +488,27 @@ function RecordDrawer({ r, money, cv, onClose, onDrill }: { r: Rec; money: (n: n
     ['Customer', r.customerId ? <Link key="c" href={`/customers?id=${r.customerId}`}>{r.customer}</Link> : r.customer],
     ['Organisation', drillBtn(r.org, `org:${r.org}`)], ['Item', r.category], ['Quantity', r.quantity ?? '—'],
     ['Sales PM', drillBtn(r.owner, `owner:${r.owner}`)], ['Team', drillBtn(r.team, `team:${r.team}`)],
-    ['Current stage', drillBtn(r.stage, `stage:${r.stage}`)], ['Outcome', drillBtn(r.outcome, `outcome:${r.outcome}`)],
-    ['Uploaded', fmt(r.uploaded)], ['Bid closes', fmt(r.close)], ['Applied on GeM', fmt(r.submitted)], ['Decided', fmt(r.resolved)],
-    ['Quoted value', r.quoted != null ? inr(r.quoted) : cv.quoted ? '—' : 'No access'], ['Won value', r.won != null ? inr(r.won) : '—'],
+    ['Current Stage', drillBtn(r.stage, `stage:${r.stage}`)], ['Outcome', drillBtn(r.outcome, `outcome:${r.outcome}`)],
+    ['Uploaded', fmt(r.uploaded)], ['Bid Closes', fmt(r.close)], ['Applied on GeM', fmt(r.submitted)], ['Decided', fmt(r.resolved)],
+    ['Quoted Value', r.quoted != null ? inr(r.quoted) : cv.quoted ? '—' : 'No Access'], ['Won Value', r.won != null ? inr(r.won) : '—'],
     ...(cv.cost ? [['Margin', r.marginPct != null ? `${r.marginPct}%` : '—'] as [string, React.ReactNode]] : []),
-    ['Supply order', r.orderId ? <Link key="o" className="mono" href={`/orders/${r.orderId}`}>{r.orderNo ?? 'Open'}</Link> : '—'],
-    ['Delivery deadline', fmt(r.deliveryDue)], ['Delivered', fmt(r.delivered)], ['ATP completed', fmt(r.atp)],
-    ['Invoice', fmt(r.invoice)], ['Payment due', fmt(r.payDue)], ['Paid', fmt(r.paid)],
+    ['Supply Order', r.orderId ? <Link key="o" className="mono" href={`/orders/${r.orderId}`}>{r.orderNo ?? 'Open'}</Link> : '—'],
+    ['Delivery Deadline', fmt(r.deliveryDue)], ['Delivered', fmt(r.delivered)], ['ATP Completed', fmt(r.atp)],
+    ['Invoice', fmt(r.invoice)], ['Payment Due', fmt(r.payDue)], ['Paid', fmt(r.paid)],
     ['Received', r.received != null ? money(r.received, cv.payment) : '—'], ['ePBG valid until', fmt(r.epbg)],
-    ['Loss / pass reason', r.reason ? <span key="rr" className={r.outcome === 'Passed' ? 'reason-red' : ''}>{drillBtn(r.reason, `reason:${r.reason}`)}</span> : '—'],
+    ['Loss / Pass Reason', r.reason ? <span key="rr" className={r.outcome === 'Passed' ? 'reason-red' : ''}>{drillBtn(r.reason, `reason:${r.reason}`)}</span> : '—'],
   ];
   return (
     <div className="bp-ov" onClick={onClose}>
       <aside className="bp-drawer" role="dialog" aria-modal="true" aria-label={`Bid ${r.bidNo}`} onClick={(e) => e.stopPropagation()}>
         <div className="bp-dh">
-          <div><div className="bp-eyebrow">Tender record</div><h2 className="mono" style={{ margin: '2px 0 0' }}>{r.bidNo}</h2><span className="muted">{r.customer} · {r.category}</span></div>
+          <div><div className="bp-eyebrow">Tender Record</div><h2 className="mono" style={{ margin: '2px 0 0' }}>{r.bidNo}</h2><span className="muted">{r.customer} · {r.category}</span></div>
           <button type="button" className="btn ghost sm" onClick={onClose} aria-label="Close">×</button>
         </div>
         <div className="bp-db">
           <div className="row" style={{ marginBottom: 14, gap: 8 }}>
-            <Link className="btn pri sm" href={`/tenders/${r.id}`}>Open bid<Arr up /></Link>
-            {r.orderId && <Link className="btn sm" href={`/orders/${r.orderId}`}>Open supply order<Arr up /></Link>}
+            <Link className="btn pri sm" href={`/tenders/${r.id}`}>Open Bid<Arr up /></Link>
+            {r.orderId && <Link className="btn sm" href={`/orders/${r.orderId}`}>Open Supply Order<Arr up /></Link>}
             {r.customerId && <Link className="btn sm" href={`/customers?id=${r.customerId}`}>Customer<Arr up /></Link>}
           </div>
           <div className="so-grid two">{facts.map(([l, v]) => <div key={l} className="so-fact"><span>{l}</span><b>{v}</b></div>)}</div>
@@ -521,16 +521,16 @@ function RecordDrawer({ r, money, cv, onClose, onDrill }: { r: Rec; money: (n: n
 
 function Definitions({ onClose }: { onClose: () => void }) {
   const d: [string, string][] = [
-    ['Date basis', 'Which date puts a bid in the selected period (default: uploaded). Bids without that date are left out.'],
-    ['Decided win rate', 'Won ÷ (won + lost). Open, passed (no-bid) and cancelled bids are left out.'],
-    ['Active bid pipeline', 'Quoted value of bids applied on GeM that are still open.'],
-    ['Won bid value', 'Supply order value, or our final price when there is no order yet.'],
-    ['Open order book', 'Value of supply orders whose delivery is not marked done.'],
+    ['Date Basis', 'Which date puts a bid in the selected period (default: uploaded). Bids without that date are left out.'],
+    ['Decided Win Rate', 'Won ÷ (won + lost). Open, passed (no-bid) and cancelled bids are left out.'],
+    ['Active Bid Pipeline', 'Quoted value of bids applied on GeM that are still open.'],
+    ['Won Bid Value', 'Supply order value, or our final price when there is no order yet.'],
+    ['Open Order Book', 'Value of supply orders whose delivery is not marked done.'],
     ['Receivables', 'Invoiced order value minus payments received, for unpaid invoices.'],
     ['Ageing', 'Days past the expected payment date (invoice date + 30 days when not recorded).'],
-    ['On-time delivery', 'Delivered by the approved deadline (latest approved extension) ÷ delivered orders.'],
-    ['Gross bid margin', 'Average of (final price − cost price) ÷ final price on won bids. Cost access only.'],
-    ['TEC qualification', 'Bids qualified at the TEC ÷ bids applied on GeM.'],
+    ['On-Time Delivery', 'Delivered by the approved deadline (latest approved extension) ÷ delivered orders.'],
+    ['Gross Bid Margin', 'Average of (final price − cost price) ÷ final price on won bids. Cost access only.'],
+    ['TEC Qualification', 'Bids qualified at the TEC ÷ bids applied on GeM.'],
   ];
   return (
     <div className="bp-ov" onClick={onClose}>

@@ -19,13 +19,13 @@ interface LogRow { id: string; action: string; actor: string; roleName: string |
 type Scope = 'ALL' | 'STAGE' | 'ASSIGNED' | 'OWN';
 const SCOPE_KEY = { ALL: 'tenders.view', OWN: 'tenders.own_only', ASSIGNED: 'tenders.assigned' } as const;
 const SCOPES: { value: Scope; label: string; help: string }[] = [
-  { value: 'ALL', label: 'All records', help: 'Every bid and order, whoever owns it.' },
-  { value: 'STAGE', label: 'Own, plus any at their steps', help: 'Bids they own or are part of, plus any bid waiting at a step this role can edit (e.g. Tech Manager sees every bid waiting for feasibility).' },
-  { value: 'ASSIGNED', label: 'Items assigned to them', help: 'Only Tech desk items assigned to them, plus bids they are part of. Unassigned items stay with the Tech Manager.' },
-  { value: 'OWN', label: 'Own and team member', help: 'Only bids and orders where they are owner or a team member. Two people in this role can’t see each other’s bids.' },
+  { value: 'ALL', label: 'All Records', help: 'Every bid and order, whoever owns it.' },
+  { value: 'STAGE', label: 'Own, Plus Any at Their Steps', help: 'Bids they own or are part of, plus any bid waiting at a step this role can edit (e.g. Tech Manager sees every bid waiting for feasibility).' },
+  { value: 'ASSIGNED', label: 'Items Assigned to Them', help: 'Only Tech desk items assigned to them, plus bids they are part of. Unassigned items stay with the Tech Manager.' },
+  { value: 'OWN', label: 'Own and Team Member', help: 'Only bids and orders where they are owner or a team member. Two people in this role can’t see each other’s bids.' },
 ];
 const scopeOf = (keys: Set<string>): Scope => (keys.has(SCOPE_KEY.ALL) ? 'ALL' : keys.has(SCOPE_KEY.OWN) ? 'OWN' : keys.has(SCOPE_KEY.ASSIGNED) ? 'ASSIGNED' : 'STAGE');
-const GROUPS = ['Bid flow', 'Orders', 'Records', 'Special actions', 'Admin'];
+const GROUPS = ['Bid Flow', 'Orders', 'Records', 'Special Actions', 'Admin'];
 /** "Bid flow" → "Bid Flow" (headers in title case) */
 const tcase = (g: string) => g.replace(/\b\w/g, (c) => c.toUpperCase());
 const ACTION_LABEL: Record<string, string> = {
@@ -41,7 +41,7 @@ function cell(m: ModuleDef, r: Role): [string, string] {
   if (m.key === 'employee_docs') {
     if (k.has('employee_docs.edit')) return ['Full', 'c-full'];
     if (k.has('employee_docs.view')) return ['View', 'c-view'];
-    return k.has('entry_pass.view') ? ['Send only', 'c-send'] : ['—', 'c-none'];
+    return k.has('entry_pass.view') ? ['Send Only', 'c-send'] : ['—', 'c-none'];
   }
   const own = scope === 'OWN' ? ' own' : '';
   if (m.edit && k.has(`${m.key}.edit`)) return scope === 'ASSIGNED' ? ['Assigned', 'c-asg'] : [`Edit${['customers', 'competitors', 'company_docs'].includes(m.key) ? '' : own}`, own && !['customers', 'competitors', 'company_docs'].includes(m.key) ? 'c-own' : 'c-edit'];
@@ -89,7 +89,7 @@ export default function RolesPage() {
 
   if (!can('users.view')) return <div className="alert bad">You do not have access to roles.</div>;
   if (error) return <div className="alert bad" role="alert">{error}</div>;
-  if (!roles) return <div className="muted"><span className="spin" /> Loading roles…</div>;
+  if (!roles) return <div className="muted"><span className="spin" /> Loading Roles…</div>;
 
   const role = roles.find((r) => r.id === selected) ?? (selected === 'new' ? null : undefined);
   if (selected && role !== undefined) {
@@ -99,7 +99,7 @@ export default function RolesPage() {
 
   const counted = modules.filter((m) => m.group !== 'Special actions');
   const access = (r: Role) => {
-    if (r.locked) return 'Full access';
+    if (r.locked) return 'Full Access';
     const k = new Set(r.permissionKeys);
     const n = counted.filter((m) => k.has(`${m.key}.view`)).length;
     return `${SCOPES.find((x) => x.value === scopeOf(k))!.label} · ${n} of ${counted.length} areas`;
@@ -204,7 +204,7 @@ function PermGroup({ title, mods, on, toggle, disabled }: { title: string; mods:
               {m.edit && on(`${m.key}.view`) && (
                 <label className="sp-chk sp-sub">
                   <input type="checkbox" disabled={disabled} checked={on(`${m.key}.edit`)} onChange={(e) => toggle(`${m.key}.edit`, e.target.checked)} />
-                  <span>Can edit<small>{m.edit}</small></span>
+                  <span>Can Edit<small>{m.edit}</small></span>
                 </label>
               )}
             </li>
@@ -272,7 +272,7 @@ function RoleDetail({ role, modules, admin, onBack, onSaved, onDeleted, onViewAs
       : { name: name.trim(), description: description.trim() || undefined, permissionKeys: [...keys], twoFactor, sessionHours: Number(hours) };
     try {
       const r = isNew ? await api<{ id: string }>('/roles', { body }) : await api<{ id: string }>(`/roles/${role!.id}`, { method: 'PATCH', body });
-      announceSaved(isNew ? 'Role created' : 'Role saved');
+      announceSaved(isNew ? 'Role Created' : 'Role Saved');
       onSaved(r.id);
     } catch (e) {
       setError((e as Error).message);
@@ -298,11 +298,11 @@ function RoleDetail({ role, modules, admin, onBack, onSaved, onDeleted, onViewAs
   const on = (k: string) => (locked && !copy) || keys.has(k);
   const vis = (k: string, hidden = 'Hidden'): [string, string] => (on(k) ? ['Visible', 'st-green'] : [hidden, 'st-red']);
   const field: [string, [string, string]][] = [
-    ['Cost price, BOM cost, margin', vis('costing.view')],
-    ['Quoted and final prices', on('final_prices.view') ? (scope === 'OWN' ? ['Own only', 'st-orange'] : ['Visible', 'st-green']) : ['Hidden', 'st-red']],
-    ['Customer phone numbers', vis('customers.view')],
-    ['Aadhaar files', on('employee_docs.view') ? ['Visible', 'st-green'] : on('entry_pass.view') ? ['Send only', 'st-orange'] : ['Hidden', 'st-red']],
-    ['Payment amounts and UTR', on('payment.edit') ? ['Edit', 'st-green'] : on('payment.view') ? ['Read only', 'st-grey'] : ['Hidden', 'st-red']],
+    ['Cost Price, BOM Cost, Margin', vis('costing.view')],
+    ['Quoted and Final Prices', on('final_prices.view') ? (scope === 'OWN' ? ['Own Only', 'st-orange'] : ['Visible', 'st-green']) : ['Hidden', 'st-red']],
+    ['Customer Phone Numbers', vis('customers.view')],
+    ['Aadhaar Files', on('employee_docs.view') ? ['Visible', 'st-green'] : on('entry_pass.view') ? ['Send Only', 'st-orange'] : ['Hidden', 'st-red']],
+    ['Payment Amounts and UTR', on('payment.edit') ? ['Edit', 'st-green'] : on('payment.view') ? ['Read Only', 'st-grey'] : ['Hidden', 'st-red']],
   ];
   const groupMods = (g: string) => modules.filter((m) => m.group === g);
   const title = isNew ? (copy ? `Copy of ${role?.name}` : 'Add Role') : role!.name;
@@ -312,7 +312,7 @@ function RoleDetail({ role, modules, admin, onBack, onSaved, onDeleted, onViewAs
     <div className="sp-page">
       {dirty && canSave && (
         <div className="sp-savebar" role="region" aria-label="Unsaved changes">
-          <span>Unsaved changes</span>
+          <span>Unsaved Changes</span>
           <div className="row">
             <button type="button" className="btn" onClick={discard} disabled={busy}>Discard</button>
             <button type="button" className="btn pri" disabled={busy || name.trim().length < 2} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
@@ -345,7 +345,7 @@ function RoleDetail({ role, modules, admin, onBack, onSaved, onDeleted, onViewAs
           </section>
 
           <section className="sp-card p0">
-            <div className="sp-card-h"><h2>Permissions</h2>{locked && !copy && <span className="muted">Admin always has every permission</span>}</div>
+            <div className="sp-card-h"><h2>Permissions</h2>{locked && !copy && <span className="muted">Admin Always Has Every Permission</span>}</div>
             {[...GROUPS].map((g) => {
               const mods = groupMods(g);
               return mods.length ? <PermGroup key={g} title={tcase(g)} mods={mods} on={on} toggle={toggle} disabled={!editable} /> : null;
@@ -373,7 +373,7 @@ function RoleDetail({ role, modules, admin, onBack, onSaved, onDeleted, onViewAs
           <section className="sp-card">
             <h2>Login</h2>
             <div className="sp-inline">
-              <label htmlFor="sh">Sign out after</label>
+              <label htmlFor="sh">Sign Out After</label>
               <span><input id="sh" type="number" min={1} max={720} disabled={!admin} value={hours} onChange={(e) => setHours(e.target.value)} /> hours</span>
             </div>
           </section>

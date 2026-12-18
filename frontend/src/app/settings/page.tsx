@@ -27,7 +27,7 @@ const GROUPS: { title: string; intro: string; keys: string[]; test?: 'calendar' 
     intro: 'The supply order’s final BOM comes from a Deliverables BOM. Needs ERPNEXT_API_KEY and ERPNEXT_API_SECRET in backend/.env.',
     keys: ['ERP_ENABLED', 'ERP_WRITE_BACK', 'ERP_SECTION_FIELD', 'ERP_BID_NO_FIELD', 'ERP_CUSTOMER_FIELD'],
   },
-  { title: 'Canva and links', intro: 'The acceptance letter format, and the dashboard address used in invite links.', keys: ['CANVA_ACCEPTANCE_TEMPLATE_URL', 'APP_URL'] },
+  { title: 'Canva and Links', intro: 'The acceptance letter format, and the dashboard address used in invite links.', keys: ['CANVA_ACCEPTANCE_TEMPLATE_URL', 'APP_URL'] },
   {
     title: 'Daily Summary Email', test: 'summary',
     intro: 'Every working day: counts, bids closing in 3 days, items stuck with Tech, this week’s TECs, ATPs and ePBGs, and money. Each person only sees what their role allows; empty emails aren’t sent.',
@@ -52,7 +52,7 @@ export default function SettingsPage() {
   }, [data]);
 
   if (error) return <div className="alert bad">{error}</div>;
-  if (!data) return <div className="muted"><span className="spin" /> Loading settings…</div>;
+  if (!data) return <div className="muted"><span className="spin" /> Loading Settings…</div>;
   const byKey = new Map(data.settings.map((s) => [s.key, s]));
   const changed = data.settings.filter((s) => values[s.key] !== s.value);
 
@@ -140,7 +140,7 @@ export default function SettingsPage() {
             {g.test && edit && (
               <div className="row">
                 <button type="button" className="btn sm" disabled={!!busy} onClick={() => run(g.test!)}>
-                  {busy === g.test ? <span className="spin" /> : <IconPlugConnected className="i" stroke={1.8} />} {g.test === 'summary' ? 'Send me today’s summary' : 'Test connection'}
+                  {busy === g.test ? <span className="spin" /> : <IconPlugConnected className="i" stroke={1.8} />} {g.test === 'summary' ? 'Send Me Today’s Summary' : 'Test Connection'}
                 </button>
                 {g.test === 'calendar' && data.calendar.enabled && data.calendar.pending > 0 && (
                   <button type="button" className="btn sm" disabled={!!busy} onClick={() => run('retry')}>{busy === 'retry' && <span className="spin" />} Send waiting invites</button>
@@ -159,7 +159,7 @@ export default function SettingsPage() {
       <div className="card">
         <h2>Setting Up the Connections</h2>
         <details>
-          <summary>Google Calendar (service account)</summary>
+          <summary>Google Calendar (Service Account)</summary>
           <ol className="howto">
             <li>In Google Cloud, create a service account and a JSON key; turn on the Google Calendar API for the project.</li>
             <li>In Google Admin → Security → API controls → Domain-wide delegation, add the service account’s client ID with the scope <code>https://www.googleapis.com/auth/calendar.events</code>.</li>
@@ -168,7 +168,7 @@ export default function SettingsPage() {
           </ol>
         </details>
         <details>
-          <summary>ERPNext (API user)</summary>
+          <summary>ERPNext (API User)</summary>
           <ol className="howto">
             <li>In ERPNext, create a user for the dashboard with read access to BOM (and to the Deliverables BOMs), and write access only to the bid no. and customer fields.</li>
             <li>On that user: API Access → Generate keys. Add <code>ERPNEXT_URL</code>, <code>ERPNEXT_API_KEY</code> and <code>ERPNEXT_API_SECRET</code> to backend/.env, then restart.</li>
@@ -182,7 +182,7 @@ export default function SettingsPage() {
 }
 
 function ConnState({ configured, enabled }: { configured: boolean; enabled: boolean }) {
-  if (!configured) return <span className="tag warn">Keys not in .env</span>;
+  if (!configured) return <span className="tag warn">Keys Not in .env</span>;
   return enabled ? <span className="tag good">On</span> : <span className="tag">Off</span>;
 }
 
@@ -206,10 +206,10 @@ function Transit({ rows, edit, onChanged }: { rows: Data['transit']; edit: boole
   }
   return (
     <div className="card">
-      <h2>Transit Days from Surat <small>Dispatch by = deliver by − transit days. A city is used first, then its state.</small></h2>
+      <h2>Transit Days from Surat<small>Dispatch by = deliver by − transit days. A city is used first, then its state.</small></h2>
       <div className="tw">
         <table>
-          <thead><tr><th>City or state</th><th className="num">Days</th><th style={{ width: 60 }} /></tr></thead>
+          <thead><tr><th>City or State</th><th className="num">Days</th><th style={{ width: 60 }} /></tr></thead>
           <tbody>
             {!rows.length && <tr><td colSpan={3} className="muted">No places yet. Orders to places not listed get no dispatch-by date.</td></tr>}
             {rows.map((r) => (
@@ -223,7 +223,7 @@ function Transit({ rows, edit, onChanged }: { rows: Data['transit']; edit: boole
         <div className="row" style={{ marginTop: 14, alignItems: 'flex-end' }}>
           <Field label="City or state" value={place} onChange={setPlace} error={placeError(place)} maxLength={80} />
           <Field label="Days" type="number" min={0} max={60} value={days} onChange={setDays} />
-          <button type="button" className="btn" disabled={!place.trim() || !!placeError(place) || days === '' || Number(days) < 0 || Number(days) > 60} onClick={add}>Add or update</button>
+          <button type="button" className="btn" disabled={!place.trim() || !!placeError(place) || days === '' || Number(days) < 0 || Number(days) > 60} onClick={add}>Add or Update</button>
         </div>
       )}
       {error && <div className="alert bad" style={{ marginTop: 10 }}>{error}</div>}
@@ -235,7 +235,7 @@ interface Rule {
   event: string; label: string; escalateHint: string | null; canEscalate: boolean; hasOffsets: boolean;
   offsets: string; recipients: string[]; enabled: boolean; escalateAfterHours: number | null; escalateTo: string[];
 }
-const WHO: Record<string, string> = { DEFAULT: 'People on the bid', ADMIN: 'Admin', MANAGERS: 'Managers', ACCOUNTS: 'Accounts', HR: 'HR' };
+const WHO: Record<string, string> = { DEFAULT: 'People on the Bid', ADMIN: 'Admin', MANAGERS: 'Managers', ACCOUNTS: 'Accounts', HR: 'HR' };
 
 /** Settings → Reminders: per event, when (e.g. 3d,1d,6h), who, and escalation (brief v2, Part F 4). */
 /** Admin only: bids deleted for good (the bid and its files are gone; this record stays). */
@@ -250,7 +250,7 @@ function DeletedBids() {
       ) : (
         <div style={{ overflowX: 'auto' }}>
           <table className="lv-table">
-            <thead><tr><th>Bid number</th><th>Customer</th><th>Deleted by</th><th>When</th><th className="num">Files removed</th></tr></thead>
+            <thead><tr><th>Bid Number</th><th>Customer</th><th>Deleted By</th><th>When</th><th className="num">Files Removed</th></tr></thead>
             <tbody>{data.map((r) => <tr key={r.id}><td>{r.bidNo}</td><td>{r.customerName ?? '—'}</td><td>{r.by}</td><td>{fmtDateTime(r.at)}</td><td className="num">{r.files}</td></tr>)}</tbody>
           </table>
         </div>

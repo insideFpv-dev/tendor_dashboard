@@ -63,7 +63,7 @@ function FinalBom() {
           </div>
         </div>
         {!data ? <div className="empty"><span className="spin" /></div> : !rows.length ? (
-          <div className="empty"><h3>Nothing here yet</h3><div>A bid appears here once insideFPV is L1 in the reverse auction or it has a supply order.</div></div>
+          <div className="empty"><h3>Nothing Here Yet</h3><div>A bid appears here once insideFPV is L1 in the reverse auction or it has a supply order.</div></div>
         ) : (
           <table className="lv-table fb-table">
             <colgroup><col className="c-bid" /><col className="c-cust" /><col /><col className="c-qty" /><col className="c-so" /><col className="c-bom" /><col className="c-act" /></colgroup>
@@ -76,7 +76,7 @@ function FinalBom() {
                   <td>{o.itemCategory ?? '—'}</td>
                   <td>{o.quantity ?? '—'}</td>
                   <td>{o.order ? <><Link className="mono fb-so" href={`/orders/${o.order.id}`} onClick={(e) => e.stopPropagation()}>{o.order.orderNo ?? 'Order'}</Link><small className="ph-of">Deliver by {fmtShort(o.order.deliverBy, false)}</small></>
-                    : <span className="muted">Not yet</span>}</td>
+                    : <span className="muted">Not Yet</span>}</td>
                   <td>{o.bom.items ? <span className="st st-green">{o.bom.sections} section{o.bom.sections === 1 ? '' : 's'} · {o.bom.items} item{o.bom.items === 1 ? '' : 's'}</span>
                     : <span className="st st-orange">Pending</span>}
                     {o.erpBomName && <small className="ph-of">ERPNext: {o.erpBomName}</small>}</td>
@@ -157,7 +157,7 @@ function BomDrawer({ tenderId, onClose, onSaved }: { tenderId: string; onClose: 
             {d && (
               <div className="bp-dsub">
                 <span className="muted">{d.customerName ?? '—'} · {d.itemCategory ?? '—'} × {d.quantity ?? '—'}</span>
-                {d.order ? <Link className="linkish" href={`/orders/${d.order.id}`}>Supply order {d.order.orderNo ?? ''}<Arr up /></Link> : <span className="muted">No supply order yet</span>}
+                {d.order ? <Link className="linkish" href={`/orders/${d.order.id}`}>Supply order {d.order.orderNo ?? ''}<Arr up /></Link> : <span className="muted">No Supply Order Yet</span>}
               </div>
             )}
           </div>
@@ -194,7 +194,7 @@ function BomDrawer({ tenderId, onClose, onSaved }: { tenderId: string; onClose: 
               </section>
               <LinesEditor lines={lines} onChange={setLines} />
               <div className="field" style={{ marginTop: 16 }}>
-                <label htmlFor="fb-file">Final BOM file</label>
+                <label htmlFor="fb-file">Final BOM File</label>
                 {d.files.length > 0 && <span className="hint">Attached: {d.files.map((f) => f.fileName).join(', ')}</span>}
                 <input id="fb-file" type="file" accept=".pdf,.xls,.xlsx,.doc,.docx,.jpg,.jpeg,.png" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
                 <span className="hint">Optional: PDF or Excel, kept with the bid&apos;s documents</span>

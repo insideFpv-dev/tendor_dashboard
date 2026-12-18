@@ -44,7 +44,7 @@ function Customers() {
         rowKey={(c) => c.id}
         onRow={(c) => setSelected(selected === c.id ? null : c.id)}
         selectedKey={selected}
-        cards={orgs.slice(0, 5).map((o) => ({ key: o, label: o, match: (c: CustomerRow) => c.organisation === o, note: 'Buyer units' }))}
+        cards={orgs.slice(0, 5).map((o) => ({ key: o, label: o, match: (c: CustomerRow) => c.organisation === o, note: 'Buyer Units' }))}
         filters={[
           { key: 'name', label: 'Customer', kind: 'text', value: (c) => [c.unitName] },
           { key: 'org', label: 'Organisation', kind: 'select', options: orgs.map((o) => ({ value: o, label: o })), match: (c, v) => c.organisation === v },
@@ -60,7 +60,7 @@ function Customers() {
           { key: 'bids', label: 'Bids', num: true, render: (c) => c.bids },
           { key: 'won', label: 'Won', num: true, render: (c) => c.won },
         ]}
-        empty={<><h3>No customers yet</h3><div>They are added automatically when a bid is sent to Tech, or you can add one.</div></>}
+        empty={<><h3>No Customers Yet</h3><div>They are added automatically when a bid is sent to Tech, or you can add one.</div></>}
         onClosePanel={() => setSelected(null)}
         backLabel="Customers"
         panel={selected && <CustomerPanel key={selected} id={selected} canEdit={can('customers.edit')} onChanged={reload} onDeleted={() => { setSelected(null); reload(); }} />}
@@ -94,9 +94,9 @@ function CustomerPanel({ id, canEdit, onChanged, onDeleted }: { id: string; canE
       <h2>{c.unitName}<small className="accent">{c.bids} bid{c.bids === 1 ? '' : 's'}</small></h2>
       <dl className="facts">
         <div><dt>Organisation</dt><dd>{c.organisation ?? '—'}</dd></div>
-        <div><dt>City · state</dt><dd>{[c.city, c.state].filter(Boolean).join(', ') || '—'}</dd></div>
-        <div><dt>Pin code</dt><dd>{c.pincode ?? '—'}</dd></div>
-        <div><dt>Won · lost</dt><dd>{c.won} · {c.lost}{c.winRate != null ? ` (${c.winRate}% won)` : ''}</dd></div>
+        <div><dt>City · State</dt><dd>{[c.city, c.state].filter(Boolean).join(', ') || '—'}</dd></div>
+        <div><dt>Pin Code</dt><dd>{c.pincode ?? '—'}</dd></div>
+        <div><dt>Won · Lost</dt><dd>{c.won} · {c.lost}{c.winRate != null ? ` (${c.winRate}% won)` : ''}</dd></div>
         <div style={{ gridColumn: '1 / -1' }}><dt>Address</dt><dd>{c.address ?? '—'}</dd></div>
       </dl>
       {canEdit && (
@@ -108,7 +108,7 @@ function CustomerPanel({ id, canEdit, onChanged, onDeleted }: { id: string; canE
 
       <h3 className="sub" style={{ marginTop: 18 }}>Contacts</h3>
       <ul className="list">
-        {!c.contacts.length && <li className="muted">No contacts yet</li>}
+        {!c.contacts.length && <li className="muted">No Contacts Yet</li>}
         {c.contacts.map((x) => (
           <li key={x.id}>
             <div className="grow"><b>{x.name}</b><span>{CONTACT_ROLE[x.role]}{x.email ? ` · ${x.email}` : ''}</span></div>
@@ -120,7 +120,7 @@ function CustomerPanel({ id, canEdit, onChanged, onDeleted }: { id: string; canE
           </li>
         ))}
       </ul>
-      {canEdit && <button type="button" className="btn sm" style={{ marginTop: 8 }} onClick={() => setContact('new')}><IconPlus className="i" stroke={2} /> Add contact</button>}
+      {canEdit && <button type="button" className="btn sm" style={{ marginTop: 8 }} onClick={() => setContact('new')}><IconPlus className="i" stroke={2} /> Add Contact</button>}
       <p className="hint">Phone numbers are 10-digit mobiles.</p>
       {err && <div className="alert bad">{err}</div>}
 
@@ -151,7 +151,7 @@ function CustomerDialog({ customer, onClose, onSaved }: { customer?: CustomerRow
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const pinErr = f.pincode && !/^\d{6}$/.test(f.pincode) ? 'Pin code is 6 digits' : '';
+  const pinErr = f.pincode && !/^\d{6}$/.test(f.pincode) ? 'Pin Code Is 6 Digits' : '';
   async function save() {
     setBusy(true);
     setError('');
@@ -167,7 +167,7 @@ function CustomerDialog({ customer, onClose, onSaved }: { customer?: CustomerRow
   }
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
   return (
-    <Dialog title={customer ? 'Edit customer' : 'Add customer'} onClose={onClose}>
+    <Dialog title={customer ? 'Edit Customer' : 'Add Customer'} onClose={onClose}>
       <div className="form">
         <Field label="Unit / office" required full value={f.unitName} onChange={set('unitName')} maxLength={200} placeholder="e.g. 3 NAGA Regt" />
         <Field label="Organisation" value={f.organisation} onChange={set('organisation')} maxLength={200} placeholder="e.g. Indian Army" />
@@ -203,7 +203,7 @@ function ContactDialog({ customerId, contact, onClose, onSaved }: { customerId: 
     }
   }
   return (
-    <Dialog title={contact ? 'Edit contact' : 'Add contact'} onClose={onClose}>
+    <Dialog title={contact ? 'Edit Contact' : 'Add Contact'} onClose={onClose}>
       <div className="form">
         <div className="field">
           <label className="req" htmlFor="c-role">Role</label>

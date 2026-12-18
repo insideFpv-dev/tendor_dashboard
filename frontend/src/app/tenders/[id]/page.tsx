@@ -54,7 +54,7 @@ const STEP_EDIT: Record<number, string[]> = {
   7: ['tec_competitors.edit'], 8: ['tec_outcome.edit'], 9: ['final_prices.edit'], 10: [], 11: ['supply_orders.edit'], 12: ['epbg.edit'],
   13: ['delivery.edit'], 14: ['atp.edit'], 15: ['payment.edit'], 16: ['payment.edit'],
 };
-const ROW_TITLE: Record<number, string> = { 1: 'Bid details' };
+const ROW_TITLE: Record<number, string> = { 1: 'Bid Details' };
 /** Short department names for the activities table (the step's own "who" text can be a sentence). */
 const DEPT: Record<number, string> = {
   1: 'Sales', 2: 'Tech', 3: 'Tech', 4: 'Sales', 5: 'Sales', 6: 'Sales + Tech', 7: 'Sales', 8: 'Sales + Tech', 9: 'Sales', 10: 'Automatic',
@@ -132,7 +132,7 @@ export default function TenderPage() {
   }, [t?.currentStep]);
 
   if (error) return <div className="alert bad" role="alert">{error}</div>;
-  if (!t) return <div style={{ color: 'var(--muted)' }}><span className="spin" /> Loading tender…</div>;
+  if (!t) return <div style={{ color: 'var(--muted)' }}><span className="spin" /> Loading Tender…</div>;
 
   const fullBid = can('bid_upload.view'); // Tech: bid no, item, quantity, closing date and the tech spec only
   const open = t.state === 'OPEN';
@@ -140,12 +140,12 @@ export default function TenderPage() {
   const canSee = (n: number) => (STEP_VIEW[n] ?? []).some(can);
   const phases = PHASES.filter((x) => x.steps.some(canSee));
   const current = t.steps.find((s) => s.n === t.currentStep);
-  const [statusText, statusCls] = won && t.currentStep > 16 ? ['Completed and paid', 'good']
-    : open ? [current?.title ?? 'In progress', '']
+  const [statusText, statusCls] = won && t.currentStep > 16 ? ['Completed and Paid', 'good']
+    : open ? [current?.title ?? 'In Progress', '']
       : won ? [`${STATE_LABEL[t.state]} · ${current?.title ?? ''}`, 'good']
         : [STATE_LABEL[t.state], 'bad'];
   const tags = [
-    t.onHold && 'On hold',
+    t.onHold && 'On Hold',
   ].filter(Boolean) as string[];
   const closedEarly = t.state === 'NO_BID' || t.state === 'CANCELLED';
   const actions = [
@@ -158,10 +158,10 @@ export default function TenderPage() {
 
   return (
     <div className="bp">
-      <div className="bp-eyebrow">{open ? 'Bid' : 'Tender record'}</div>
+      <div className="bp-eyebrow">{open ? 'Bid' : 'Tender Record'}</div>
       <div className="bp-head">
         {/* Customer is the title; the item (drone) goes in the line under it. Without Bid upload access: the item */}
-        <h1>{fullBid && t.customerName ? t.customerName : t.itemCategory ?? 'Item not set'}</h1>
+        <h1>{fullBid && t.customerName ? t.customerName : t.itemCategory ?? 'Item Not Set'}</h1>
         {actions.length > 0 && <ActionsMenu actions={actions} />}
       </div>
       <div className="bp-sub">
@@ -206,7 +206,7 @@ export default function TenderPage() {
       {dialog === 'reopen' && (
         <ReasonDialog title={`Reopen ${t.bidNo}`} label="Why is it being reopened?" action="Reopen Bid"
           intro={`The bid goes back to ${current?.title ?? 'the step it was closed at'} and its steps unlock again. The ${t.state === 'NO_BID' ? 'no-bid' : 'cancellation'} stays in the activity log.`}
-          onSubmit={async (reason) => { await api(`/tenders/${t.id}/reopen`, { body: { reason } }); announceSaved('Bid reopened'); reload(); }}
+          onSubmit={async (reason) => { await api(`/tenders/${t.id}/reopen`, { body: { reason } }); announceSaved('Bid Reopened'); reload(); }}
           onClose={() => setDialog(null)} />
       )}
       {dialog === 'delete' && <DeleteBidDialog t={t} onClose={() => setDialog(null)} onDeleted={() => router.replace('/bids')} />}
@@ -235,7 +235,7 @@ function DeleteBidDialog({ t, onClose, onDeleted }: { t: Tender; onClose: () => 
     <Dialog title="Delete this bid?" onClose={onClose}>
       <p style={{ marginTop: 0 }}>This deletes the bid, every step, the supply order and all {t.documents.length} file{t.documents.length === 1 ? '' : 's'} on it. It can&apos;t be undone.</p>
       <div className="field">
-        <label htmlFor="del-bid">Type the bid number to confirm: <span className="mono">{t.bidNo}</span></label>
+        <label htmlFor="del-bid">Type the Bid Number to Confirm:<span className="mono">{t.bidNo}</span></label>
         <input id="del-bid" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
       </div>
       {err && <div className="alert bad" role="alert">{err}</div>}
@@ -278,7 +278,7 @@ function BidFacts({ t, reload, canSee, onFiles }: { t: Tender; reload: () => voi
     <div className="bp-facts" aria-label="Bid facts">
       <div className="bp-f">
         <label>Owner</label>
-        <div className="bp-v"><Av name={t.owner?.name} /><b>{t.owner?.name ?? 'Not set'}</b><OwnerPick t={t} onDone={reload} /></div>
+        <div className="bp-v"><Av name={t.owner?.name} /><b>{t.owner?.name ?? 'Not Set'}</b><OwnerPick t={t} onDone={reload} /></div>
         <TeamLine t={t} reload={reload} />
       </div>
       {showTech && (
@@ -298,20 +298,20 @@ function BidFacts({ t, reload, canSee, onFiles }: { t: Tender; reload: () => voi
         <label>{t.state === 'OPEN' && (daysLeft ?? 0) >= 0 ? 'Bid Closes' : 'Bid Closed'}</label>
         <b className={soon(t.bidEndDate) ? 'urgent' : ''}>{t.bidEndDate ? fmtShort(t.bidEndDate) : '—'}</b>
         {t.state === 'OPEN' && daysLeft != null && daysLeft >= 0 ? <small>{daysLeft === 0 ? 'Today' : `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`}</small>
-          : (t.stepLogs ?? []).some((l) => l.field === 'bidEndDate') ? <small>IST · corrected deadline</small> : <small>IST</small>}
+          : (t.stepLogs ?? []).some((l) => l.field === 'bidEndDate') ? <small>IST · Corrected Deadline</small> : <small>IST</small>}
       </div>
       {canSee(4) && t.quotedPrice && (
         <div className="bp-f">
           <label>Quoted Price</label>
           <b>{inr(t.quotedPrice)}</b>
-          <small>Commercial record</small>
+          <small>Commercial Record</small>
         </div>
       )}
       {canSee(4) && t.quotedPrice && t.costPrice && can('costing.view') && (
         <div className="bp-f">
           <label>Bid Margin</label>
           <b><Margin price={t.quotedPrice} cost={t.costPrice} bare /></b>
-          <small>Restricted · cost access</small>
+          <small>Restricted · Cost Access</small>
         </div>
       )}
       <div className="bp-f">
@@ -356,7 +356,7 @@ function OwnerPick({ t, onDone }: { t: Tender; onDone: () => void }) {
     try {
       await api(`/tenders/${t.id}/owner`, { method: 'PATCH', body: { ownerId } });
       close();
-      announceSaved('Owner changed');
+      announceSaved('Owner Changed');
       onDone();
     } catch (e) {
       setError((e as Error).message);
@@ -366,7 +366,7 @@ function OwnerPick({ t, onDone }: { t: Tender; onDone: () => void }) {
     <Popover label="Change owner" button="Change">
       {(close) => (
         <>
-          <div className="bp-pop-h">Change owner</div>
+          <div className="bp-pop-h">Change Owner</div>
           {people.filter((p) => p.id !== t.owner?.id).map((p) => (
             <button key={p.id} type="button" role="menuitem" onClick={() => pick(p.id, close)}><Av name={p.name} />{p.name}<small>{p.role.name}</small></button>
           ))}
@@ -406,7 +406,7 @@ function TeamLine({ t, reload }: { t: Tender; reload: () => void }) {
       <span className="bp-team-l">Team</span>
       {list.length ? <span className="bp-avs">{list.map((c) => <Av key={c.userId} name={c.user.name} />)}</span> : !canEdit && <span className="muted">None</span>}
       {canEdit && (
-        <Popover label={list.length ? 'Edit team' : 'Add team member'} className="bp-add" button={<IconPlus className="i" stroke={2} />}>
+        <Popover label={list.length ? 'Edit Team' : 'Add Team Member'} className="bp-add" button={<IconPlus className="i" stroke={2} />}>
           {() => (
             <>
               {list.length > 0 && <div className="bp-pop-h">Team</div>}
@@ -422,7 +422,7 @@ function TeamLine({ t, reload }: { t: Tender; reload: () => void }) {
                 <button key={p.id} type="button" role="menuitem" disabled={busy} onClick={() => save([...ids, p.id], `${p.name} added to the team`)}>
                   <Av name={p.name} />{p.name}<small>{p.role.name}</small>
                 </button>
-              )) : <div className="bp-pop-empty">No one else to add</div>}
+              )) : <div className="bp-pop-empty">No One Else to Add</div>}
               {error && <div className="bp-pop-err">{error}</div>}
             </>
           )}
@@ -451,16 +451,16 @@ function TechPick({ t, reload }: { t: Tender; reload: () => void }) {
   }
   return (
     <div className="bp-v">
-      {name ? <><Av name={name} /><b>{name}</b></> : <span className="muted">Not assigned</span>}
+      {name ? <><Av name={name} /><b>{name}</b></> : <span className="muted">Not Assigned</span>}
       {canEdit && (
-        <Popover label={name ? 'Change Tech assignee' : 'Assign in Tech'} button={name ? 'Change' : 'Assign'}>
+        <Popover label={name ? 'Change Tech Assignee' : 'Assign in Tech'} button={name ? 'Change' : 'Assign'}>
           {(close) => (
             <>
               <div className="bp-pop-h">Assign in Tech</div>
               {people.filter((p) => p.isActive !== false && /tech/i.test(p.role.name)).map((p) => (
                 <button key={p.id} type="button" role="menuitem" aria-current={p.id === t.techAssignee?.id} onClick={() => pick(p.id, close)}><Av name={p.name} />{p.name}<small>{p.role.name}</small></button>
               ))}
-              {name && <button type="button" role="menuitem" onClick={() => pick(null, close)}>Not assigned</button>}
+              {name && <button type="button" role="menuitem" onClick={() => pick(null, close)}>Not Assigned</button>}
               {error && <div className="bp-pop-err">{error}</div>}
             </>
           )}
@@ -474,9 +474,9 @@ function Outcome({ t, phases, onTab, onReopen }: { t: Tender; phases: { id: Tab;
   if (t.state === 'OPEN') return null;
   const won = isWon(t.state);
   const title = {
-    OPEN: '', WON: 'Tender won · insideFPV is L1',
+    OPEN: '', WON: 'Tender Won · insideFPV Is L1',
     WON_MATCHED: `Tender won by matching L1${t.matchingOffer?.quantityAwarded ? ` · ${t.matchingOffer.quantityAwarded} units awarded` : ''}`,
-    LOST: 'Tender lost', DISQUALIFIED: 'Disqualified',
+    LOST: 'Tender Lost', DISQUALIFIED: 'Disqualified',
     NO_BID: `No-Bid${t.noBidCategory ? ` · ${NO_BID_CATEGORY[t.noBidCategory] ?? t.noBidCategory}` : ''}`,
     CANCELLED: `Cancelled by the buyer${t.cancelledOn ? ` on ${fmtDate(t.cancelledOn)}` : ''}`,
   }[t.state];
@@ -491,7 +491,7 @@ function Outcome({ t, phases, onTab, onReopen }: { t: Tender; phases: { id: Tab;
     <div className={`bp-outcome ${won ? 'good' : t.state === 'NO_BID' || t.state === 'CANCELLED' ? 'closed' : 'bad'}`} role="status">
       <span className="bp-oc-i" aria-hidden="true">{won ? '✓' : '×'}</span>
       <div><b>{title}</b>{detail && <p>{detail}</p>}</div>
-      {won && next && <button type="button" className="linkish" onClick={() => onTab(next.id)}>View remaining activity<Arr /></button>}
+      {won && next && <button type="button" className="linkish" onClick={() => onTab(next.id)}>View Remaining Activity<Arr /></button>}
       {onReopen && <button type="button" className="btn sm" onClick={onReopen}>Reopen Bid</button>}
     </div>
   );
@@ -504,36 +504,36 @@ const names = (list: { user: { name: string } }[], others: string[] = []) => [..
 
 /** What a locked step waits for, in words (no step numbers). */
 const AFTER: Record<number, string> = {
-  2: 'After upload', 3: 'After feasibility', 4: 'After cost price', 5: 'After Apply on GeM', 6: 'After pre-bid',
-  7: 'After TEC team', 8: 'After TEC', 9: 'After qualification', 10: 'After final prices', 11: 'After result',
-  12: 'After supply order', 13: 'After supply order', 14: 'After delivery', 15: 'After ATP', 16: 'After invoice',
+  2: 'After Upload', 3: 'After Feasibility', 4: 'After Cost Price', 5: 'After Apply on GeM', 6: 'After Pre-Bid',
+  7: 'After TEC Team', 8: 'After TEC', 9: 'After Qualification', 10: 'After Final Prices', 11: 'After Result',
+  12: 'After Supply Order', 13: 'After Supply Order', 14: 'After Delivery', 15: 'After ATP', 16: 'After Invoice',
 };
 
 /** One short line under an activity's name. */
 function rowNote(t: Tender, s: StepRow): string {
   if (s.status === 'locked') return AFTER[s.n] ?? '';
-  if (s.status === 'skipped') return 'Not reached: the bid closed first';
+  if (s.status === 'skipped') return 'Not Reached: the Bid Closed First';
   const { sales: tecSales, tech: tecTech } = tecSidesOf(t);
   const openQ = (t.queries ?? []).filter((q) => !q.repliedAt).length;
   const others = t.competitors.filter((c) => !c.isUs).length;
   const us = t.competitors.find((c) => c.isUs);
   switch (s.n) {
-    case 1: return `${t.items.length > 1 ? `${t.items.length} items · ` : ''}${t.documents.filter((d) => d.type === 'BID_DOCUMENT').length ? 'Bid document uploaded' : 'Bid document'}`;
-    case 2: { const d = t.techDecisions[0]; return d ? `${{ YES: 'Feasible', NO: 'Not feasible', ON_HOLD: 'On hold' }[d.decision]} · ${d.decidedBy.name}` : 'Specification review'; }
-    case 3: return 'Restricted commercial record';
-    case 4: return t.appliedAt ? `Applied ${fmtShort(t.appliedAt, false)}` : 'Tender submission';
-    case 5: return t.prebidHeld === false ? 'No pre-bid' : t.prebidAttending === false ? 'Not attending'
-      : t.prebidDateTime ? `${fmtShort(t.prebidDateTime)}${t.prebidAttendees.length ? ` · ${names(t.prebidAttendees, t.prebidOtherAttendees)}` : ''}` : 'Meeting participation';
+    case 1: return `${t.items.length > 1 ? `${t.items.length} items · ` : ''}${t.documents.filter((d) => d.type === 'BID_DOCUMENT').length ? 'Bid Document Uploaded' : 'Bid Document'}`;
+    case 2: { const d = t.techDecisions[0]; return d ? `${{ YES: 'Feasible', NO: 'Not Feasible', ON_HOLD: 'On Hold' }[d.decision]} · ${d.decidedBy.name}` : 'Specification Review'; }
+    case 3: return 'Restricted Commercial Record';
+    case 4: return t.appliedAt ? `Applied ${fmtShort(t.appliedAt, false)}` : 'Tender Submission';
+    case 5: return t.prebidHeld === false ? 'No Pre-Bid' : t.prebidAttending === false ? 'Not Attending'
+      : t.prebidDateTime ? `${fmtShort(t.prebidDateTime)}${t.prebidAttendees.length ? ` · ${names(t.prebidAttendees, t.prebidOtherAttendees)}` : ''}` : 'Meeting Participation';
     case 6: return `${t.tecDateTime ? `${fmtRange(t.tecDateTime, t.tecDateTo)} · ` : ''}${Number(tecSales) + Number(tecTech)} of 2 sides confirmed`;
-    case 7: return others ? `${others} recorded` : 'Who else is at the TEC';
+    case 7: return others ? `${others} recorded` : 'Who Else Is at the TEC';
     case 8: {
       const docs = t.documents.filter((d) => d.type === 'TEC_DOCUMENT').length;
       const res = t.qualified == null ? '' : t.qualified ? 'insideFPV qualified' : 'insideFPV not qualified';
       return [res, `${docs} TEC file${docs === 1 ? '' : 's'}`, openQ ? `${openQ} open quer${openQ === 1 ? 'y' : 'ies'}` : ''].filter(Boolean).join(' · ');
     }
-    case 9: return us?.rank ? `insideFPV L${us.rank}` : t.reverseAuction ? 'Reverse auction, then final prices' : 'After bid closing';
+    case 9: return us?.rank ? `insideFPV L${us.rank}` : t.reverseAuction ? 'Reverse Auction, Then Final Prices' : 'After Bid Closing';
     case 10: return s.status === 'done' ? STATE_LABEL[t.state] : 'Set from L1';
-    case 11: return t.supplyOrder ? `${t.supplyOrder.orderNo ?? 'Order'} · deliver by ${fmtDate(t.supplyOrder.deliverBy)}` : 'Supply order from the buyer';
+    case 11: return t.supplyOrder ? `${t.supplyOrder.orderNo ?? 'Order'} · deliver by ${fmtDate(t.supplyOrder.deliverBy)}` : 'Supply Order from the Buyer';
     default: return s.done ? `${s.done.by} · ${fmtShort(s.done.at, false)}` : '';
   }
 }
@@ -556,8 +556,8 @@ function PhasePane({ t, reload, phase, canSee, onOpen }: {
   function act(s: StepRow): React.ReactNode {
     if (s.status === 'locked' || s.status === 'skipped') return <span className="muted">—</span>;
     if (orderStep) {
-      if (order) return <Link className="linkish" href={`/orders/${order.id}`}>Open order<Arr up /></Link>;
-      if (s.n === 11 && needOrder) return <button type="button" className="linkish strong" onClick={() => setAdding(true)}>Enter order<Arr /></button>;
+      if (order) return <Link className="linkish" href={`/orders/${order.id}`}>Open Order<Arr up /></Link>;
+      if (s.n === 11 && needOrder) return <button type="button" className="linkish strong" onClick={() => setAdding(true)}>Enter Order<Arr /></button>;
       return <span className="muted">—</span>;
     }
     const mine = (s.status === 'now' || s.status === 'todo') && canAct(s.n) && live;
@@ -621,12 +621,12 @@ function PhasePane({ t, reload, phase, canSee, onOpen }: {
           <span className="bp-ni" aria-hidden="true">{now && t.next.blocked ? '!' : '→'}</span>
           <div className="bp-nt">
             <small>Next Action</small>
-            <b>{now ? (ROW_TITLE[now.n] ?? now.title) : 'Supply order'}</b>
+            <b>{now ? (ROW_TITLE[now.n] ?? now.title) : 'Supply Order'}</b>
             <span>{now ? (t.next.blocked ?? now.who) : 'Sales · enter the buyer’s supply order'}</span>
           </div>
           {now && !orderStep && <button type="button" className="btn pri" onClick={() => onOpen(now.n)}>{canAct(now.n) ? 'Open' : 'View'}<Arr /></button>}
-          {orderStep && order && <Link className="btn pri" href={`/orders/${order.id}`}>Open order<Arr /></Link>}
-          {needOrder && <button type="button" className="btn pri" onClick={() => setAdding(true)}>Enter supply order<Arr /></button>}
+          {orderStep && order && <Link className="btn pri" href={`/orders/${order.id}`}>Open Order<Arr /></Link>}
+          {needOrder && <button type="button" className="btn pri" onClick={() => setAdding(true)}>Enter Supply Order<Arr /></button>}
         </div>
       )}
 
@@ -637,13 +637,13 @@ function PhasePane({ t, reload, phase, canSee, onOpen }: {
           </div>
           <aside className="bp-side">
             <h3>TEC Meeting</h3>
-            <div className="bp-kv"><span>Dates</span><b>{t.tecDateTime ? fmtRange(t.tecDateTime, t.tecDateTo) : 'Not set'}</b></div>
+            <div className="bp-kv"><span>Dates</span><b>{t.tecDateTime ? fmtRange(t.tecDateTime, t.tecDateTo) : 'Not Set'}</b></div>
             <div className="bp-kv"><span>Place</span><b>{t.tecVenue ?? '—'}</b></div>
-            {can('tec_team.view') && <div className="bp-kv"><span>Project manager</span><b>{t.projectManager?.name ?? '—'}</b></div>}
+            {can('tec_team.view') && <div className="bp-kv"><span>Project Manager</span><b>{t.projectManager?.name ?? '—'}</b></div>}
             <div className="bp-kv"><span>Sales</span><span className={`bp-st ${tecSales ? 'good' : 'pending'}`}><i />{tecSales ? 'Confirmed' : 'Pending'}</span></div>
             <div className="bp-kv"><span>Tech</span><span className={`bp-st ${tecTech ? 'good' : 'pending'}`}><i />{tecTech ? 'Confirmed' : 'Pending'}</span></div>
             <h3 className="bp-side-h2">Outcome</h3>
-            <div className="bp-kv"><span>Qualification</span><b>{t.qualified == null ? 'Pending' : t.qualified ? 'Qualified' : 'Not qualified'}</b></div>
+            <div className="bp-kv"><span>Qualification</span><b>{t.qualified == null ? 'Pending' : t.qualified ? 'Qualified' : 'Not Qualified'}</b></div>
             <div className="bp-kv"><span>Rank</span><b>{us?.rank ? `L${us.rank}` : 'Pending'}</b></div>
             <div className="bp-kv"><span>Result</span><b>{t.steps[9]?.status === 'done' ? STATE_LABEL[t.state] : 'Pending'}</b></div>
           </aside>
@@ -700,7 +700,7 @@ function StepDrawer({ t, id, reload, canSee, onClose }: { t: Tender; id: DrawerI
             {/* A form's Save button moves here (Footer), so it is always visible */}
             <div className="bp-dh-slot" />
             {id === 1 && t.state === 'OPEN' && t.currentStep === 1 && can('bid_upload.edit') && (
-              <Link className="btn pri" href={`/tenders/new?id=${t.id}`}>Check details and send to Tech<Arr /></Link>
+              <Link className="btn pri" href={`/tenders/new?id=${t.id}`}>Check Details and Send to Tech<Arr /></Link>
             )}
             <button ref={closeRef} type="button" className="bp-x" aria-label="Close" onClick={onClose}><IconX className="i" stroke={2} /></button>
           </div>
@@ -711,7 +711,7 @@ function StepDrawer({ t, id, reload, canSee, onClose }: { t: Tender; id: DrawerI
         </div>
         <footer className="bp-df">
           {s?.status === 'done' && !(admin && canCorrectStep(s.n))
-            ? <><span className="hint bp-ro">Completed record · Read-only</span><button type="button" className="btn pri" onClick={onClose}>Done</button></>
+            ? <><span className="hint bp-ro">Completed Record · Read-Only</span><button type="button" className="btn pri" onClick={onClose}>Done</button></>
             : <button type="button" className="btn" onClick={onClose}>Close</button>}
         </footer>
       </section>
@@ -782,7 +782,7 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
           {t.bomItems.length > 0 && (
             <div className="tw" style={{ marginTop: 12 }}>
               <table>
-                <thead><tr><th>Item</th><th>Manufacturer / brand</th><th className="num">Qty</th></tr></thead>
+                <thead><tr><th>Item</th><th>Manufacturer / Brand</th><th className="num">Qty</th></tr></thead>
                 <tbody>{t.bomItems.map((b, i) => <tr key={i}><td>{b.description}</td><td>{b.make ?? '—'}</td><td className="num">{b.quantity}</td></tr>)}</tbody>
               </table>
             </div>
@@ -808,10 +808,10 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
             </div>
             <aside className="ap-panel ap-sum">
               <div className="ap-ph"><h3>Application Summary</h3><span className="bp-st good"><i />Applied {fmtDateTime(t.appliedAt)}</span></div>
-              <div className="ap-big"><span className="muted">Quoted price</span><b>{t.quotedPrice ? inr(t.quotedPrice) : '—'}</b>
+              <div className="ap-big"><span className="muted">Quoted Price</span><b>{t.quotedPrice ? inr(t.quotedPrice) : '—'}</b>
                 {t.quantity && t.quotedPrice ? <small>{inr(Math.round(Number(t.quotedPrice) / t.quantity))} per unit</small> : null}<Margin price={t.quotedPrice} cost={t.costPrice} /></div>
-              <div className="ap-stat"><span className="muted">Application documents</span><b>{sub.length}</b></div>
-              <div className="ap-stat"><span className="muted">EMD</span><b>{t.emdExempt ? 'Exempt (DPIIT startup)' : inr(t.emdAmount)}</b></div>
+              <div className="ap-stat"><span className="muted">Application Documents</span><b>{sub.length}</b></div>
+              <div className="ap-stat"><span className="muted">EMD</span><b>{t.emdExempt ? 'Exempt (DPIIT Startup)' : inr(t.emdAmount)}</b></div>
               {t.items.length > 0 && <div style={{ marginTop: 12 }}><ItemsTable t={t} /></div>}
             </aside>
             </div>
@@ -827,7 +827,7 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
             <dl className="facts">
               <Fact t="Date and time" v={fmtDateTime(t.prebidDateTime)} />
               <Fact t="Place" v={t.prebidVenue} />
-              <Fact t="Attending" v={t.prebidAttending == null ? 'Not recorded' : t.prebidAttending ? names(t.prebidAttendees, t.prebidOtherAttendees) : 'No'} />
+              <Fact t="Attending" v={t.prebidAttending == null ? 'Not Recorded' : t.prebidAttending ? names(t.prebidAttendees, t.prebidOtherAttendees) : 'No'} />
               {t.prebidAttending === false && <Fact t="Reason" v={t.prebidSkipReason} />}
             </dl>
           )} />
@@ -839,7 +839,7 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
           {body}
           {t.prebidAttending === true && (
             <div className={`subcard hl-sec${mom.length ? ' ok' : ' warn'}`}>
-              <h3 className="sub">Minutes of the Meeting (MOM) <span className="req-star">*</span></h3>
+              <h3 className="sub">Minutes of the Meeting (MOM)<span className="req-star">*</span></h3>
               <p className="hint" style={{ margin: '0 0 8px' }}>{mom.length ? 'Attached. The pre-bid step is done.' : 'Required: the pre-bid step finishes once the MOM is attached.'}</p>
               {momEdit && <div style={{ marginBottom: 10 }}><DocUploader tender={t} type="PREBID_MOM" label="Attach the MOM" onDone={reload} /></div>}
               <DocList tender={t} docs={mom} empty="No MOM attached yet." canRemove={momEdit} onChanged={reload} />
@@ -907,10 +907,10 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
         <>
           {!form && t.qualified != null && (
             <div className="so-metrics tq-metrics">
-              <div><label>insideFPV result</label><strong className="sm" style={{ color: t.qualified ? '#287553' : '#B63743' }}>{t.qualified ? 'Qualified' : 'Not qualified'}</strong><small>Technical evaluation</small></div>
-              <div><label>Qualified bidders</label><strong className="sm">{qualCount} / {others.length + 1}</strong><small>Including insideFPV</small></div>
-              <div><label>TEC documents</label><strong className="sm">{tecDocs.length}</strong><small>{tecDocs.length ? 'Files attached' : 'None yet'}</small></div>
-              <div><label>Open clarifications</label><strong className="sm">{openQs}</strong><small>{(t.queries ?? []).length} total quer{(t.queries ?? []).length === 1 ? 'y' : 'ies'}</small></div>
+              <div><label>insideFPV result</label><strong className="sm" style={{ color: t.qualified ? '#287553' : '#B63743' }}>{t.qualified ? 'Qualified' : 'Not Qualified'}</strong><small>Technical Evaluation</small></div>
+              <div><label>Qualified Bidders</label><strong className="sm">{qualCount} / {others.length + 1}</strong><small>Including insideFPV</small></div>
+              <div><label>TEC Documents</label><strong className="sm">{tecDocs.length}</strong><small>{tecDocs.length ? 'Files Attached' : 'None Yet'}</small></div>
+              <div><label>Open Clarifications</label><strong className="sm">{openQs}</strong><small>{(t.queries ?? []).length} total quer{(t.queries ?? []).length === 1 ? 'y' : 'ies'}</small></div>
             </div>
           )}
           <div className="tq-layout">
@@ -922,19 +922,19 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
                     {canEditTec && <button type="button" className="btn sm" onClick={() => setTecEdit(true)}><IconPencil className="i" stroke={1.8} /> Edit</button>}</div>
                   <div className="bp-tw">
                     <table className="bp-table">
-                      <thead><tr><th>Bidder</th><th>Technical result</th></tr></thead>
+                      <thead><tr><th>Bidder</th><th>Technical Result</th></tr></thead>
                       <tbody>
                         <tr>
                           <td><div className="bp-task"><Av name="inside FPV" /><b>insideFPV<span className="bp-chip">Us</span></b></div></td>
                           <td>
-                            <span className={`bp-st ${t.qualified ? 'good' : 'bad'}`}><i />{t.qualified ? 'Qualified' : 'Not qualified'}</span>
+                            <span className={`bp-st ${t.qualified ? 'good' : 'bad'}`}><i />{t.qualified ? 'Qualified' : 'Not Qualified'}</span>
                             {t.qualified === false && t.disqualifyReason && <small className="bp-why">{t.disqualifyReason}</small>}
                           </td>
                         </tr>
                         {others.map((c) => (
                           <tr key={c.competitorId}>
                             <td><div className="bp-task"><Av name={c.competitor.name} /><Link className="bp-name" href={`/competitors?id=${c.competitorId}`}>{c.competitor.name}</Link></div></td>
-                            <td><span className={`bp-st ${c.qualified ? 'good' : c.qualified === false ? 'bad' : ''}`}><i />{c.qualified ? 'Qualified' : c.qualified === false ? 'Not qualified' : 'Not recorded'}</span></td>
+                            <td><span className={`bp-st ${c.qualified ? 'good' : c.qualified === false ? 'bad' : ''}`}><i />{c.qualified ? 'Qualified' : c.qualified === false ? 'Not Qualified' : 'Not Recorded'}</span></td>
                           </tr>
                         ))}
                       </tbody>
@@ -948,7 +948,7 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
               <section className="ap-panel">
                 <div className="ap-ph">
                   <h3>TEC Documents</h3>
-                  <span className={`bp-pill ${tecDocs.length ? 'good' : 'warn'}`}>{tecDocs.length ? '✓ Attached' : 'Required before RA'}</span>
+                  <span className={`bp-pill ${tecDocs.length ? 'good' : 'warn'}`}>{tecDocs.length ? '✓ Attached' : 'Required Before RA'}</span>
                 </div>
                 <TecDocs t={t} reload={reload} />
                 {t.qualified != null && (
@@ -962,7 +962,7 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
             )}
           </div>
           <section className="ap-panel"><QueriesCard t={t} reload={reload} panel /></section>
-          {t.qualified != null && <div className="tq-foot"><span className={`bp-st ${raReady ? 'good' : 'pending'}`}><i />{raReady ? 'Document requirement met' : 'Reverse auction locked'}</span></div>}
+          {t.qualified != null && <div className="tq-foot"><span className={`bp-st ${raReady ? 'good' : 'pending'}`}><i />{raReady ? 'Document Requirement Met' : 'Reverse Auction Locked'}</span></div>}
         </>
       );
     }
@@ -974,7 +974,7 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
           {at(9) && can('final_prices.edit') && !t.next.blocked ? <FinalForm tender={t} onDone={reload} /> : ranked.length ? (
             <div className="tw">
               <table>
-                <thead><tr><th>Rank</th><th>Bidder</th><th className="num">Final price</th><th className="num">Gap to us</th></tr></thead>
+                <thead><tr><th>Rank</th><th>Bidder</th><th className="num">Final Price</th><th className="num">Gap to Us</th></tr></thead>
                 <tbody>
                   {ranked.map((c) => (
                     <tr key={c.competitorId} className={c.isUs ? 'us' : ''}>
@@ -1050,8 +1050,8 @@ function Feasibility({ t, reload }: { t: Tender; reload: () => void }) {
   if (!d) return null;
   const look = {
     YES: ['Feasible', 'good', <IconCircleCheck key="i" size={15} stroke={1.8} />],
-    NO: ['Not feasible', 'bad', <IconCircleX key="i" size={15} stroke={1.8} />],
-    ON_HOLD: ['On hold', 'warn', <IconAlertTriangle key="i" size={15} stroke={1.8} />],
+    NO: ['Not Feasible', 'bad', <IconCircleX key="i" size={15} stroke={1.8} />],
+    ON_HOLD: ['On Hold', 'warn', <IconAlertTriangle key="i" size={15} stroke={1.8} />],
   } as const;
   const time = (iso: string) => fmtDateTime(iso).replace(/^.*?(\d{1,2}:\d{2}.*)$/, '$1');
   return (
@@ -1062,8 +1062,8 @@ function Feasibility({ t, reload }: { t: Tender; reload: () => void }) {
           {d ? <span className={`fs-pill ${look[d.decision][1]}`}>{look[d.decision][2]}{look[d.decision][0]}</span> : <strong className="sm">—</strong>}
           {d && (d.reason || d.reviewOn) && <small>{d.reason}{d.reviewOn ? `${d.reason ? ' · ' : ''}Review on ${fmtDate(d.reviewOn)}` : ''}</small>}
         </div>
-        <div><label>Verified by</label><strong className="sm">{d?.decidedBy.name ?? '—'}</strong><small>Technical</small></div>
-        <div><label>Verified on</label><strong className="sm">{d ? fmtDate(d.createdAt) : '—'}</strong>{d && <small>{time(d.createdAt)}</small>}</div>
+        <div><label>Verified By</label><strong className="sm">{d?.decidedBy.name ?? '—'}</strong><small>Technical</small></div>
+        <div><label>Verified On</label><strong className="sm">{d ? fmtDate(d.createdAt) : '—'}</strong>{d && <small>{time(d.createdAt)}</small>}</div>
       </div>
 
       {editing && <Dialog title="Change feasibility decision" wide onClose={() => setEditing(false)}><ReviewForm tender={t} path="review-edit" onDone={() => { setEditing(false); reload(); }} /></Dialog>}
@@ -1077,7 +1077,7 @@ function Feasibility({ t, reload }: { t: Tender; reload: () => void }) {
 // ───────────── Documents: every file, all stages ─────────────
 
 const STAGES: { id: string; label: string }[] = [
-  { id: 'BID', label: 'Bid' }, { id: 'TEC', label: 'TEC' }, { id: 'ORDER', label: 'Supply order' }, { id: 'DELIVERY', label: 'Delivery' }, { id: 'ATP', label: 'ATP' },
+  { id: 'BID', label: 'Bid' }, { id: 'TEC', label: 'TEC' }, { id: 'ORDER', label: 'Supply Order' }, { id: 'DELIVERY', label: 'Delivery' }, { id: 'ATP', label: 'ATP' },
 ];
 
 function DocsTab({ t, reload }: { t: Tender; reload: () => void }) {
@@ -1100,7 +1100,7 @@ function DocsTab({ t, reload }: { t: Tender; reload: () => void }) {
       <div className="bp-docbar">
         <input type="search" aria-label="Search documents" placeholder="Search document or file name" value={q} onChange={(e) => setQ(e.target.value)} />
         <select aria-label="Category" value={stage} onChange={(e) => setStage(e.target.value)}>
-          <option value="">All categories</option>{present.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
+          <option value="">All Categories</option>{present.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
         </select>
         {dups > 0 && <button type="button" className={`btn sm${dupOnly ? ' pri' : ''}`} aria-pressed={dupOnly} onClick={() => setDupOnly(!dupOnly)}>{dupOnly ? '✓ ' : ''}Duplicates only</button>}
         {(q || stage || dupOnly) && <button type="button" className="linkish" onClick={() => { setQ(''); setStage(''); setDupOnly(false); }}>Reset</button>}
@@ -1109,7 +1109,7 @@ function DocsTab({ t, reload }: { t: Tender; reload: () => void }) {
       <div className="bp-tw">
         <table className="bp-table bp-doctable">
           <colgroup><col /><col className="c-by" /><col className="c-on" /><col className="c-act" /></colgroup>
-          <thead><tr><th>Document</th><th>Uploaded by</th><th>Uploaded on</th><th className="r">Actions</th></tr></thead>
+          <thead><tr><th>Document</th><th>Uploaded By</th><th>Uploaded On</th><th className="r">Actions</th></tr></thead>
           <tbody>
             {groups.length ? groups.flatMap((g) => [
               <tr key={g.id} className="bp-docgroup"><td colSpan={4}>{g.label} · {g.docs.length}</td></tr>,
@@ -1144,7 +1144,7 @@ function Corrections({ t }: { t: Tender }) {
   const shown = all ? logs : logs.slice(0, 5);
   return (
     <div className="card bp-corr">
-      <h2>Corrections <span className="bp-corr-tag">Admin only</span><span className="muted" style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 400 }}>{logs.length} change{logs.length === 1 ? '' : 's'}</span></h2>
+      <h2>Corrections <span className="bp-corr-tag">Admin Only</span><span className="muted" style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 400 }}>{logs.length} change{logs.length === 1 ? '' : 's'}</span></h2>
       <ul className="act corr">
         {shown.map((l) => (
           <li key={l.id}>
@@ -1154,7 +1154,7 @@ function Corrections({ t }: { t: Tender }) {
           </li>
         ))}
       </ul>
-      {logs.length > 5 && <button type="button" className="linkish" style={{ marginTop: 8 }} onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${logs.length}`}</button>}
+      {logs.length > 5 && <button type="button" className="linkish" style={{ marginTop: 8 }} onClick={() => setAll(!all)}>{all ? 'Show Fewer' : `Show all ${logs.length}`}</button>}
     </div>
   );
 }

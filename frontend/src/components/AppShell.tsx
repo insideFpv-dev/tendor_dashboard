@@ -124,7 +124,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       ],
     },
     {
-      title: 'Bid flow',
+      title: 'Bid Flow',
       items: [
         { href: '/bids', label: 'Bids', icon: <IconLayoutKanban className="i" stroke={1.8} />, show: can('bid_upload.view') },
         { href: '/tech-desk', label: 'Tech Desk', icon: <IconTool className="i" stroke={1.8} />, show: can('tech_review.view') || can('costing.view') || can('tec_tech.edit') },
@@ -197,7 +197,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <b>{user.name}</b>
             {user.viewAs ? `Viewing as ${user.role}` : (user.roles ?? [user.role]).join(' + ')}
             <br />
-            <button type="button" onClick={logout}>Sign out</button>
+            <button type="button" onClick={logout}>Sign Out</button>
           </div>
         )}
       </aside>
@@ -207,7 +207,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {user?.viewAs && (
           <div className="viewas" role="status">
             Viewing as <b>{user.viewAs.role}</b>: you see exactly what this role sees, and nothing can be changed.
-            <button type="button" className="btn sm" onClick={async () => { await api('/auth/view-as/stop', { method: 'POST' }).catch(() => {}); window.location.href = '/roles'; }}>Stop viewing as</button>
+            <button type="button" className="btn sm" onClick={async () => { await api('/auth/view-as/stop', { method: 'POST' }).catch(() => {}); window.location.href = '/roles'; }}>Stop Viewing As</button>
           </div>
         )}
         <header className="tb">
@@ -219,7 +219,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
           <Breadcrumbs path={path} sections={sections} />
           <GlobalSearch sections={sections} />
-          <button type="button" className="ib" aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} onClick={toggleTheme}>
+          <button type="button" className="ib" aria-label={dark ? 'Switch to Light Theme' : 'Switch to Dark Theme'} onClick={toggleTheme}>
             {dark ? <IconSun className="i" stroke={1.8} /> : <IconMoon className="i" stroke={1.8} />}
           </button>
           <NotificationBell />

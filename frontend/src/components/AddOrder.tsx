@@ -107,9 +107,9 @@ export function AddOrderDialog(props: { bids: WonBid[]; tenderId?: string; onClo
           <div className="so-sec-h"><h3>Supply Order</h3><span className="hint">From the buyer: GeM contract or supply order letter</span></div>
           <div className="form">
             <div className="field full">
-              <label className="req" htmlFor="so-bid">Won bid</label>
+              <label className="req" htmlFor="so-bid">Won Bid</label>
               <select id="so-bid" value={tenderId} onChange={(e) => setTenderId(e.target.value)} disabled={!!props.tenderId}>
-                <option value="">Choose a won bid…</option>
+                <option value="">Choose a Won Bid…</option>
                 {props.bids.map((b) => <option key={b.id} value={b.id}>{b.bidNo} · {b.customerName ?? '—'} · {b.itemCategory} × {b.quantity ?? '—'}</option>)}
               </select>
               {bid && <span className="hint">{bid.customerName} · {bid.customerAddress ?? 'address not set'} · {bid.itemCategory} × {bid.quantity ?? '—'}</span>}
@@ -122,14 +122,14 @@ export function AddOrderDialog(props: { bids: WonBid[]; tenderId?: string; onClo
             <Field label="Order date" required type="date" value={f.orderDate} onChange={set('orderDate')} />
             <Field label="Days to deliver" required type="number" inputMode="numeric" min={1} max={3650} value={f.days} onChange={set('days')} error={errs.days} />
             <div className="field">
-              <label>Deliver at site by</label>
+              <label>Deliver at Site By</label>
               <div className="calc">{by ? fmtDate(by) : '—'}{by && transit != null && <span className="hint"> · dispatch from Surat by {fmtDate(addDaysIst(by, -transit))} ({transit} days transit)</span>}</div>
             </div>
             <Field label="Delivery city" value={f.city} onChange={set('city')} error={errs.city} maxLength={80} />
             <Field label="Delivery state" value={f.state} onChange={set('state')} error={errs.state} maxLength={80}
               hint={(f.city || f.state) && transit == null ? 'Not in the transit table, so no dispatch-by date. Admin adds places under Settings.' : undefined} />
             <div className="field full">
-              <label className="req" htmlFor="so-pdf">Supply order PDF</label>
+              <label className="req" htmlFor="so-pdf">Supply Order PDF</label>
               <input id="so-pdf" type="file" accept="application/pdf" onChange={(e) => pickFile(e.target.files?.[0] ?? null)} />
               {reading ? <span className="hint"><span className="spin" /> Reading the PDF…</span> : readNote && <span className="hint">{readNote}</span>}
             </div>
@@ -180,7 +180,7 @@ export function BomPicker({ picked, onPick, base = '/integrations/erp/boms' }: {
           <b className="mono">{picked.name}</b>
           <div className="row">
             {picked.link && <a className="btn sm" href={picked.link} target="_blank" rel="noreferrer">Open in ERPNext</a>}
-            <button type="button" className="btn ghost sm" onClick={() => onPick(null)}>Choose another</button>
+            <button type="button" className="btn ghost sm" onClick={() => onPick(null)}>Choose Another</button>
           </div>
         </div>
         <LinesTable lines={picked.lines} />
@@ -193,7 +193,7 @@ export function BomPicker({ picked, onPick, base = '/integrations/erp/boms' }: {
         <input type="search" placeholder="Search Deliverables BOMs by name or item" value={q} onChange={(e) => setQ(e.target.value)} /></label>
       {error && <div className="alert bad" style={{ marginTop: 8 }}>{error}</div>}
       <ul className="list" style={{ marginTop: 6 }}>
-        {hits && !hits.length && <li className="muted">No Deliverables BOMs found</li>}
+        {hits && !hits.length && <li className="muted">No Deliverables BOMs Found</li>}
         {(hits ?? []).map((h) => (
           <li key={h.name}>
             <div className="grow"><b className="mono">{h.name}</b><span>{h.itemName ?? h.item ?? ''}{h.isDefault ? ' · default' : ''}{!h.isActive ? ' · inactive' : ''}</span></div>
@@ -248,8 +248,8 @@ export function LinesEditor({ lines, onChange, delivered }: { lines: DeliveryLin
             <div className="bom-h">
               <b>{sec}</b>
               {custom && !rows.length && <button type="button" className="px" aria-label={`Remove section ${sec}`} onClick={() => setExtra(extra.filter((x) => x !== sec))}><IconTrash className="i" stroke={1.8} /></button>}
-              <span className="muted">{rows.length ? `${rows.length} item${rows.length === 1 ? '' : 's'}` : 'No items'}</span>
-              <button type="button" className="btn ghost sm" onClick={() => add(sec)}><IconPlus className="i" stroke={2} /> Add item</button>
+              <span className="muted">{rows.length ? `${rows.length} item${rows.length === 1 ? '' : 's'}` : 'No Items'}</span>
+              <button type="button" className="btn ghost sm" onClick={() => add(sec)}><IconPlus className="i" stroke={2} /> Add Item</button>
             </div>
             {rows.length > 0 && (
               <table className="bom-t">
@@ -275,7 +275,7 @@ export function LinesEditor({ lines, onChange, delivered }: { lines: DeliveryLin
       <div className="bom-add">
         <input className="cin" aria-label="New section name" placeholder="New section, e.g. TOOL KIT" value={newSec} maxLength={60}
           onChange={(e) => setNewSec(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addSection(); } }} />
-        <button type="button" className="btn sm" disabled={!newSec.trim()} onClick={addSection}><IconPlus className="i" stroke={2} /> Add section</button>
+        <button type="button" className="btn sm" disabled={!newSec.trim()} onClick={addSection}><IconPlus className="i" stroke={2} /> Add Section</button>
       </div>
     </div>
   );

@@ -36,14 +36,14 @@ export default function DocumentsPage() {
         onRow={(d) => setSelected(selected === d.id ? null : d.id)}
         selectedKey={selected}
         cards={[
-          { key: 'bid', label: 'Bid', match: (d) => (d.stage ?? 'BID') === 'BID', note: 'Bid PDF, spec, application' },
-          { key: 'tec', label: 'TEC', match: (d) => d.stage === 'TEC', note: 'TEC documents' },
-          { key: 'order', label: 'Order and Delivery', match: (d) => d.stage === 'ORDER' || d.stage === 'DELIVERY', note: 'Order, challan, letters' },
-          { key: 'atp', label: 'ATP', match: (d) => d.stage === 'ATP', note: 'Certificates and photos' },
-          { key: 'dup', label: 'Duplicates', match: (d) => !!d.duplicateOf, tone: 'warn', note: 'Same file uploaded twice' },
+          { key: 'bid', label: 'Bid', match: (d) => (d.stage ?? 'BID') === 'BID', note: 'Bid PDF, Spec, Application' },
+          { key: 'tec', label: 'TEC', match: (d) => d.stage === 'TEC', note: 'TEC Documents' },
+          { key: 'order', label: 'Order and Delivery', match: (d) => d.stage === 'ORDER' || d.stage === 'DELIVERY', note: 'Order, Challan, Letters' },
+          { key: 'atp', label: 'ATP', match: (d) => d.stage === 'ATP', note: 'Certificates and Photos' },
+          { key: 'dup', label: 'Duplicates', match: (d) => !!d.duplicateOf, tone: 'warn', note: 'Same File Uploaded Twice' },
         ]}
         filters={[
-          { key: 'file', label: 'File name', kind: 'text', value: (d) => [d.fileName, d.title] },
+          { key: 'file', label: 'File Name', kind: 'text', value: (d) => [d.fileName, d.title] },
           { key: 'bid', label: 'Bid No', kind: 'text', value: (d) => [d.tender.bidNo, d.tender.customerName] },
           { key: 'type', label: 'Type', kind: 'select', options: Object.entries(DOC_LABEL).map(([value, label]) => ({ value, label })), match: (d, v) => d.type === v },
         ]}
@@ -58,12 +58,12 @@ export default function DocumentsPage() {
           { key: 'date', label: 'Date', render: (d) => fmtDate(d.uploadedAt) },
         ]}
         note={data && data.length >= 500 ? 'Showing the latest 500 files. Use the filters to narrow down.' : undefined}
-        empty={<><h3>No documents found</h3><div>Files uploaded on bids and supply orders appear here.</div></>}
+        empty={<><h3>No Documents Found</h3><div>Files uploaded on bids and supply orders appear here.</div></>}
         onClosePanel={() => setSelected(null)}
         backLabel="Documents"
         panel={sel && (
           <div className="card">
-            <h2><span>{sel.title ?? sel.fileName}</span><Link className="btn sm" href={`/tenders/${sel.tender.id}?tab=docs`}>Open the bid</Link></h2>
+            <h2><span>{sel.title ?? sel.fileName}</span><Link className="btn sm" href={`/tenders/${sel.tender.id}?tab=docs`}>Open the Bid</Link></h2>
             <DocList tender={sel.tender} docs={[sel]} onChanged={() => { setSelected(null); reload(); }} />
           </div>
         )}

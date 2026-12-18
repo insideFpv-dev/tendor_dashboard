@@ -41,10 +41,10 @@ export default function OrderPage() {
   const [editing, setEditing] = useState(false);
   const search = useSearchParams();
   const [tab, setTab] = useState<OTab | null>(TAB_ALIAS[search.get('tab') ?? ''] ?? null);
-  useEffect(() => { if (o) setCrumb(o.orderNo ?? 'New order'); }, [o?.orderNo]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (o) setCrumb(o.orderNo ?? 'New Order'); }, [o?.orderNo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error) return <div className="alert bad" role="alert">{error}</div>;
-  if (!o) return <div className="muted"><span className="spin" /> Loading order…</div>;
+  if (!o) return <div className="muted"><span className="spin" /> Loading Order…</div>;
 
   const removeDoc = async (d: TenderDocument) => { await api(`/orders/${o.id}/documents/${d.id}`, { method: 'DELETE' }); };
   const atpEvent = o.calendarEvents.find((e) => e.kind === 'ATP');
@@ -81,13 +81,13 @@ export default function OrderPage() {
       <div className="bp-head">
         <h1>{o.tender.customerName ?? `${o.tender.itemCategory} × ${o.quantity ?? o.tender.quantity ?? '—'}`}</h1>
         <div className="row">
-          {early && can('supply_orders.edit') && <button type="button" className="btn" onClick={() => setEditing(true)}><IconPencil className="i" stroke={1.8} /> Edit order</button>}
-          <button type="button" className="btn" onClick={() => choose('details')}>View order<Arr up /></button>
+          {early && can('supply_orders.edit') && <button type="button" className="btn" onClick={() => setEditing(true)}><IconPencil className="i" stroke={1.8} /> Edit Order</button>}
+          <button type="button" className="btn" onClick={() => choose('details')}>View Order<Arr up /></button>
         </div>
       </div>
       <div className="bp-sub">
         <span className="so-tag"><span className={`so-dot ${statusOk ? 'ok' : 'wait'}`} />{statusText}</span>
-        <span className="mono">{o.orderNo ?? 'New order'}</span>
+        <span className="mono">{o.orderNo ?? 'New Order'}</span>
       </div>
 
       <div className="bp-facts">
@@ -97,7 +97,7 @@ export default function OrderPage() {
         <div className="bp-f">
           <label>Delivery Deadline</label>
           <b className={early && lateDays > 0 ? 'urgent' : ''}>{fmtDate(o.deliverBy)}</b>
-          <small>{extended ? 'Approved revised deadline' : 'Original contractual date'}{early && lateDays > 0 ? ` · ${lateDays} days late` : early && o.deliverByDays != null ? ` · ${o.deliverByDays} days left` : ''}</small>
+          <small>{extended ? 'Approved Revised Deadline' : 'Original Contractual Date'}{early && lateDays > 0 ? ` · ${lateDays} days late` : early && o.deliverByDays != null ? ` · ${o.deliverByDays} days left` : ''}</small>
         </div>
         <div className="bp-f"><label>Order Documents</label><button type="button" className="linkish" onClick={() => choose('details')}>{orderDocs.length} attachment{orderDocs.length === 1 ? '' : 's'}<Arr up /></button></div>
       </div>
@@ -178,13 +178,13 @@ function DetailsTab({ o, reload, removeDoc, lateDays }: { o: Order; reload: () =
   const fields: [string, React.ReactNode][] = [
     ['Order no.', <span key="n" className="mono">{o.orderNo ?? '—'}</span>],
     ['GeM contract no.', o.gemContractNo ? <span key="g" className="mono">{o.gemContractNo}</span> : '—'],
-    ['Order date', fmtDate(o.orderDate)],
+    ['Order Date', fmtDate(o.orderDate)],
     ['Quantity', `${o.quantity ?? o.tender.quantity ?? '—'} units${o.awardedQty != null ? ` (awarded ${o.awardedQty})` : ''}`],
-    ['Contractual delivery period', `${o.daysToDeliver} days`],
-    ['Deliver at site by', fmtDate(o.deliverBy)],
-    ['Delivery place', [o.deliveryCity, o.deliveryState].filter(Boolean).join(', ') || '—'],
-    ['Dispatch from Surat by', o.dispatchBy ? `${fmtDate(o.dispatchBy)} · ${o.transitDays} days transit` : 'Not calculated · place not in the transit table'],
-    ['Warranty', o.warrantyMonths ? `${o.warrantyMonths} months${o.warrantyEndsOn ? `, ends ${fmtDate(o.warrantyEndsOn)}` : ' from completion'}` : 'Not recorded'],
+    ['Contractual Delivery Period', `${o.daysToDeliver} days`],
+    ['Deliver at Site By', fmtDate(o.deliverBy)],
+    ['Delivery Place', [o.deliveryCity, o.deliveryState].filter(Boolean).join(', ') || '—'],
+    ['Dispatch from Surat By', o.dispatchBy ? `${fmtDate(o.dispatchBy)} · ${o.transitDays} days transit` : 'Not calculated · place not in the transit table'],
+    ['Warranty', o.warrantyMonths ? `${o.warrantyMonths} months${o.warrantyEndsOn ? `, ends ${fmtDate(o.warrantyEndsOn)}` : ' from completion'}` : 'Not Recorded'],
     ['Final BOM', <span key="b">{o.delivery?.lines.length ? `${o.delivery.lines.length} items` : 'Pending'} · <Link className="linkish" href={`/final-bom?bid=${o.tender.id}`}>Open<Arr up /></Link>
       {o.erpBomName && <> · {o.erpLink ? <a className="linkish" href={o.erpLink} target="_blank" rel="noreferrer">{o.erpBomName} <IconExternalLink size={12} /></a> : <span className="mono">{o.erpBomName}</span>}</>}</span>],
   ];
@@ -198,19 +198,19 @@ function DetailsTab({ o, reload, removeDoc, lateDays }: { o: Order; reload: () =
       </Sec>
 
       <Sec title="Supply Order Documents" sub="The original order and later amendments or buyer letters"
-        action={early && can('supply_orders.edit') ? <button type="button" className="btn sm" onClick={() => setAttach(true)}><IconPlus className="i" stroke={2} /> Attach document</button> : undefined}>
+        action={early && can('supply_orders.edit') ? <button type="button" className="btn sm" onClick={() => setAttach(true)}><IconPlus className="i" stroke={2} /> Attach Document</button> : undefined}>
         <div className="bp-tw">
           <table className="bp-table">
-            <thead><tr><th>Document</th><th>Type</th><th>Added by / on</th><th className="r">Action</th></tr></thead>
+            <thead><tr><th>Document</th><th>Type</th><th>Added by / On</th><th className="r">Action</th></tr></thead>
             <tbody>
               {docs.length ? docs.map((d) => (
                 <tr key={d.id}>
                   <td><div className="bp-task"><span className="so-file">{(d.fileName.split('.').pop() ?? '').slice(0, 4).toUpperCase()}</span><div><b>{d.title ?? d.fileName}</b><small>{d.fileName}{d.size ? ` · ${Math.max(1, Math.round(d.size / 1024))} KB` : ''}</small></div></div></td>
-                  <td>{d.type === 'BUYER_LETTER' ? 'Buyer letter' : 'Supply order'}</td>
+                  <td>{d.type === 'BUYER_LETTER' ? 'Buyer Letter' : 'Supply Order'}</td>
                   <td className="muted">{d.uploadedBy?.name ?? '—'} · {fmtDateTime(d.uploadedAt)}</td>
                   <td className="r"><DocActions tender={o.tender} doc={d} onRemove={early && can('supply_orders.edit') && docs.length > 1 ? removeDoc : undefined} onChanged={reload} /></td>
                 </tr>
-              )) : <tr><td colSpan={4} className="so-empty">No order PDF yet</td></tr>}
+              )) : <tr><td colSpan={4} className="so-empty">No Order PDF Yet</td></tr>}
             </tbody>
           </table>
         </div>
@@ -231,17 +231,17 @@ function ExtensionsTable({ o, reload }: { o: Order; reload: () => void }) {
   const [edit, setEdit] = useState<Order['extensions'][number] | 'new' | null>(null);
   return (
     <Sec title="Delivery Extensions" sub="Requests, approvals and LD if imposed"
-      action={editable ? <button type="button" className="btn sm" onClick={() => setEdit('new')}><IconPlus className="i" stroke={2} /> Add request</button> : undefined}>
+      action={editable ? <button type="button" className="btn sm" onClick={() => setEdit('new')}><IconPlus className="i" stroke={2} /> Add Request</button> : undefined}>
       <div className="bp-tw">
         <table className="bp-table">
-          <thead><tr><th>Requested date</th><th>LD</th><th>Status</th>{editable && <th className="r">Action</th>}</tr></thead>
+          <thead><tr><th>Requested Date</th><th>LD</th><th>Status</th>{editable && <th className="r">Action</th>}</tr></thead>
           <tbody>
             {o.extensions.length ? o.extensions.map((x) => (
               <tr key={x.id}>
                 <td>{fmtDate(x.newDeliverBy)}<small className="bp-why">asked {fmtDate(x.requestedOn)}</small></td>
                 <td>{x.ldAmount ? inr(x.ldAmount) : x.ldPercent != null ? `${Number(x.ldPercent)}%` : '—'}</td>
                 <td><Status ok={x.approved} text={x.approved == null ? 'Requested' : x.approved ? 'Approved' : 'Rejected'} /></td>
-                {editable && <td className="r"><button type="button" className="linkish" onClick={() => setEdit(x)}>View / edit</button></td>}
+                {editable && <td className="r"><button type="button" className="linkish" onClick={() => setEdit(x)}>View / Edit</button></td>}
               </tr>
             )) : <tr><td colSpan={editable ? 4 : 3} className="so-empty">No extension requests recorded.</td></tr>}
           </tbody>
@@ -259,10 +259,10 @@ function QuantityTable({ o, reload, removeDoc }: { o: Order; reload: () => void;
   const [open, setOpen] = useState(false);
   return (
     <Sec title="Quantity Changes" sub="Buyer-approved changes within the contract limit"
-      action={editable ? <button type="button" className="btn sm" onClick={() => setOpen(true)}><IconPlus className="i" stroke={2} /> Record change</button> : undefined}>
+      action={editable ? <button type="button" className="btn sm" onClick={() => setOpen(true)}><IconPlus className="i" stroke={2} /> Record Change</button> : undefined}>
       <div className="bp-tw">
         <table className="bp-table">
-          <thead><tr><th>Quantity</th><th>Changed on</th><th>New deliver-by</th></tr></thead>
+          <thead><tr><th>Quantity</th><th>Changed On</th><th>New Deliver-By</th></tr></thead>
           <tbody>
             {o.quantityChanges.length ? o.quantityChanges.map((q) => (
               <tr key={q.id}><td>{q.qtyBefore} → <b>{q.qtyAfter}</b></td><td>{fmtDate(q.changedOn)}</td><td>{q.newDeliverBy ? fmtDate(q.newDeliverBy) : '—'}</td></tr>
@@ -293,7 +293,7 @@ function QuantityDialog({ o, reload, removeDoc, onClose }: { o: Order; reload: (
         <Field label="New deliver-by" type="date" value={f.newDeliverBy} onChange={set('newDeliverBy')} hint="If the buyer gave one" />
       </div>
       <Footer error={error} busy={busy} label="Save quantity change" disabled={!f.changedOn || !(Number(f.qtyAfter) >= 1) || Number(f.qtyAfter) === before}
-        onClick={async () => { if (await run(() => api(`/orders/${o.id}/quantity-changes`, { body: { changedOn: fromIstInput(f.changedOn), qtyAfter: Number(f.qtyAfter), newDeliverBy: fromIstInput(f.newDeliverBy) } }), 'Quantity changed')) onClose(); }} />
+        onClick={async () => { if (await run(() => api(`/orders/${o.id}/quantity-changes`, { body: { changedOn: fromIstInput(f.changedOn), qtyAfter: Number(f.qtyAfter), newDeliverBy: fromIstInput(f.newDeliverBy) } }), 'Quantity Changed')) onClose(); }} />
     </Dialog>
   );
 }
@@ -312,17 +312,17 @@ function EpbgTab({ o, reload, removeDoc }: { o: Order; reload: () => void; remov
     <>
       <div className={`so-banner${!complete && o.stage !== 'SUPPLY_ORDER' ? ' hl' : ''}`}>
         <div>
-          <div className="bp-eyebrow">Accounts · alongside delivery</div>
-          <b>{complete ? 'ePBG recorded' : e ? 'Attach the ePBG document' : 'Record the performance bank guarantee'}</b>
+          <div className="bp-eyebrow">Accounts · Alongside Delivery</div>
+          <b>{complete ? 'ePBG recorded' : e ? 'Attach the ePBG Document' : 'Record the Performance Bank Guarantee'}</b>
           <span className="muted">{o.stage === 'SUPPLY_ORDER' ? 'Opens once the supply order is confirmed.' : complete ? 'Details and document are in.' : e ? 'Details saved; the document is still needed.' : 'Number, bank, amount, validity and the document.'}</span>
         </div>
-        {canEdit && <button type="button" className="btn pri" onClick={() => setDlg(e && !files.length ? 'doc' : 'details')}>{complete ? 'Edit guarantee' : e ? 'Attach document' : 'Enter ePBG details'}<Arr /></button>}
+        {canEdit && <button type="button" className="btn pri" onClick={() => setDlg(e && !files.length ? 'doc' : 'details')}>{complete ? 'Edit Guarantee' : e ? 'Attach Document' : 'Enter ePBG Details'}<Arr /></button>}
       </div>
       <div className="so-ep">
-        <Sec title="Guarantee Details" action={e && canEdit ? <button type="button" className="linkish" onClick={() => setDlg('details')}>Edit details<Arr up /></button> : undefined}>
+        <Sec title="Guarantee Details" action={e && canEdit ? <button type="button" className="linkish" onClick={() => setDlg('details')}>Edit Details<Arr up /></button> : undefined}>
           <div className="so-grid two">
-            {([['ePBG number', e?.number ? <span className="mono" key="n">{e.number}</span> : 'Not recorded'], ['Bank', e?.bank ?? 'Not recorded'], ['Guarantee amount', e?.amount ? inr(e.amount) : '—'],
-              ['Submitted on', e ? fmtDate(e.submittedOn) : '—'], ['Valid until', e ? fmtDate(e.validUntil) : '—'], ['Expiry reminder (60 days before)', reminder ? fmtDate(reminder) : '—']] as [string, React.ReactNode][])
+            {([['ePBG number', e?.number ? <span className="mono" key="n">{e.number}</span> : 'Not Recorded'], ['Bank', e?.bank ?? 'Not Recorded'], ['Guarantee Amount', e?.amount ? inr(e.amount) : '—'],
+              ['Submitted On', e ? fmtDate(e.submittedOn) : '—'], ['Valid Until', e ? fmtDate(e.validUntil) : '—'], ['Expiry Reminder (60 Days Before)', reminder ? fmtDate(reminder) : '—']] as [string, React.ReactNode][])
               .map(([l, v]) => <div key={l} className="so-fact"><span>{l}</span><b>{v}</b></div>)}
           </div>
           {o.epbgSuggested && <div className="so-notice">Expected amount {inr(o.epbgSuggested)} (5% of the order value). Check the rate in the contract; GeM contracts often state it.</div>}
@@ -331,7 +331,7 @@ function EpbgTab({ o, reload, removeDoc }: { o: Order; reload: () => void; remov
           <div className="bp-tw">
             <div className="so-doc">
               <span className="so-file">PDF</span>
-              <div><b>{files[0]?.fileName ?? 'Performance bank guarantee'}</b><small className="bp-why">{files.length ? `${files.length} file${files.length === 1 ? '' : 's'} attached` : 'Not attached yet'}</small></div>
+              <div><b>{files[0]?.fileName ?? 'Performance Bank Guarantee'}</b><small className="bp-why">{files.length ? `${files.length} file${files.length === 1 ? '' : 's'} attached` : 'Not Attached Yet'}</small></div>
               <button type="button" className="btn sm" onClick={() => setDlg('doc')}>{files.length ? 'Manage' : canEdit ? '↑ Attach' : 'View'}</button>
             </div>
             <div className="so-rem"><b>Validity</b><br />{o.epbgValidMonths ? `${o.epbgValidMonths} months as the bid asks.` : 'As the contract asks.'} A reminder goes 60 days before expiry.</div>
@@ -339,7 +339,7 @@ function EpbgTab({ o, reload, removeDoc }: { o: Order; reload: () => void; remov
         </Sec>
       </div>
       <div className="so-foot">
-        <div><b>{complete ? '✓ ePBG done' : 'ePBG checklist'}</b><span className="muted">{e ? '✓ Details recorded' : 'Details pending'} · {files.length ? '✓ Document attached' : 'Document pending'}</span></div>
+        <div><b>{complete ? '✓ ePBG done' : 'ePBG checklist'}</b><span className="muted">{e ? '✓ Details recorded' : 'Details Pending'} · {files.length ? '✓ Document attached' : 'Document Pending'}</span></div>
         <Status ok={complete ? true : null} text={complete ? 'Completed' : 'Action Required'} />
       </div>
       {dlg === 'details' && <EpbgDialog o={o} reload={reload} onClose={() => setDlg(null)} />}
@@ -393,7 +393,7 @@ function BankPick({ value, onChange }: { value: string; onChange: (v: string) =>
       <select id="f-bank" value={other ? OTHER : value} onChange={(e) => {
         if (e.target.value === OTHER) { setOther(true); onChange(''); } else { setOther(false); onChange(e.target.value); }
       }}>
-        <option value="">Select bank</option>
+        <option value="">Select Bank</option>
         <optgroup label="Nationalised banks">{PSU_BANKS.map((b) => <option key={b}>{b}</option>)}</optgroup>
         <optgroup label="Private banks">{PRIVATE_BANKS.map((b) => <option key={b}>{b}</option>)}</optgroup>
         <option value={OTHER}>Other…</option>
@@ -428,36 +428,36 @@ function DeliveryTab({ o, reload, removeDoc, erpOn }: { o: Order; reload: () => 
   const has = (t: TenderDocument['type']) => o.documents.some((d) => d.type === t);
   const lines = o.delivery?.lines ?? [];
   const docRows: { type: TenderDocument['type'] | 'BOM'; label: string; ok: boolean; extra?: React.ReactNode }[] = [
-    { type: 'DELIVERY_CHALLAN', label: 'Delivery challan', ok: o.consignments.length ? o.consignments.every((c) => !!c.challanDocId) && o.consignments.length > 0 : has('DELIVERY_CHALLAN') },
-    { type: 'BOM', label: 'Total deliverables', ok: lines.length > 0 && lines.every((l) => l.deliveredQty != null) },
+    { type: 'DELIVERY_CHALLAN', label: 'Delivery Challan', ok: o.consignments.length ? o.consignments.every((c) => !!c.challanDocId) && o.consignments.length > 0 : has('DELIVERY_CHALLAN') },
+    { type: 'BOM', label: 'Total Deliverables', ok: lines.length > 0 && lines.every((l) => l.deliveredQty != null) },
   ];
   const docsDone = docRows.filter((r) => r.ok).length;
   const note = (r: (typeof docRows)[number]) => {
-    if (r.type === 'BOM') return lines.length ? `${lines.length} items · ${lines.filter((l) => l.deliveredQty != null).length} with delivered quantity` : 'Final BOM not entered';
+    if (r.type === 'BOM') return lines.length ? `${lines.length} items · ${lines.filter((l) => l.deliveredQty != null).length} with delivered quantity` : 'Final BOM Not Entered';
     const list = o.documents.filter((d) => d.type === r.type);
-    return list.length ? `${list.length} file${list.length === 1 ? '' : 's'} · ${list[0]!.fileName}${list.length > 1 ? ` +${list.length - 1} more` : ''}` : 'No files attached';
+    return list.length ? `${list.length} file${list.length === 1 ? '' : 's'} · ${list[0]!.fileName}${list.length > 1 ? ` +${list.length - 1} more` : ''}` : 'No Files Attached';
   };
   return (
     <>
       <div className="so-metrics">
         <div>
-          <label>Delivery progress</label>
+          <label>Delivery Progress</label>
           <strong>{delivered} <span>/ {total} units delivered</span></strong>
           <span className="so-prog" aria-hidden>
             <i className="d" style={{ width: pct(delivered) }} /><i className="t" style={{ width: pct(dispatched) }} /><i className="p" style={{ width: pct(planned) }} />
           </span>
           <small className="so-legend"><b className="d" />{delivered} delivered <b className="t" />{dispatched} dispatched <b className="p" />{planned} planned</small>
         </div>
-        <div><label>Not in a lot</label><strong>{notInLot}</strong><small>{notInLot ? 'Units still to plan' : 'All units planned in lots'}</small></div>
+        <div><label>Not in a Lot</label><strong>{notInLot}</strong><small>{notInLot ? 'Units Still to Plan' : 'All Units Planned in Lots'}</small></div>
         <div><label>Consignments</label><strong>{o.consignments.length}</strong><small>{lotsDelivered} delivered · {o.consignments.length - lotsDelivered} open</small></div>
-        <div><label>Delivery documents</label><strong>{docsDone} <span>/ {docRows.length}</span></strong><small>{docRows.length - docsDone} pending · acceptance and training are in ATP</small></div>
+        <div><label>Delivery Documents</label><strong>{docsDone} <span>/ {docRows.length}</span></strong><small>{docRows.length - docsDone} pending · acceptance and training are in ATP</small></div>
       </div>
 
       <Sec title="Consignments" sub="Each delivery lot, its quantity and challan"
-        action={editable ? <button type="button" className="btn sm" disabled={notInLot === 0 && o.consignments.length > 0} title={notInLot === 0 && o.consignments.length > 0 ? 'All units are in lots. Edit a lot to split it.' : undefined} onClick={() => setLot('new')}><IconPlus className="i" stroke={2} /> Add lot</button> : undefined}>
+        action={editable ? <button type="button" className="btn sm" disabled={notInLot === 0 && o.consignments.length > 0} title={notInLot === 0 && o.consignments.length > 0 ? 'All units are in lots. Edit a lot to split it.' : undefined} onClick={() => setLot('new')}><IconPlus className="i" stroke={2} /> Add Lot</button> : undefined}>
         <div className="bp-tw">
           <table className="bp-table">
-            <thead><tr><th>Lot</th><th>Quantity</th><th>Delivery date</th><th>Delivery challan</th><th>Status</th>{editable && <th className="r">Action</th>}</tr></thead>
+            <thead><tr><th>Lot</th><th>Quantity</th><th>Delivery Date</th><th>Delivery Challan</th><th>Status</th>{editable && <th className="r">Action</th>}</tr></thead>
             <tbody>
               {o.consignments.length ? o.consignments.map((c) => (
                 <tr key={c.id}>
@@ -498,9 +498,9 @@ function DeliveryTab({ o, reload, removeDoc, erpOn }: { o: Order; reload: () => 
                   <td><Dot ok={r.ok} /></td>
                   <td className="r">
                     {r.type === 'BOM'
-                      ? <button type="button" className="btn sm" onClick={() => setShowLines(!showLines)}>{showLines ? 'Hide' : editable ? 'Enter delivered' : 'View'}</button>
-                      : (r.type === 'DELIVERY_CHALLAN' && o.consignments.length) ? <span className="muted" style={{ fontSize: 12 }}>On each lot</span>
-                        : <button type="button" className="btn sm" onClick={() => setFiles(r.type as TenderDocument['type'])}>{o.documents.some((d) => d.type === r.type) ? 'Manage files' : editable ? '↑ Attach files' : 'View'}</button>}
+                      ? <button type="button" className="btn sm" onClick={() => setShowLines(!showLines)}>{showLines ? 'Hide' : editable ? 'Enter Delivered' : 'View'}</button>
+                      : (r.type === 'DELIVERY_CHALLAN' && o.consignments.length) ? <span className="muted" style={{ fontSize: 12 }}>On Each Lot</span>
+                        : <button type="button" className="btn sm" onClick={() => setFiles(r.type as TenderDocument['type'])}>{o.documents.some((d) => d.type === r.type) ? 'Manage Files' : editable ? '↑ Attach files' : 'View'}</button>}
                   </td>
                 </tr>
               ))}
@@ -513,10 +513,10 @@ function DeliveryTab({ o, reload, removeDoc, erpOn }: { o: Order; reload: () => 
       {o.stage === 'DELIVERY' && can('delivery.edit') && (
         <div className="so-foot">
           <div>
-            <b>{o.deliveryMissing.length ? 'Delivery checklist' : 'Ready to complete delivery'}</b>
+            <b>{o.deliveryMissing.length ? 'Delivery Checklist' : 'Ready to Complete Delivery'}</b>
             <span className="muted">{[delivered >= total && total > 0 ? '✓ All units delivered' : `${Math.max(0, total - delivered)} units pending`, o.deliveryMissing.length ? `Still needed: ${o.deliveryMissing.join(', ')}` : '✓ Documents complete'].join(' · ')}</span>
           </div>
-          <button type="button" className="btn pri" disabled={busy || o.deliveryMissing.length > 0} onClick={() => run(() => api(`/orders/${o.id}/delivery-done`, { method: 'POST' }), 'Delivery marked done')}>
+          <button type="button" className="btn pri" disabled={busy || o.deliveryMissing.length > 0} onClick={() => run(() => api(`/orders/${o.id}/delivery-done`, { method: 'POST' }), 'Delivery Marked Done')}>
             <IconCheck className="i" stroke={2} /> Mark delivery done
           </button>
         </div>
@@ -545,9 +545,9 @@ function Deliverables({ o, reload, editable, erpOn }: { o: Order; reload: () => 
           <div className="row" style={{ marginTop: 10 }}>
             <Link className="btn sm" href={`/final-bom?bid=${o.tender.id}`}>Open Final BOM<Arr up /></Link>
             {erpOn && can('supply_orders.edit') && <button type="button" className="btn sm" onClick={() => setBom(true)}>Fill from an ERPNext BOM</button>}
-            <button type="button" className="btn sm" disabled={!lines.length} onClick={() => setLines(lines.map((l) => ({ ...l, deliveredQty: l.orderedQty })))}>All delivered as ordered</button>
+            <button type="button" className="btn sm" disabled={!lines.length} onClick={() => setLines(lines.map((l) => ({ ...l, deliveredQty: l.orderedQty })))}>All Delivered as Ordered</button>
             <button type="button" className="btn pri sm" disabled={busy || !dirty || lines.some((l) => !l.section.trim() || !l.item.trim())}
-              onClick={() => run(() => api(`/orders/${o.id}/lines`, { method: 'PUT', body: { lines } }), 'Quantities saved')}>{busy && <span className="spin" />} Save quantities</button>
+              onClick={() => run(() => api(`/orders/${o.id}/lines`, { method: 'PUT', body: { lines } }), 'Quantities Saved')}>{busy && <span className="spin" />} Save quantities</button>
           </div>
           {dirty && <p className="hint">Save the quantities before marking the delivery done.</p>}
         </>
@@ -602,20 +602,20 @@ function WarrantyTab({ o, reload, removeDoc }: { o: Order; reload: () => void; r
         <Status ok={received && w[0] === 'Expired' ? true : null} text={received && w[0] === 'Expired' ? 'Records Complete' : 'Tracking'} />
       </div>
       <div className="so-metrics">
-        <div><label>Warranty duration</label><strong className="sm">{o.warrantyMonths ? `${o.warrantyMonths} months` : 'Not recorded'}</strong><small>From completion</small></div>
-        <div><label>Warranty starts</label><strong className="sm">{start ? fmtDate(start) : '—'}</strong><small>{o.warrantyStartsOn ? 'Recorded start' : 'ATP completion by default'}</small></div>
-        <div><label>Warranty ends</label><strong className="sm">{ends ? fmtDate(ends) : '—'}</strong><small>{left == null ? 'Awaiting warranty duration' : left > 0 ? `${left} days remaining` : left === 0 ? 'Expires today' : 'Warranty period over'}</small></div>
-        <div><label>Performance certificate</label><strong className="sm">{c[0]}</strong><small>{files.length ? `${files.length} attachment${files.length === 1 ? '' : 's'}` : 'Needed for future bids'}</small></div>
+        <div><label>Warranty Duration</label><strong className="sm">{o.warrantyMonths ? `${o.warrantyMonths} months` : 'Not Recorded'}</strong><small>From Completion</small></div>
+        <div><label>Warranty Starts</label><strong className="sm">{start ? fmtDate(start) : '—'}</strong><small>{o.warrantyStartsOn ? 'Recorded Start' : 'ATP Completion by Default'}</small></div>
+        <div><label>Warranty Ends</label><strong className="sm">{ends ? fmtDate(ends) : '—'}</strong><small>{left == null ? 'Awaiting Warranty Duration' : left > 0 ? `${left} days remaining` : left === 0 ? 'Expires Today' : 'Warranty Period Over'}</small></div>
+        <div><label>Performance Certificate</label><strong className="sm">{c[0]}</strong><small>{files.length ? `${files.length} attachment${files.length === 1 ? '' : 's'}` : 'Needed for Future Bids'}</small></div>
       </div>
       <div className="so-two">
         <Sec title="Warranty Details" sub="Contractual warranty period and expiry tracking" action={<Status ok={w[1]} text={w[0]} />}>
-          <div className="so-grid two">{fact('Warranty duration', o.warrantyMonths ? `${o.warrantyMonths} months` : 'Not recorded')}{fact('Start date', start ? fmtDate(start) : '—')}{fact('Expiry date', ends ? fmtDate(ends) : '—')}{fact('Reminder date', reminder ? fmtDate(reminder) : '—')}</div>
+          <div className="so-grid two">{fact('Warranty Duration', o.warrantyMonths ? `${o.warrantyMonths} months` : 'Not Recorded')}{fact('Start Date', start ? fmtDate(start) : '—')}{fact('Expiry Date', ends ? fmtDate(ends) : '—')}{fact('Reminder Date', reminder ? fmtDate(reminder) : '—')}</div>
           <div className="so-notice" style={{ borderLeftColor: '#9CA4AD', background: '#F7F8F9', color: 'var(--muted)' }}>
-            <b style={{ color: 'var(--text)' }}>Expiry reminder</b><br />
+            <b style={{ color: 'var(--text)' }}>Expiry Reminder</b><br />
             {reminder ? `The owner gets a reminder on ${fmtDate(reminder)} (90 days before expiry)${reminder <= today ? ' · reminder window reached' : ''}.` : 'A reminder goes 90 days before the warranty ends.'}
           </div>
           {o.warrantyNote && <p className="hint">{o.warrantyNote}</p>}
-          {canW && <div className="row end" style={{ marginTop: 12 }}><button type="button" className="btn pri" onClick={() => setDlg('warranty')}>{o.warrantyMonths ? 'Edit warranty' : 'Record warranty'}<Arr up /></button></div>}
+          {canW && <div className="row end" style={{ marginTop: 12 }}><button type="button" className="btn pri" onClick={() => setDlg('warranty')}>{o.warrantyMonths ? 'Edit Warranty' : 'Record Warranty'}<Arr up /></button></div>}
           {!started && <p className="hint">The warranty starts once the ATP is done.</p>}
         </Sec>
         <Sec title="Performance Certificate" sub="Buyer-issued evidence for future bids (past performance)" action={<Status ok={c[1]} text={c[0]} />}>
@@ -625,8 +625,8 @@ function WarrantyTab({ o, reload, removeDoc }: { o: Order; reload: () => void; r
             {step(3, 'Attached', files.length > 0, !!a?.perfCertReceivedOn && !files.length)}
           </div>
           <div className="so-grid two">
-            {fact('Requested on', a?.perfCertRequestedOn ? fmtDate(a.perfCertRequestedOn) : '—')}{fact('Next follow-up', a?.perfCertFollowUpOn ? fmtDate(a.perfCertFollowUpOn) : '—')}
-            {fact('Received on', a?.perfCertReceivedOn ? fmtDate(a.perfCertReceivedOn) : '—')}{fact('Documents', `${files.length} attached`)}
+            {fact('Requested On', a?.perfCertRequestedOn ? fmtDate(a.perfCertRequestedOn) : '—')}{fact('Next Follow-Up', a?.perfCertFollowUpOn ? fmtDate(a.perfCertFollowUpOn) : '—')}
+            {fact('Received On', a?.perfCertReceivedOn ? fmtDate(a.perfCertReceivedOn) : '—')}{fact('Documents', `${files.length} attached`)}
           </div>
           {a?.perfCertNote && <p className="hint">{a.perfCertNote}</p>}
           <div className="bp-tw" style={{ marginTop: 12 }}>
@@ -636,12 +636,12 @@ function WarrantyTab({ o, reload, removeDoc }: { o: Order; reload: () => void; r
                 <div><b>{d.title ?? d.fileName}</b><small className="bp-why">{d.size ? `${Math.max(1, Math.round(d.size / 1024))} KB · ` : ''}{fmtDateTime(d.uploadedAt)}</small></div>
                 <DocActions tender={o.tender} doc={d} />
               </div>
-            )) : <div className="so-empty"><b style={{ display: 'block', color: 'var(--text)' }}>No certificate attached</b>Attach the buyer-issued performance certificate when it comes.</div>}
+            )) : <div className="so-empty"><b style={{ display: 'block', color: 'var(--text)' }}>No Certificate Attached</b>Attach the buyer-issued performance certificate when it comes.</div>}
           </div>
           {canC && (
             <div className="row end" style={{ marginTop: 12 }}>
-              <button type="button" className="btn" onClick={() => setDlg('request')}>{a?.perfCertRequestedOn || a?.perfCertReceivedOn ? 'Edit request / follow-up' : 'Mark as requested'}</button>
-              <button type="button" className="btn pri" onClick={() => setDlg('cert')}>{files.length ? 'Manage certificate' : <><IconPlus className="i" stroke={2} /> Attach certificate</>}</button>
+              <button type="button" className="btn" onClick={() => setDlg('request')}>{a?.perfCertRequestedOn || a?.perfCertReceivedOn ? 'Edit Request / Follow-Up' : 'Mark as Requested'}</button>
+              <button type="button" className="btn pri" onClick={() => setDlg('cert')}>{files.length ? 'Manage Certificate' : <><IconPlus className="i" stroke={2} /> Attach Certificate</>}</button>
             </div>
           )}
         </Sec>
@@ -668,11 +668,11 @@ function WarrantyDialog({ o, start, reload, onClose }: { o: Order; start: string
         <Field label="Remarks / contractual reference" full textarea value={f.note} onChange={(v) => setF({ ...f, note: v })} maxLength={500} />
       </div>
       <div className="bp-tw so-sum" style={{ margin: '12px 0' }}>
-        <div><span>Calculated expiry</span><b>{end ? fmtDate(end) : '—'}</b></div>
-        <div><span>Reminder (90 days before expiry)</span><b>{end ? fmtDate(minusDaysIso(end, 90)) : '—'}</b></div>
+        <div><span>Calculated Expiry</span><b>{end ? fmtDate(end) : '—'}</b></div>
+        <div><span>Reminder (90 Days Before Expiry)</span><b>{end ? fmtDate(minusDaysIso(end, 90)) : '—'}</b></div>
       </div>
       <Footer error={error} busy={busy} label="Save warranty" disabled={!ok}
-        onClick={async () => { if (await run(() => api(`/orders/${o.id}/warranty`, { method: 'PUT', body: { months: m, startsOn: fromIstInput(f.startsOn), note: f.note.trim() || undefined } }), 'Warranty saved')) onClose(); }} />
+        onClick={async () => { if (await run(() => api(`/orders/${o.id}/warranty`, { method: 'PUT', body: { months: m, startsOn: fromIstInput(f.startsOn), note: f.note.trim() || undefined } }), 'Warranty Saved')) onClose(); }} />
     </Dialog>
   );
 }
@@ -690,9 +690,9 @@ function PerfRequestDialog({ o, reload, onClose }: { o: Order; reload: () => voi
   return (
     <Dialog title="Performance Certificate Request" onClose={onClose}>
       <div className="form">
-        <Field label="Asked from the buyer on" required type="date" value={f.requestedOn} onChange={set('requestedOn')} error={err === 'request' ? 'Cannot be in the future' : ''} />
-        <Field label="Next follow-up" type="date" value={f.followUpOn} onChange={set('followUpOn')} error={err === 'follow' ? 'Cannot be before the request' : ''} hint="You get a reminder that day." />
-        <Field label="Received on" type="date" value={f.receivedOn} onChange={set('receivedOn')} error={err === 'received' ? 'Between the request and today' : ''} hint="Leave empty until it comes." />
+        <Field label="Asked from the buyer on" required type="date" value={f.requestedOn} onChange={set('requestedOn')} error={err === 'request' ? 'Cannot Be in the Future' : ''} />
+        <Field label="Next follow-up" type="date" value={f.followUpOn} onChange={set('followUpOn')} error={err === 'follow' ? 'Cannot Be Before the Request' : ''} hint="You get a reminder that day." />
+        <Field label="Received on" type="date" value={f.receivedOn} onChange={set('receivedOn')} error={err === 'received' ? 'Between the Request and Today' : ''} hint="Leave empty until it comes." />
         <Field label="Remarks" full textarea value={f.note} onChange={set('note')} maxLength={500} />
       </div>
       <p className="hint">This records the request only; nothing is sent to the buyer.</p>
@@ -734,16 +734,16 @@ function LotDialog({ o, lot, reload, onClose }: { o: Order; lot: Order['consignm
       </div>
       {lot && (
         <div className="subcard">
-          <h3 className="sub">Challan for this lot</h3>
+          <h3 className="sub">Challan for This Lot</h3>
           <DocUploader tender={o.tender} type="DELIVERY_CHALLAN" endpoint={`/orders/${o.id}/documents`} fields={{ consignmentId: lot.id }} label={`Attach the challan for lot ${lot.lot}`} onDone={reload} />
         </div>
       )}
-      <Footer error={error} busy={busy} label={lot ? 'Save lot' : 'Add lot'} disabled={!(Number(f.lot) >= 1) || !(Number(f.qty) >= 1) || (free != null && Number(f.qty) > free)}
+      <Footer error={error} busy={busy} label={lot ? 'Save Lot' : 'Add Lot'} disabled={!(Number(f.lot) >= 1) || !(Number(f.qty) >= 1) || (free != null && Number(f.qty) > free)}
         onClick={async () => {
-          const ok = await run(() => (lot ? api(`/orders/${o.id}/consignments/${lot.id}`, { method: 'PATCH', body }) : api(`/orders/${o.id}/consignments`, { body })), lot ? 'Lot saved' : 'Lot added');
+          const ok = await run(() => (lot ? api(`/orders/${o.id}/consignments/${lot.id}`, { method: 'PATCH', body }) : api(`/orders/${o.id}/consignments`, { body })), lot ? 'Lot Saved' : 'Lot Added');
           if (ok) onClose();
         }}>
-        {lot && <button type="button" className="btn danger" disabled={busy} onClick={async () => { if (await run(() => api(`/orders/${o.id}/consignments/${lot.id}`, { method: 'DELETE' }), 'Lot removed')) onClose(); }}>Remove</button>}
+        {lot && <button type="button" className="btn danger" disabled={busy} onClick={async () => { if (await run(() => api(`/orders/${o.id}/consignments/${lot.id}`, { method: 'DELETE' }), 'Lot Removed')) onClose(); }}>Remove</button>}
       </Footer>
     </Dialog>
   );
@@ -762,18 +762,18 @@ function ExtensionDialog({ o, ext, reload, onClose }: { o: Order; ext: Order['ex
         <Field label="Requested on" required type="date" value={f.requestedOn} onChange={set('requestedOn')} />
         <Field label="New deliver-by" required type="date" value={f.newDeliverBy} onChange={set('newDeliverBy')} hint="Once approved, deliver-by and dispatch-by move to this date." />
         <div className="field">
-          <label htmlFor="ext-ok">Buyer&apos;s answer</label>
+          <label htmlFor="ext-ok">Buyer&apos;s Answer</label>
           <select id="ext-ok" value={f.approved} onChange={(e) => set('approved')(e.target.value)}>
             <option value="">Pending</option><option value="yes">Approved</option><option value="no">Rejected</option>
           </select>
         </div>
-        <Field label="LD %" type="number" min={0} max={100} value={f.ldPercent} onChange={set('ldPercent')} hint={o.orderValue && Number(f.ldPercent) > 0 ? `≈ ${inr(Math.round(Number(o.orderValue) * Number(f.ldPercent)) / 100)} of the order value` : 'Liquidated damages, if any'} />
+        <Field label="LD %" type="number" min={0} max={100} value={f.ldPercent} onChange={set('ldPercent')} hint={o.orderValue && Number(f.ldPercent) > 0 ? `≈ ${inr(Math.round(Number(o.orderValue) * Number(f.ldPercent)) / 100)} of the order value` : 'Liquidated Damages, If Any'} />
         <Field label="Note" full value={f.note} onChange={set('note')} maxLength={1000} />
       </div>
       <Footer error={error} busy={busy} label="Save" disabled={!f.requestedOn || !f.newDeliverBy}
         onClick={async () => {
           const body = { requestedOn: fromIstInput(f.requestedOn), newDeliverBy: fromIstInput(f.newDeliverBy), approved: f.approved === '' ? undefined : f.approved === 'yes', ldPercent: f.ldPercent === '' ? undefined : Number(f.ldPercent), note: f.note.trim() || undefined };
-          const ok = await run(() => (ext ? api(`/orders/${o.id}/extensions/${ext.id}`, { method: 'PATCH', body }) : api(`/orders/${o.id}/extensions`, { body })), 'Extension saved');
+          const ok = await run(() => (ext ? api(`/orders/${o.id}/extensions/${ext.id}`, { method: 'PATCH', body }) : api(`/orders/${o.id}/extensions`, { body })), 'Extension Saved');
           if (ok) onClose();
         }} />
     </Dialog>
@@ -786,7 +786,7 @@ function ConfirmOrder({ o, reload }: { o: Order; reload: () => void }) {
   async function go() {
     setBusy(true);
     setError('');
-    try { await api(`/orders/${o.id}/confirm`, { method: 'POST' }); announceSaved('Supply order confirmed'); reload(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    try { await api(`/orders/${o.id}/confirm`, { method: 'POST' }); announceSaved('Supply Order Confirmed'); reload(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
     <>
@@ -821,7 +821,7 @@ function BomDialog({ orderId, onClose, onDone }: { orderId: string; onClose: () 
           <li key={h.name}><div className="grow"><b className="mono">{h.name}</b><span>{h.itemName ?? ''}</span></div>
             <button type="button" className="btn sm" disabled={!!busy} onClick={() => use(h.name)}>{busy === h.name && <span className="spin" />} Use</button></li>
         ))}
-        {hits && !hits.length && <li className="muted">No Deliverables BOMs found</li>}
+        {hits && !hits.length && <li className="muted">No Deliverables BOMs Found</li>}
       </ul>
     </Dialog>
   );
@@ -850,12 +850,12 @@ function AtpSection({ o, reload, removeDoc, google, canva }: { o: Order; reload:
   const counts = a?.dronesTested != null && a?.dronesPassed != null;
   const done = !!a?.completedAt;
   const ready = o.stage === 'ATP' && !done && meeting && counts && certs.length > 0 && training.length > 0;
-  const people = (l: string[] | undefined) => (l?.length ? l.join(', ') : 'Not assigned');
-  const title = done ? 'ATP completed' : !meeting ? 'Schedule the Acceptance Test Procedure' : !counts ? 'Record drones tested and passed' : !certs.length ? 'Attach the drone acceptance certificate' : !training.length ? 'Attach the training attendance sheet' : o.stage === 'ATP' ? 'Everything is in: complete the ATP' : 'Waiting for the delivery to be marked done';
+  const people = (l: string[] | undefined) => (l?.length ? l.join(', ') : 'Not Assigned');
+  const title = done ? 'ATP Completed' : !meeting ? 'Schedule the Acceptance Test Procedure' : !counts ? 'Record Drones Tested and Passed' : !certs.length ? 'Attach the Drone Acceptance Certificate' : !training.length ? 'Attach the Training Attendance Sheet' : o.stage === 'ATP' ? 'Everything Is in: Complete the ATP' : 'Waiting for the delivery to be marked done';
   const facts: [string, React.ReactNode][] = [
-    ['ATP date & time', a?.at ? fmtDateTime(a.at) : 'Not scheduled'], ['Place', a?.location || 'Not recorded'],
-    ['Technical team', people(a?.techTeam)], ['Sales team', people(a?.salesTeam)],
-    ['Drones tested', a?.dronesTested ?? '—'], ['Drones passed', a?.dronesPassed ?? '—'],
+    ['ATP Date & Time', a?.at ? fmtDateTime(a.at) : 'Not Scheduled'], ['Place', a?.location || 'Not Recorded'],
+    ['Technical Team', people(a?.techTeam)], ['Sales Team', people(a?.salesTeam)],
+    ['Drones Tested', a?.dronesTested ?? '—'], ['Drones Passed', a?.dronesPassed ?? '—'],
   ];
   return (
     <>
@@ -866,24 +866,24 @@ function AtpSection({ o, reload, removeDoc, google, canva }: { o: Order; reload:
           <span className="muted">{o.stage === 'SUPPLY_ORDER' ? 'Opens once the supply order is confirmed.' : done ? `Completed ${fmtDate(a!.completedAt!)}. Warranty starts from this date.` : 'Meeting details, attendees, quantities and the acceptance certificate.'}</span>
         </div>
         {google === 'sent' && <span className="tag good">In Google Calendar</span>}
-        {google === 'error' && <span className="tag bad">Google Calendar: not sent</span>}
+        {google === 'error' && <span className="tag bad">Google Calendar: Not Sent</span>}
         <Status ok={done ? true : null} text={done ? 'Completed' : 'Pending'} />
-        {editable && ready ? <button type="button" className="btn pri" disabled={busy} onClick={() => run(() => api(`/orders/${o.id}/atp/complete`, { method: 'POST' }), 'ATP completed')}><IconCheck className="i" stroke={2} /> Mark ATP complete</button>
-          : editable && <button type="button" className="btn pri" onClick={() => setDlg('details')}>{meeting ? 'Edit ATP details' : 'Enter ATP details'}<Arr /></button>}
+        {editable && ready ? <button type="button" className="btn pri" disabled={busy} onClick={() => run(() => api(`/orders/${o.id}/atp/complete`, { method: 'POST' }), 'ATP Completed')}><IconCheck className="i" stroke={2} /> Mark ATP Complete</button>
+          : editable && <button type="button" className="btn pri" onClick={() => setDlg('details')}>{meeting ? 'Edit ATP Details' : 'Enter ATP Details'}<Arr /></button>}
       </div>
       {error && <div className="alert bad" style={{ marginBottom: 12 }}>{error}</div>}
       {can('atp.edit') && <OfflineStrip orderId={o.id} reload={reload} />}
 
       <div className="so-ep">
         <Sec title="ATP Details" sub="Shared record for Technical and Sales"
-          action={editable && meeting ? <button type="button" className="linkish" onClick={() => setDlg('details')}>Edit details<Arr up /></button> : undefined}>
+          action={editable && meeting ? <button type="button" className="linkish" onClick={() => setDlg('details')}>Edit Details<Arr up /></button> : undefined}>
           <div className="so-grid two">{facts.map(([l, v]) => <div key={l} className="so-fact"><span>{l}</span><b>{v}</b></div>)}</div>
-          {a?.failureNote && <div className="so-notice"><b>What failed:</b> {a.failureNote}</div>}
+          {a?.failureNote && <div className="so-notice"><b>What Failed:</b> {a.failureNote}</div>}
           {!a?.at && <p className="hint">The group gets a calendar invite when the Google Calendar sync is on.</p>}
         </Sec>
         <div>
           <Sec title="Drone Acceptance Certificate" sub={<>Acceptance letter · required · {certs.length} attachment{certs.length === 1 ? '' : 's'}{canva && <> · <a className="linkish" href={canva} target="_blank" rel="noreferrer">Format in Canva<Arr up /></a></>}</>}
-            action={editable ? <button type="button" className="btn sm" onClick={() => setDlg('files')}><IconPlus className="i" stroke={2} /> {certs.length ? 'Manage' : 'Attach certificate'}</button> : undefined}>
+            action={editable ? <button type="button" className="btn sm" onClick={() => setDlg('files')}><IconPlus className="i" stroke={2} /> {certs.length ? 'Manage' : 'Attach Certificate'}</button> : undefined}>
             <div className="bp-tw">
               {certs.length ? certs.map((d) => (
                 <div key={d.id} className="so-doc">
@@ -895,7 +895,7 @@ function AtpSection({ o, reload, removeDoc, google, canva }: { o: Order; reload:
             </div>
           </Sec>
           <Sec title="Training Attendance Sheet" sub={`Required · ${training.length} attachment${training.length === 1 ? '' : 's'}`}
-            action={editable ? <button type="button" className="btn sm" onClick={() => setDlg('training')}><IconPlus className="i" stroke={2} /> {training.length ? 'Manage' : 'Attach sheet'}</button> : undefined}>
+            action={editable ? <button type="button" className="btn sm" onClick={() => setDlg('training')}><IconPlus className="i" stroke={2} /> {training.length ? 'Manage' : 'Attach Sheet'}</button> : undefined}>
             <div className="bp-tw">
               {training.length ? training.map((d) => (
                 <div key={d.id} className="so-doc">
@@ -919,9 +919,9 @@ function AtpSection({ o, reload, removeDoc, google, canva }: { o: Order; reload:
 
       <div className="so-foot">
         <div>
-          <b>{done ? '✓ ATP done' : 'ATP completion checklist'}</b>
+          <b>{done ? '✓ ATP done' : 'ATP Completion Checklist'}</b>
           <span className="muted">
-            {[meeting ? '✓ Meeting details' : 'Meeting details pending', counts ? '✓ Quantities recorded' : 'Recorded quantities pending', certs.length ? '✓ Certificate attached' : 'Certificate pending', training.length ? '✓ Training sheet attached' : 'Training sheet pending',
+            {[meeting ? '✓ Meeting details' : 'Meeting Details Pending', counts ? '✓ Quantities recorded' : 'Recorded Quantities Pending', certs.length ? '✓ Certificate attached' : 'Certificate Pending', training.length ? '✓ Training sheet attached' : 'Training Sheet Pending',
               ...(o.stage === 'DELIVERY' ? ['Completes once the delivery is marked done'] : [])].join(' · ')}
           </span>
         </div>
@@ -969,7 +969,7 @@ function AtpDialog({ o, reload, onClose }: { o: Order; reload: () => void; onClo
     setError('');
     try {
       const r = await sendOrKeep({
-        orderId: o.id, label: 'ATP details', path: `/orders/${o.id}/atp`, method: 'PUT',
+        orderId: o.id, label: 'ATP Details', path: `/orders/${o.id}/atp`, method: 'PUT',
         json: {
           at: fromIstInput(when), location: place.trim(),
           techTeam: [...techIds.map(nameOf), ...techOthers], salesTeam: [...salesIds.map(nameOf), ...salesOthers],
@@ -977,7 +977,7 @@ function AtpDialog({ o, reload, onClose }: { o: Order; reload: () => void; onClo
           failureNote: someFailed ? failure.trim() : undefined,
         },
       });
-      if (r === 'sent') { announceSaved('ATP saved'); reload(); } else announceSaved('ATP kept on this phone; it is sent when online');
+      if (r === 'sent') { announceSaved('ATP Saved'); reload(); } else announceSaved('ATP kept on this phone; it is sent when online');
       onClose();
     } catch (e) {
       setError((e as Error).message);
@@ -1021,12 +1021,12 @@ function InvoiceSection({ o, reload, removeDoc }: { o: Order; reload: () => void
   const expected = o.cracExpectedOn ?? o.cracDue;
   const done = !!o.cracOn && cracFiles.length > 0 && !!inv?.invoiceNo && !!inv?.invoiceDate && invFiles.length > 0;
   const next = !o.cracOn ? 'crac' : !cracFiles.length ? 'cracdoc' : !inv ? 'invoice' : !invFiles.length ? 'invoicedoc' : 'invoice';
-  const pending = [!o.cracOn && 'Actual CRAC date pending', !cracFiles.length && 'CRAC certificate pending', !inv && 'Invoice details pending', !invFiles.length && 'Invoice PDF pending'].filter(Boolean) as string[];
+  const pending = [!o.cracOn && 'Actual CRAC Date Pending', !cracFiles.length && 'CRAC Certificate Pending', !inv && 'Invoice Details Pending', !invFiles.length && 'Invoice PDF Pending'].filter(Boolean) as string[];
   const files = (list: TenderDocument[], key: 'cracdoc' | 'invoicedoc', label: string) => (
     <>
       <div className="so-sh" style={{ marginTop: 16 }}>
         <div><h2 style={{ fontSize: 13 }}>{label}</h2><p>{list.length} attachment{list.length === 1 ? '' : 's'}</p></div>
-        {editable && <button type="button" className="btn sm" onClick={() => setDlg(key)}>{list.length ? 'Manage files' : <><IconPlus className="i" stroke={2} /> Attach files</>}</button>}
+        {editable && <button type="button" className="btn sm" onClick={() => setDlg(key)}>{list.length ? 'Manage Files' : <><IconPlus className="i" stroke={2} /> Attach Files</>}</button>}
       </div>
       <div className="bp-tw">
         {list.length ? list.map((d) => (
@@ -1049,31 +1049,31 @@ function InvoiceSection({ o, reload, removeDoc }: { o: Order; reload: () => void
           <span className="muted">{open ? 'Acceptance record, invoicing and payment follow-up.' : 'Opens once the order is completed (ATP done).'}</span>
         </div>
         <Status ok={done ? true : null} text={done ? 'Completed' : 'Pending'} />
-        {editable && <button type="button" className="btn pri" onClick={() => setDlg(next)}>{done ? 'Edit invoice' : 'Next action'}<Arr /></button>}
+        {editable && <button type="button" className="btn pri" onClick={() => setDlg(next)}>{done ? 'Edit Invoice' : 'Next Action'}<Arr /></button>}
       </div>
 
       <div className="so-metrics">
-        <div><label>Expected CRAC date</label><strong className="sm">{expected ? fmtDate(expected) : '—'}</strong><small>{o.cracExpectedOn ? 'Planned' : expected ? 'ATP + 60 days' : 'After ATP'}</small></div>
-        <div><label>Actual CRAC date</label><strong className="sm">{o.cracOn ? fmtDate(o.cracOn) : '—'}</strong><small>{o.cracOn ? 'Recorded' : 'Awaiting acceptance'}</small></div>
-        <div><label>Invoice value</label><strong className="sm">{inv?.amount != null ? inr(inv.amount) : '—'}</strong><small>{inv?.amount != null ? 'Invoiced amount' : o.orderValue ? `Order value ${inr(o.orderValue)}` : 'Not recorded'}</small></div>
-        <div><label>Expected payment</label><strong className="sm">{inv?.expectedPaymentOn ? fmtDate(inv.expectedPaymentOn) : '—'}</strong><small>{inv?.expectedPaymentOn ? 'Reminder date' : 'Not scheduled'}</small></div>
+        <div><label>Expected CRAC Date</label><strong className="sm">{expected ? fmtDate(expected) : '—'}</strong><small>{o.cracExpectedOn ? 'Planned' : expected ? 'ATP + 60 Days' : 'After ATP'}</small></div>
+        <div><label>Actual CRAC Date</label><strong className="sm">{o.cracOn ? fmtDate(o.cracOn) : '—'}</strong><small>{o.cracOn ? 'Recorded' : 'Awaiting Acceptance'}</small></div>
+        <div><label>Invoice Value</label><strong className="sm">{inv?.amount != null ? inr(inv.amount) : '—'}</strong><small>{inv?.amount != null ? 'Invoiced Amount' : o.orderValue ? `Order value ${inr(o.orderValue)}` : 'Not Recorded'}</small></div>
+        <div><label>Expected Payment</label><strong className="sm">{inv?.expectedPaymentOn ? fmtDate(inv.expectedPaymentOn) : '—'}</strong><small>{inv?.expectedPaymentOn ? 'Reminder Date' : 'Not Scheduled'}</small></div>
       </div>
 
       <div className="so-two">
         <Sec title="Consignee Receipt & Acceptance (CRAC)" sub="The actual date is recorded separately from the expected date"
-          action={editable ? <button type="button" className="btn sm" onClick={() => setDlg('crac')}>{o.cracOn || o.cracNumber || o.cracExpectedOn ? 'Edit' : 'Enter details'}<Arr up /></button> : undefined}>
-          {facts([['CRAC number', o.cracNumber ? <span className="mono" key="n">{o.cracNumber}</span> : 'Not recorded'], ['Actual CRAC date', o.cracOn ? fmtDate(o.cracOn) : 'Not received']])}
+          action={editable ? <button type="button" className="btn sm" onClick={() => setDlg('crac')}>{o.cracOn || o.cracNumber || o.cracExpectedOn ? 'Edit' : 'Enter Details'}<Arr up /></button> : undefined}>
+          {facts([['CRAC Number', o.cracNumber ? <span className="mono" key="n">{o.cracNumber}</span> : 'Not Recorded'], ['Actual CRAC Date', o.cracOn ? fmtDate(o.cracOn) : 'Not Received']])}
           {files(cracFiles, 'cracdoc', 'CRAC Certificate')}
         </Sec>
         <Sec title="Invoice Details" sub="Invoice and when payment is expected"
-          action={editable ? <button type="button" className="btn sm" onClick={() => setDlg('invoice')}>{inv ? 'Edit' : 'Enter details'}<Arr up /></button> : undefined}>
-          {facts([['Invoice number', inv?.invoiceNo ? <span className="mono" key="i">{inv.invoiceNo}</span> : 'Not recorded'], ['Invoice date', inv ? fmtDate(inv.invoiceDate) : 'Not recorded']])}
+          action={editable ? <button type="button" className="btn sm" onClick={() => setDlg('invoice')}>{inv ? 'Edit' : 'Enter Details'}<Arr up /></button> : undefined}>
+          {facts([['Invoice Number', inv?.invoiceNo ? <span className="mono" key="i">{inv.invoiceNo}</span> : 'Not Recorded'], ['Invoice Date', inv ? fmtDate(inv.invoiceDate) : 'Not Recorded']])}
           {files(invFiles, 'invoicedoc', 'Invoice PDF')}
         </Sec>
       </div>
 
       <div className="so-foot">
-        <div><b>{done ? '✓ CRAC & Invoice completed' : 'Completion checklist'}</b><span className="muted">{done ? 'Acceptance and invoice records complete.' : pending.join(' · ')}</span></div>
+        <div><b>{done ? '✓ CRAC & Invoice completed' : 'Completion Checklist'}</b><span className="muted">{done ? 'Acceptance and invoice records complete.' : pending.join(' · ')}</span></div>
         <Status ok={done ? true : null} text={done ? 'Completed' : 'Pending'} />
       </div>
 
@@ -1096,11 +1096,11 @@ function CracDialog({ o, reload, onClose }: { o: Order; reload: () => void; onCl
     <Dialog title="CRAC Details" onClose={onClose}>
       <div className="form">
         <Field label="Expected CRAC date" type="date" value={f.expectedOn} onChange={set('expectedOn')} hint="Planning date; the buyer usually issues it within 60 days of the ATP." />
-        <Field label="Actual CRAC date" type="date" value={f.actualOn} onChange={set('actualOn')} error={future ? 'Cannot be in the future' : ''} hint="Leave empty until the buyer issues the CRAC." />
+        <Field label="Actual CRAC date" type="date" value={f.actualOn} onChange={set('actualOn')} error={future ? 'Cannot Be in the Future' : ''} hint="Leave empty until the buyer issues the CRAC." />
         <Field label="CRAC number" value={f.number} onChange={set('number')} maxLength={80} placeholder="Certificate reference" />
       </div>
       <Footer error={error} busy={busy} label="Save CRAC" disabled={future}
-        onClick={async () => { if (await run(() => api(`/orders/${o.id}/crac`, { method: 'PUT', body: { expectedOn: fromIstInput(f.expectedOn), actualOn: fromIstInput(f.actualOn), number: f.number.trim() || undefined } }), 'CRAC saved')) onClose(); }} />
+        onClick={async () => { if (await run(() => api(`/orders/${o.id}/crac`, { method: 'PUT', body: { expectedOn: fromIstInput(f.expectedOn), actualOn: fromIstInput(f.actualOn), number: f.number.trim() || undefined } }), 'CRAC Saved')) onClose(); }} />
     </Dialog>
   );
 }
@@ -1113,7 +1113,7 @@ function InvoiceDialog({ o, reload, onClose }: { o: Order; reload: () => void; o
   });
   const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
   const { busy, error, run } = useRun(reload);
-  const payErr = f.expectedPaymentOn && f.invoiceDate && f.expectedPaymentOn < f.invoiceDate ? 'Cannot be before the invoice date' : '';
+  const payErr = f.expectedPaymentOn && f.invoiceDate && f.expectedPaymentOn < f.invoiceDate ? 'Cannot Be Before the Invoice Date' : '';
   return (
     <Dialog title="Invoice Details" onClose={onClose}>
       <div className="form">
@@ -1126,7 +1126,7 @@ function InvoiceDialog({ o, reload, onClose }: { o: Order; reload: () => void; o
         onClick={async () => {
           const ok = await run(() => api(`/orders/${o.id}/invoice`, { method: 'PUT', body: {
             invoiceNo: f.invoiceNo.trim(), invoiceDate: fromIstInput(f.invoiceDate), expectedPaymentOn: fromIstInput(f.expectedPaymentOn), amount: f.amount ? Number(f.amount) : undefined,
-          } }), 'Invoice saved');
+          } }), 'Invoice Saved');
           if (ok) onClose();
         }} />
     </Dialog>
@@ -1135,7 +1135,7 @@ function InvoiceDialog({ o, reload, onClose }: { o: Order; reload: () => void; o
 
 // ───────────── Step 16 · Payment (with deductions) ─────────────
 
-const DED_LABEL = { TDS: 'TDS', GST_TDS: 'GST TDS', LD: 'Liquidated damages (LD)', OTHER: 'Other deduction' } as const;
+const DED_LABEL = { TDS: 'TDS', GST_TDS: 'GST TDS', LD: 'Liquidated Damages (LD)', OTHER: 'Other Deduction' } as const;
 type DedType = keyof typeof DED_LABEL;
 const num = (v: string | number | null | undefined) => (v == null || v === '' ? 0 : Number(v));
 
@@ -1164,15 +1164,15 @@ function PaymentSection({ o, reload, removeDoc }: { o: Order; reload: () => void
           <span className="muted">{!open ? 'Opens once the invoice is recorded.' : `Invoice ${o.invoice?.invoiceNo ?? ''}${o.invoice?.expectedPaymentOn ? ` · expected ${fmtDate(o.invoice.expectedPaymentOn)}` : ''}`}</span>
         </div>
         <span className={`tag ${done ? 'good' : part ? 'warn' : ''}`}>{done ? '✓ Fully settled' : part ? '● Partially settled' : '● Awaiting payment'}</span>
-        {editable && <button type="button" className="btn pri" disabled={done} onClick={() => setForm('new')}><IconPlus className="i" stroke={2} /> Record payment</button>}
+        {editable && <button type="button" className="btn pri" disabled={done} onClick={() => setForm('new')}><IconPlus className="i" stroke={2} /> Record Payment</button>}
       </div>
 
       <div className="so-metrics">
-        <div><label>Invoice amount</label><strong className="sm">{total != null ? inr(total) : '—'}</strong><small>{o.invoice?.amount != null ? 'Invoiced amount' : 'Order value (no invoice amount)'}</small></div>
-        <div><label>Amount received</label><strong className="sm" style={{ color: '#26734D' }}>{inr(st.cash)}</strong><small>{o.payments.length} bank receipt{o.payments.length === 1 ? '' : 's'}</small></div>
-        <div><label>Accepted deductions</label><strong className="sm">{inr(st.accepted)}</strong><small>{inr(st.pending)} pending review</small></div>
+        <div><label>Invoice Amount</label><strong className="sm">{total != null ? inr(total) : '—'}</strong><small>{o.invoice?.amount != null ? 'Invoiced Amount' : 'Order Value (No Invoice Amount)'}</small></div>
+        <div><label>Amount Received</label><strong className="sm" style={{ color: '#26734D' }}>{inr(st.cash)}</strong><small>{o.payments.length} bank receipt{o.payments.length === 1 ? '' : 's'}</small></div>
+        <div><label>Accepted Deductions</label><strong className="sm">{inr(st.accepted)}</strong><small>{inr(st.pending)} pending review</small></div>
         <div>
-          <label>Outstanding balance</label><strong className="sm" style={done ? { color: '#26734D' } : undefined}>{st.balance != null ? inr(Math.max(0, st.balance)) : '—'}</strong>
+          <label>Outstanding Balance</label><strong className="sm" style={done ? { color: '#26734D' } : undefined}>{st.balance != null ? inr(Math.max(0, st.balance)) : '—'}</strong>
           <span className="so-prog" aria-hidden><i className="d" style={{ width: `${total ? Math.min(100, (st.cash / total) * 100) : 0}%` }} /><i style={{ width: `${total ? Math.min(100, (st.accepted / total) * 100) : 0}%`, background: '#9CA4AD' }} /></span>
           <small>{pct.toFixed(1)}% settled</small>
         </div>
@@ -1181,16 +1181,16 @@ function PaymentSection({ o, reload, removeDoc }: { o: Order; reload: () => void
       <Sec title="Payment Records" sub="Each bank credit and its deductions" action={<span className="muted" style={{ fontSize: 12 }}>{o.payments.length} record{o.payments.length === 1 ? '' : 's'}</span>}>
         <div className="bp-tw">
           <table className="bp-table">
-            <thead><tr><th>Receipt</th><th>Bank credit date</th><th>Bank reference (UTR)</th><th className="r">Amount received</th><th className="r">Accepted deductions</th><th className="r">Total settled</th><th className="r">Action</th></tr></thead>
+            <thead><tr><th>Receipt</th><th>Bank Credit Date</th><th>Bank Reference (UTR)</th><th className="r">Amount Received</th><th className="r">Accepted Deductions</th><th className="r">Total Settled</th><th className="r">Action</th></tr></thead>
             <tbody>
               {o.payments.length ? o.payments.map((p, i) => (
                 <tr key={p.id} className="click" onClick={() => setView(p)}>
                   <td><b>Receipt {String(i + 1).padStart(2, '0')}</b><small className="bp-why">{p.recordedBy?.name ?? ''}</small></td>
                   <td>{fmtDate(p.receivedOn)}</td><td className="mono">{p.bankRef}</td>
                   <td className="r">{inr(num(p.amount))}</td><td className="r">{inr(accepted(p))}</td><td className="r"><b>{inr(num(p.amount) + accepted(p))}</b></td>
-                  <td className="r"><button type="button" className="linkish" onClick={(e) => { e.stopPropagation(); setView(p); }}>View record<Arr up /></button></td>
+                  <td className="r"><button type="button" className="linkish" onClick={(e) => { e.stopPropagation(); setView(p); }}>View Record<Arr up /></button></td>
                 </tr>
-              )) : <tr><td colSpan={7} className="so-empty"><b style={{ display: 'block', color: 'var(--text)' }}>No payments recorded</b>{editable ? 'Record the first bank credit with “Record payment”.' : ''}</td></tr>}
+              )) : <tr><td colSpan={7} className="so-empty"><b style={{ display: 'block', color: 'var(--text)' }}>No Payments Recorded</b>{editable ? 'Record the first bank credit with “Record payment”.' : ''}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -1200,7 +1200,7 @@ function PaymentSection({ o, reload, removeDoc }: { o: Order; reload: () => void
         <Sec title="Deductions" sub="Itemised adjustments against the payment records" action={<span className="muted" style={{ fontSize: 12 }}>{deds.length} item{deds.length === 1 ? '' : 's'}</span>}>
           <div className="bp-tw">
             <table className="bp-table">
-              <thead><tr><th>Deduction type</th><th>Bank reference</th><th>Status</th><th className="r">Amount</th>{editable && <th className="r">Action</th>}</tr></thead>
+              <thead><tr><th>Deduction Type</th><th>Bank Reference</th><th>Status</th><th className="r">Amount</th>{editable && <th className="r">Action</th>}</tr></thead>
               <tbody>
                 {deds.length ? deds.map((d) => (
                   <tr key={d.id}>
@@ -1209,7 +1209,7 @@ function PaymentSection({ o, reload, removeDoc }: { o: Order; reload: () => void
                     <td><Status ok={d.status === 'ACCEPTED' ? true : null} text={d.status === 'ACCEPTED' ? 'Accepted' : 'Pending Review'} /></td>
                     <td className="r">{inr(num(d.amount))}</td>
                     {editable && <td className="r"><button type="button" className="linkish" disabled={busy}
-                      onClick={() => run(() => api(`/orders/${o.id}/deductions/${d.id}`, { method: 'PATCH', body: { status: d.status === 'ACCEPTED' ? 'PENDING' : 'ACCEPTED' } }), d.status === 'ACCEPTED' ? 'Back to review' : 'Deduction accepted')}>
+                      onClick={() => run(() => api(`/orders/${o.id}/deductions/${d.id}`, { method: 'PATCH', body: { status: d.status === 'ACCEPTED' ? 'PENDING' : 'ACCEPTED' } }), d.status === 'ACCEPTED' ? 'Back to Review' : 'Deduction Accepted')}>
                       {d.status === 'ACCEPTED' ? 'Undo' : 'Accept'}</button></td>}
                   </tr>
                 )) : <tr><td colSpan={editable ? 5 : 4} className="so-empty">No deductions recorded.</td></tr>}
@@ -1220,10 +1220,10 @@ function PaymentSection({ o, reload, removeDoc }: { o: Order; reload: () => void
         </Sec>
         <Sec title="Settlement Summary">
           <div className="bp-tw so-sum">
-            <div><span className="muted">Invoice amount</span><b>{total != null ? inr(total) : '—'}</b></div>
-            <div><span className="muted">Bank credits</span><b style={{ color: '#26734D' }}>− {inr(st.cash)}</b></div>
-            <div><span className="muted">Accepted deductions</span><b>− {inr(st.accepted)}</b></div>
-            <div><b>Outstanding balance</b><b style={done ? { color: '#26734D' } : undefined}>{st.balance != null ? inr(Math.max(0, st.balance)) : '—'}</b></div>
+            <div><span className="muted">Invoice Amount</span><b>{total != null ? inr(total) : '—'}</b></div>
+            <div><span className="muted">Bank Credits</span><b style={{ color: '#26734D' }}>− {inr(st.cash)}</b></div>
+            <div><span className="muted">Accepted Deductions</span><b>− {inr(st.accepted)}</b></div>
+            <div><b>Outstanding Balance</b><b style={done ? { color: '#26734D' } : undefined}>{st.balance != null ? inr(Math.max(0, st.balance)) : '—'}</b></div>
           </div>
           <p className="hint">Deductions under review don&apos;t reduce the balance. Check each one before accepting it.</p>
         </Sec>
@@ -1244,15 +1244,15 @@ function PaymentView({ o, rec, index, editable, removeDoc, reload, onClose, onEd
   return (
     <Dialog title={`Receipt ${String(index + 1).padStart(2, '0')}`} onClose={onClose}>
       <div className="so-grid two" style={{ marginBottom: 14 }}>
-        <div className="so-fact"><span>Bank credit date</span><b>{fmtDate(rec.receivedOn)}</b></div>
+        <div className="so-fact"><span>Bank Credit Date</span><b>{fmtDate(rec.receivedOn)}</b></div>
         <div className="so-fact"><span>UTR</span><b className="mono">{rec.bankRef}</b></div>
-        <div className="so-fact"><span>Amount received</span><b style={{ color: '#26734D' }}>{inr(num(rec.amount))}</b></div>
-        <div className="so-fact"><span>Accepted deductions</span><b>{inr(accepted)}</b></div>
+        <div className="so-fact"><span>Amount Received</span><b style={{ color: '#26734D' }}>{inr(num(rec.amount))}</b></div>
+        <div className="so-fact"><span>Accepted Deductions</span><b>{inr(accepted)}</b></div>
       </div>
       <h3 className="sub">Deductions</h3>
       {(rec.deductions ?? []).length ? (
         <div className="bp-tw so-sum">{(rec.deductions ?? []).map((d) => (
-          <div key={d.id}><span>{DED_LABEL[d.type] ?? d.type}<small className="bp-why">{d.status === 'ACCEPTED' ? 'Accepted' : 'Pending review'}{d.note ? ` · ${d.note}` : ''}</small></span><b>{inr(num(d.amount))}</b></div>
+          <div key={d.id}><span>{DED_LABEL[d.type] ?? d.type}<small className="bp-why">{d.status === 'ACCEPTED' ? 'Accepted' : 'Pending Review'}{d.note ? ` · ${d.note}` : ''}</small></span><b>{inr(num(d.amount))}</b></div>
         ))}</div>
       ) : <p className="muted" style={{ fontSize: 12.5 }}>None recorded.</p>}
       <h3 className="sub" style={{ marginTop: 16 }}>Supporting Documents</h3>
@@ -1260,7 +1260,7 @@ function PaymentView({ o, rec, index, editable, removeDoc, reload, onClose, onEd
       {editable && <div style={{ marginTop: 10 }}><DocUploader tender={o.tender} type="PAYMENT_DOCUMENT" endpoint={`/orders/${o.id}/documents`} fields={{ paymentId: rec.id }} label="Attach bank advice or deduction proof" onDone={reload} /></div>}
       <div className="row end" style={{ marginTop: 16 }}>
         <button type="button" className="btn" onClick={onClose}>Done</button>
-        {editable && <button type="button" className="btn pri" onClick={onEdit}>Correct record</button>}
+        {editable && <button type="button" className="btn pri" onClick={onEdit}>Correct Record</button>}
       </div>
     </Dialog>
   );
@@ -1288,40 +1288,40 @@ function PaymentDialog({ o, rec, reload, onClose }: { o: Order; rec: PaymentRec 
   return (
     <Dialog title={rec ? 'Correct Payment Record' : 'Record Payment'} onClose={onClose}>
       <div className="bp-tw so-sum" style={{ marginBottom: 14 }}>
-        <div><span>Invoice amount</span><b>{total != null ? inr(total) : '—'}</b></div>
-        <div><span>Outstanding before this record</span><b>{before != null ? inr(Math.max(0, before)) : '—'}</b></div>
+        <div><span>Invoice Amount</span><b>{total != null ? inr(total) : '—'}</b></div>
+        <div><span>Outstanding Before This Record</span><b>{before != null ? inr(Math.max(0, before)) : '—'}</b></div>
       </div>
       <div className="form">
-        <Field label="Bank credit date" required type="date" value={f.receivedOn} onChange={(v) => setF({ ...f, receivedOn: v })} error={f.receivedOn > today ? 'Cannot be in the future' : ''} />
+        <Field label="Bank credit date" required type="date" value={f.receivedOn} onChange={(v) => setF({ ...f, receivedOn: v })} error={f.receivedOn > today ? 'Cannot Be in the Future' : ''} />
         <Field label="Bank reference (UTR)" required value={f.bankRef} onChange={(v) => setF({ ...f, bankRef: v })} maxLength={40}
-          error={dup ? 'Already recorded on this order' : f.bankRef && !utrOk ? '6 to 40 letters and digits' : ''} />
+          error={dup ? 'Already Recorded on This Order' : f.bankRef && !utrOk ? '6 to 40 letters and digits' : ''} />
         <Field label="Amount received (₹)" required type="number" min={1} value={f.amount} onChange={(v) => setF({ ...f, amount: v })} />
       </div>
       <div className="so-sh" style={{ marginTop: 8 }}>
         <div><h2 style={{ fontSize: 14 }}>Deductions <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>· Optional</span></h2><p>Each deduction and whether it has been checked.</p></div>
-        <button type="button" className="btn sm" onClick={() => setDed([...ded, { type: 'TDS', amount: '', status: 'PENDING', note: '' }])}><IconPlus className="i" stroke={2} /> Add deduction</button>
+        <button type="button" className="btn sm" onClick={() => setDed([...ded, { type: 'TDS', amount: '', status: 'PENDING', note: '' }])}><IconPlus className="i" stroke={2} /> Add Deduction</button>
       </div>
       {ded.length ? ded.map((d, i) => (
         <div key={i} className="so-ded">
           <select aria-label="Deduction type" value={d.type} onChange={(e) => setD(i, 'type', e.target.value)}>{Object.entries(DED_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
           <input aria-label="Deduction amount" type="number" min={1} placeholder="Amount (₹)" value={d.amount} onChange={(e) => setD(i, 'amount', e.target.value)} />
-          <select aria-label="Deduction status" value={d.status} onChange={(e) => setD(i, 'status', e.target.value)}><option value="PENDING">Pending review</option><option value="ACCEPTED">Accepted</option></select>
+          <select aria-label="Deduction status" value={d.status} onChange={(e) => setD(i, 'status', e.target.value)}><option value="PENDING">Pending Review</option><option value="ACCEPTED">Accepted</option></select>
           <button type="button" className="btn ghost sm" aria-label="Remove deduction" onClick={() => setDed(ded.filter((_, j) => j !== i))}><IconX className="i" stroke={1.8} /></button>
           <input className="note" aria-label="Remarks" placeholder="Remarks / reference (optional)" maxLength={300} value={d.note} onChange={(e) => setD(i, 'note', e.target.value)} />
         </div>
       )) : <p className="muted" style={{ fontSize: 12.5 }}>No deductions added.</p>}
       <div className="bp-tw so-sum" style={{ margin: '14px 0' }}>
-        <div><span>Bank credit</span><b>{inr(cash)}</b></div>
-        <div><span>Accepted deductions</span><b>{inr(acc)}</b></div>
-        <div><span>Pending review (not settled)</span><b>{inr(pend)}</b></div>
-        <div><b>Remaining balance after saving</b><b style={{ color: left != null && left < -1 ? '#BB303D' : left != null && Math.abs(left) < 1 ? '#26734D' : undefined }}>{left != null ? inr(left) : '—'}</b></div>
+        <div><span>Bank Credit</span><b>{inr(cash)}</b></div>
+        <div><span>Accepted Deductions</span><b>{inr(acc)}</b></div>
+        <div><span>Pending Review (Not Settled)</span><b>{inr(pend)}</b></div>
+        <div><b>Remaining Balance After Saving</b><b style={{ color: left != null && left < -1 ? '#BB303D' : left != null && Math.abs(left) < 1 ? '#26734D' : undefined }}>{left != null ? inr(left) : '—'}</b></div>
       </div>
       {over && <div className="alert bad">The bank credit and deductions come to more than the outstanding balance.</div>}
       <p className="hint">Attach bank advice or deduction proof from the saved record.</p>
-      <Footer error={error} busy={busy} label={rec ? 'Save correction' : 'Record payment'} disabled={bad}
+      <Footer error={error} busy={busy} label={rec ? 'Save Correction' : 'Record Payment'} disabled={bad}
         onClick={async () => {
           const body = { receivedOn: fromIstInput(f.receivedOn), bankRef: f.bankRef.trim(), amount: cash, deductions: ded.map((d) => ({ type: d.type, amount: num(d.amount), status: d.status, note: d.note.trim() || undefined })) };
-          const ok = await run(() => (rec ? api(`/orders/${o.id}/payments/${rec.id}`, { method: 'PUT', body }) : api(`/orders/${o.id}/payment`, { body })), rec ? 'Payment corrected' : 'Payment recorded');
+          const ok = await run(() => (rec ? api(`/orders/${o.id}/payments/${rec.id}`, { method: 'PUT', body }) : api(`/orders/${o.id}/payment`, { body })), rec ? 'Payment Corrected' : 'Payment Recorded');
           if (ok) onClose();
         }} />
     </Dialog>
@@ -1341,7 +1341,7 @@ function EditOrder({ o, transit, onClose, onSaved }: { o: Order; transit: (city:
     setError('');
     try {
       await api(`/orders/${o.id}`, { method: 'PATCH', body: { orderNo: f.orderNo.trim(), orderDate: date, daysToDeliver: Number(f.days), deliveryCity: f.city.trim() || undefined, deliveryState: f.state.trim() || undefined, gemContractNo: f.gem.trim(), orderValue: Number(f.value) > 0 ? Number(f.value) : undefined, warrantyMonths: f.warranty === '' ? undefined : Number(f.warranty) } });
-      announceSaved('Order details saved');
+      announceSaved('Order Details Saved');
       onSaved();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
@@ -1351,7 +1351,7 @@ function EditOrder({ o, transit, onClose, onSaved }: { o: Order; transit: (city:
         <Field label="Order number" required value={f.orderNo} onChange={set('orderNo')} maxLength={100} />
         <Field label="Order date" required type="date" value={f.orderDate} onChange={set('orderDate')} />
         <Field label="Days to deliver" required type="number" min={1} value={f.days} onChange={set('days')} error={rangeError(f.days, 1, 3650)} />
-        <div className="field"><label>Deliver by</label><div className="calc">{by ? fmtDate(by) : '—'}{by && t != null && <span className="hint"> · dispatch by {fmtDate(addDaysIst(by, -t))}</span>}</div></div>
+        <div className="field"><label>Deliver By</label><div className="calc">{by ? fmtDate(by) : '—'}{by && t != null && <span className="hint"> · dispatch by {fmtDate(addDaysIst(by, -t))}</span>}</div></div>
         <Field label="Delivery city" value={f.city} onChange={set('city')} error={placeError(f.city)} />
         <Field label="Delivery state" value={f.state} onChange={set('state')} error={placeError(f.state)} />
         <Field label="GeM contract no." value={f.gem} onChange={set('gem')} maxLength={100} />

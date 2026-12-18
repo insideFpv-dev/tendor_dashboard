@@ -45,12 +45,12 @@ export default function LoginPage() {
       <div className="auth2-side">
         <form className="auth2-card" onSubmit={submit}>
           <img className="auth2-logo" src="/brand/insidefpv-logo.png" alt="insideFPV" width={150} height={44} />
-          <h1>{step2 ? 'Enter your code' : 'Tender Dashboard'}</h1>
+          <h1>{step2 ? 'Enter Your Code' : 'Tender Dashboard'}</h1>
           <p className="auth2-sub">{step2 ? `We emailed a 6-digit code to ${step2.sentTo}. It expires in 10 minutes.` : 'Sign in to your InsideFPV account.'}</p>
           {error && <div className="alert bad" role="alert">{error}</div>}
           {step2 ? (
             <div className="auth2-f">
-              <label htmlFor="lc">Sign-in code</label>
+              <label htmlFor="lc">Sign-in Code</label>
               <div className="auth2-in">
                 <IconShieldLock className="i" stroke={1.6} />
                 <input id="lc" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required autoFocus
@@ -70,14 +70,14 @@ export default function LoginPage() {
               <div className="auth2-in">
                 <IconLock className="i" stroke={1.6} />
                 <input id="lp" type={show ? 'text' : 'password'} placeholder="Your password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-                <button type="button" className="auth2-eye" aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show} onClick={() => setShow(!show)}>
+                <button type="button" className="auth2-eye" aria-label={show ? 'Hide Password' : 'Show Password'} aria-pressed={show} onClick={() => setShow(!show)}>
                   {show ? <IconEye className="i" stroke={1.6} /> : <IconEyeOff className="i" stroke={1.6} />}
                 </button>
               </div>
             </div>
           </>}
           <button className="auth2-go" type="submit" disabled={busy || (!!step2 && code.length !== 6)}>
-            {busy ? <><span className="spin" /> Signing in…</> : <>{step2 ? 'Verify and sign in' : 'Sign in'} <IconArrowRight className="i" stroke={2} /></>}
+            {busy ? <><span className="spin" /> Signing In…</> : <>{step2 ? 'Verify and Sign In' : 'Sign In'} <IconArrowRight className="i" stroke={2} /></>}
           </button>
           {step2
             ? <button type="button" className="auth2-link" onClick={() => { setStep2(null); setCode(''); setError(''); }}>Back</button>

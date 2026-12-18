@@ -17,14 +17,14 @@ import { tenderDefaults, type Tender, type TenderDocument } from '@/lib/types';
 const FIELDS: { key: string; label: string; type: 'text' | 'number' | 'date' | 'datetime-local' }[] = [
   { key: 'bidNo', label: 'Bid No', type: 'text' },
   { key: 'bidEndDate', label: 'Bid Submission Deadline', type: 'datetime-local' },
-  { key: 'itemCategory', label: 'Item category', type: 'text' },
+  { key: 'itemCategory', label: 'Item Category', type: 'text' },
   { key: 'quantity', label: 'Quantity', type: 'number' },
-  { key: 'prebidDateTime', label: 'Pre-bid date and time', type: 'datetime-local' },
-  { key: 'prebidVenue', label: 'Pre-bid venue', type: 'text' },
-  { key: 'customerName', label: 'Customer name', type: 'text' },
-  { key: 'customerAddress', label: 'Customer address', type: 'text' },
-  { key: 'emdAmount', label: 'EMD amount (₹)', type: 'number' },
-  { key: 'deliveryDays', label: 'Delivery time (days)', type: 'number' },
+  { key: 'prebidDateTime', label: 'Pre-Bid Date and Time', type: 'datetime-local' },
+  { key: 'prebidVenue', label: 'Pre-Bid Venue', type: 'text' },
+  { key: 'customerName', label: 'Customer Name', type: 'text' },
+  { key: 'customerAddress', label: 'Customer Address', type: 'text' },
+  { key: 'emdAmount', label: 'EMD Amount (₹)', type: 'number' },
+  { key: 'deliveryDays', label: 'Delivery Time (Days)', type: 'number' },
   { key: 'epbgPercent', label: 'ePBG %', type: 'number' },
   { key: 'epbgDuration', label: 'ePBG duration (months)', type: 'number' },
   { key: 'bidOpeningAt', label: 'Bid Live Date and Time', type: 'datetime-local' },
@@ -134,12 +134,12 @@ function NewTender() {
       <div className="ph">
         <div>
           <div className="crumb"><Link href="/bids">Bids</Link> / Upload a bid</div>
-          <h1>Upload a bid</h1>
+          <h1>Upload a Bid</h1>
           <p>Sales: upload the bid, check what the system read, then send it to Tech.</p>
         </div>
       </div>
 
-      {error && <div className="alert bad" role="alert">Error: {error}{existingId && <> <Link href={`/tenders/${existingId}`}>Open the existing bid</Link></>}</div>}
+      {error && <div className="alert bad" role="alert">Error: {error}{existingId && <> <Link href={`/tenders/${existingId}`}>Open the Existing Bid</Link></>}</div>}
 
       <div className="card">
         <h2>1. Upload the bid</h2>
@@ -149,7 +149,7 @@ function NewTender() {
           <PdfDrop id="techSpec" label="Technical specification (PDF)" hint="Sent to Tech for their review; standard specs are read from it." file={techSpec} disabled={!!tenderId || busy} onPick={setTechSpec}
             tender={full} saved={full?.documents.find((d) => d.type === 'TECH_SPEC')} />
         </div>
-        {busy && !tenderId && <p className="hint" style={{ marginTop: 10 }}><span className="spin" /> Uploading and reading the bid document…</p>}
+        {busy && !tenderId && <p className="hint" style={{ marginTop: 10 }}><span className="spin" /> Uploading and Reading the Bid Document…</p>}
         {!tenderId && !busy && (bidDoc || techSpec) && !(bidDoc && techSpec) && <p className="hint" style={{ marginTop: 10 }}>Uploads as soon as both files are in.</p>}
       </div>
 
@@ -158,7 +158,7 @@ function NewTender() {
           <h2>
             2. Check the details read from the bid
             <small>
-              {missing.length ? `${missing.length} field${missing.length === 1 ? '' : 's'} could not be read` : 'Every field was read'}
+              {missing.length ? `${missing.length} field${missing.length === 1 ? '' : 's'} could not be read` : 'Every Field Was Read'}
             </small>
           </h2>
           <div className="form">
@@ -171,7 +171,7 @@ function NewTender() {
                   <div className="field full">
                     <label className={`pb-toggle${noPrebid ? ' on' : ''}`}>
                       <input type="checkbox" checked={noPrebid} onChange={(e) => setNoPrebid(e.target.checked)} />
-                      <span><b>No pre-bid meeting for this bid</b><small>{noPrebid ? 'Pre-bid is recorded as not held; no date or venue needed.' : 'Tick if the bid has no pre-bid; otherwise enter its date and venue below.'}</small></span>
+                      <span><b>No Pre-Bid Meeting for This Bid</b><small>{noPrebid ? 'Pre-bid is recorded as not held; no date or venue needed.' : 'Tick if the bid has no pre-bid; otherwise enter its date and venue below.'}</small></span>
                     </label>
                   </div>
                 ) : null}

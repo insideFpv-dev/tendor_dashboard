@@ -43,22 +43,22 @@ export default function Evaluation() {
         rowKey={(t) => t.id}
         href={(t) => `/tenders/${t.id}`}
         cards={[
-          { key: 'tec14', label: 'TEC in Next 14 Days', match: (t) => open(t) && !!t.tecDateTime && new Date(t.tecDateTime).getTime() >= now - DAY && new Date(t.tecDateTime).getTime() - now <= 14 * DAY, note: 'Teams and entry passes' },
-          { key: 'q', label: 'Clarification Due', match: (t) => open(t) && !!t.openQueries, tone: 'bad', note: 'Reply before the due time' },
-          { key: 'ra', label: 'Reverse Auction', match: (t) => open(t) && t.currentStep === 9, note: 'RA and final prices' },
-          { key: 'offer', label: 'Offer or Representation', match: (t) => open(t) && (!!t.matchingPending || !!t.representationPending), tone: 'warn', note: 'Answer the buyer' },
-          { key: 'noorder', label: 'Won · No Order Yet', match: (t) => isWon(t.state) && !t.hasOrder, tone: 'warn', note: 'Enter the supply order' },
+          { key: 'tec14', label: 'TEC in Next 14 Days', match: (t) => open(t) && !!t.tecDateTime && new Date(t.tecDateTime).getTime() >= now - DAY && new Date(t.tecDateTime).getTime() - now <= 14 * DAY, note: 'Teams and Entry Passes' },
+          { key: 'q', label: 'Clarification Due', match: (t) => open(t) && !!t.openQueries, tone: 'bad', note: 'Reply Before the Due Time' },
+          { key: 'ra', label: 'Reverse Auction', match: (t) => open(t) && t.currentStep === 9, note: 'RA and Final Prices' },
+          { key: 'offer', label: 'Offer or Representation', match: (t) => open(t) && (!!t.matchingPending || !!t.representationPending), tone: 'warn', note: 'Answer the Buyer' },
+          { key: 'noorder', label: 'Won · No Order Yet', match: (t) => isWon(t.state) && !t.hasOrder, tone: 'warn', note: 'Enter the Supply Order' },
         ]}
         filters={[
           { key: 'bid', label: 'Bid No', kind: 'text', value: (t) => [t.bidNo] },
           { key: 'cust', label: 'Customer', kind: 'text', value: (t) => [t.customerName, t.itemCategory] },
           { key: 'stage', label: 'Stage', kind: 'select', options: [5, 6, 7, 8, 9, 10].map((n) => ({ value: String(n), label: STEP_TITLES[n]! })), match: (t, v) => open(t) && t.currentStep === Number(v) },
           { key: 'result', label: 'Result', kind: 'select', options: [
-            { value: 'open', label: 'In progress' }, { value: 'won', label: 'Won' }, { value: 'lost', label: 'Lost' }, { value: 'cancel', label: 'Cancelled by buyer' },
+            { value: 'open', label: 'In Progress' }, { value: 'won', label: 'Won' }, { value: 'lost', label: 'Lost' }, { value: 'cancel', label: 'Cancelled by Buyer' },
           ], match: (t, v) => (v === 'open' ? open(t) : v === 'won' ? isWon(t.state) : v === 'lost' ? t.state === 'LOST' || t.state === 'DISQUALIFIED' : t.state === 'CANCELLED') },
           ...(losses.length ? [{ key: 'reason', label: 'Lost · Reason', kind: 'select' as const, options: losses.map((l) => ({ value: l, label: LOSS[l] ?? l })), match: (t: TenderRow, v: string) => t.lossCategory === v }] : []),
         ]}
-        sort={{ label: 'TEC date', value: (t) => t.tecDateTime ?? t.bidEndDate }}
+        sort={{ label: 'TEC Date', value: (t) => t.tecDateTime ?? t.bidEndDate }}
         columns={[
           { key: 'cust', label: 'Customer', title: true, render: (t) => t.customerName ?? t.itemCategory ?? '—' },
           { key: 'stage', label: 'Stage', render: (t) => { const [l, c] = stage(t); return <span className={`st ${c}`}>{l}</span>; } },
@@ -71,7 +71,7 @@ export default function Evaluation() {
           { key: 'next', label: 'Next', render: (t) => nextTag(t, can('final_prices.view')) },
           { key: 'who', label: 'PM', render: (t) => (t.owner ? <span className="av sm" title={t.owner.name}>{t.owner.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}</span> : '—') },
         ]}
-        empty={<><h3>Nothing here</h3><div>Bids appear here once they are applied on GeM.</div></>}
+        empty={<><h3>Nothing Here</h3><div>Bids appear here once they are applied on GeM.</div></>}
       />
       </div>
     </>
@@ -81,15 +81,15 @@ export default function Evaluation() {
 function prebid(t: TenderRow) {
   if (t.prebidHeld === false) return 'None';
   if (t.prebidAttending === true) return `${fmtShort(t.prebidDateTime, false)} · attended`;
-  if (t.prebidAttending === false) return 'Not attended';
+  if (t.prebidAttending === false) return 'Not Attended';
   return t.prebidDateTime ? fmtShort(t.prebidDateTime, false) : '—';
 }
 
 function nextTag(t: TenderRow, prices: boolean) {
-  if (isWon(t.state)) return !t.hasOrder ? <span className="tag bad">Enter SO</span> : <span className="tag good">SO entered</span>;
+  if (isWon(t.state)) return !t.hasOrder ? <span className="tag bad">Enter SO</span> : <span className="tag good">SO Entered</span>;
   if (t.state !== 'OPEN') return <span className="tag">{STATE_LABEL[t.state]}</span>;
   const text = {
-    5: 'Pre-bid', 6: 'TEC team', 7: 'Competitors', 8: 'TEC result', 9: prices ? 'RA & prices' : 'Final bidding', 10: 'Matching offer',
+    5: 'Pre-bid', 6: 'TEC Team', 7: 'Competitors', 8: 'TEC Result', 9: prices ? 'RA & Prices' : 'Final Bidding', 10: 'Matching Offer',
   }[t.currentStep] ?? t.next.text;
   return <span className={`tag ${t.next.blocked ? '' : 'warn'}`} title={t.next.blocked ?? undefined}>{text}{t.next.blocked ? ' · locked' : ''}</span>;
 }

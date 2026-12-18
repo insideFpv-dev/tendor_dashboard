@@ -17,21 +17,21 @@ const FIELDS: Record<number, FieldDef[]> = {
   1: [
     // Same order as the upload check form: most important first, in pairs
     { key: 'bidNo', label: 'Bid No', kind: 'text' }, { key: 'bidEndDate', label: 'Bid Submission Deadline', kind: 'datetime-local' },
-    { key: 'itemCategory', label: 'Item category', kind: 'text' }, { key: 'quantity', label: 'Quantity', kind: 'number' },
-    { key: 'prebidDateTime', label: 'Pre-bid date and time', kind: 'datetime-local' }, { key: 'prebidVenue', label: 'Pre-bid venue', kind: 'place' },
-    { key: 'customerName', label: 'Customer name', kind: 'text' }, { key: 'customerAddress', label: 'Customer address', kind: 'text' },
-    { key: 'emdAmount', label: 'EMD amount (₹)', kind: 'money' }, { key: 'deliveryDays', label: 'Delivery time (days)', kind: 'number' },
+    { key: 'itemCategory', label: 'Item Category', kind: 'text' }, { key: 'quantity', label: 'Quantity', kind: 'number' },
+    { key: 'prebidDateTime', label: 'Pre-Bid Date and Time', kind: 'datetime-local' }, { key: 'prebidVenue', label: 'Pre-Bid Venue', kind: 'place' },
+    { key: 'customerName', label: 'Customer Name', kind: 'text' }, { key: 'customerAddress', label: 'Customer Address', kind: 'text' },
+    { key: 'emdAmount', label: 'EMD Amount (₹)', kind: 'money' }, { key: 'deliveryDays', label: 'Delivery Time (Days)', kind: 'number' },
     { key: 'epbgPercent', label: 'ePBG %', kind: 'number' }, { key: 'epbgDuration', label: 'ePBG duration (months)', kind: 'number' },
     { key: 'bidOpeningAt', label: 'Bid Live Date and Time', kind: 'datetime-local' }, { key: 'bidReleaseDate', label: 'Bid Publish Date', kind: 'date' },
   ],
-  3: [{ key: 'costPrice', label: 'Cost price (₹)', kind: 'money' }],
-  4: [{ key: 'quotedPrice', label: 'Quoted price (₹)', kind: 'money' }],
+  3: [{ key: 'costPrice', label: 'Cost Price (₹)', kind: 'money' }],
+  4: [{ key: 'quotedPrice', label: 'Quoted Price (₹)', kind: 'money' }],
   5: [
-    { key: 'prebidDateTime', label: 'Pre-bid date and time', kind: 'datetime-local' }, { key: 'prebidVenue', label: 'Pre-bid venue', kind: 'place' },
-    { key: 'prebidSkipReason', label: 'Reason for not attending', kind: 'text' },
+    { key: 'prebidDateTime', label: 'Pre-Bid Date and Time', kind: 'datetime-local' }, { key: 'prebidVenue', label: 'Pre-Bid Venue', kind: 'place' },
+    { key: 'prebidSkipReason', label: 'Reason for Not Attending', kind: 'text' },
   ],
-  6: [{ key: 'tecDateTime', label: 'TEC from', kind: 'date' }, { key: 'tecDateTo', label: 'TEC to', kind: 'date' }, { key: 'tecVenue', label: 'TEC place', kind: 'place' }],
-  8: [{ key: 'disqualifyReason', label: 'Reason we were not qualified', kind: 'text' }],
+  6: [{ key: 'tecDateTime', label: 'TEC From', kind: 'date' }, { key: 'tecDateTo', label: 'TEC To', kind: 'date' }, { key: 'tecVenue', label: 'TEC Place', kind: 'place' }],
+  8: [{ key: 'disqualifyReason', label: 'Reason We Were Not Qualified', kind: 'text' }],
 };
 const LABEL = Object.fromEntries(Object.values(FIELDS).flat().map((f) => [f.key, f]));
 
@@ -129,7 +129,7 @@ export function CorrectStep({ tender, step, onDone }: { tender: Tender; step: nu
           );
         })}
         <div className="field full">
-          <label className="req" htmlFor="c-reason">Reason for the correction</label>
+          <label className="req" htmlFor="c-reason">Reason for the Correction</label>
           <textarea id="c-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Buyer issued a corrigendum moving the TEC" />
         </div>
       </div>

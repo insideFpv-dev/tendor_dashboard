@@ -20,7 +20,7 @@ interface Side { qualified: boolean | null; finalPrice: number | null; rank: num
 interface CompetitorDetail extends Omit<CompetitorRow, 'lastSeen'> {
   history: { tender: { id: string; bidNo: string; itemCategory: string | null; customerName: string | null; bidEndDate: string | null; state: TenderState }; them: Side; us: Side | null }[];
 }
-const TYPE_LABEL: Record<CType, string> = { OEM: 'OEM', TRADER: 'Trader', UNKNOWN: 'Type not known' };
+const TYPE_LABEL: Record<CType, string> = { OEM: 'OEM', TRADER: 'Trader', UNKNOWN: 'Type Not Known' };
 
 export default function CompetitorsPage() {
   return <Suspense><Competitors /></Suspense>;
@@ -47,18 +47,18 @@ function Competitors() {
         onRow={(c) => setSelected(selected === c.id ? null : c.id)}
         selectedKey={selected}
         cards={[
-          { key: 'oem', label: 'OEM', match: (c) => c.type === 'OEM', note: 'Make their own drones' },
-          { key: 'trader', label: 'Trader', match: (c) => c.type === 'TRADER', note: 'Resell others’ drones' },
-          { key: 'l1', label: 'Were L1 Against Us', match: (c) => c.l1 > 0, tone: 'warn', note: 'Beat us on price' },
+          { key: 'oem', label: 'OEM', match: (c) => c.type === 'OEM', note: 'Make Their Own Drones' },
+          { key: 'trader', label: 'Trader', match: (c) => c.type === 'TRADER', note: 'Resell Others’ Drones' },
+          { key: 'l1', label: 'Were L1 Against Us', match: (c) => c.l1 > 0, tone: 'warn', note: 'Beat Us on Price' },
         ]}
         filters={[
           { key: 'name', label: 'Competitor', kind: 'text', value: (c) => [c.name, ...c.aliases] },
           { key: 'type', label: 'Type', kind: 'select', options: (Object.keys(TYPE_LABEL) as CType[]).map((t) => ({ value: t, label: TYPE_LABEL[t] })), match: (c, v) => c.type === v },
         ]}
-        sort={{ label: 'Bids met', value: (c) => c.met, desc: true }}
+        sort={{ label: 'Bids Met', value: (c) => c.met, desc: true }}
         columns={[
           { key: 'name', label: 'Competitor', title: true, render: (c) => c.name },
-          { key: 'alias', label: 'Also Typed as', render: (c) => (c.aliases.length ? c.aliases.join(', ') : '—') },
+          { key: 'alias', label: 'Also Typed As', render: (c) => (c.aliases.length ? c.aliases.join(', ') : '—') },
           { key: 'type', label: 'Type', render: (c) => <span className="st st-grey">{[TYPE_LABEL[c.type], c.class1 ? 'Class-1' : ''].filter(Boolean).join(' · ')}</span> },
           { key: 'met', label: 'Bids Met', num: true, render: (c) => c.met },
           { key: 'q', label: 'Qualified', num: true, render: (c) => c.qualified },
@@ -68,7 +68,7 @@ function Competitors() {
           { key: 'last', label: 'Last Seen', render: (c) => (c.lastSeen ? <span className="mono">{c.lastSeen.bidNo}</span> : '—') },
         ]}
         note={prices ? 'Gap to us: their average final price against ours on the same bid. Negative means they priced below us.' : undefined}
-        empty={<><h3>No competitors yet</h3><div>They are added on a bid’s Pre-bid & TEC tab, or here.</div></>}
+        empty={<><h3>No Competitors Yet</h3><div>They are added on a bid’s Pre-bid & TEC tab, or here.</div></>}
         onClosePanel={() => setSelected(null)}
         backLabel="Competitors"
         panel={selected && <Panel key={selected} id={selected} all={data ?? []} canEdit={can('competitors.edit')} canView={can('competitors.view')}
@@ -92,7 +92,7 @@ function Panel({ id, all, canEdit, canView, onChanged, onGone }: { id: string; a
       <h2 style={{ marginBottom: 2 }}>{c.name} · head to head</h2>
       <p className="hint" style={{ marginTop: 0 }}>{TYPE_LABEL[c.type]}{c.class1 ? ' · Class-1 local supplier' : ''} · we beat them {c.weBeat}, they beat us {c.beatUs}</p>
       <ul className="list">
-        {!c.history.length && <li className="muted">No bids yet</li>}
+        {!c.history.length && <li className="muted">No Bids Yet</li>}
         {c.history.map((h) => (
           <li key={h.tender.id}>
             <div className="grow">
@@ -105,8 +105,8 @@ function Panel({ id, all, canEdit, canView, onChanged, onGone }: { id: string; a
       </ul>
       {canEdit && (
         <div className="row" style={{ marginTop: 12 }}>
-          <button type="button" className="btn sm" onClick={() => setEditing(true)}><IconPencil className="i" stroke={1.8} /> Edit name and aliases</button>
-          <button type="button" className="btn ghost sm" onClick={() => setMerging(true)}>Same company as…</button>
+          <button type="button" className="btn sm" onClick={() => setEditing(true)}><IconPencil className="i" stroke={1.8} /> Edit Name and Aliases</button>
+          <button type="button" className="btn ghost sm" onClick={() => setMerging(true)}>Same Company As…</button>
         </div>
       )}
       {editing && <CompetitorDialog competitor={c} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); reload(); onChanged(); }} />}
@@ -118,12 +118,12 @@ function Panel({ id, all, canEdit, canView, onChanged, onGone }: { id: string; a
 function verdict(h: CompetitorDetail['history'][number]) {
   const gap = h.them.finalPrice != null && h.us?.finalPrice ? ((h.them.finalPrice - h.us.finalPrice) / h.us.finalPrice) * 100 : null;
   const g = gap == null ? '' : `${gap > 0 ? '+' : ''}${gap.toFixed(1)}%`;
-  if (h.us?.qualified === false) return <><b className="muted">We were not qualified</b></>;
+  if (h.us?.qualified === false) return <><b className="muted">We Were Not Qualified</b></>;
   if (h.them.qualified === false) return <><b className="muted">Disqualified at TEC</b></>;
-  if (h.them.rank === 1 && h.us?.rank) return <><b className="down">They were L1</b><span className="sub-line">We were L{h.us.rank}{g ? `, they were ${g}` : ''}</span></>;
-  if (h.us?.rank === 1 && h.them.rank) return <><b className="up">We were L1</b><span className="sub-line">They were L{h.them.rank}{g ? `, ${g}` : ''}</span></>;
+  if (h.them.rank === 1 && h.us?.rank) return <><b className="down">They Were L1</b><span className="sub-line">We were L{h.us.rank}{g ? `, they were ${g}` : ''}</span></>;
+  if (h.us?.rank === 1 && h.them.rank) return <><b className="up">We Were L1</b><span className="sub-line">They were L{h.them.rank}{g ? `, ${g}` : ''}</span></>;
   if (h.them.rank && h.us?.rank) return <><b>L{h.them.rank} vs our L{h.us.rank}</b><span className="sub-line">{g}</span></>;
-  return <span className="muted">{h.tender.state === 'OPEN' ? 'In progress' : STATE_LABEL[h.tender.state]}</span>;
+  return <span className="muted">{h.tender.state === 'OPEN' ? 'In Progress' : STATE_LABEL[h.tender.state]}</span>;
 }
 
 function CompetitorDialog({ competitor, onClose, onSaved }: { competitor?: { id: string; name: string; aliases: string[]; type: CType; class1: boolean | null }; onClose: () => void; onSaved: (id: string) => void }) {
@@ -150,7 +150,7 @@ function CompetitorDialog({ competitor, onClose, onSaved }: { competitor?: { id:
     }
   }
   return (
-    <Dialog title={competitor ? 'Edit competitor' : 'Add competitor'} onClose={onClose}>
+    <Dialog title={competitor ? 'Edit Competitor' : 'Add Competitor'} onClose={onClose}>
       <div className="form">
         <Field label="Name" required full value={name} onChange={setName} maxLength={120} />
         <Field label="Also typed as" full value={aliases} onChange={setAliases} hint="Other spellings, separated by commas. They find this company when competitors are added to a bid." />
@@ -161,9 +161,9 @@ function CompetitorDialog({ competitor, onClose, onSaved }: { competitor?: { id:
           </select>
         </div>
         <div className="field">
-          <label htmlFor="c1">Class-1 local supplier</label>
+          <label htmlFor="c1">Class-1 Local Supplier</label>
           <select id="c1" value={class1} onChange={(e) => setClass1(e.target.value as '' | 'yes' | 'no')}>
-            <option value="">Not known</option><option value="yes">Yes</option><option value="no">No</option>
+            <option value="">Not Known</option><option value="yes">Yes</option><option value="no">No</option>
           </select>
         </div>
       </div>

@@ -42,7 +42,7 @@ export default function ForgotPasswordPage() {
           </button>
         </form>
       )}
-      <Link href="/login">Back to sign in</Link>
+      <Link href="/login">Back to Sign In</Link>
     </AuthCard>
   );
 }

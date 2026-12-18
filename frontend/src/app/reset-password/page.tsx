@@ -38,16 +38,16 @@ export default function ResetPasswordPage() {
       {done ? (
         <>
           <div className="alert good" role="status">Your password has been changed. Sign in with the new one.</div>
-          <Link className="btn pri" href="/login" style={{ justifyContent: 'center' }}>Sign in</Link>
+          <Link className="btn pri" href="/login" style={{ justifyContent: 'center' }}>Sign In</Link>
         </>
       ) : !token ? (
         <>
           <div className="alert bad" role="alert">This page needs the link from the reset email.</div>
-          <Link href="/forgot-password">Ask for a new link</Link>
+          <Link href="/forgot-password">Ask for a New Link</Link>
         </>
       ) : (
         <form onSubmit={submit} style={{ display: 'grid', gap: 14 }}>
-          {error && <div className="alert bad" role="alert">Error: {error} <Link href="/forgot-password">Ask for a new link</Link></div>}
+          {error && <div className="alert bad" role="alert">Error: {error} <Link href="/forgot-password">Ask for a New Link</Link></div>}
           <NewPasswordFields value={next} onChange={setNext} />
           <button className="btn pri" type="submit" disabled={busy || !passwordReady(next)} style={{ justifyContent: 'center' }}>
             {busy && <span className="spin" />} Save new password

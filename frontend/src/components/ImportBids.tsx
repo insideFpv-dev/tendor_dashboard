@@ -63,7 +63,7 @@ export function ImportBids({ onClose, onDone }: { onClose: () => void; onDone: (
   async function template() {
     await step('template', async () => {
       const r = await fetch(`${apiUrl()}/api/imports/template`, { credentials: 'include' });
-      if (!r.ok) throw new Error('Could not download the template');
+      if (!r.ok) throw new Error('Could Not Download the Template');
       download('past-bids-template.xlsx', await r.blob());
     });
   }
@@ -125,7 +125,7 @@ export function ImportBids({ onClose, onDone }: { onClose: () => void; onDone: (
             Imported bids are closed records for reports and competitor history: no tasks, reminders or invites. Duplicates (same bid no.) are skipped. An import can be undone for 7 days.
           </p>
           <div className="row" style={{ marginBottom: 12 }}>
-            <button type="button" className="btn sm" disabled={!!busy} onClick={template}>Download the Excel template</button>
+            <button type="button" className="btn sm" disabled={!!busy} onClick={template}>Download the Excel Template</button>
             <input type="file" aria-label="Excel or CSV file" accept=".xlsx,.csv" onChange={(e) => e.target.files?.[0] && inspect(e.target.files[0])} />
             {busy === 'inspect' && <span className="spin" />}
           </div>
@@ -138,7 +138,7 @@ export function ImportBids({ onClose, onDone }: { onClose: () => void; onDone: (
                   <div key={f.key} className="field">
                     <label className={f.required ? 'req' : ''} htmlFor={`map-${f.key}`}>{f.label}</label>
                     <select id={`map-${f.key}`} value={mapping[f.key] ?? ''} onChange={(e) => { setMapping({ ...mapping, [f.key]: e.target.value === '' ? undefined : Number(e.target.value) }); setPreview(null); }}>
-                      <option value="">Not in the file</option>
+                      <option value="">Not in the File</option>
                       {info.header.map((h, i) => <option key={i} value={i}>{h || `Column ${i + 1}`}</option>)}
                     </select>
                   </div>
@@ -154,7 +154,7 @@ export function ImportBids({ onClose, onDone }: { onClose: () => void; onDone: (
                 <span className="st st-green">{preview.counts.ready} ready</span>
                 <span className="st st-grey">{preview.counts.duplicate} duplicate</span>
                 <span className="st st-red">{preview.counts.error} error</span>
-                {(preview.counts.duplicate + preview.counts.error) > 0 && <button type="button" className="btn ghost sm" onClick={errorRows}>Download problem rows</button>}
+                {(preview.counts.duplicate + preview.counts.error) > 0 && <button type="button" className="btn ghost sm" onClick={errorRows}>Download Problem Rows</button>}
               </div>
               {preview.rows.some((r) => r.status !== 'ready') && (
                 <div className="tw" style={{ maxHeight: 200, overflow: 'auto', marginBottom: 10 }}>
@@ -184,7 +184,7 @@ export function ImportBids({ onClose, onDone }: { onClose: () => void; onDone: (
 
       {batches.length > 0 && (
         <div className="subcard">
-          <h3 className="sub">Past imports</h3>
+          <h3 className="sub">Past Imports</h3>
           <ul className="list">
             {batches.map((b) => (
               <li key={b.id}>

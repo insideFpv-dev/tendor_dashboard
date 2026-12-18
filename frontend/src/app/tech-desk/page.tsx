@@ -14,7 +14,7 @@ import { fmtRange } from '@/lib/ist';
 
 type Task = 'review' | 'hold' | 'cost' | 'tec';
 const TASK: Record<Task, [string, string]> = {
-  review: ['Feasibility', 'st st-orange'], hold: ['On hold', 'st st-grey'], cost: ['Cost price', 'st st-blue'], tec: ['Tech TEC attendees', 'st st-purple'],
+  review: ['Feasibility', 'st st-orange'], hold: ['On Hold', 'st st-grey'], cost: ['Cost Price', 'st st-blue'], tec: ['Tech TEC Attendees', 'st st-purple'],
 };
 const taskOf = (t: TenderRow): Task | null =>
   t.state !== 'OPEN' ? null
@@ -48,9 +48,9 @@ export default function TechDesk() {
         cards={[
           { key: 'review', label: 'Feasibility to Review', match: (x) => x.task === 'review', tone: 'warn', note: (m) => `${m.filter((x) => x.hours > 48).length} over 48 h` },
           { key: 'cost', label: 'Cost Price to Enter', match: (x) => x.task === 'cost', note: (m) => `${m.filter((x) => x.t.daysLeft != null && x.t.daysLeft <= 7).length} close this week` },
-          { key: '48', label: 'Over 48 h · Escalated', match: (x) => waitTask(x) && x.hours > 48, tone: 'bad', note: 'Admin told' },
-          { key: 'tec', label: 'TEC Attendees Needed', match: (x) => x.task === 'tec', note: 'Pick the Tech side' },
-          { key: 'hold', label: 'On Hold', match: (x) => x.task === 'hold', note: 'Waiting for the review date' },
+          { key: '48', label: 'Over 48 h · Escalated', match: (x) => waitTask(x) && x.hours > 48, tone: 'bad', note: 'Admin Told' },
+          { key: 'tec', label: 'TEC Attendees Needed', match: (x) => x.task === 'tec', note: 'Pick the Tech Side' },
+          { key: 'hold', label: 'On Hold', match: (x) => x.task === 'hold', note: 'Waiting for the Review Date' },
         ]}
         filters={[
           { key: 'bid', label: 'Bid No', kind: 'text', value: (x) => [x.t.bidNo] },
@@ -70,7 +70,7 @@ export default function TechDesk() {
             ? <AssignSelect t={x.t} onDone={reload} />
             : <Who name={x.t.techAssignee?.name ?? (x.task === 'tec' ? 'Tech' : null)} />) },
         ]}
-        empty={<><h3>All clear</h3><div>Nothing is waiting for Tech.</div></>}
+        empty={<><h3>All Clear</h3><div>Nothing is waiting for Tech.</div></>}
         onClosePanel={() => setSelected(null)}
         backLabel="Tech Desk"
         panel={sel && <Work key={sel.t.id} id={sel.t.id} task={sel.task} canReview={can('tech_review.edit')} canCost={can('costing.edit')} canTec={can('tec_tech.edit')} onDone={reload} />}
@@ -103,11 +103,11 @@ function Work({ id, task, canReview, canCost, canTec, onDone }: { id: string; ta
   const title = task === 'cost' ? 'Cost Price' : task === 'tec' ? 'Tech TEC Attendees' : 'Feasibility';
   return (
     <div className="card" key={t.id}>
-      <h2>{title}<Link className="btn sm" href={`/tenders/${t.id}`}>Open tender</Link></h2>
+      <h2>{title}<Link className="btn sm" href={`/tenders/${t.id}`}>Open Tender</Link></h2>
       <dl className="facts" style={{ marginBottom: 12 }}>
         <div><dt>Bid no.</dt><dd className="mono">{t.bidNo}</dd></div>
-        <div><dt>Item · quantity</dt><dd>{t.itemCategory} × {t.quantity ?? '—'}</dd></div>
-        <div><dt>Bid closes</dt><dd>{fmtDateTime(t.bidEndDate)}</dd></div>
+        <div><dt>Item · Quantity</dt><dd>{t.itemCategory} × {t.quantity ?? '—'}</dd></div>
+        <div><dt>Bid Closes</dt><dd>{fmtDateTime(t.bidEndDate)}</dd></div>
       </dl>
       <div style={{ marginBottom: 14 }}><DocList tender={t} docs={spec} empty="No tech spec uploaded" /></div>
       {(task === 'review' || task === 'hold') && (canReview ? <ReviewForm key={t.id} tender={t} onDone={done} /> : <p className="muted">You can view this review but not decide it.</p>)}
@@ -131,7 +131,7 @@ function AssignSelect({ t, onDone }: { t: TenderRow; onDone: () => void }) {
           window.alert((err as Error).message);
         }
       }}>
-      <option value="">Not assigned</option>
+      <option value="">Not Assigned</option>
       {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
     </select>
   );

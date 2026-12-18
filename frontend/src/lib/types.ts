@@ -257,16 +257,16 @@ export const STATE_PILL: Record<TenderState, string> = {
 };
 export const STEPS_TOTAL = 16;
 export const STEP_TITLES = [
-  '', 'Upload bid and items', 'Feasibility', 'Cost price', 'Apply on GeM', 'Pre-bid', 'TEC team', 'Competitors',
-  'Clarifications and Qualifications', 'Reverse auction and final prices', 'Result', 'Supply order', 'ePBG', 'Delivery', 'ATP',
-  'CRAC and invoice', 'Payment received',
+  '', 'Upload Bid and Items', 'Feasibility', 'Cost Price', 'Apply on GeM', 'Pre-bid', 'TEC Team', 'Competitors',
+  'Clarifications and Qualifications', 'Reverse Auction and Final Prices', 'Result', 'Supply Order', 'ePBG', 'Delivery', 'ATP',
+  'CRAC and Invoice', 'Payment Received',
 ];
 export const NO_BID_CATEGORY: Record<string, string> = {
-  NOT_FEASIBLE: 'Not feasible', LOW_MARGIN: 'Low margin', ELIGIBILITY: 'Eligibility', TIMELINE: 'Timeline', OTHER: 'Other',
+  NOT_FEASIBLE: 'Not Feasible', LOW_MARGIN: 'Low Margin', ELIGIBILITY: 'Eligibility', TIMELINE: 'Timeline', OTHER: 'Other',
 };
-export const SPEC_LABEL: Record<SpecRow['result'], string> = { MET: 'Met', NOT_MET: 'Not met', DEVIATION: 'Deviation' };
+export const SPEC_LABEL: Record<SpecRow['result'], string> = { MET: 'Met', NOT_MET: 'Not Met', DEVIATION: 'Deviation' };
 export const CONTACT_ROLE: Record<Contact['role'], string> = {
-  CO: 'Commanding Officer', TWO_IC: '2IC', PROJECT_OFFICER: 'Project officer', OTHER: 'Other',
+  CO: 'Commanding Officer', TWO_IC: '2IC', PROJECT_OFFICER: 'Project Officer', OTHER: 'Other',
 };
 
 // ── formatting helpers ──
@@ -284,7 +284,7 @@ export const waited = (since: string | null | undefined) => {
   return d <= 0 ? 'Today' : `${d} day${d === 1 ? '' : 's'}`;
 };
 export const daysLeftLabel = (d: number | null) =>
-  d == null ? '' : d < 0 ? 'Closed' : d === 0 ? 'Closes today' : `${d}d left`;
+  d == null ? '' : d < 0 ? 'Closed' : d === 0 ? 'Closes Today' : `${d}d left`;
 
 /** Fills lists the page expects, so an older API (not yet migrated/rebuilt) can't crash the page. */
 export const tenderDefaults = (t: Tender | null): Tender | null =>

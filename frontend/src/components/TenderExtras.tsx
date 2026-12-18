@@ -59,7 +59,7 @@ export function ItemsCard({ t, reload }: Props) {
   if (editing || (editable && !t.items.length)) {
     return (
       <div className="subcard">
-        <h3 className="sub">Items on the bid</h3>
+        <h3 className="sub">Items on the Bid</h3>
         <p className="hint" style={{ margin: '0 0 8px' }}>One row per item from the bid. Cost and quoted prices are entered per unit for each.</p>
         <div className="tw" style={{ margin: '0 -20px 10px' }}>
           <table>
@@ -80,9 +80,9 @@ export function ItemsCard({ t, reload }: Props) {
             </tbody>
           </table>
         </div>
-        <button type="button" className="btn sm" onClick={() => setRows([...rows, { id: undefined, item: '', unit: 'Nos', qty: '' }])}><IconPlus className="i" stroke={2} /> Add row</button>
+        <button type="button" className="btn sm" onClick={() => setRows([...rows, { id: undefined, item: '', unit: 'Nos', qty: '' }])}><IconPlus className="i" stroke={2} /> Add Row</button>
         <Footer error={error} busy={busy} label="Save items" disabled={!valid} note={`Total quantity ${total}`}
-          onClick={() => run(() => api(`/tenders/${t.id}/items`, { method: 'PUT', body: { items: rows.map((r) => ({ id: r.id, item: r.item.trim(), unit: r.unit.trim() || 'Nos', qty: Number(r.qty) })) } }), 'Items saved')}>
+          onClick={() => run(() => api(`/tenders/${t.id}/items`, { method: 'PUT', body: { items: rows.map((r) => ({ id: r.id, item: r.item.trim(), unit: r.unit.trim() || 'Nos', qty: Number(r.qty) })) } }), 'Items Saved')}>
           {t.items.length > 0 && <button type="button" className="btn ghost" onClick={() => setEditing(false)}>Cancel</button>}
         </Footer>
       </div>
@@ -91,9 +91,9 @@ export function ItemsCard({ t, reload }: Props) {
   if (!t.items.length) return null;
   return (
     <div className="subcard">
-      <h3 className="sub">Items on the bid</h3>
+      <h3 className="sub">Items on the Bid</h3>
       <ItemsTable t={t} />
-      {editable && <div className="row" style={{ justifyContent: "flex-end", marginTop: 12, position: "relative", zIndex: 1 }}><button type="button" className="btn sm" onClick={() => setEditing(true)}>Change items</button></div>}
+      {editable && <div className="row" style={{ justifyContent: "flex-end", marginTop: 12, position: "relative", zIndex: 1 }}><button type="button" className="btn sm" onClick={() => setEditing(true)}>Change Items</button></div>}
     </div>
   );
 }
@@ -109,7 +109,7 @@ export function ItemsTable({ t }: { t: Tender }) {
         <thead>
           <tr>
             <th style={{ width: 40 }}>No.</th><th>Item</th><th>Unit</th><th className="num">Qty</th>
-            {showCost && <th className="num">Cost / unit</th>}{showQuoted && <th className="num">Quoted / unit</th>}{showFinal && <th className="num">Final / unit</th>}
+            {showCost && <th className="num">Cost / Unit</th>}{showQuoted && <th className="num">Quoted / Unit</th>}{showFinal && <th className="num">Final / Unit</th>}
           </tr>
         </thead>
         <tbody>
@@ -172,12 +172,12 @@ export function CorrigendaCard({ t, reload }: Props) {
           <small>{n ? `${n} change${n === 1 ? '' : 's'} published by the buyer${specChanged ? ' · spec changed, recheck with Tech' : ''}` : 'Changes the buyer publishes on GeM. None so far.'}</small>
         </div>
         {n > 0 && <span className="cg-count">{n}</span>}
-        {canAdd && <button type="button" className="btn sm" onClick={() => setAdding(true)}><IconPlus className="i" stroke={2} /> Add corrigendum</button>}
+        {canAdd && <button type="button" className="btn sm" onClick={() => setAdding(true)}><IconPlus className="i" stroke={2} /> Add Corrigendum</button>}
       </div>
       {n > 0 && (
         <div className="tw">
           <table>
-            <thead><tr><th>Issued</th><th>What changed</th><th>New Bid Submission Deadline</th><th>Spec changed</th></tr></thead>
+            <thead><tr><th>Issued</th><th>What Changed</th><th>New Bid Submission Deadline</th><th>Spec Changed</th></tr></thead>
             <tbody>
               {t.corrigenda.map((c) => (
                 <tr key={c.id}>
@@ -216,7 +216,7 @@ function CorrigendumDialog({ t, reload, onClose }: Props & { onClose: () => void
         onClick={async () => {
           const ok = await run(() => api(`/tenders/${t.id}/corrigenda`, {
             body: { issuedOn: fromIstInput(issuedOn), summary: summary.trim(), newBidEnd: fromIstInput(newEnd), newBidOpening: fromIstInput(newOpen), specChanged: spec },
-          }), 'Corrigendum saved');
+          }), 'Corrigendum Saved');
           if (ok) onClose();
         }} />
     </Dialog>
@@ -238,18 +238,18 @@ export function QueriesCard({ t, reload, panel }: Props & { panel?: boolean }) {
   const head = panel ? (
     <div className="ap-ph">
       <div><h3>Clarification Queries</h3><p>Buyer queries, each a task for its owner. Reply due 2 days from receipt by default.</p></div>
-      {canAdd && <button type="button" className="btn pri sm" onClick={() => setAdding(true)}><IconPlus className="i" stroke={2} /> Add query</button>}
+      {canAdd && <button type="button" className="btn pri sm" onClick={() => setAdding(true)}><IconPlus className="i" stroke={2} /> Add Query</button>}
     </div>
   ) : (
     <h2>Clarification Queries <small>Reply due in 2 days from receipt; each query is a task for its owner</small>
-      {canAdd && <button type="button" className="btn sm" onClick={() => setAdding(true)}>Add query</button>}</h2>
+      {canAdd && <button type="button" className="btn sm" onClick={() => setAdding(true)}>Add Query</button>}</h2>
   );
   return (
     <div className={panel ? '' : 'card'}>
       {head}
       <div className={panel ? 'bp-tw' : 'tw'}>
         <table className={panel ? 'bp-table' : undefined}>
-          <thead><tr><th>Query</th><th>Received on</th><th>Assigned to</th><th>Reply due</th><th>Status</th><th className="r">Action</th></tr></thead>
+          <thead><tr><th>Query</th><th>Received On</th><th>Assigned To</th><th>Reply Due</th><th>Status</th><th className="r">Action</th></tr></thead>
           <tbody>
             {t.queries.length ? t.queries.map((q, i) => {
               const late = !q.repliedAt && new Date(q.replyDue).getTime() < now;
@@ -261,7 +261,7 @@ export function QueriesCard({ t, reload, panel }: Props & { panel?: boolean }) {
                   <td>{nameOf(q.ownerId)}</td>
                   <td>{fmtDateTime(q.replyDue)}</td>
                   <td><span className={`bp-st ${q.repliedAt ? 'good' : late ? 'bad' : 'pending'}`}><i />{q.repliedAt ? `Replied ${fmtDate(q.repliedAt)}` : late ? 'Overdue' : 'Open'}</span></td>
-                  <td className="r">{!q.repliedAt && mine && t.state === 'OPEN' ? <button type="button" className="linkish" onClick={() => setReplying(q.id)}>Record reply<Arr up /></button> : '—'}</td>
+                  <td className="r">{!q.repliedAt && mine && t.state === 'OPEN' ? <button type="button" className="linkish" onClick={() => setReplying(q.id)}>Record Reply<Arr up /></button> : '—'}</td>
                 </tr>
               );
             }) : <tr><td colSpan={6} className="so-empty">No queries from the buyer.</td></tr>}
@@ -288,9 +288,9 @@ function QueryDialog({ t, reload, onClose }: Props & { onClose: () => void }) {
         <Field label="Reply due" type="datetime-local" value={replyDue} onChange={setReplyDue} hint="Leave empty for 2 days after receipt." />
         <Field label="Question from the buyer" required full textarea value={question} onChange={setQuestion} maxLength={2000} />
         <div className="field">
-          <label htmlFor="q-owner">Who replies</label>
+          <label htmlFor="q-owner">Who Replies</label>
           <select id="q-owner" value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
-            <option value="">Bid owner</option>
+            <option value="">Bid Owner</option>
             {people.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.role.name})</option>)}
           </select>
           <span className="hint">Pick someone from Tech for technical points.</span>
@@ -300,7 +300,7 @@ function QueryDialog({ t, reload, onClose }: Props & { onClose: () => void }) {
         onClick={async () => {
           const ok = await run(() => api(`/tenders/${t.id}/queries`, {
             body: { receivedAt: fromIstInput(receivedAt), question: question.trim(), replyDue: fromIstInput(replyDue), ownerId: ownerId || undefined },
-          }), 'Query saved');
+          }), 'Query Saved');
           if (ok) onClose();
         }} />
     </Dialog>
@@ -317,7 +317,7 @@ function ReplyDialog({ t, reload, queryId, onClose }: Props & { queryId: string;
       <Field label="Our reply (as sent on GeM)" required full textarea value={reply} onChange={setReply} maxLength={4000} />
       <Footer error={error} busy={busy} label="Mark as replied" disabled={reply.trim().length < 3}
         onClick={async () => {
-          const ok = await run(() => api(`/tenders/${t.id}/queries/${queryId}`, { method: 'PATCH', body: { reply: reply.trim() } }), 'Reply saved');
+          const ok = await run(() => api(`/tenders/${t.id}/queries/${queryId}`, { method: 'PATCH', body: { reply: reply.trim() } }), 'Reply Saved');
           if (ok) onClose();
         }} />
     </Dialog>
@@ -326,7 +326,7 @@ function ReplyDialog({ t, reload, queryId, onClose }: Props & { queryId: string;
 
 // ───────────── Step 8 · representation ─────────────
 
-const REP_LABEL = { PENDING: 'Pending', ACCEPTED: 'Accepted', REJECTED: 'Rejected', NOT_FILED: 'Not filed' } as const;
+const REP_LABEL = { PENDING: 'Pending', ACCEPTED: 'Accepted', REJECTED: 'Rejected', NOT_FILED: 'Not Filed' } as const;
 
 export function RepresentationCard({ t, reload }: Props) {
   const { can } = useAuth();
@@ -337,17 +337,17 @@ export function RepresentationCard({ t, reload }: Props) {
   const pending = r.outcome === 'PENDING' && t.state === 'OPEN';
   const canEdit = pending && can('tec_outcome.edit');
   const letters = t.documents.filter((d) => d.type === 'REPRESENTATION_LETTER');
-  const post = (outcome: keyof typeof REP_LABEL) => run(() => api(`/tenders/${t.id}/representation`, { body: { outcome, filedOn: fromIstInput(filedOn) } }), 'Representation saved');
+  const post = (outcome: keyof typeof REP_LABEL) => run(() => api(`/tenders/${t.id}/representation`, { body: { outcome, filedOn: fromIstInput(filedOn) } }), 'Representation Saved');
   return (
     <div className={`subcard hl-sec${r?.outcome === 'PENDING' || !r ? ' warn' : ''}`}>
-      <h3 className="sub">Representation against the disqualification</h3>
+      <h3 className="sub">Representation Against the Disqualification</h3>
       <dl className="facts">
         <Fact t="Disqualified on" v={fmtDate(r.disqualifiedOn)} />
         <Fact t="Reason" v={r.reason} />
         <Fact t="Representation deadline" v={r.deadline ? fmtDateTime(r.deadline) : null} />
         <Fact t="Filed" v={r.filedOn ? fmtDate(r.filedOn) : null} />
         <Fact t="Outcome" v={<span className={`pill ${r.outcome === 'ACCEPTED' ? 'p-good' : r.outcome === 'PENDING' ? 'p-warn' : 'p-bad'}`}>{REP_LABEL[r.outcome]}</span>} />
-        <Fact t="Bid status" v={pending ? 'Stays open while the representation is pending' : r.outcome === 'ACCEPTED' ? 'Qualified: on to final bidding' : 'Disqualified'} />
+        <Fact t="Bid status" v={pending ? 'Stays open while the representation is pending' : r.outcome === 'ACCEPTED' ? 'Qualified: on to Final Bidding' : 'Disqualified'} />
       </dl>
       <div style={{ marginTop: 12 }}>
         <DocList tender={t} docs={letters} empty="No representation letter attached" canRemove={canEdit} onChanged={reload} />
@@ -358,10 +358,10 @@ export function RepresentationCard({ t, reload }: Props) {
           <div className="form" style={{ marginTop: 12 }}><Field label="Filed on" type="date" value={filedOn} onChange={setFiledOn} /></div>
           {error && <div className="alert bad" role="alert" style={{ marginTop: 12 }}>{error}</div>}
           <div className="row end">
-            <button type="button" className="btn" disabled={busy} onClick={() => post('NOT_FILED')}>Not filed</button>
-            {!r.filedOn && <button type="button" className="btn" disabled={busy || !filedOn} onClick={() => post('PENDING')}>Mark as filed</button>}
+            <button type="button" className="btn" disabled={busy} onClick={() => post('NOT_FILED')}>Not Filed</button>
+            {!r.filedOn && <button type="button" className="btn" disabled={busy || !filedOn} onClick={() => post('PENDING')}>Mark as Filed</button>}
             <button type="button" className="btn danger" disabled={busy} onClick={() => post('REJECTED')}>Rejected</button>
-            <button type="button" className="btn pri" disabled={busy} onClick={() => post('ACCEPTED')}>Accepted: we qualify</button>
+            <button type="button" className="btn pri" disabled={busy} onClick={() => post('ACCEPTED')}>Accepted: We Qualify</button>
           </div>
         </>
       )}
@@ -390,7 +390,7 @@ export function RaCard({ t, reload }: Props) {
           <div className="field">
             <label htmlFor="ra-made">Were we in the RA?</label>
             <select id="ra-made" value={made} onChange={(e) => setMade(e.target.value as typeof made)}>
-              <option value="">Not known yet</option><option value="yes">Yes</option><option value="no">No (eliminated as H1)</option>
+              <option value="">Not Known Yet</option><option value="yes">Yes</option><option value="no">No (Eliminated as H1)</option>
             </select>
           </div>
           {made === 'yes' && (
@@ -405,7 +405,7 @@ export function RaCard({ t, reload }: Props) {
           onClick={() => run(() => api(`/tenders/${t.id}/ra`, {
             method: 'PUT',
             body: { at: fromIstInput(at), madeRa: made === '' ? undefined : made === 'yes', startPrice: start ? Number(start) : undefined, finalPrice: final ? Number(final) : undefined, closingRank: rank ? Number(rank) : undefined },
-          }), 'RA saved')}>
+          }), 'RA Saved')}>
           {ra && <button type="button" className="btn ghost" onClick={() => setEditing(false)}>Cancel</button>}
         </Footer>
     </>
@@ -413,14 +413,14 @@ export function RaCard({ t, reload }: Props) {
   if (canEdit && !ra) {
     return (
       <div className="subcard hl-sec warn">
-        <h3 className="sub">Reverse auction</h3>
+        <h3 className="sub">Reverse Auction</h3>
         {raForm}
       </div>
     );
   }
   return (
     <div className={`subcard hl-sec${ra ? ' ok' : ''}`}>
-      <h3 className="sub">Reverse auction</h3>
+      <h3 className="sub">Reverse Auction</h3>
       {ra ? (
         <dl className="facts">
           <Fact t="RA date" v={ra.at ? fmtDateTime(ra.at) : null} />
@@ -438,7 +438,7 @@ export function RaCard({ t, reload }: Props) {
 
 // ───────────── Step 10 · matching offer ─────────────
 
-const PREF = { MSE: 'MSE purchase preference', MII_CLASS1: 'Make in India Class-1' } as const;
+const PREF = { MSE: 'MSE Purchase Preference', MII_CLASS1: 'Make in India Class-1' } as const;
 
 export function MatchingOfferCard({ t, reload }: Props) {
   const { can } = useAuth();
@@ -452,11 +452,11 @@ export function MatchingOfferCard({ t, reload }: Props) {
   if (!m && !canRecord) return null;
   return (
     <div className={`subcard hl-sec${m ? ' ok' : ' warn'}`}>
-      <h3 className="sub">Matching offer</h3>
+      <h3 className="sub">Matching Offer</h3>
       {!m && (
         <>
           <p className="muted" style={{ marginTop: 0 }}>We were L{us?.rank}. If the buyer offers part of the quantity at L1&apos;s price (MSE or Make in India Class-1 preference), record it here; the bid reopens until we answer.</p>
-          <button type="button" className="btn" onClick={() => setAdding(true)}>Record matching offer</button>
+          <button type="button" className="btn" onClick={() => setAdding(true)}>Record Matching Offer</button>
         </>
       )}
       {m && (
@@ -475,9 +475,9 @@ export function MatchingOfferCard({ t, reload }: Props) {
           </div>
           {error && <div className="alert bad" role="alert" style={{ marginTop: 12 }}>{error}</div>}
           <div className="row end">
-            <button type="button" className="btn danger" disabled={busy} onClick={() => run(() => api(`/tenders/${t.id}/matching-offer/decision`, { body: { decision: 'DECLINE' } }), 'Matching offer declined')}>Decline</button>
+            <button type="button" className="btn danger" disabled={busy} onClick={() => run(() => api(`/tenders/${t.id}/matching-offer/decision`, { body: { decision: 'DECLINE' } }), 'Matching Offer Declined')}>Decline</button>
             <button type="button" className="btn pri" disabled={busy || !(Number(qty) >= 1)}
-              onClick={() => run(() => api(`/tenders/${t.id}/matching-offer/decision`, { body: { decision: 'ACCEPT', quantityAwarded: Number(qty) } }), 'Won by matching L1')}>Accept and match L1</button>
+              onClick={() => run(() => api(`/tenders/${t.id}/matching-offer/decision`, { body: { decision: 'ACCEPT', quantityAwarded: Number(qty) } }), 'Won by Matching L1')}>Accept and Match L1</button>
           </div>
         </>
       )}
@@ -510,7 +510,7 @@ function MatchingDialog({ t, reload, onClose }: Props & { onClose: () => void })
         onClick={async () => {
           const ok = await run(() => api(`/tenders/${t.id}/matching-offer`, {
             body: { receivedOn: fromIstInput(receivedOn), preference: pref, priceToMatch: Number(price), respondBy: fromIstInput(respondBy) },
-          }), 'Matching offer saved');
+          }), 'Matching Offer Saved');
           if (ok) onClose();
         }} />
     </Dialog>
@@ -538,7 +538,7 @@ export function NoBidDialog({ t, reload, onClose }: Props & { onClose: () => voi
       </div>
       <Footer error={error} busy={busy} label="Mark as no-bid" disabled={!category || reason.trim().length < 3}
         onClick={async () => {
-          const ok = await run(() => api(`/tenders/${t.id}/no-bid`, { body: { reason: reason.trim(), category } }), 'Marked as no-bid');
+          const ok = await run(() => api(`/tenders/${t.id}/no-bid`, { body: { reason: reason.trim(), category } }), 'Marked as No-Bid');
           if (ok) onClose();
         }} />
     </Dialog>
@@ -558,7 +558,7 @@ export function CancelDialog({ t, reload, onClose }: Props & { onClose: () => vo
       </div>
       <Footer error={error} busy={busy} label="Mark as cancelled" disabled={!on || reason.trim().length < 3}
         onClick={async () => {
-          const ok = await run(() => api(`/tenders/${t.id}/cancel`, { body: { reason: reason.trim(), cancelledOn: fromIstInput(on) } }), 'Marked as cancelled');
+          const ok = await run(() => api(`/tenders/${t.id}/cancel`, { body: { reason: reason.trim(), cancelledOn: fromIstInput(on) } }), 'Marked as Cancelled');
           if (ok) onClose();
         }} />
     </Dialog>
@@ -582,7 +582,7 @@ export function CompanyDocsOnBid({ t, editable, onCount, panel }: { t: Tender; e
       {panel ? (
         <div className="ap-ph">
           <div><h3>Company Documents</h3><p>Reuse approved records: Udyam/MSE, DPIIT, MII Class-1, ISO, OEM authorisation…</p></div>
-          {canPick && <button type="button" className="btn sm" onClick={() => setPicking(true)}><IconPlus className="i" stroke={2} /> Attach from library</button>}
+          {canPick && <button type="button" className="btn sm" onClick={() => setPicking(true)}><IconPlus className="i" stroke={2} /> Attach from Library</button>}
         </div>
       ) : <h3 className="sub">From Company Documents <span className="hint">· Udyam/MSE, DPIIT (EMD exemption), MII Class-1, ISO, OEM authorisation…</span></h3>}
       {error && <div className="alert bad">{error}</div>}
@@ -604,7 +604,7 @@ export function CompanyDocsOnBid({ t, editable, onCount, panel }: { t: Tender; e
           ))}
         </ul>
       )}
-      {canPick && !panel && <button type="button" className="btn sm" style={{ marginTop: 8 }} onClick={() => setPicking(true)}><IconPlus className="i" stroke={2} /> Attach from Company documents</button>}
+      {canPick && !panel && <button type="button" className="btn sm" style={{ marginTop: 8 }} onClick={() => setPicking(true)}><IconPlus className="i" stroke={2} /> Attach from Company Documents</button>}
       {picking && <PickCompanyDocs t={t} attached={(data ?? []).map((d) => d.id)} onClose={() => setPicking(false)} onDone={() => { setPicking(false); reload(); }} />}
     </div>
   );
@@ -633,7 +633,7 @@ function PickCompanyDocs({ t, attached, onClose, onDone }: { t: Tender; attached
         })}
       </ul>
       <Footer error={error} busy={busy} label={`Attach ${ids.length || ''}`.trim()} disabled={!ids.length}
-        onClick={() => run(() => api(`/tenders/${t.id}/company-documents`, { body: { ids } }), 'Documents attached')}>
+        onClick={() => run(() => api(`/tenders/${t.id}/company-documents`, { body: { ids } }), 'Documents Attached')}>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
       </Footer>
     </Dialog>
@@ -653,20 +653,20 @@ export function EntryPassTable({ people, tenderId, supplyOrderId, bare }: { peop
   const { data: sentRows, reload: reloadSent } = useLoad<SentRow[]>(canSend && q && people.length ? `/employee-documents/sent?${q}` : null);
   const sent = new Map((sentRows ?? []).map((r) => [r.userId, r]));
   if (!people.length) return null;
-  const pill = { ON_FILE: ['Aadhaar on file', 'st-green'], MISSING: ['Aadhaar missing', 'st-red'], UNKNOWN: ['No login: not tracked', 'st-grey'] } as const;
+  const pill = { ON_FILE: ['Aadhaar on File', 'st-green'], MISSING: ['Aadhaar Missing', 'st-red'], UNKNOWN: ['No Login: Not Tracked', 'st-grey'] } as const;
   const sides = people.some((p) => p.side);
   const body = (
     <>
       <div className="bp-tw">
         <table className="bp-table ep-table">
           <colgroup><col className="c-no" />{sides && <col className="c-side" />}<col /><col className="c-id" />{canSend && <col />}</colgroup>
-          <thead><tr><th>No.</th>{sides && <th>Side</th>}<th>Person</th><th>Aadhaar</th>{canSend && <th>Sent to buyer</th>}</tr></thead>
+          <thead><tr><th>No.</th>{sides && <th>Side</th>}<th>Person</th><th>Aadhaar</th>{canSend && <th>Sent to Buyer</th>}</tr></thead>
           <tbody>
             {people.map((p, i) => (
               <tr key={`${p.userId ?? p.name}-${i}`}>
                 <td className="muted">{i + 1}</td>{sides && <td>{p.side ?? ''}</td>}<td>{p.name}</td>
                 <td><span className={`st ${pill[p.status][1]}`}>{pill[p.status][0]}</span></td>
-                {canSend && <td>{p.userId && sent.get(p.userId) ? <SentNote r={sent.get(p.userId)!} /> : <span className="muted">Not sent</span>}</td>}
+                {canSend && <td>{p.userId && sent.get(p.userId) ? <SentNote r={sent.get(p.userId)!} /> : <span className="muted">Not Sent</span>}</td>}
               </tr>
             ))}
           </tbody>
@@ -675,7 +675,7 @@ export function EntryPassTable({ people, tenderId, supplyOrderId, bare }: { peop
       {canSend && people.some((p) => p.status === 'ON_FILE') && (
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 10 }}>
           <button type="button" className="btn sm" onClick={() => setSending(true)}>
-            {people.filter((p) => p.status === 'ON_FILE').every((p) => p.userId && sent.has(p.userId)) ? 'Send Aadhaar Again' : 'Send Aadhaar to buyer'}
+            {people.filter((p) => p.status === 'ON_FILE').every((p) => p.userId && sent.has(p.userId)) ? 'Send Aadhaar Again' : 'Send Aadhaar to Buyer'}
           </button>
         </div>
       )}
@@ -685,7 +685,7 @@ export function EntryPassTable({ people, tenderId, supplyOrderId, bare }: { peop
   if (bare) return body;
   return (
     <div className="subcard hl-sec">
-      <h3 className="sub">Aadhaar for Entry Pass <span className="hint">· Units ask for attendees&apos; Aadhaar for gate passes. It comes from Employee documents.</span></h3>
+      <h3 className="sub">Aadhaar for Entry Pass<span className="hint">· Units ask for attendees&apos; Aadhaar for gate passes. It comes from Employee documents.</span></h3>
       {body}
     </div>
   );
@@ -715,13 +715,13 @@ function SendIdsDialog({ people, sent, tenderId, supplyOrderId, onClose }: {
   const [result, setResult] = useState<{ sent: string[]; missing: string[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const emailErr = to && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to.trim()) ? 'Enter an email address' : '';
+  const emailErr = to && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to.trim()) ? 'Enter an Email Address' : '';
   async function send() {
     setBusy(true);
     setError('');
     try {
       setResult(await api<{ sent: string[]; missing: string[] }>('/employee-documents/send', { body: { tenderId, supplyOrderId, userIds: ids, to: to.trim(), note: note.trim() || undefined } }));
-      announceSaved('Aadhaar sent');
+      announceSaved('Aadhaar Sent');
     } catch (e) {
       setError((e as Error).message);
     } finally {

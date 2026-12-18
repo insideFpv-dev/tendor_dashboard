@@ -97,7 +97,7 @@ export default function UsersPage() {
         {canEdit && <div className="row">
           <button type="button" className={showForm ? 'btn' : 'btn pri'} onClick={() => { setShowForm(!showForm); setNotice(''); }}>
             {showForm ? <IconX className="i" stroke={2} /> : <IconUserPlus className="i" stroke={1.8} />}
-            {showForm ? 'Cancel' : 'Add user'}
+            {showForm ? 'Cancel' : 'Add User'}
           </button>
         </div>}
       </div>
@@ -110,7 +110,7 @@ export default function UsersPage() {
           <h2>Add User</h2>
           <div className="form">
             <div className="field">
-              <label className="req" htmlFor="u-name">Full name</label>
+              <label className="req" htmlFor="u-name">Full Name</label>
               <input id="u-name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </div>
             <div className="field">
@@ -124,12 +124,12 @@ export default function UsersPage() {
             <div className="field">
               <label className="req" htmlFor="u-role">Role</label>
               <select id="u-role" required value={form.roleId} onChange={(e) => setForm({ ...form, roleId: e.target.value })}>
-                <option value="">Select a role…</option>
+                <option value="">Select a Role…</option>
                 {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
               </select>
             </div>
             <div className="field">
-              <label className="req" htmlFor="u-password">Temporary password</label>
+              <label className="req" htmlFor="u-password">Temporary Password</label>
               <input id="u-password" type="password" required minLength={8} autoComplete="new-password"
                 value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
               <span className="hint">They choose their own password the first time they sign in.</span>
@@ -152,7 +152,7 @@ export default function UsersPage() {
               <tr><th>Name</th><th>Phone</th><th>Role</th><th>Also</th><th>Status</th><th /></tr>
             </thead>
             <tbody>
-              {!users && <tr><td colSpan={5} style={{ color: 'var(--muted)' }}>Loading users…</td></tr>}
+              {!users && <tr><td colSpan={5} style={{ color: 'var(--muted)' }}>Loading Users…</td></tr>}
               {list.map((u) => {
                 const me = u.id === user?.id;
                 const active = u.isActive !== false;
@@ -241,7 +241,7 @@ function AccessDialog({ u, roles, onClose, onSaved }: { u: Employee; roles: Role
   }
   return (
     <Dialog title={`Roles and Access · ${u.name}`} onClose={onClose}>
-      <p className="muted" style={{ marginTop: 0 }}>Main role: <b>{u.role.name}</b>. Extra roles add to it: the widest permission of all roles applies.</p>
+      <p className="muted" style={{ marginTop: 0 }}>Main Role:<b>{u.role.name}</b>. Extra roles add to it: the widest permission of all roles applies.</p>
       <ul className="list">
         {roles.filter((r) => r.id !== u.role.id).map((r) => (
           <li key={r.id}>
@@ -252,7 +252,7 @@ function AccessDialog({ u, roles, onClose, onSaved }: { u: Employee; roles: Role
       </ul>
       <div className="form" style={{ marginTop: 12 }}>
         <div className="field">
-          <label htmlFor="acc-until">Access until</label>
+          <label htmlFor="acc-until">Access Until</label>
           <input id="acc-until" type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
           <span className="hint">Temporary access (e.g. an auditor): sign-in stops after this date. Leave empty for no end date.</span>
         </div>

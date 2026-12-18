@@ -30,8 +30,8 @@ const ini2 = (name: string) => {
 
 /** Short step names so the stage fits on one line in the list. */
 const SHORT: Record<number, string> = {
-  5: 'Pre-bid', 6: 'TEC team', 7: 'Competitors', 8: 'Qualification', 9: 'RA & final prices', 10: 'Result',
-  11: 'Supply order', 12: 'ePBG', 13: 'Delivery', 14: 'ATP', 15: 'CRAC & invoice', 16: 'Payment',
+  5: 'Pre-bid', 6: 'TEC Team', 7: 'Competitors', 8: 'Qualification', 9: 'RA & Final Prices', 10: 'Result',
+  11: 'Supply Order', 12: 'ePBG', 13: 'Delivery', 14: 'ATP', 15: 'CRAC & Invoice', 16: 'Payment',
 };
 const live = (t: TenderRow) => t.state === 'OPEN' || isWon(t.state);
 function stageOf(t: TenderRow): { phase: string; label: string; cls: string } {
@@ -83,10 +83,10 @@ export default function BidsPage() {
   // Number cards above the table (brief v2, 8 Dec): no left group-by panel
   const cards: LvCard<TenderRow>[] = [
     { key: 'bid', label: 'Bid', match: (t) => phaseKey(t) === 'bid', tone: 'warn', note: (m) => `${m.filter((t) => t.currentStep === 2 && !t.onHold).length} waiting on Tech · ${m.filter((t) => t.atRisk).length} at risk` },
-    { key: 'eval', label: 'Evaluation', match: (t) => phaseKey(t) === 'eval', note: 'Pre-bid to result' },
-    { key: 'order', label: 'Order', match: (t) => phaseKey(t) === 'order', note: 'Supply order to ATP' },
-    { key: 'money', label: 'Money', match: (t) => phaseKey(t) === 'money', note: 'Invoice and payment' },
-    { key: 'closed', label: 'Closed', match: (t) => phaseKey(t) === 'closed', note: 'No-bid, lost, cancelled, paid' },
+    { key: 'eval', label: 'Evaluation', match: (t) => phaseKey(t) === 'eval', note: 'Pre-Bid to Result' },
+    { key: 'order', label: 'Order', match: (t) => phaseKey(t) === 'order', note: 'Supply Order to ATP' },
+    { key: 'money', label: 'Money', match: (t) => phaseKey(t) === 'money', note: 'Invoice and Payment' },
+    { key: 'closed', label: 'Closed', match: (t) => phaseKey(t) === 'closed', note: 'No-Bid, Lost, Cancelled, Paid' },
   ];
   const cardFn = cards.find((c) => c.key === card)?.match ?? (() => true);
   const has = (v: string | null | undefined, q: string) => !q.trim() || !!v?.toLowerCase().includes(q.trim().toLowerCase());
@@ -138,7 +138,7 @@ export default function BidsPage() {
                 <option value="closed">Closed</option>
               </select>
               <select aria-label="Owner" value={f.owner} onChange={(e) => setF({ ...f, owner: e.target.value })}>
-                <option value="">Owner or co-worker</option>
+                <option value="">Owner or Co-Worker</option>
                 <option value="me">Mine</option>
                 {owners.map(([id, o]) => <option key={id} value={id}>{o.name}</option>)}
               </select>
@@ -146,7 +146,7 @@ export default function BidsPage() {
               <button type="button" className="btn" disabled={!filterCount} onClick={() => { setF({ bidNo: '', customer: '', stage: '', owner: '' }); setCard(null); }}>
                 Filter {filterCount > 0 && <span className="cnt">{filterCount}</span>}
               </button>
-              <button type="button" className="btn" aria-label={asc ? 'Sorted soonest first' : 'Sorted latest first'} onClick={() => setAsc(!asc)}>
+              <button type="button" className="btn" aria-label={asc ? 'Sorted Soonest First' : 'Sorted Latest First'} onClick={() => setAsc(!asc)}>
                 {asc ? <IconArrowUp size={14} /> : <IconArrowDown size={14} />} Bid Closes
               </button>
             </div>
@@ -161,7 +161,7 @@ export default function BidsPage() {
             {checked.length > 0 && (can('act_bulk.view') || can('act_owner.view')) && <BulkBar ids={checked} onDone={() => { setChecked([]); reload(); }} />}
 
             {data && !shown.length ? (
-              <div className="empty"><h3>No bids here</h3><div>{bids.length ? 'Change the filters to see more.' : 'Upload a bid PDF and its tech spec to start.'}</div></div>
+              <div className="empty"><h3>No Bids Here</h3><div>{bids.length ? 'Change the filters to see more.' : 'Upload a bid PDF and its tech spec to start.'}</div></div>
             ) : (
               <table className="lv-table bids-table">
                 <thead>
@@ -231,7 +231,7 @@ export default function BidsPage() {
                 <div key={c.key} className="col">
                   <h3>{c.title}<span className="count">{cards.length}</span></h3>
                   {cards.map((t) => <BidCard key={t.id} t={t} on={selected === t.id} stage={stageOf(t).label} onClick={() => setSelected(selected === t.id ? null : t.id)} />)}
-                  {!cards.length && <div className="hint" style={{ padding: 8 }}>Nothing here</div>}
+                  {!cards.length && <div className="hint" style={{ padding: 8 }}>Nothing Here</div>}
                 </div>
               );
             })}
@@ -253,7 +253,7 @@ export default function BidsPage() {
       {reject && (
         <ReasonDialog title={`Reject ${reject.bidNo}`} intro="Feasibility No: the bid closes as no-bid, with your reason. Spec rows already entered are kept." label="Reason" action="Reject" danger
           onClose={() => setReject(null)}
-          onSubmit={async (reason) => { await api(`/tenders/${reject.id}/review`, { body: { quick: true, decision: 'NO', reason } }); announceSaved('Rejected: marked no-bid'); reload(); }} />
+          onSubmit={async (reason) => { await api(`/tenders/${reject.id}/review`, { body: { quick: true, decision: 'NO', reason } }); announceSaved('Rejected: Marked No-Bid'); reload(); }} />
       )}
       {noBid && (
         <ReasonDialog title={`Mark ${noBid.bidNo} as No-Bid`} intro="The bid closes and stays in the records with your reason." label="Reason" action="Mark as No-Bid" danger
@@ -300,7 +300,7 @@ function ApproveDialog({ t, onClose, onDone }: { t: TenderRow; onClose: () => vo
     setError('');
     try {
       await api(`/tenders/${t.id}/review`, { body: { quick: true, decision: 'YES' } });
-      announceSaved('Accepted: moved to cost price');
+      announceSaved('Accepted: Moved to Cost Price');
       onDone();
     } catch (e) {
       setError((e as Error).message);
@@ -339,7 +339,7 @@ function QuickView({ t, canNoBid, onNoBid }: { t: TenderRow; canNoBid: boolean; 
 /** The panel under the board: progress, next action and what's blocking it. */
 function BidPanel({ t, canNoBid, onNoBid }: { t: TenderRow; canNoBid: boolean; onNoBid: () => void }) {
   const steps = [
-    [1, 'Uploaded by Sales'], [2, 'Tech: feasibility'], [3, 'Tech: cost price'], [4, 'Sales: apply with documents and quoted price'],
+    [1, 'Uploaded by Sales'], [2, 'Tech: Feasibility'], [3, 'Tech: Cost Price'], [4, 'Sales: apply with documents and quoted price'],
   ] as const;
   return (
     <div className="card bidpanel">
@@ -348,7 +348,7 @@ function BidPanel({ t, canNoBid, onNoBid }: { t: TenderRow; canNoBid: boolean; o
         <h2 style={{ margin: '2px 0' }}>{t.customerName ?? t.itemCategory}</h2>
         <p className="muted" style={{ margin: '0 0 12px' }}>{t.itemCategory} × {t.quantity ?? '—'}{t.organisation ? ` · ${t.organisation}` : ''}</p>
         <dl className="facts">
-          <div><dt>Bid closes</dt><dd>{fmtDateTime(t.bidEndDate)}{t.daysLeft != null && ` (${t.daysLeft} day${t.daysLeft === 1 ? '' : 's'})`}</dd></div>
+          <div><dt>Bid Closes</dt><dd>{fmtDateTime(t.bidEndDate)}{t.daysLeft != null && ` (${t.daysLeft} day${t.daysLeft === 1 ? '' : 's'})`}</dd></div>
           <div><dt>EMD</dt><dd>{inr(t.emdAmount)}</dd></div>
           <div><dt>Owner</dt><dd>{t.owner?.name ?? '—'}</dd></div>
         </dl>
@@ -364,12 +364,12 @@ function BidPanel({ t, canNoBid, onNoBid }: { t: TenderRow; canNoBid: boolean; o
         </ol>
       </div>
       <div className={`na-box${t.next.blocked ? ' blocked' : ''}`}>
-        <div className="eyebrow-sm">Next action</div>
+        <div className="eyebrow-sm">Next Action</div>
         <b className="ink" style={{ display: 'block', margin: '4px 0 8px' }}>{t.next.who}: {t.next.text}</b>
         {t.next.blocked && <div className="alert bad" style={{ marginBottom: 10 }}>{t.next.blocked}</div>}
         {t.atRisk && !t.next.blocked && <div className="alert bad" style={{ marginBottom: 10 }}>Not applied yet, and the bid closes in {t.daysLeft} day{t.daysLeft === 1 ? '' : 's'}.</div>}
         <div className="row">
-          <Link className="btn pri" href={`/tenders/${t.id}`}>Open tender</Link>
+          <Link className="btn pri" href={`/tenders/${t.id}`}>Open Tender</Link>
           {canNoBid && <button type="button" className="btn" onClick={onNoBid}>Mark as No-Bid</button>}
         </div>
       </div>
@@ -407,7 +407,7 @@ function BulkBar({ ids, onDone }: { ids: string[]; onDone: () => void }) {
       {can('act_owner.view') && (
         <>
           <select aria-label="Team member to add" value={memberId} onChange={(e) => setMemberId(e.target.value)}>
-            <option value="">Team member…</option>
+            <option value="">Team Member…</option>
             {people.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.role.name})</option>)}
           </select>
           <button type="button" className="btn sm" disabled={busy || !memberId} onClick={() => run(async () => {
@@ -420,19 +420,19 @@ function BulkBar({ ids, onDone }: { ids: string[]; onDone: () => void }) {
         <>
           <span className="muted">or</span>
           <select aria-label="New owner" value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
-            <option value="">New owner…</option>
+            <option value="">New Owner…</option>
             {people.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.role.name})</option>)}
           </select>
           {can('users.edit') && (
             <select aria-label="Also switch off" value={off} onChange={(e) => setOff(e.target.value)}>
-              <option value="">Don&apos;t switch anyone off</option>
+              <option value="">Don&apos;t Switch Anyone Off</option>
               {people.filter((p) => p.id !== ownerId).map((p) => <option key={p.id} value={p.id}>Switch off {p.name}</option>)}
             </select>
           )}
           <button type="button" className="btn pri sm" disabled={busy || !ownerId} onClick={() => run(async () => {
             const r = await api<{ changed: number; deactivated: string | null }>('/tenders/bulk-owner', { body: { ids, ownerId, deactivateUserId: off || undefined } });
             return `${r.changed} bid(s) moved${r.deactivated ? `; ${r.deactivated} switched off` : ''}`;
-          })}>{busy ? 'Saving…' : 'Change owner'}</button>
+          })}>{busy ? 'Saving…' : 'Change Owner'}</button>
         </>
       )}
       {error && <span style={{ color: 'var(--bad)' }}>{error}</span>}

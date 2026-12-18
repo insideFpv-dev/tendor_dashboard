@@ -92,7 +92,7 @@ export function GlobalSearch({ sections }: { sections: Section[] }) {
     const t = q.trim().toLowerCase();
     if (!t) return [];
     const has = (...v: (string | null | undefined)[]) => v.some((x) => x?.toLowerCase().includes(t));
-    const pages: Hit[] = sections.flatMap((s) => s.items).filter((i) => i.show && has(i.label)).map((i) => ({ kind: 'Page', label: i.label, sub: 'Go to page', href: i.href }));
+    const pages: Hit[] = sections.flatMap((s) => s.items).filter((i) => i.show && has(i.label)).map((i) => ({ kind: 'Page', label: i.label, sub: 'Go to Page', href: i.href }));
     const b: Hit[] = (bids ?? []).filter((x) => has(x.bidNo, x.customerName, x.itemCategory)).slice(0, 6)
       .map((x) => ({ kind: 'Bid', label: x.bidNo, sub: [x.customerName, x.itemCategory && `${x.itemCategory} × ${x.quantity ?? '—'}`].filter(Boolean).join(' · '), href: `/tenders/${x.id}` }));
     const o: Hit[] = (orders ?? []).filter((x) => has(x.orderNo, x.tender.bidNo, x.tender.customerName)).slice(0, 4)
@@ -128,7 +128,7 @@ export function GlobalSearch({ sections }: { sections: Section[] }) {
       </label>
       {open && q.trim() && (
         <ul className="gsearch-list" id="gsearch-list" role="listbox">
-          {!hits.length && <li className="muted">{bids ? 'Nothing found' : 'Searching…'}</li>}
+          {!hits.length && <li className="muted">{bids ? 'Nothing Found' : 'Searching…'}</li>}
           {hits.map((h, i) => (
             <li key={`${h.kind}-${h.href}`} role="option" aria-selected={i === active} className={i === active ? 'on' : ''}
               onMouseDown={(e) => { e.preventDefault(); go(h); }} onMouseEnter={() => setActive(i)}>

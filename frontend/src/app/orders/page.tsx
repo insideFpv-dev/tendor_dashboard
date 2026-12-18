@@ -23,12 +23,12 @@ function Orders() {
   const [adding, setAdding] = useState<string | 'any' | null>(params.get('new'));
   const now = Date.now();
   const stageLabel = (o: OrderRow): [string, string] => {
-    if (o.stage === 'PAYMENT_RECEIVED') return [o.warrantyEndsOn && new Date(o.warrantyEndsOn).getTime() > now ? 'Paid · in warranty' : 'Paid', 'st-green'];
+    if (o.stage === 'PAYMENT_RECEIVED') return [o.warrantyEndsOn && new Date(o.warrantyEndsOn).getTime() > now ? 'Paid · in Warranty' : 'Paid', 'st-green'];
     if (o.stage === 'DELIVERY') return [o.lots && o.lots > 1 ? `Delivery · lot ${Math.min((o.lotsDelivered ?? 0) + 1, o.lots)} of ${o.lots}` : 'Delivery', 'st-blue'];
     if (o.stage === 'ATP') return ['ATP', 'st-purple'];
-    if (o.stage === 'COMPLETED') return ['CRAC & invoice', 'st-orange'];
-    if (o.stage === 'INVOICED') return ['Payment due', 'st-orange'];
-    return ['Supply order', 'st-grey'];
+    if (o.stage === 'COMPLETED') return ['CRAC & Invoice', 'st-orange'];
+    if (o.stage === 'INVOICED') return ['Payment Due', 'st-orange'];
+    return ['Supply Order', 'st-grey'];
   };
   const epbgDue = (o: OrderRow) => o.stage !== 'SUPPLY_ORDER' && o.epbgDone === false;
 
@@ -46,7 +46,7 @@ function Orders() {
             {data.waiting.map((b) => (
               <li key={b.id}>
                 <div className="grow"><Link href={`/tenders/${b.id}`}><b className="mono">{b.bidNo}</b></Link><span>{b.customerName ?? '—'} · {b.itemCategory} × {b.quantity ?? '—'}</span></div>
-                {can('supply_orders.edit') && <button type="button" className="btn pri sm" onClick={() => setAdding(b.id)}>Enter supply order</button>}
+                {can('supply_orders.edit') && <button type="button" className="btn pri sm" onClick={() => setAdding(b.id)}>Enter Supply Order</button>}
               </li>
             ))}
           </ul>
@@ -58,29 +58,29 @@ function Orders() {
         rowKey={(o) => o.id}
         href={(o) => `/orders/${o.id}`}
         cards={[
-          { key: 'epbg', label: 'ePBG Due', match: epbgDue, tone: 'warn', note: 'Accounts to submit' },
-          { key: 'late', label: 'Late · LD Risk', match: (o) => o.deliverByDays != null && o.deliverByDays < 0 && (o.stage === 'SUPPLY_ORDER' || o.stage === 'DELIVERY'), tone: 'bad', note: 'Past deliver-by' },
-          { key: 'atp', label: 'ATP This Week', match: (o) => !!o.atpAt && new Date(o.atpAt).getTime() >= now - 86_400_000 && new Date(o.atpAt).getTime() - now <= 7 * 86_400_000, note: 'Teams and entry passes' },
-          { key: 'pay', label: 'Invoice or Payment Pending', match: (o) => o.stage === 'COMPLETED' || o.stage === 'INVOICED', note: 'CRAC, invoice, payment' },
-          { key: 'w90', label: 'Warranty Ends in 90 Days', match: (o) => !!o.warrantyEndsOn && new Date(o.warrantyEndsOn).getTime() > now && new Date(o.warrantyEndsOn).getTime() - now <= 90 * 86_400_000, note: 'Plan the follow-up' },
+          { key: 'epbg', label: 'ePBG Due', match: epbgDue, tone: 'warn', note: 'Accounts to Submit' },
+          { key: 'late', label: 'Late · LD Risk', match: (o) => o.deliverByDays != null && o.deliverByDays < 0 && (o.stage === 'SUPPLY_ORDER' || o.stage === 'DELIVERY'), tone: 'bad', note: 'Past Deliver-By' },
+          { key: 'atp', label: 'ATP This Week', match: (o) => !!o.atpAt && new Date(o.atpAt).getTime() >= now - 86_400_000 && new Date(o.atpAt).getTime() - now <= 7 * 86_400_000, note: 'Teams and Entry Passes' },
+          { key: 'pay', label: 'Invoice or Payment Pending', match: (o) => o.stage === 'COMPLETED' || o.stage === 'INVOICED', note: 'CRAC, Invoice, Payment' },
+          { key: 'w90', label: 'Warranty Ends in 90 Days', match: (o) => !!o.warrantyEndsOn && new Date(o.warrantyEndsOn).getTime() > now && new Date(o.warrantyEndsOn).getTime() - now <= 90 * 86_400_000, note: 'Plan the Follow-Up' },
         ]}
         filters={[
           { key: 'no', label: 'Supply Order No', kind: 'text', value: (o) => [o.orderNo, o.gemContractNo, o.tender.bidNo] },
           { key: 'cust', label: 'Customer', kind: 'text', value: (o) => [o.tender.customerName, o.deliveryCity] },
           { key: 'stage', label: 'Stage', kind: 'select', options: ORDER_STAGES.map((s) => ({ value: s.id, label: s.label })), match: (o, v) => o.stage === v },
         ]}
-        sort={{ label: 'Deliver by', value: (o) => o.deliverBy }}
+        sort={{ label: 'Deliver By', value: (o) => o.deliverBy }}
         columns={[
           { key: 'cust', label: 'Customer', title: true, render: (o) => o.tender.customerName ?? o.tender.itemCategory ?? '—' },
           { key: 'stage', label: 'Stage', render: (o) => { const [l, c] = stageLabel(o); return <><span className={`st ${c}`}>{l}</span>{epbgDue(o) && <span className="st st-orange" style={{ marginLeft: 4 }}>ePBG due</span>}</>; } },
           { key: 'so', label: 'Supply Order', render: (o) => <span className="mono">{o.orderNo ?? '—'}</span> },
           { key: 'bid', label: 'Bid', render: (o) => <Link className="mono ul" href={`/tenders/${o.tender.id}`} onClick={(e) => e.stopPropagation()}>{o.tender.bidNo}</Link> },
-          { key: 'by', label: 'Deliver by', render: (o) => <>{fmtShort(o.deliverBy, false)}{o.deliverByDays != null && <span className={`sub-line ${o.deliverByDays < 0 ? 'red' : o.deliverByDays <= 7 ? 'amber' : ''}`}>{o.deliverByDays < 0 ? `${-o.deliverByDays} days late` : `${o.deliverByDays} days left`}</span>}</> },
+          { key: 'by', label: 'Deliver By', render: (o) => <>{fmtShort(o.deliverBy, false)}{o.deliverByDays != null && <span className={`sub-line ${o.deliverByDays < 0 ? 'red' : o.deliverByDays <= 7 ? 'amber' : ''}`}>{o.deliverByDays < 0 ? `${-o.deliverByDays} days late` : `${o.deliverByDays} days left`}</span>}</> },
           { key: 'qty', label: 'Qty', num: true, render: (o) => o.quantity ?? o.tender.quantity ?? '—' },
-          { key: 'bom', label: 'Final BOM', render: (o) => (o.erpBomName ? (o.erpLink ? <a className="mono ul" href={o.erpLink} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>{o.erpBomName}</a> : <span className="mono">{o.erpBomName}</span>) : <span className="st st-red">Not linked</span>) },
+          { key: 'bom', label: 'Final BOM', render: (o) => (o.erpBomName ? (o.erpLink ? <a className="mono ul" href={o.erpLink} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>{o.erpBomName}</a> : <span className="mono">{o.erpBomName}</span>) : <span className="st st-red">Not Linked</span>) },
           { key: 'who', label: 'Assigned', render: (o) => <Who name={o.tender.owner?.name} /> },
         ]}
-        empty={<><h3>No orders here</h3><div>Orders appear once a won bid’s supply order is entered.</div></>}
+        empty={<><h3>No Orders Here</h3><div>Orders appear once a won bid’s supply order is entered.</div></>}
       />
 
       {adding && data && (

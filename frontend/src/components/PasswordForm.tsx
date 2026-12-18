@@ -18,13 +18,13 @@ export function NewPasswordFields({ value, onChange }: { value: { pw: string; ag
   return (
     <>
       <div className={`field ${problem ? 'bad' : ''}`}>
-        <label htmlFor="np">New password</label>
+        <label htmlFor="np">New Password</label>
         <input id="np" type={show ? 'text' : 'password'} autoComplete="new-password" value={value.pw}
           onChange={(e) => onChange({ ...value, pw: e.target.value })} aria-invalid={problem ? true : undefined} />
         {problem ? <span className="err">{problem}</span> : <span className="hint">At least 10 characters, with letters and numbers.</span>}
       </div>
       <div className={`field ${mismatch ? 'bad' : ''}`}>
-        <label htmlFor="np2">Type it again</label>
+        <label htmlFor="np2">Type It Again</label>
         <input id="np2" type={show ? 'text' : 'password'} autoComplete="new-password" value={value.again}
           onChange={(e) => onChange({ ...value, again: e.target.value })} aria-invalid={mismatch ? true : undefined} />
         {mismatch && <span className="err">{mismatch}</span>}

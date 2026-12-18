@@ -105,7 +105,7 @@ export function ListView<T>(props: {
               </select>
             ))}
             <span className="grow" />
-            <button type="button" className="btn" disabled={!active} title={active ? 'Clear filters' : undefined}
+            <button type="button" className="btn" disabled={!active} title={active ? 'Clear Filters' : undefined}
               onClick={() => { setF({}); setCard(null); }}>
               Filter {active > 0 && <span className="cnt">{active}</span>}
             </button>

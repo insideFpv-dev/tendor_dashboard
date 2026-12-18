@@ -31,16 +31,16 @@ export default function CompanyDocumentsPage() {
         onRow={(d) => setSelected(selected === d.id ? null : d.id)}
         selectedKey={selected}
         cards={[
-          { key: 'valid', label: 'Valid', match: (d) => d.status === 'VALID' || d.status === 'NO_EXPIRY', note: 'Ready to attach' },
-          { key: 'soon', label: 'Expiring in 30 Days', match: (d) => d.status === 'EXPIRING', tone: 'warn', note: 'Renew soon' },
-          { key: 'expired', label: 'Expired', match: (d) => d.status === 'EXPIRED', tone: 'bad', note: 'Can’t be attached' },
+          { key: 'valid', label: 'Valid', match: (d) => d.status === 'VALID' || d.status === 'NO_EXPIRY', note: 'Ready to Attach' },
+          { key: 'soon', label: 'Expiring in 30 Days', match: (d) => d.status === 'EXPIRING', tone: 'warn', note: 'Renew Soon' },
+          { key: 'expired', label: 'Expired', match: (d) => d.status === 'EXPIRED', tone: 'bad', note: 'Can’t Be Attached' },
         ]}
         filters={[
           { key: 'doc', label: 'Document', kind: 'text', value: (d) => [d.title, d.number, d.fileName] },
           { key: 'type', label: 'Type', kind: 'select', options: (Object.keys(COMPANY_DOC_LABEL) as CompanyDocType[]).map((t) => ({ value: t, label: COMPANY_DOC_LABEL[t] })), match: (d, v) => d.type === v },
-          { key: 'status', label: 'Status', kind: 'select', options: [{ value: 'VALID', label: 'Valid' }, { value: 'EXPIRING', label: 'Expiring' }, { value: 'EXPIRED', label: 'Expired' }, { value: 'NO_EXPIRY', label: 'No expiry' }], match: (d, v) => d.status === v },
+          { key: 'status', label: 'Status', kind: 'select', options: [{ value: 'VALID', label: 'Valid' }, { value: 'EXPIRING', label: 'Expiring' }, { value: 'EXPIRED', label: 'Expired' }, { value: 'NO_EXPIRY', label: 'No Expiry' }], match: (d, v) => d.status === v },
         ]}
-        sort={{ label: 'Valid until', value: (d) => d.validUntil }}
+        sort={{ label: 'Valid Until', value: (d) => d.validUntil }}
         columns={[
           { key: 'title', label: 'Document', title: true, render: (d) => d.title },
           { key: 'type', label: 'Type', render: (d) => <span className="st st-grey">{COMPANY_DOC_LABEL[d.type]}</span> },
@@ -50,7 +50,7 @@ export default function CompanyDocumentsPage() {
           { key: 'used', label: 'Used in Bids', num: true, render: (d) => d.usedInBids ?? 0 },
           { key: 'owner', label: 'Owner', render: (d) => <Who name={d.owner?.name} /> },
         ]}
-        empty={<><h3>No company documents yet</h3><div>Add Udyam/MSE, DPIIT, Make in India Class-1, ISO, OEM authorisations and turnover statements once; then attach them to any bid.</div></>}
+        empty={<><h3>No Company Documents Yet</h3><div>Add Udyam/MSE, DPIIT, Make in India Class-1, ISO, OEM authorisations and turnover statements once; then attach them to any bid.</div></>}
         onClosePanel={() => setSelected(null)}
         backLabel="Company Documents"
         panel={sel && (
@@ -59,16 +59,16 @@ export default function CompanyDocumentsPage() {
             <dl className="facts">
               <div><dt>Type</dt><dd>{COMPANY_DOC_LABEL[sel.type]}</dd></div>
               <div><dt>Number</dt><dd>{sel.number ?? '—'}</dd></div>
-              <div><dt>Valid until</dt><dd>{sel.validUntil ? fmtDate(sel.validUntil) : 'No expiry'}</dd></div>
+              <div><dt>Valid Until</dt><dd>{sel.validUntil ? fmtDate(sel.validUntil) : 'No Expiry'}</dd></div>
               <div><dt>Owner</dt><dd>{sel.owner?.name ?? '—'}</dd></div>
-              <div><dt>Used in bids</dt><dd>{sel.usedInBids ?? 0}</dd></div>
+              <div><dt>Used in Bids</dt><dd>{sel.usedInBids ?? 0}</dd></div>
               <div><dt>File</dt><dd>{sel.fileName}</dd></div>
             </dl>
             {sel.status === 'EXPIRED' && <div className="alert warn" style={{ marginTop: 12 }}>Expired: it can&apos;t be attached to an application until the renewed document is uploaded.</div>}
             <div className="row" style={{ marginTop: 12 }}>
               <button type="button" className="btn sm" onClick={() => openCompanyDoc(`/company-documents/${sel.id}/link`)}>Preview</button>
               {can('act_download.view') && <button type="button" className="btn sm" onClick={() => openCompanyDoc(`/company-documents/${sel.id}/link?download=1`)}>Download</button>}
-              {can('company_docs.edit') && <button type="button" className="btn sm" onClick={() => setEdit(sel)}>Edit or renew</button>}
+              {can('company_docs.edit') && <button type="button" className="btn sm" onClick={() => setEdit(sel)}>Edit or Renew</button>}
               {can('company_docs.edit') && (
                 <button type="button" className="btn ghost sm" onClick={async () => {
                   if (!window.confirm(`Delete "${sel.title}"? It is removed from the bids it was attached to.`)) return;
@@ -110,7 +110,7 @@ function CompanyDocDialog({ doc, onClose, onSaved }: { doc: CompanyDoc | null; o
     if (file) fd.append('file', file);
     try {
       await api(doc ? `/company-documents/${doc.id}` : '/company-documents', { method: doc ? 'PATCH' : 'POST', body: fd });
-      announceSaved(doc ? 'Document saved' : 'Document added');
+      announceSaved(doc ? 'Document Saved' : 'Document Added');
       onSaved();
     } catch (e) {
       setError((e as Error).message);
@@ -137,12 +137,12 @@ function CompanyDocDialog({ doc, onClose, onSaved }: { doc: CompanyDoc | null; o
           </select>
         </div>
         <div className="field">
-          <label className={doc ? '' : 'req'} htmlFor="cd-file">{doc ? 'Replace the file (renewed document)' : 'File'}</label>
+          <label className={doc ? '' : 'req'} htmlFor="cd-file">{doc ? 'Replace the File (Renewed Document)' : 'File'}</label>
           <input id="cd-file" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.zip" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           <span className="hint">{doc ? `Now: ${doc.fileName}` : 'PDF, Word, Excel, JPG, PNG or ZIP, up to 25 MB'}</span>
         </div>
       </div>
-      <Footer error={error} busy={busy} label={doc ? 'Save' : 'Add document'} disabled={f.title.trim().length < 2 || (!doc && !file)} onClick={save}>
+      <Footer error={error} busy={busy} label={doc ? 'Save' : 'Add Document'} disabled={f.title.trim().length < 2 || (!doc && !file)} onClick={save}>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
       </Footer>
     </Dialog>

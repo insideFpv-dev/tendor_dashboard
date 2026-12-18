@@ -12,7 +12,7 @@ export const normalisePhone = (v: string) => v.replace(/[\s\-().]/g, '').replace
 
 export const phoneError = (v: string) =>
   !v.trim() ? '' : INDIAN_PHONE.test(normalisePhone(v)) ? '' : 'Enter a 10-digit mobile number, e.g. 98765 43210';
-export const nameError = (v: string) => (!v.trim() ? '' : PERSON_NAME.test(v.trim()) ? '' : 'Enter a name (letters only)');
+export const nameError = (v: string) => (!v.trim() ? '' : PERSON_NAME.test(v.trim()) ? '' : 'Enter a Name (Letters Only)');
 export const placeError = (v: string) => (!v.trim() ? '' : PLACE.test(v.trim()) ? '' : 'Enter a place name, not a number');
 export const bidNoError = (v: string) => (!v.trim() ? '' : GEM_BID_NO.test(v.trim()) ? '' : 'Use the GeM format, e.g. GEM/2026/B/1234567');
 export const amountError = (v: string, { min = 1, max = 1e13 } = {}) =>

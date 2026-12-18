@@ -5,8 +5,8 @@ import { api } from '@/lib/api';
 
 export type CompanyDocType = 'REGISTRATION' | 'EMD_EXEMPTION' | 'MII' | 'QUALITY' | 'OEM' | 'FINANCIAL' | 'PAST_PERFORMANCE' | 'OTHER';
 export const COMPANY_DOC_LABEL: Record<CompanyDocType, string> = {
-  REGISTRATION: 'Registration', EMD_EXEMPTION: 'EMD exemption', MII: 'MII', QUALITY: 'Quality', OEM: 'OEM',
-  FINANCIAL: 'Financial', PAST_PERFORMANCE: 'Past performance', OTHER: 'Other',
+  REGISTRATION: 'Registration', EMD_EXEMPTION: 'EMD Exemption', MII: 'MII', QUALITY: 'Quality', OEM: 'OEM',
+  FINANCIAL: 'Financial', PAST_PERFORMANCE: 'Past Performance', OTHER: 'Other',
 };
 export type DocStatus = 'VALID' | 'EXPIRING' | 'EXPIRED' | 'NO_EXPIRY';
 export interface CompanyDoc {
@@ -18,7 +18,7 @@ export interface CompanyDoc {
 export function StatusPill({ status, daysLeft }: { status: DocStatus | 'MISSING'; daysLeft: number | null }) {
   const [label, cls] = {
     VALID: ['Valid', 'st-green'], EXPIRING: [`${daysLeft} d left`, 'st-orange'], EXPIRED: ['Expired', 'st-red'],
-    NO_EXPIRY: ['No expiry', 'st-grey'], MISSING: ['Missing', 'st-red'],
+    NO_EXPIRY: ['No Expiry', 'st-grey'], MISSING: ['Missing', 'st-red'],
   }[status];
   return <span className={`st ${cls}`}>{label}</span>;
 }
