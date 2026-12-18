@@ -188,7 +188,6 @@ export function ApplyForm({ tender, onDone }: Props) {
   const total = docs.length;
   const priced = per.has ? per.complete && !per.bad : !!price && !amountError(price);
   const quote = per.has ? per.total : Number(price);
-  const checks: [boolean, string][] = [[total > 0, 'At Least One Document Attached'], [priced, 'Quoted Price Entered']];
 
   // Autosave the quoted price (or per-unit prices) 0.8 s after typing stops; 'Mark as Applied' is still separate
   const draftKey = per.has ? JSON.stringify(per.body.filter((p) => p.perUnit > 0)) : String(price);
@@ -221,11 +220,6 @@ export function ApplyForm({ tender, onDone }: Props) {
         </details>
         <DriveFolder tender={tender} onDone={onDone} />
         <div style={{ marginTop: 10 }}><DocList tender={tender} docs={docs} canRemove onChanged={onDone} empty="No application documents yet. Link the Google Drive folder above." /></div>
-      </div>
-      <div className="ap-panel ap-checkp">
-        <h3 className="sub" style={{ marginTop: 0 }}>Submission Checklist</h3>
-        <div className="ap-checks">{checks.map(([ok, l]) => <div key={l} className={ok ? 'ok' : ''}><i>{ok ? '✓' : ''}</i>{l}</div>)}</div>
-        <p className="hint" style={{ marginBottom: 0 }}>Mark as applied only after submitting on GeM. This is the internal record, not the GeM submission.</p>
       </div>
 
       </div>
