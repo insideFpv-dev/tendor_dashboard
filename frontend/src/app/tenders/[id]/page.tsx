@@ -550,7 +550,10 @@ function PhasePane({ t, reload, phase, canSee, onOpen }: {
   const canAct = (n: number) => (STEP_EDIT[n] ?? []).some(can);
   const order = t.supplyOrder;
   const orderStep = phase.id === 'order' || phase.id === 'money';
-  const now = live ? rows.find((s) => s.status === 'now') : undefined;
+  // Next action for THIS tab: the current step if it is here, else the first open step here the user can do
+  const cur0 = live ? rows.find((s) => s.status === 'now') : undefined;
+  const now = cur0 ?? (live ? rows.find((s) => s.status === 'todo' && canAct(s.n)) : undefined);
+  const blocked = cur0 ? t.next.blocked : null;
   const needOrder = phase.id === 'order' && isWon(t.state) && !order && can('supply_orders.edit');
 
   function act(s: StepRow): React.ReactNode {
@@ -590,7 +593,7 @@ function PhasePane({ t, reload, phase, canSee, onOpen }: {
           <tbody>
             {rows.map((s) => {
               const [st, cls] = (live && splitWait(t, s.n, can)) || (s.status === 'now' && !(canAct(s.n) && live) ? ['In Progress', 'pending'] : STATUS_TEXT[s.status]);
-              const cur = s.status === 'now' && live;
+              const cur = !!now && s.n === now.n;
               const open = rowOpen(s);
               return (
                 <tr key={s.n} className={`${cur ? 'cur' : ''}${open ? ' click' : ''}`} onClick={open ?? undefined}
@@ -617,12 +620,12 @@ function PhasePane({ t, reload, phase, canSee, onOpen }: {
   return (
     <div className="bp-pane">
       {(now || needOrder) && (
-        <div className={`bp-next${now && t.next.blocked ? ' blocked' : ''}`}>
-          <span className="bp-ni" aria-hidden="true">{now && t.next.blocked ? '!' : '→'}</span>
+        <div className={`bp-next${now && blocked ? ' blocked' : ''}`}>
+          <span className="bp-ni" aria-hidden="true">{now && blocked ? '!' : '→'}</span>
           <div className="bp-nt">
             <small>Next Action</small>
             <b>{now ? (ROW_TITLE[now.n] ?? now.title) : 'Supply Order'}</b>
-            <span>{now ? (t.next.blocked ?? now.who) : 'Sales · enter the buyer’s supply order'}</span>
+            <span>{now ? (blocked ?? now.who) : 'Sales · enter the buyer’s supply order'}</span>
           </div>
           {now && !orderStep && <button type="button" className="btn pri" onClick={() => onOpen(now.n)}>{canAct(now.n) ? 'Open' : 'View'}<Arr /></button>}
           {orderStep && order && <Link className="btn pri" href={`/orders/${order.id}`}>Open Order<Arr /></Link>}
