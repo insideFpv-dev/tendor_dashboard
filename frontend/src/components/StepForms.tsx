@@ -1,6 +1,6 @@
 'use client';
 
-import { IconPlus, IconTrash, IconX } from '@tabler/icons-react';
+import { IconBrandGoogleDrive, IconFolder, IconLink, IconListCheck, IconLock, IconPlus, IconRefresh, IconShieldCheck, IconTag, IconTrash, IconX } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { fmtRange, fromIstInput, toIstInput } from '@/lib/ist';
@@ -153,27 +153,50 @@ function DriveFolder({ tender, onDone }: { tender: Tender; onDone: () => void })
   useEffect(() => { if (linked) void fetchNow(true); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   return (
-    <div className="ap-drive">
-      <div className="ap-drive-h"><b>Google Drive Folder</b><span className="muted">PDFs in the folder are added here automatically.</span></div>
-      {editing ? (
-        <div className="ap-drive-row">
-          <input type="url" placeholder="https://drive.google.com/drive/folders/…" value={url} onChange={(e) => setUrl(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && url.trim()) save(); }} aria-label="Google Drive folder link" />
-          <button type="button" className="btn pri sm" disabled={!url.trim() || !!busy} onClick={save}>{busy === 'save' ? 'Linking…' : 'Link Folder'}</button>
-          {linked && <button type="button" className="btn ghost sm" disabled={!!busy} onClick={() => { setEditing(false); setUrl(tender.appDriveUrl ?? ''); setError(''); }}>Cancel</button>}
-        </div>
-      ) : (
-        <div className="ap-drive-row">
-          <a className="ap-drive-link" href={tender.appDriveUrl!} target="_blank" rel="noreferrer noopener">{tender.appDriveUrl}</a>
-          <button type="button" className="btn sm" disabled={!!busy} onClick={() => fetchNow()}>{busy === 'fetch' ? 'Fetching…' : 'Fetch Now'}</button>
+    <div className="apx-drive">
+      <div className="apx-drive-h"><IconBrandGoogleDrive className="apx-gd" stroke={1.6} aria-hidden="true" /><b>Google Drive Folder</b>
+        {linked && !editing && <span className="apx-drive-acts">
+          <button type="button" className="btn sm" disabled={!!busy} onClick={() => fetchNow()}><IconRefresh className="i" stroke={1.8} />{busy === 'fetch' ? 'Fetching…' : 'Fetch Now'}</button>
           <button type="button" className="btn ghost sm" disabled={!!busy} onClick={() => setEditing(true)}>Change</button>
           <button type="button" className="btn ghost sm" disabled={!!busy} onClick={() => run('remove', () => api(`/tenders/${tender.id}/app-drive`, { method: 'PUT', body: { url: '' } }))}>Remove</button>
+        </span>}
+      </div>
+      {editing ? (
+        <div className="apx-drive-row">
+          <input type="url" placeholder="Paste Google Drive Folder Link" value={url} onChange={(e) => setUrl(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && url.trim()) save(); }} aria-label="Google Drive folder link" />
+          <button type="button" className="btn pri apx-link" disabled={!url.trim() || !!busy} onClick={save}><IconLink className="i" stroke={1.9} />{busy === 'save' ? 'Linking…' : 'Link Folder'}</button>
+          {linked && <button type="button" className="btn ghost" disabled={!!busy} onClick={() => { setEditing(false); setUrl(tender.appDriveUrl ?? ''); setError(''); }}>Cancel</button>}
         </div>
+      ) : (
+        <a className="apx-drive-url" href={tender.appDriveUrl!} target="_blank" rel="noreferrer noopener">{tender.appDriveUrl}</a>
       )}
-      {linked && !editing && <p className="hint">{tender.appDriveSyncedAt ? `Last checked ${fmtDateTime(tender.appDriveSyncedAt)}` : 'Not checked yet'} · checked again every 10 minutes. Fetched files stay here if they are removed from Drive.</p>}
-      {editing && <p className="hint">Share the folder with the dashboard’s Google account (Viewer). Only PDFs directly in the folder are fetched.</p>}
-      {note && <p className="hint" style={{ color: 'var(--good)' }}>{note}</p>}
-      {(error || (linked && !editing && tender.appDriveError)) && <p className="hint" style={{ color: 'var(--bad)' }}>{error || tender.appDriveError}</p>}
+      {editing
+        ? <p className="apx-hint"><IconLock stroke={1.8} aria-hidden="true" /><span>Give the dashboard’s Google account <b>Viewer</b> access.</span></p>
+        : <p className="apx-hint">{tender.appDriveSyncedAt ? `Last checked ${fmtDateTime(tender.appDriveSyncedAt)}` : 'Not checked yet'} · checked every 10 minutes</p>}
+      {note && <p className="apx-hint" style={{ color: 'var(--good)' }}>{note}</p>}
+      {(error || (linked && !editing && tender.appDriveError)) && <p className="apx-hint" style={{ color: 'var(--bad)' }}>{error || tender.appDriveError}</p>}
+    </div>
+  );
+}
+
+/** Empty state for the application documents. */
+function NoDocsYet() {
+  return (
+    <div className="apx-empty">
+      <svg width="112" height="84" viewBox="0 0 112 84" fill="none" aria-hidden="true">
+        <ellipse cx="56" cy="78" rx="42" ry="4" fill="var(--line)" />
+        <path d="M14 30a6 6 0 0 1 6-6h22l6 6h44a6 6 0 0 1 6 6v34a6 6 0 0 1-6 6H20a6 6 0 0 1-6-6V30Z" fill="var(--surface-2, #EEF0F3)" stroke="var(--line)" />
+        <rect x="30" y="10" width="34" height="42" rx="3" transform="rotate(-8 30 10)" fill="var(--surface)" stroke="var(--line)" />
+        <rect x="46" y="4" width="36" height="44" rx="3" fill="var(--surface)" stroke="var(--line)" />
+        <rect x="56" y="10" width="22" height="11" rx="2" fill="var(--accent)" />
+        <text x="67" y="18.5" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#fff" fontFamily="inherit">PDF</text>
+        <path d="M52 28h24M52 34h18" stroke="var(--line)" strokeWidth="2" strokeLinecap="round" />
+        <path d="M14 44h84v26a6 6 0 0 1-6 6H20a6 6 0 0 1-6-6V44Z" fill="var(--surface-2, #E4E7EC)" stroke="var(--line)" />
+        <path d="M48 56h16" stroke="var(--muted)" strokeOpacity=".5" strokeWidth="2.5" strokeLinecap="round" />
+      </svg>
+      <b>No Documents Yet</b>
+      <p>PDFs directly inside the linked folder appear here automatically.</p>
     </div>
   );
 }
@@ -184,6 +207,8 @@ export function ApplyForm({ tender, onDone }: Props) {
   const { submit, error, busy } = useStep(tender.id, onDone);
   const [price, setPrice] = useState(tender.quotedPrice ?? '');
   const per = usePerItem(tender, 'quotedPerUnit');
+  const [showReq, setShowReq] = useState(false);
+  const [emdOk, setEmdOk] = useState(false);
   const docs = tender.documents.filter((d) => d.type === 'BID_SUBMISSION');
   const total = docs.length;
   const priced = per.has ? per.complete && !per.bad : !!price && !amountError(price);
@@ -208,49 +233,63 @@ export function ApplyForm({ tender, onDone }: Props) {
   }, [draftKey]);
   return (
     <>
-      <div className="ap-layout"><div>
-      <div className="ap-panel">
-        <div className="ap-ph">
-          <div><h3>Application Documents</h3><p>Bid-specific documents, each with its document type.</p></div>
-          <span className="muted" style={{ fontSize: 12 }}>{docs.length} file{docs.length === 1 ? '' : 's'}</span>
-        </div>
-        <details className="ap-req">
-          <summary>Document requirements from the bid and ATC</summary>
-          <p>Technical bid, experience, past performance, bidder and OEM turnover, OEM declaration, Make in India Class-1 certificate, DPIIT and Udyam certificates, land-border and not-banned undertakings, GST / PAN / incorporation, ISO 9001, and the drone type certificate or warranty undertaking if asked. More can be added until final bidding.</p>
-        </details>
-        <DriveFolder tender={tender} onDone={onDone} />
-        <div style={{ marginTop: 10 }}><DocList tender={tender} docs={docs} canRemove onChanged={onDone} empty="No application documents yet. Link the Google Drive folder above." /></div>
-      </div>
-
-      </div>
-
-      <aside className="ap-panel ap-sum">
-        {tender.emdExempt && <div className="ap-note"><b>EMD exemption · recorded on the tender</b>Put the DPIIT recognition in the Drive folder, and check the exemption against the bid conditions.</div>}
-        {per.has ? (
-          <div style={{ marginTop: 16 }}>
-            <h3 className="sub">Quoted Price per Unit, per Item</h3>
-            {per.table('Quoted')}
-            <Margin price={String(per.total)} cost={tender.costPrice} />
+      <div className="apx">
+        <section className="apx-left">
+          <div className="apx-h">
+            <IconFolder className="apx-hi" stroke={1.7} aria-hidden="true" />
+            <h3>Application Documents</h3>
+            <span className="apx-count">{docs.length} file{docs.length === 1 ? '' : 's'}</span>
+            <button type="button" className="btn apx-req-btn" aria-expanded={showReq} onClick={() => setShowReq(!showReq)}><IconListCheck className="i" stroke={1.8} />Bid & ATC Requirements</button>
           </div>
-        ) : (
-          <div className="ap-quote">
-            <label htmlFor="ap-price">Quoted Price (₹)<span className="req-star">*</span></label>
-            <div className="ap-money">₹<input id="ap-price" type="number" inputMode="numeric" min={1} placeholder="0" value={price} onChange={(e) => setPrice(e.target.value)} aria-invalid={!!(price && amountError(price))} /></div>
-            <p className="hint" style={{ margin: '6px 0 0' }}>{price && amountError(price) ? <span style={{ color: 'var(--bad)' }}>{amountError(price)}</span> : <>Total price entered on GeM, for the full quantity{tender.quantity && Number(price) > 0 ? ` · ${inr(Math.round(Number(price) / tender.quantity))} per unit` : ''}.</>}</p>
-            <Margin price={price} cost={tender.costPrice} />
-          </div>
-        )}
-        <div className="ap-stat"><span className="muted">Recorded Quotation</span><b>{quote > 0 ? inr(quote) : '—'}</b></div>
-        {saved !== 'idle' && <p className={`hint ap-saved ${saved}`}>{saved === 'saving' ? 'Saving…' : saved === 'saved' ? '✓ Saved' : `Price not saved: ${saveErr || 'check the connection'}`}</p>}
-      </aside></div>
+          {showReq && <p className="apx-req">Technical bid, experience, past performance, bidder and OEM turnover, OEM declaration, Make in India Class-1 certificate, DPIIT and Udyam certificates, land-border and not-banned undertakings, GST / PAN / incorporation, ISO 9001, and the drone type certificate or warranty undertaking if asked. More can be added until final bidding.</p>}
+          <DriveFolder tender={tender} onDone={onDone} />
+          {docs.length ? <div style={{ marginTop: 14 }}><DocList tender={tender} docs={docs} canRemove onChanged={onDone} /></div> : <NoDocsYet />}
+        </section>
+
+        <aside className="apx-right">
+          {per.has ? (
+            <>
+              <div className="apx-h"><IconTag className="apx-hi" stroke={1.7} aria-hidden="true" /><h3>Quoted Price per Unit<span className="req-star">*</span></h3></div>
+              {per.table('Quoted')}
+              <Margin price={String(per.total)} cost={tender.costPrice} />
+            </>
+          ) : (
+            <>
+              <div className="apx-h"><IconTag className="apx-hi" stroke={1.7} aria-hidden="true" /><label htmlFor="ap-price"><h3>Quoted Price<span className="req-star">*</span></h3></label></div>
+              <p className="apx-sub">Enter the total for the full quantity quoted on GeM.</p>
+              <div className="apx-money">
+                <span>₹</span>
+                <input id="ap-price" type="number" inputMode="decimal" min={1} step="0.01" placeholder="0.00" value={price} onChange={(e) => setPrice(e.target.value)} aria-invalid={!!(price && amountError(price))} />
+                <small>INR</small>
+              </div>
+              {price && amountError(price)
+                ? <p className="hint" style={{ color: 'var(--bad)', margin: '6px 0 0' }}>{amountError(price)}</p>
+                : tender.quantity && Number(price) > 0 ? <p className="hint" style={{ margin: '6px 0 0' }}>{inr(Math.round(Number(price) / tender.quantity))} per unit</p> : null}
+              <Margin price={price} cost={tender.costPrice} />
+            </>
+          )}
+          <div className="apx-stat"><span>Recorded Quotation</span><b>{quote > 0 ? inr(quote) : '—'}</b></div>
+          {saved !== 'idle' && <p className={`hint ap-saved ${saved}`}>{saved === 'saving' ? 'Saving…' : saved === 'saved' ? '✓ Saved' : `Price not saved: ${saveErr || 'check the connection'}`}</p>}
+          {tender.emdExempt && (
+            <div className="apx-emd">
+              <IconShieldCheck className="apx-emd-i" stroke={1.7} aria-hidden="true" />
+              <div>
+                <b>EMD Exemption Recorded</b>
+                <p>Include the DPIIT recognition certificate in the folder and check the exemption against the bid conditions.</p>
+                <label className="apx-check"><input type="checkbox" checked={emdOk} onChange={(e) => setEmdOk(e.target.checked)} />I’ve Verified the Exemption</label>
+              </div>
+            </div>
+          )}
+        </aside>
+      </div>
 
       <Footer error={error} busy={busy} label="Mark as applied on GeM"
         note={missingNote([
           [total > 0, 'an application document'],
-          [docs.every((d) => !!d.title), 'a type for every uploaded document'],
           [priced, per.has ? 'the quoted price for every item' : 'the quoted price'],
+          [!tender.emdExempt || emdOk, 'the EMD exemption check'],
         ], 'Ready to record the GeM submission.')}
-        disabled={!total || !priced}
+        disabled={!total || !priced || (tender.emdExempt && !emdOk)}
         onClick={() => submit('apply', per.has ? { prices: per.body } : { quotedPrice: Number(price) })} />
     </>
   );

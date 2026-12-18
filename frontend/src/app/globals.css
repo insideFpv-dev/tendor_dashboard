@@ -1775,3 +1775,47 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .rc-hist { list-style: none; margin: 0; padding: 0 20px 12px 50px; font-size: 13px; }
 .rc-hist li { padding: 6px 0; border-top: 1px solid var(--line); }
 .rc-hist small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+
+/* Apply on GeM form: documents (left) and quoted price (right), split by a line */
+.apx { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); }
+.apx-left { padding-right: 28px; }
+.apx-right { padding-left: 28px; border-left: 1px solid var(--line); }
+@media (max-width: 900px) { .apx { grid-template-columns: 1fr; } .apx-left { padding-right: 0; } .apx-right { padding: 22px 0 0; border-left: 0; border-top: 1px solid var(--line); margin-top: 22px; } }
+.apx-h { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.apx-h h3 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.2px; }
+.apx-h label { cursor: default; }
+.apx-hi { width: 22px; height: 22px; color: var(--accent); flex: none; }
+.apx-count { font-size: 12px; font-weight: 600; color: var(--muted); background: var(--surface-2, #EEF0F3); border-radius: 999px; padding: 3px 10px; }
+.apx-req-btn { margin-left: auto; white-space: nowrap; background: var(--surface) !important; border: 1px solid var(--line) !important; }
+.apx-req { margin: -4px 0 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+.apx-drive { background: #F7F8FA; border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+.apx-drive-h { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 14px; }
+.apx-drive-h b { font-weight: 600; }
+.apx-gd { width: 22px; height: 22px; color: var(--text); }
+.apx-drive-acts { margin-left: auto; display: flex; gap: 6px; }
+.apx-drive-row { display: flex; gap: 10px; }
+.apx-drive-row input { flex: 1; min-width: 0; height: 42px; border: 1px solid var(--line); border-radius: 8px; padding: 0 14px; font-size: 14px; background: var(--surface); color: var(--text); }
+.apx-link { height: 42px; padding: 0 18px; white-space: nowrap; }
+.apx-drive-url { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; color: var(--accent); padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.apx-hint { display: flex; align-items: center; gap: 7px; margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
+.apx-hint svg { width: 15px; height: 15px; flex: none; }
+.apx-hint b { color: var(--text); font-weight: 600; }
+.apx-empty { text-align: center; padding: 26px 16px 8px; }
+.apx-empty b { display: block; margin-top: 12px; font-size: 15px; }
+.apx-empty p { margin: 6px auto 0; max-width: 340px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+.apx-sub { margin: -6px 0 12px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+.apx-money { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 0 16px; background: var(--surface); }
+.apx-money span { font-size: 22px; color: var(--muted); }
+.apx-money input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: 26px; font-weight: 600; letter-spacing: -.5px; padding: 14px 0; color: var(--text); }
+.apx-money small { font-size: 12px; font-weight: 650; letter-spacing: .5px; color: var(--muted); }
+.apx-money:focus-within { outline: 2px solid #A9ABB0; outline-offset: 1px; }
+.apx-stat { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); margin-top: 6px; }
+.apx-stat b { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
+.apx-emd { display: flex; gap: 12px; margin-top: 18px; padding: 14px 16px; border-radius: 10px; background: var(--warn-bg); border: 1px solid #F5DFA3; color: var(--warn); }
+.apx-emd-i { width: 20px; height: 20px; flex: none; margin-top: 1px; }
+.apx-emd b { display: block; font-size: 13.5px; }
+.apx-emd p { margin: 4px 0 10px; font-size: 12.5px; line-height: 1.5; }
+.apx-check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.apx-check input { width: 16px; height: 16px; accent-color: var(--warn); }
+[data-theme=dark] .apx-drive { background: #1E1E1E; }
+[data-theme=dark] .apx-emd { border-color: #5A4512; }
