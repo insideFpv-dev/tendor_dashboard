@@ -8,51 +8,51 @@ export interface ModuleDef {
   label: string;
   view: string;        // what View allows
   edit?: string;       // what Edit allows (absent = view-only module)
-  group?: 'Bid flow' | 'Orders' | 'Records' | 'Special actions' | 'Admin';
+  group?: 'Bid Flow' | 'Orders' | 'Records' | 'Special Actions' | 'Admin';
 }
 
 export const MODULES: ModuleDef[] = [
-  { key: 'tenders', label: 'All tenders', view: 'See every tender (otherwise only tenders at their steps or that they are part of)' },
+  { key: 'tenders', label: 'All Tenders', view: 'See every tender (otherwise only tenders at their steps or that they are part of)' },
 
-  { group: 'Bid flow', key: 'bid_upload', label: 'Upload Bid', view: 'All bid details and the bid PDF (without it: bid no, item, quantity and closing date only)', edit: 'Upload bids and check the details read from the PDF; mark a bid as no-bid or cancelled' },
-  { group: 'Bid flow', key: 'tech_review', label: 'Feasibility', view: 'Spec checks and Tech’s decision, and the tech spec PDF', edit: 'Check each spec requirement and decide Yes / No / On hold' },
-  { group: 'Bid flow', key: 'costing', label: 'Cost Price', view: 'Field level 1: cost price, BOM cost and margin. Without it these are removed from every response, list, export and email', edit: 'Enter the cost per unit for each item and the BOM' },
-  { group: 'Bid flow', key: 'apply', label: 'Apply on GeM', view: 'Application documents and quoted prices', edit: 'Attach the application documents and enter the quoted price per item' },
-  { group: 'Bid flow', key: 'prebid', label: 'Pre-bid', view: 'Pre-bid date, place and who attended', edit: 'Record the pre-bid, or that there is none' },
-  { group: 'Bid flow', key: 'tec_team', label: 'TEC Team (Sales)', view: 'TEC date, place, project manager and Sales attendees', edit: 'Set the TEC date and place, pick the project manager and Sales attendees' },
-  { group: 'Bid flow', key: 'tec_tech', label: 'TEC Team (Tech)', view: 'Tech attendees, and the TEC date and place', edit: 'Pick the Tech attendees' },
-  { group: 'Bid flow', key: 'tec_competitors', label: 'Competitors at TEC', view: 'Who is taking part', edit: 'Enter the competitors taking part, from the Competitors list' },
-  { group: 'Bid flow', key: 'tec_outcome', label: 'Clarifications and Qualifications', view: 'Buyer queries, who qualified at the TEC, representation', edit: 'Answer queries, record who qualified, file a representation' },
-  { group: 'Bid flow', key: 'final_prices', label: 'Reverse Auction and Final Prices', view: 'RA, final prices, L1/L2/L3, the result and matching offers', edit: 'Enter the RA and final prices; respond to a matching offer' },
+  { group: 'Bid Flow', key: 'bid_upload', label: 'Upload Bid', view: 'All bid details and the bid PDF (without it: bid no, item, quantity and closing date only)', edit: 'Upload bids and check the details read from the PDF; mark a bid as no-bid or cancelled' },
+  { group: 'Bid Flow', key: 'tech_review', label: 'Feasibility', view: 'Spec checks and Tech’s decision, and the tech spec PDF', edit: 'Check each spec requirement and decide Yes / No / On hold' },
+  { group: 'Bid Flow', key: 'costing', label: 'Cost Price', view: 'Field level 1: cost price, BOM cost and margin. Without it these are removed from every response, list, export and email', edit: 'Enter the cost per unit for each item and the BOM' },
+  { group: 'Bid Flow', key: 'apply', label: 'Apply on GeM', view: 'Application Documents and Quoted Prices', edit: 'Attach the application documents and enter the quoted price per item' },
+  { group: 'Bid Flow', key: 'prebid', label: 'Pre-Bid', view: 'Pre-Bid Date, Place and Who Attended', edit: 'Record the pre-bid, or that there is none' },
+  { group: 'Bid Flow', key: 'tec_team', label: 'TEC Team (Sales)', view: 'TEC date, place, project manager and Sales attendees', edit: 'Set the TEC date and place, pick the project manager and Sales attendees' },
+  { group: 'Bid Flow', key: 'tec_tech', label: 'TEC Team (Tech)', view: 'Tech attendees, and the TEC date and place', edit: 'Pick the Tech Attendees' },
+  { group: 'Bid Flow', key: 'tec_competitors', label: 'Competitors at TEC', view: 'Who Is Taking Part', edit: 'Enter the competitors taking part, from the Competitors list' },
+  { group: 'Bid Flow', key: 'tec_outcome', label: 'Clarifications and Qualifications', view: 'Buyer queries, who qualified at the TEC, representation', edit: 'Answer queries, record who qualified, file a representation' },
+  { group: 'Bid Flow', key: 'final_prices', label: 'Reverse Auction and Final Prices', view: 'RA, final prices, L1/L2/L3, the result and matching offers', edit: 'Enter the RA and final prices; respond to a matching offer' },
 
-  { group: 'Orders', key: 'supply_orders', label: 'Supply Order', view: 'Supply orders and their stage', edit: 'Enter the supply order (order no., date, days to deliver, location, final BOM)' },
+  { group: 'Orders', key: 'supply_orders', label: 'Supply Order', view: 'Supply Orders and Their Stage', edit: 'Enter the supply order (order no., date, days to deliver, location, final BOM)' },
   { group: 'Orders', key: 'final_bom', label: 'Final BOM', view: 'The deliverables by section, from L1 in the reverse auction or the supply order', edit: 'Enter and change the Final BOM and its file' },
   { group: 'Orders', key: 'epbg', label: 'ePBG', view: 'ePBG number, bank, amount and validity', edit: 'Record the ePBG' },
-  { group: 'Orders', key: 'delivery', label: 'Delivery', view: 'Consignments, delivery documents and quantities', edit: 'Record lots and challans, acceptance letter, training sheet, delivered quantities, extensions and quantity changes' },
-  { group: 'Orders', key: 'atp', label: 'ATP', view: 'Acceptance test details and performance certificate', edit: 'Enter the ATP, attach the drone acceptance certificate, ask for the performance certificate' },
-  { group: 'Orders', key: 'payment', label: 'CRAC, Invoice and Payment', view: 'CRAC, invoice, deductions and payment', edit: 'Record the CRAC and invoice, deductions and the payment received' },
+  { group: 'Orders', key: 'delivery', label: 'Delivery', view: 'Consignments, Delivery Documents and Quantities', edit: 'Record lots and challans, acceptance letter, training sheet, delivered quantities, extensions and quantity changes' },
+  { group: 'Orders', key: 'atp', label: 'ATP', view: 'Acceptance Test Details and Performance Certificate', edit: 'Enter the ATP, attach the drone acceptance certificate, ask for the performance certificate' },
+  { group: 'Orders', key: 'payment', label: 'CRAC, Invoice and Payment', view: 'CRAC, Invoice, Deductions and Payment', edit: 'Record the CRAC and invoice, deductions and the payment received' },
 
-  { group: 'Records', key: 'customers', label: 'Customers', view: 'Customer units and their contacts', edit: 'Add and edit customers and contacts' },
-  { group: 'Records', key: 'competitors', label: 'Competitors', view: 'Competitor list and history', edit: 'Add and edit competitors and their other spellings' },
+  { group: 'Records', key: 'customers', label: 'Customers', view: 'Customer Units and Their Contacts', edit: 'Add and Edit Customers and Contacts' },
+  { group: 'Records', key: 'competitors', label: 'Competitors', view: 'Competitor List and History', edit: 'Add and edit competitors and their other spellings' },
   { group: 'Records', key: 'documents', label: 'Documents Library', view: 'Every file across the tenders they can see' },
-  { group: 'Records', key: 'company_docs', label: 'Company Documents', view: 'Udyam/MSE, DPIIT, MII, ISO, OEM and other company papers; attach them to applications', edit: 'Add, replace and remove company documents' },
-  { group: 'Records', key: 'employee_docs', label: 'Employee Documents (Aadhaar)', view: 'Open and download employee IDs (every view is logged)', edit: 'Add and remove employee IDs' },
-  { group: 'Records', key: 'entry_pass', label: 'Entry-pass IDs (Send Only)', view: 'See whether each TEC/ATP attendee’s ID is on file and email it to the buyer for a gate pass, without opening it' },
+  { group: 'Records', key: 'company_docs', label: 'Company Documents', view: 'Udyam/MSE, DPIIT, MII, ISO, OEM and other company papers; attach them to applications', edit: 'Add, Replace and Remove Company Documents' },
+  { group: 'Records', key: 'employee_docs', label: 'Employee Documents (Aadhaar)', view: 'Open and download employee IDs (every view is logged)', edit: 'Add and Remove Employee IDs' },
+  { group: 'Records', key: 'entry_pass', label: 'Entry-Pass IDs (Send Only)', view: 'See whether each TEC/ATP attendee’s ID is on file and email it to the buyer for a gate pass, without opening it' },
   { group: 'Records', key: 'reports', label: 'Reports', view: 'Win rate, pipeline, margins and other reports' },
 
   // Special actions (brief v2, Part D): separate switches per role
-  { group: 'Special actions', key: 'act_owner', label: 'Change owner, add or remove team members', view: 'On bids they can edit' },
-  { group: 'Special actions', key: 'act_cancel', label: 'Mark No-bid or Cancelled by buyer', view: 'Close a bid early' },
-  { group: 'Special actions', key: 'act_matching', label: 'Accept or decline a matching offer', view: 'Answer the buyer’s matching offer after final prices' },
-  { group: 'Special actions', key: 'act_bulk', label: 'Bulk change owner', view: 'Select bids on the Bids list and give them a new owner in one step' },
-  { group: 'Special actions', key: 'act_export', label: 'Export to Excel', view: 'Export lists and reports' },
-  { group: 'Special actions', key: 'act_correct', label: 'Correct a finished step', view: 'Change a finished step, with a reason (logged)' },
-  { group: 'Special actions', key: 'act_download', label: 'Download files', view: 'Save PDFs and other files to the computer (without it, files can only be previewed)' },
-  { group: 'Special actions', key: 'act_import', label: 'Import past bids', view: 'Import past bids from Excel, and undo an import within 7 days' },
-  { group: 'Special actions', key: 'tech_assign', label: 'Assign Tech desk items', view: 'Give Tech desk items to an engineer (Tech Manager)' },
+  { group: 'Special Actions', key: 'act_owner', label: 'Change owner, add or remove team members', view: 'On Bids They Can Edit' },
+  { group: 'Special Actions', key: 'act_cancel', label: 'Mark No-Bid or Cancelled by Buyer', view: 'Close a Bid Early' },
+  { group: 'Special Actions', key: 'act_matching', label: 'Accept or Decline a Matching Offer', view: 'Answer the buyer’s matching offer after final prices' },
+  { group: 'Special Actions', key: 'act_bulk', label: 'Bulk Change Owner', view: 'Select bids on the Bids list and give them a new owner in one step' },
+  { group: 'Special Actions', key: 'act_export', label: 'Export to Excel', view: 'Export Lists and Reports' },
+  { group: 'Special Actions', key: 'act_correct', label: 'Correct a Finished Step', view: 'Change a finished step, with a reason (logged)' },
+  { group: 'Special Actions', key: 'act_download', label: 'Download Files', view: 'Save PDFs and other files to the computer (without it, files can only be previewed)' },
+  { group: 'Special Actions', key: 'act_import', label: 'Import Past Bids', view: 'Import past bids from Excel, and undo an import within 7 days' },
+  { group: 'Special Actions', key: 'tech_assign', label: 'Assign Tech Desk Items', view: 'Give Tech desk items to an engineer (Tech Manager)' },
 
-  { group: 'Admin', key: 'users', label: 'Users & Roles', view: 'See users and roles', edit: 'Add users, change roles, create and edit roles' },
-  { group: 'Admin', key: 'settings', label: 'Settings, Reminders, Integrations', view: 'See the settings page', edit: 'Change settings, integrations and the transit table' },
+  { group: 'Admin', key: 'users', label: 'Users & Roles', view: 'See Users and Roles', edit: 'Add users, change roles, create and edit roles' },
+  { group: 'Admin', key: 'settings', label: 'Settings, Reminders, Integrations', view: 'See the Settings Page', edit: 'Change settings, integrations and the transit table' },
   { group: 'Admin', key: 'activity_log', label: 'Activity and Permission Log', view: 'Who changed which role or user, with before and after' },
 ];
 

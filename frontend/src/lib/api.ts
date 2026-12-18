@@ -36,7 +36,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     const err = await res.json().catch(() => ({}));
     const message = Array.isArray(err.message) ? err.message.join(', ') : err.message ?? 'Request Failed';
     // Go to the password page once; never reload it from itself (that loops and flickers)
-    if (res.status === 403 && message === 'Set your own password first' && typeof window !== 'undefined' && window.location.pathname !== '/set-password') {
+    if (res.status === 403 && message === 'Set Your Own Password First' && typeof window !== 'undefined' && window.location.pathname !== '/set-password') {
       window.location.href = '/set-password';
     }
     // The body travels with the error (e.g. existingId for a duplicate bid, to link to it)

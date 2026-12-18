@@ -13,12 +13,12 @@ function entries(buf: Buffer): Map<string, Buffer> {
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65_557); i--) {
     if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
   }
-  if (eocd < 0) throw new Error('Not an Excel (.xlsx) file');
+  if (eocd < 0) throw new Error('Not an Excel (.xlsx) File');
   const count = buf.readUInt16LE(eocd + 10);
   let p = buf.readUInt32LE(eocd + 16);
   const out = new Map<string, Buffer>();
   for (let n = 0; n < count; n++) {
-    if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error('The Excel file is damaged');
+    if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error('The Excel File Is Damaged');
     const method = buf.readUInt16LE(p + 10);
     const size = buf.readUInt32LE(p + 20);
     const nameLen = buf.readUInt16LE(p + 28);
@@ -103,7 +103,7 @@ export function readXlsx(buf: Buffer): string[][] {
   const target = firstRid ? new RegExp(`<Relationship\\b[^>]*Id="${firstRid}"[^>]*Target="([^"]+)"`).exec(rels)?.[1] ?? new RegExp(`Target="([^"]+)"[^>]*Id="${firstRid}"`).exec(rels)?.[1] : undefined;
   const path = target ? `xl/${target.replace(/^\/?xl\//, '').replace(/^\//, '')}` : 'xl/worksheets/sheet1.xml';
   const sheet = (files.get(path) ?? files.get('xl/worksheets/sheet1.xml'))?.toString('utf8');
-  if (!sheet) throw new Error('The Excel file has no sheet');
+  if (!sheet) throw new Error('The Excel File Has No Sheet');
   const rows: string[][] = [];
   for (const r of sheet.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
     const row: string[] = [];

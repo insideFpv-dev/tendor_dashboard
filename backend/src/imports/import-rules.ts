@@ -103,7 +103,7 @@ export function checkRows(rows: string[][], mapping: Mapping, existing: Set<stri
     else if (bidNo.length > 100) problems.push('Bid no. is too long');
     const resultRaw = get(r, 'result');
     const state = resultRaw ? parseResult(resultRaw) : null;
-    if (!resultRaw) problems.push('Result is missing');
+    if (!resultRaw) problems.push('Result Is Missing');
     else if (!state) problems.push(`Result "${resultRaw}" isn't Won, Lost, No-bid, Cancelled or Disqualified`);
     const qtyRaw = get(r, 'qty');
     const qty = qtyRaw ? Number(qtyRaw.replace(/,/g, '')) : null;
@@ -113,8 +113,8 @@ export function checkRows(rows: string[][], mapping: Mapping, existing: Set<stri
       if (v !== null && Number.isNaN(v)) { problems.push(`${label} "${get(r, f)}" isn't an amount`); return null; }
       return v;
     };
-    const quoted = money('quoted', 'Quoted price');
-    const l1Price = money('l1Price', 'L1 price');
+    const quoted = money('quoted', 'Quoted Price');
+    const l1Price = money('l1Price', 'L1 Price');
     const dateRaw = get(r, 'bidCloses');
     const bidCloses = parseDate(dateRaw);
     if (bidCloses === undefined) problems.push(`Bid closes "${dateRaw}" isn't a date (use 18-12-2025)`);
@@ -127,7 +127,7 @@ export function checkRows(rows: string[][], mapping: Mapping, existing: Set<stri
     return {
       line: i + 2,
       status: problems.length ? 'error' : duplicate ? 'duplicate' : 'ready',
-      problems: duplicate && !problems.length ? [existing.has(key) ? 'Already in the dashboard' : 'Appears twice in the file'] : problems,
+      problems: duplicate && !problems.length ? [existing.has(key) ? 'Already in the Dashboard' : 'Appears Twice in the File'] : problems,
       values: {
         bidNo, customer: get(r, 'customer') || null, organisation: get(r, 'organisation') || null, item: get(r, 'item') || null, qty,
         bidCloses: bidCloses ?? null, quoted, state, l1Price, l1Bidder: get(r, 'l1Bidder') || null, ourRank,

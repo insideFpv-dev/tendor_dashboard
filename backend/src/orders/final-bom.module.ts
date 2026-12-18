@@ -76,7 +76,7 @@ export class FinalBomService {
       return {
         tenderId: t.id, bidNo: t.bidNo, customerName: bid ? t.customerName : null, itemCategory: t.itemCategory,
         quantity: t.supplyOrder?.quantity ?? t.quantity, state: t.state, owner: t.owner,
-        openedBy: t.supplyOrder ? 'Supply order' : t.raResult?.closingRank === 1 ? 'L1 in RA' : 'Won',
+        openedBy: t.supplyOrder ? 'Supply Order' : t.raResult?.closingRank === 1 ? 'L1 in RA' : 'Won',
         order: t.supplyOrder ? { id: t.supplyOrder.id, orderNo: t.supplyOrder.orderNo, stage: t.supplyOrder.stage, deliverBy: t.supplyOrder.deliverBy } : null,
         bom: { sections: new Set(lines.map((l) => l.section)).size, items: lines.length, units: lines.reduce((a, l) => a + l.orderedQty, 0), file: t.documents.length > 0 },
         locked: !!t.supplyOrder?.delivery?.doneAt,
@@ -161,7 +161,7 @@ export class FinalBomService {
 
   async upload(tenderId: string, user: AuthUser, file?: Express.Multer.File) {
     const t = await this.load(tenderId, user);
-    if (!file) throw new BadRequestException('Choose the Final BOM file');
+    if (!file) throw new BadRequestException('Choose the Final BOM File');
     if (!ALLOWED_MIME.includes(file.mimetype)) throw new BadRequestException(`${file.originalname}: use PDF, Word, Excel, JPG, PNG or ZIP`);
     if (!contentMatches(file.mimetype, file.buffer)) throw new BadRequestException(`${file.originalname} doesn't match its file type`);
     const key = await this.storage.upload(file, `orders/${t.id}`);

@@ -103,7 +103,7 @@ export class FlowService {
             : { onHold: true, status: 'ON_HOLD' },
       }),
     ]);
-    await this.reminders.cancel(id, 'On-hold review');
+    await this.reminders.cancel(id, 'On-Hold Review');
     const notMet = rows.filter((r) => r.result !== 'MET').length;
 
     if (dto.decision === 'YES') {
@@ -143,7 +143,7 @@ export class FlowService {
       reviewOn = dto.reviewOn ? new Date(dto.reviewOn) : addDays(new Date(), days);
       if (reviewOn < startOfIstDay(new Date())) throw new BadRequestException('The review date must be today or later');
     }
-    if (dto.decision !== 'YES' && !(dto.reason?.trim().length)) throw new BadRequestException('Enter the reason');
+    if (dto.decision !== 'YES' && !(dto.reason?.trim().length)) throw new BadRequestException('Enter the Reason');
     await this.prisma.$transaction([
       this.prisma.techDecision.create({ data: { tenderId: id, decision: dto.decision, reason: dto.reason, reviewOn, decidedById: user.id } }),
       ...(dto.decision === 'NO'
@@ -232,7 +232,7 @@ export class FlowService {
     const attending = dto.kind === 'attending';
     const ids = attending ? dto.attendeeIds ?? [] : [];
     const others = attending ? clean(dto.otherAttendees) : [];
-    if (attending && ids.length + others.length === 0) throw new BadRequestException('Choose who will attend the pre-bid');
+    if (attending && ids.length + others.length === 0) throw new BadRequestException('Choose Who Will Attend the Pre-Bid');
     const when = dto.prebidDateTime ? new Date(dto.prebidDateTime) : null;
     if (attending && (!when || !dto.prebidVenue?.trim())) throw new BadRequestException('Enter the pre-bid date, time and place');
 
@@ -286,7 +286,7 @@ export class FlowService {
     // Dates only (IST midnight): first and last day of the TEC
     const tecDateTime = startOfIstDay(new Date(dto.tecDateTime));
     const tecDateTo = startOfIstDay(new Date(dto.tecDateTo ?? dto.tecDateTime));
-    if (tecDateTime < startOfIstDay(new Date())) throw new BadRequestException('The TEC can’t start before today');
+    if (tecDateTime < startOfIstDay(new Date())) throw new BadRequestException('The TEC Can’t Start Before Today');
     if (tecDateTo < tecDateTime) throw new BadRequestException('The TEC end date can’t be before its start date');
     const others = clean(dto.otherSalesAttendees);
     if (dto.salesAttendeeIds.length + others.length === 0) throw new BadRequestException('Choose who from Sales goes to the TEC');
@@ -338,7 +338,7 @@ export class FlowService {
     const ids = new Set<string>();
     for (const c of dto.competitors) {
       if (c.competitorId) {
-        if (!(await this.prisma.competitor.findUnique({ where: { id: c.competitorId } }))) throw new BadRequestException('Unknown competitor');
+        if (!(await this.prisma.competitor.findUnique({ where: { id: c.competitorId } }))) throw new BadRequestException('Unknown Competitor');
         ids.add(c.competitorId);
         continue;
       }
@@ -431,7 +431,7 @@ export class FlowService {
     const us = await this.ourRow();
     const rows = await this.prisma.tenderCompetitor.findMany({ where: { tenderId: id }, include: { competitor: true } });
     const price = new Map(dto.bidders.map((b) => [b.competitorId, b.finalPrice ?? null]));
-    if (price.get(us.id) == null) throw new BadRequestException('Enter our own final price');
+    if (price.get(us.id) == null) throw new BadRequestException('Enter Our Own Final Price');
     const ranked = rank(rows.map((r) => ({ id: r.id, isUs: r.competitorId === us.id, name: r.competitor.name, finalPrice: price.get(r.competitorId) ?? null })));
     const result = resultOf(ranked);
     const l1 = ranked.find((r) => r.rank === 1 && !r.isUs);
@@ -442,7 +442,7 @@ export class FlowService {
         where: { id },
         data: result === 'WON'
           ? { state: 'WON', currentStep: 11, status: 'WON' }
-          : { state: 'LOST', currentStep: 10, status: 'LOST', lossCategory: 'PRICE', lostReason: l1 ? `L1 was ${l1.name} at ₹${l1.finalPrice!.toLocaleString('en-IN')}` : 'Another bidder was L1' },
+          : { state: 'LOST', currentStep: 10, status: 'LOST', lossCategory: 'PRICE', lostReason: l1 ? `L1 was ${l1.name} at ₹${l1.finalPrice!.toLocaleString('en-IN')}` : 'Another Bidder Was L1' },
       }),
     ]);
     await this.done(id, 9, user);
@@ -487,7 +487,7 @@ export class FlowService {
     const byId = new Map((prices ?? []).map((p) => [p.itemId, p.perUnit]));
     const missing = t.items.filter((i) => !(byId.get(i.id)! > 0));
     if (missing.length) throw new BadRequestException(`Enter the ${what} per unit for every item`);
-    if ((prices ?? []).some((p) => !t.items.some((i) => i.id === p.itemId))) throw new BadRequestException('Unknown item');
+    if ((prices ?? []).some((p) => !t.items.some((i) => i.id === p.itemId))) throw new BadRequestException('Unknown Item');
     return Math.round(t.items.reduce((sum, i) => sum + byId.get(i.id)! * i.qty, 0) * 100) / 100;
   }
 
@@ -639,7 +639,7 @@ export class FlowService {
         where: { id },
         data: accept
           ? { state: 'WON_MATCHED', currentStep: 11, status: 'WON', lostReason: null }
-          : { state: 'LOST', status: 'LOST', lossCategory: 'DECLINED_MATCHING', lostReason: 'Declined matching offer' },
+          : { state: 'LOST', status: 'LOST', lossCategory: 'DECLINED_MATCHING', lostReason: 'Declined Matching Offer' },
       }),
     ]);
     await this.done(id, 10, user, accept ? 'WON_MATCHED' : 'DECLINED_MATCHING');

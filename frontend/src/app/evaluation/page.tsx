@@ -63,7 +63,7 @@ export default function Evaluation() {
           { key: 'cust', label: 'Customer', title: true, render: (t) => t.customerName ?? t.itemCategory ?? '—' },
           { key: 'stage', label: 'Stage', render: (t) => { const [l, c] = stage(t); return <span className={`st ${c}`}>{l}</span>; } },
           { key: 'bid', label: 'Bid No', render: (t) => <span className="mono">{t.bidNo}</span> },
-          { key: 'pre', label: 'Pre-bid', render: prebid },
+          { key: 'pre', label: 'Pre-Bid', render: prebid },
           { key: 'tec', label: 'TEC', render: (t) => (t.qualified === false ? 'Disqualified' : t.currentStep > 8 || t.qualified === true ? 'Done' : t.tecDateTime ? fmtShort(t.tecDateTime, false) : '—') },
           { key: 'close', label: 'Bid Closes', render: (t) => (t.bidEndDate && new Date(t.bidEndDate).getTime() < now ? 'Closed' : fmtShort(t.bidEndDate)) },
           { key: 'comp', label: 'Comp.', render: (t) => t.competitorCount || '—' },
@@ -89,7 +89,7 @@ function nextTag(t: TenderRow, prices: boolean) {
   if (isWon(t.state)) return !t.hasOrder ? <span className="tag bad">Enter SO</span> : <span className="tag good">SO Entered</span>;
   if (t.state !== 'OPEN') return <span className="tag">{STATE_LABEL[t.state]}</span>;
   const text = {
-    5: 'Pre-bid', 6: 'TEC Team', 7: 'Competitors', 8: 'TEC Result', 9: prices ? 'RA & Prices' : 'Final Bidding', 10: 'Matching Offer',
+    5: 'Pre-Bid', 6: 'TEC Team', 7: 'Competitors', 8: 'TEC Result', 9: prices ? 'RA & Prices' : 'Final Bidding', 10: 'Matching Offer',
   }[t.currentStep] ?? t.next.text;
   return <span className={`tag ${t.next.blocked ? '' : 'warn'}`} title={t.next.blocked ?? undefined}>{text}{t.next.blocked ? ' · locked' : ''}</span>;
 }

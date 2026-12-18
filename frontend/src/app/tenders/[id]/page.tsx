@@ -267,7 +267,7 @@ function BidFacts({ t, reload, canSee, onFiles }: { t: Tender; reload: () => voi
   const now = Date.now();
   const future = (d: string | null | undefined) => !!d && new Date(d).getTime() > now;
   const meeting = t.state !== 'OPEN' ? null
-    : future(t.prebidDateTime) && t.prebidHeld !== false ? { label: 'Pre-bid', at: t.prebidDateTime!, where: t.prebidVenue }
+    : future(t.prebidDateTime) && t.prebidHeld !== false ? { label: 'Pre-Bid', at: t.prebidDateTime!, where: t.prebidVenue }
       // TEC: dates only, shown until its last day ends
       : t.tecDateTime && future(new Date(new Date(t.tecDateTo ?? t.tecDateTime).getTime() + 86_400_000).toISOString()) ? { label: 'TEC', at: t.tecDateTime, to: t.tecDateTo ?? t.tecDateTime, where: t.tecVenue } : null;
   const soon = (d: string | null | undefined) => !!d && new Date(d).getTime() - now < 2 * 86_400_000 && new Date(d).getTime() > now;

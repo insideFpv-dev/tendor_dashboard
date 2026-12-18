@@ -47,7 +47,7 @@ export class DailySummaryService {
         orderBy: { bidEndDate: 'asc' }, select: { id: true, bidNo: true, customerName: true, itemCategory: true, bidEndDate: true, currentStep: true },
       });
       out.counts.push({ label: 'closing in 3 days', n: rows.length });
-      out.sections.push({ title: 'Bids closing in 3 days', lines: rows.map((t) => ({ text: `${label(t)}: closes ${fmtIst(t.bidEndDate)} (${STEPS[t.currentStep - 1]?.title ?? ''})`, href: `/tenders/${t.id}` })) });
+      out.sections.push({ title: 'Bids Closing in 3 Days', lines: rows.map((t) => ({ text: `${label(t)}: closes ${fmtIst(t.bidEndDate)} (${STEPS[t.currentStep - 1]?.title ?? ''})`, href: `/tenders/${t.id}` })) });
     }
 
     // Items stuck with Tech
@@ -101,8 +101,8 @@ export class DailySummaryService {
         });
         for (const o of expiring) lines.push({ text: `ePBG expires ${fmtIstDate(o.epbg!.validUntil)}: ${label(o.tender)} (${o.orderNo})`, href: `/orders/${o.id}?tab=epbg` });
       }
-      if (can(P.entryPass.view) || can(P.employeeDocs.view)) out.counts.push({ label: 'IDs missing for TECs', n: idsMissing });
-      out.sections.push({ title: 'This week', lines });
+      if (can(P.entryPass.view) || can(P.employeeDocs.view)) out.counts.push({ label: 'IDs Missing for TECs', n: idsMissing });
+      out.sections.push({ title: 'This Week', lines });
     }
 
     // Money: CRAC awaited, invoices, overdue payments
@@ -123,7 +123,7 @@ export class DailySummaryService {
         const exp = o.invoice?.expectedPaymentOn;
         const late = !!exp && exp < now;
         if (late) overdue++;
-        if (late || (exp && exp <= in7)) lines.push({ text: `${late ? 'Payment overdue' : 'Payment expected'} ${fmtIstDate(exp)}: ${label(o.tender)}, invoice ${o.invoice?.invoiceNo ?? ''}`, href: `/orders/${o.id}?tab=payment` });
+        if (late || (exp && exp <= in7)) lines.push({ text: `${late ? 'Payment Overdue' : 'Payment Expected'} ${fmtIstDate(exp)}: ${label(o.tender)}, invoice ${o.invoice?.invoiceNo ?? ''}`, href: `/orders/${o.id}?tab=payment` });
       }
       out.counts.push({ label: 'payments overdue', n: overdue });
       out.sections.push({ title: 'Money', lines });

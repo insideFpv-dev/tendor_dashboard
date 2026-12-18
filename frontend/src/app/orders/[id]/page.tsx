@@ -598,7 +598,7 @@ function WarrantyTab({ o, reload, removeDoc }: { o: Order; reload: () => void; r
   return (
     <>
       <div className="so-banner">
-        <div><div className="bp-eyebrow">Post-delivery</div><b>Warranty</b><span className="muted">Warranty validity and the buyer-issued performance certificate.</span></div>
+        <div><div className="bp-eyebrow">Post-Delivery</div><b>Warranty</b><span className="muted">Warranty validity and the buyer-issued performance certificate.</span></div>
         <Status ok={received && w[0] === 'Expired' ? true : null} text={received && w[0] === 'Expired' ? 'Records Complete' : 'Tracking'} />
       </div>
       <div className="so-metrics">

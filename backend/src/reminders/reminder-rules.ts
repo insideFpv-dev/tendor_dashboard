@@ -27,20 +27,20 @@ export interface RuleDef {
 }
 
 export const DEFAULT_RULES: RuleDef[] = [
-  { event: 'BID_CLOSE', label: 'Bid closes', offsets: '3d,1d,6h', recipients: ['DEFAULT'], escalateAfterHours: null, escalateTo: [] },
-  { event: 'PREBID', label: 'Pre-bid meeting', offsets: '1d', recipients: ['DEFAULT'], escalateAfterHours: null, escalateTo: [] },
-  { event: 'CLARIFICATION_DUE', label: 'Clarification reply due', offsets: '1d,2h', recipients: ['DEFAULT'], escalateAfterHours: 12, escalateTo: ['ADMIN'], escalateHint: 'hours before the reply is due, if still unanswered' },
+  { event: 'BID_CLOSE', label: 'Bid Closes', offsets: '3d,1d,6h', recipients: ['DEFAULT'], escalateAfterHours: null, escalateTo: [] },
+  { event: 'PREBID', label: 'Pre-Bid Meeting', offsets: '1d', recipients: ['DEFAULT'], escalateAfterHours: null, escalateTo: [] },
+  { event: 'CLARIFICATION_DUE', label: 'Clarification Reply Due', offsets: '1d,2h', recipients: ['DEFAULT'], escalateAfterHours: 12, escalateTo: ['ADMIN'], escalateHint: 'hours before the reply is due, if still unanswered' },
   { event: 'TEC', label: 'TEC', offsets: '1d', recipients: ['DEFAULT'], escalateAfterHours: null, escalateTo: [] },
-  { event: 'RA', label: 'Reverse auction', offsets: '1d,2h', recipients: ['DEFAULT'], escalateAfterHours: null, escalateTo: [] },
-  { event: 'MATCHING_OFFER', label: 'Matching offer: respond by', offsets: '1d,6h', recipients: ['DEFAULT'], escalateAfterHours: null, escalateTo: [] },
-  { event: 'REPRESENTATION', label: 'Representation deadline', offsets: '1d,6h', recipients: ['DEFAULT'], escalateAfterHours: null, escalateTo: [] },
-  { event: 'DELIVER_BY', label: 'Deliver by', offsets: '7d,1d', recipients: ['DEFAULT'], escalateAfterHours: null, escalateTo: [] },
-  { event: 'DISPATCH_BY', label: 'Dispatch from Surat by', offsets: '2d,0d', recipients: ['DEFAULT'], escalateAfterHours: null, escalateTo: [] },
+  { event: 'RA', label: 'Reverse Auction', offsets: '1d,2h', recipients: ['DEFAULT'], escalateAfterHours: null, escalateTo: [] },
+  { event: 'MATCHING_OFFER', label: 'Matching Offer: Respond By', offsets: '1d,6h', recipients: ['DEFAULT'], escalateAfterHours: null, escalateTo: [] },
+  { event: 'REPRESENTATION', label: 'Representation Deadline', offsets: '1d,6h', recipients: ['DEFAULT'], escalateAfterHours: null, escalateTo: [] },
+  { event: 'DELIVER_BY', label: 'Deliver By', offsets: '7d,1d', recipients: ['DEFAULT'], escalateAfterHours: null, escalateTo: [] },
+  { event: 'DISPATCH_BY', label: 'Dispatch from Surat By', offsets: '2d,0d', recipients: ['DEFAULT'], escalateAfterHours: null, escalateTo: [] },
   { event: 'ATP', label: 'ATP', offsets: '1d', recipients: ['DEFAULT'], escalateAfterHours: null, escalateTo: [] },
   { event: 'EPBG_EXPIRY', label: 'ePBG expires', offsets: '60d', recipients: ['DEFAULT', 'ACCOUNTS'], escalateAfterHours: null, escalateTo: [] },
-  { event: 'COMPANY_DOC_EXPIRY', label: 'Company document expires', offsets: '30d', recipients: ['DEFAULT', 'ADMIN'], escalateAfterHours: null, escalateTo: [] },
-  { event: 'WARRANTY_END', label: 'Warranty ends', offsets: '90d', recipients: ['DEFAULT'], escalateAfterHours: null, escalateTo: [] },
-  { event: 'PAYMENT_EXPECTED', label: 'Payment expected', offsets: '0d', recipients: ['DEFAULT'], escalateAfterHours: null, escalateTo: [] },
+  { event: 'COMPANY_DOC_EXPIRY', label: 'Company Document Expires', offsets: '30d', recipients: ['DEFAULT', 'ADMIN'], escalateAfterHours: null, escalateTo: [] },
+  { event: 'WARRANTY_END', label: 'Warranty Ends', offsets: '90d', recipients: ['DEFAULT'], escalateAfterHours: null, escalateTo: [] },
+  { event: 'PAYMENT_EXPECTED', label: 'Payment Expected', offsets: '0d', recipients: ['DEFAULT'], escalateAfterHours: null, escalateTo: [] },
   { event: 'TECH_WAITING', label: 'Feasibility or cost price waiting with Tech', offsets: '', recipients: [], escalateAfterHours: 48, escalateTo: ['ADMIN'], escalateHint: 'hours waiting, then "Escalated" and a notice' },
 ];
 
@@ -61,7 +61,7 @@ export function offsetsError(s: string): string {
   if (!s.trim()) return '';
   try {
     const ms = parseOffsets(s);
-    return ms.length > 8 ? 'Up to 8 reminders per event' : '';
+    return ms.length > 8 ? 'Up to 8 Reminders per Event' : '';
   } catch (e) {
     return (e as Error).message;
   }

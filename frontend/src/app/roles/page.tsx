@@ -45,7 +45,7 @@ function cell(m: ModuleDef, r: Role): [string, string] {
   }
   const own = scope === 'OWN' ? ' own' : '';
   if (m.edit && k.has(`${m.key}.edit`)) return scope === 'ASSIGNED' ? ['Assigned', 'c-asg'] : [`Edit${['customers', 'competitors', 'company_docs'].includes(m.key) ? '' : own}`, own && !['customers', 'competitors', 'company_docs'].includes(m.key) ? 'c-own' : 'c-edit'];
-  if (k.has(`${m.key}.view`)) return m.group === 'Special actions' ? ['✓', 'c-view'] : [`View${['customers', 'competitors', 'company_docs'].includes(m.key) ? '' : own}`, 'c-view'];
+  if (k.has(`${m.key}.view`)) return m.group === 'Special Actions' ? ['✓', 'c-view'] : [`View${['customers', 'competitors', 'company_docs'].includes(m.key) ? '' : own}`, 'c-view'];
   return ['—', 'c-none'];
 }
 
@@ -97,7 +97,7 @@ export default function RolesPage() {
       onSaved={async (id) => { await load(); open(id); }} onDeleted={async (name) => { await load(); open(null); announceSaved(`Role ${name} deleted`); }} />;
   }
 
-  const counted = modules.filter((m) => m.group !== 'Special actions');
+  const counted = modules.filter((m) => m.group !== 'Special Actions');
   const access = (r: Role) => {
     if (r.locked) return 'Full Access';
     const k = new Set(r.permissionKeys);
@@ -323,7 +323,7 @@ function RoleDetail({ role, modules, admin, onBack, onSaved, onDeleted, onViewAs
         <div className="row" style={{ gap: 8 }}>
           <button type="button" className="sp-back" aria-label="Back to roles" onClick={() => okToDiscard(dirty) && onBack()}><IconArrowLeft className="i" stroke={2} /></button>
           <h1>{title}</h1>
-          {role?.isSystem && !copy && <span className="pill p-mute">Built-in</span>}
+          {role?.isSystem && !copy && <span className="pill p-mute">Built-In</span>}
         </div>
         <div className="row">
           {admin && role && !locked && !copy && <button type="button" className="btn" onClick={() => onViewAs(role.id)}>View as {role.name}</button>}

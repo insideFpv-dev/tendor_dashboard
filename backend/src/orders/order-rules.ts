@@ -17,7 +17,7 @@ export const STEP_OF_STAGE: Record<Stage, number> = {
 };
 
 export const STAGE_LABEL: Record<Stage, string> = {
-  SUPPLY_ORDER: 'Supply order', DELIVERY: 'Delivery', ATP: 'ATP', COMPLETED: 'Completed', INVOICED: 'Invoiced', PAYMENT_RECEIVED: 'Payment received',
+  SUPPLY_ORDER: 'Supply Order', DELIVERY: 'Delivery', ATP: 'ATP', COMPLETED: 'Completed', INVOICED: 'Invoiced', PAYMENT_RECEIVED: 'Payment Received',
 };
 
 /** ePBG: 5% of the order value (read from the bid when it says otherwise). */
@@ -106,7 +106,7 @@ export interface AtpFacts {
 /** What's still missing before the order counts as Completed (empty = complete). */
 export function atpMissing(a: AtpFacts): string[] {
   const missing: string[] = [];
-  if (!a.at || !a.location?.trim()) missing.push('ATP date and place');
+  if (!a.at || !a.location?.trim()) missing.push('ATP Date and Place');
   if (a.dronesTested == null || a.dronesPassed == null) missing.push('drones tested and passed');
   if (!a.certificate) missing.push('drone acceptance certificate');
   if (a.trainingSheet === false) missing.push('training attendance sheet');
@@ -123,14 +123,14 @@ export function orderNext(stage: Stage, facts: { delivery?: DeliveryFacts; atp?:
     case 'SUPPLY_ORDER': return { who: 'Sales', text: 'Check the order details and attach the order PDF' };
     case 'DELIVERY': {
       const m = facts.delivery ? deliveryMissing(facts.delivery) : [];
-      return { who: 'Sales', text: m.length ? `Delivery: add ${m.join(', ')}` : 'Mark delivery done' };
+      return { who: 'Sales', text: m.length ? `Delivery: add ${m.join(', ')}` : 'Mark Delivery Done' };
     }
     case 'ATP': {
-      const m = facts.atp ? atpMissing(facts.atp) : ['ATP date and place'];
+      const m = facts.atp ? atpMissing(facts.atp) : ['ATP Date and Place'];
       return { who: 'Tech + Sales', text: `ATP: ${m.join(', ')}` };
     }
-    case 'COMPLETED': return { who: 'Accounts', text: 'Record the CRAC and the invoice' };
-    case 'INVOICED': return { who: 'Accounts', text: 'Record the payment received' };
+    case 'COMPLETED': return { who: 'Accounts', text: 'Record the CRAC and the Invoice' };
+    case 'INVOICED': return { who: 'Accounts', text: 'Record the Payment Received' };
     default: return { who: '—', text: 'Paid' };
   }
 }

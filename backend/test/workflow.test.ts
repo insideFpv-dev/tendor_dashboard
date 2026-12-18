@@ -197,7 +197,7 @@ test('uploads: real PDFs only where a PDF is required; the same file twice is fl
   const fc = await import('../src/documents/file-checks');
   const pdf = Buffer.from('%PDF-1.4\n...');
   const docx = Buffer.from([0x50, 0x4b, 0x03, 0x04, 1, 2, 3]);
-  const exeRenamed = Buffer.from('MZ\x90\x00 not a pdf');
+  const exeRenamed = Buffer.from('MZ\x90\x00 Not a Pdf');
   assert.equal(fc.isPdf(pdf), true);
   assert.equal(fc.isPdf(docx), false);
   assert.equal(fc.contentMatches('application/pdf', exeRenamed), false);
@@ -206,7 +206,7 @@ test('uploads: real PDFs only where a PDF is required; the same file twice is fl
 
   const h = fc.sha256(pdf);
   const marked = fc.markDuplicates([
-    { fileName: 'b.pdf', title: 'Technical bid', sha256: h, uploadedAt: new Date('2026-12-07T10:00:00Z') },
+    { fileName: 'b.pdf', title: 'Technical Bid', sha256: h, uploadedAt: new Date('2026-12-07T10:00:00Z') },
     { fileName: 'a.pdf', title: null, sha256: h, uploadedAt: new Date('2026-12-07T09:00:00Z') },
     { fileName: 'c.pdf', title: null, sha256: fc.sha256(docx), uploadedAt: new Date('2026-12-07T11:00:00Z') },
   ]);
@@ -269,7 +269,7 @@ test('Phase 2 mapping: every old status lands on the approved new step', async (
     { decision: 'NO', reason: 'Spec needs thermal camera we don’t make', createdAt: new Date('2026-12-02') },
   ] });
   assert.deepEqual([noBid.state, noBid.noBidReason], ['NO_BID', 'Spec needs thermal camera we don’t make']);
-  assert.equal(mapTender({ ...base, status: 'DISQUALIFIED', disqualifyReason: 'Flight time short' }).lostReason, 'Disqualified at TEC: Flight time short');
+  assert.equal(mapTender({ ...base, status: 'DISQUALIFIED', disqualifyReason: 'Flight Time Short' }).lostReason, 'Disqualified at TEC: Flight Time Short');
   assert.equal(mapTender({ ...base, status: 'LOST', bidResults: [
     { bidderName: 'Raphe', isOurCompany: false, rank: 1, finalPrice: '46000' },
     { bidderName: 'Inside FPV', isOurCompany: true, rank: 2, finalPrice: '48500' },
@@ -419,7 +419,7 @@ test('Admin sees everything; reassigned owner takes over', () => {
   assert.equal(canSeeTender(moved, { id: 'salesA', permissions: salesPerms }), false);
 });
 
-test('Part D: who edits which step', () => {
+test('Part D: Who Edits Which Step', () => {
   const edits = (r: string) => DEFAULT_ROLES[r]!.filter((k) => k.endsWith('.edit')).map((k) => k.split('.')[0]).sort();
   const stepsOf = (r: string) => Object.entries(STEP_MODULES)
     .filter(([, mods]) => mods.some((m) => DEFAULT_ROLES[r]!.includes(`${m}.edit`))).map(([n]) => Number(n));
@@ -561,16 +561,16 @@ test('orders: transit days, deliver-by / dispatch-by, delivery and ATP checks', 
 test('ERPNext: BOM items become deliverables grouped by section; calendar invite is signed and in IST', async () => {
   const { bomLines } = await import('../src/integrations/erpnext');
   const lines = bomLines([
-    { item_code: 'D1', item_name: 'FPV drone 7"', qty: 10, custom_section: 'drone' },
+    { item_code: 'D1', item_name: 'FPV Drone 7"', qty: 10, custom_section: 'drone' },
     { item_code: 'B1', item_name: 'Battery 6S', qty: 20, custom_section: 'DRONE' },
     { item_code: 'B1', item_name: 'Battery 6S', qty: 5, custom_section: 'DRONE' },
-    { item_code: 'R1', item_name: 'Radio controller', qty: 10.0, custom_section: 'Controller' },
+    { item_code: 'R1', item_name: 'Radio Controller', qty: 10.0, custom_section: 'Controller' },
     { item_code: 'X', qty: 1 },
   ], 'custom_section');
   assert.deepEqual(lines, [
-    { section: 'DRONE', item: 'FPV drone 7"', orderedQty: 10 },
+    { section: 'DRONE', item: 'FPV Drone 7"', orderedQty: 10 },
     { section: 'DRONE', item: 'Battery 6S', orderedQty: 25 },
-    { section: 'CONTROLLER', item: 'Radio controller', orderedQty: 10 },
+    { section: 'CONTROLLER', item: 'Radio Controller', orderedQty: 10 },
     { section: 'OTHER', item: 'X', orderedQty: 1 },
   ]);
 
@@ -602,7 +602,7 @@ test('My work: tasks by role and step, due dates, waiting on others', async () =
   const w = await import('../src/work/work-rules');
   const now = new Date('2026-12-10T10:00:00+05:30');
   const base = {
-    id: 't1', bidNo: 'GEM/2026/B/1', customerName: '3 NAGA Regt', itemCategory: 'FPV drone', quantity: 10, state: 'OPEN', currentStep: 2,
+    id: 't1', bidNo: 'GEM/2026/B/1', customerName: '3 NAGA Regt', itemCategory: 'FPV Drone', quantity: 10, state: 'OPEN', currentStep: 2,
     onHold: false, ownerId: 'sales1', createdById: 'sales1', bidEndDate: new Date('2026-12-18T14:00:00+05:30'), bidOpeningAt: null,
     prebidDateTime: null, prebidVenue: null, prebidRecorded: false, tecDateTime: null, tecVenue: null, tecSalesDone: false, tecTechDone: false,
     reviewOn: null, atStepSince: now, order: null,
@@ -622,7 +622,7 @@ test('My work: tasks by role and step, due dates, waiting on others', async () =
   // Orders: delivery due by dispatch-by; payment for Accounts
   const order = { id: 'o1', orderNo: 'SO-1', stage: 'DELIVERY', deliverBy: new Date('2027-03-01'), dispatchBy: new Date('2027-02-25'), atpAt: null, atpLocation: null };
   const won = { ...base, state: 'WON', currentStep: 12, order };
-  assert.equal(w.tasksFor(won, sales, now)[0]!.dueLabel, 'Dispatch by');
+  assert.equal(w.tasksFor(won, sales, now)[0]!.dueLabel, 'Dispatch By');
   assert.equal(w.tasksFor({ ...won, currentStep: 15, order: { ...order, stage: 'COMPLETED', epbgDone: true } }, ['payment.edit'], now)[0]!.step, 15);
   // ePBG (step 12) runs alongside delivery and is Accounts' task until it's recorded
   assert.equal(w.tasksFor(won, ['epbg.edit'], now)[0]!.step, 12);
@@ -630,12 +630,12 @@ test('My work: tasks by role and step, due dates, waiting on others', async () =
   // Matched-L1 wins count as won; a pending representation and a matching offer are Sales tasks
   assert.equal(w.tasksFor({ ...won, state: 'WON_MATCHED' }, sales, now)[0]!.step, 13);
   assert.equal(w.tasksFor({ ...base, currentStep: 8, representationDeadline: new Date('2026-12-12') }, ['tec_outcome.edit'], now)[0]!.text, 'Representation: file it and record the outcome');
-  assert.equal(w.tasksFor({ ...base, currentStep: 10, matchingRespondBy: new Date('2026-12-12') }, ['final_prices.edit'], now)[0]!.dueLabel, 'Respond by');
+  assert.equal(w.tasksFor({ ...base, currentStep: 10, matchingRespondBy: new Date('2026-12-12') }, ['final_prices.edit'], now)[0]!.dueLabel, 'Respond By');
   // Coming up within 14 days
-  assert.deepEqual(w.upcoming(s6, now).map((u) => u.kind), ['Bid closes', 'TEC']);
+  assert.deepEqual(w.upcoming(s6, now).map((u) => u.kind), ['Bid Closes', 'TEC']);
   // Reasons
-  assert.equal(w.reasonGroup({ state: 'LOST', noBidReason: null, lostReason: 'L1 was X', qualified: true, techSaidNo: false }), 'Lost on price');
-  assert.equal(w.reasonGroup({ state: 'NO_BID', noBidReason: 'x', lostReason: null, qualified: null, techSaidNo: true }), 'No-bid: Tech said no');
+  assert.equal(w.reasonGroup({ state: 'LOST', noBidReason: null, lostReason: 'L1 Was X', qualified: true, techSaidNo: false }), 'Lost on Price');
+  assert.equal(w.reasonGroup({ state: 'NO_BID', noBidReason: 'x', lostReason: null, qualified: null, techSaidNo: true }), 'No-Bid: Tech Said No');
 });
 
 test('orders: ePBG, payment check, quantity change, lots (16-step flow)', async () => {
@@ -649,7 +649,7 @@ test('orders: ePBG, payment check, quantity change, lots (16-step flow)', async 
   assert.equal(r.STEP_OF_STAGE.INVOICED, 16);
   assert.equal(r.STEP_OF_STAGE.PAYMENT_RECEIVED, 17);
   const w = await import('../src/work/work-rules');
-  assert.equal(w.reasonGroup({ state: 'NO_BID', noBidReason: 'x', lostReason: null, qualified: null, techSaidNo: false, noBidCategory: 'LOW_MARGIN' }), 'No-bid: low margin');
+  assert.equal(w.reasonGroup({ state: 'NO_BID', noBidReason: 'x', lostReason: null, qualified: null, techSaidNo: false, noBidCategory: 'LOW_MARGIN' }), 'No-Bid: Low Margin');
   assert.equal(w.reasonGroup({ state: 'DISQUALIFIED', noBidReason: null, lostReason: 'x', qualified: false, techSaidNo: false }), 'Disqualified at the TEC');
 });
 
@@ -755,8 +755,8 @@ test('import past bids: columns, dates, results, duplicates; xlsx round trip', a
 
 test('daily summary: empty sections are left out, all empty means no email', async () => {
   const { summaryText } = await import('../src/summary/summary-text');
-  assert.equal(summaryText('Asha Rao', '8 Dec 2026', { counts: [{ label: 'closing in 3 days', n: 0 }], sections: [{ title: 'Bids closing in 3 days', lines: [] }] }, 'http://x'), null);
-  const t = summaryText('Asha Rao', '8 Dec 2026', { counts: [{ label: 'closing in 3 days', n: 1 }, { label: 'payments overdue', n: 0 }], sections: [{ title: 'Bids closing in 3 days', lines: [{ text: '3 NAGA · GEM/1', href: '/tenders/t1' }] }, { title: 'Money', lines: [] }] }, 'http://x')!;
+  assert.equal(summaryText('Asha Rao', '8 Dec 2026', { counts: [{ label: 'closing in 3 days', n: 0 }], sections: [{ title: 'Bids Closing in 3 Days', lines: [] }] }, 'http://x'), null);
+  const t = summaryText('Asha Rao', '8 Dec 2026', { counts: [{ label: 'closing in 3 days', n: 1 }, { label: 'payments overdue', n: 0 }], sections: [{ title: 'Bids Closing in 3 Days', lines: [{ text: '3 NAGA · GEM/1', href: '/tenders/t1' }] }, { title: 'Money', lines: [] }] }, 'http://x')!;
   assert.match(t, /Good morning Asha/);
   assert.match(t, /1 closing in 3 days\./);
   assert.ok(!t.includes('payments overdue') && !t.includes('MONEY'));
@@ -841,7 +841,7 @@ test('specs: table rows from a scanned spec, units converted, heading "range" ig
     'sa Maximum flight altitude ~~ 300M',
     '8.5. | Endurance 25 Mins',
     '8.9 Deployment Time <1 Minutes',
-    'FT wind Resistance Level 7 (50kmph)',
+    'FT Wind Resistance Level 7 (50kmph)',
     '6.1 | Working Frequency 915Mhz & 2.4Ghz',
   ].join('\n');
   const s = parseSpecs(text);
@@ -870,7 +870,7 @@ test('specs: photographed spec — metres to km, grams to kg, m/s and knots to k
     'degree Maximum: Plus 40 degree + 5 degrees',
     '3.9. Payload | More than 1000 gm Physical',
     '18. | Warranty with | Three Years Vendor\'s',
-    'Ingress protection Minimum IP 53',
+    'Ingress Protection Minimum IP 53',
     '5.5 In built rechargeable batteries with minimum 45 minutes backup.',
   ].join('\n');
   const s = parseSpecs(text);
@@ -888,14 +888,14 @@ test('specs: photographed spec — metres to km, grams to kg, m/s and knots to k
 
 test('specs: nothing found in text without specs', async () => {
   const { parseSpecs } = await import('../src/documents/spec-parser');
-  assert.deepEqual(parseSpecs('Bid document\nQuantity 1000\nDelivery 90 days'), {});
+  assert.deepEqual(parseSpecs('Bid document\nQuantity 1000\nDelivery 90 Days'), {});
 });
 
 test('specs: only the kept specs, all required (temperature as one)', async () => {
   const { standardSpecs, specsMissing } = await import('../src/documents/spec-parser');
   const kept = standardSpecs({ rangeKm: { value: 2 }, maxSpeedKmph: { value: 60 }, ipRating: { value: 'IP53' } });
   assert.deepEqual(Object.keys(kept), ['rangeKm']);
-  assert.deepEqual(specsMissing(kept), ['Flight time', 'Payload', 'Weight / MTOW', 'Operating altitude', 'Operating temperature']);
+  assert.deepEqual(specsMissing(kept), ['Flight Time', 'Payload', 'Weight / MTOW', 'Operating Altitude', 'Operating Temperature']);
   assert.deepEqual(specsMissing({ rangeKm: { value: 2 }, flightTimeMin: { value: 20 }, payloadKg: { value: 1 }, weightKg: { value: 2 }, altitudeM: { value: 500 }, tempMinC: { value: -20 }, tempMaxC: { value: 40 } }), []);
   assert.equal(specsMissing(null).length, 6); // five specs + temperature
 });

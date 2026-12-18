@@ -353,7 +353,7 @@ export class OrdersService {
 
   async create(user: AuthUser, dto: CreateOrderDto, file?: Express.Multer.File) {
     const t = await this.prisma.tender.findUnique({ where: { id: dto.tenderId }, include: { supplyOrder: true, tecAttendees: { select: { userId: true } }, prebidAttendees: { select: { userId: true } }, coWorkers: { select: { userId: true } } } });
-    if (!t || !canSeeTender(this.access(t, []), user)) throw new NotFoundException('Bid not found');
+    if (!t || !canSeeTender(this.access(t, []), user)) throw new NotFoundException('Bid Not Found');
     if (t.state !== 'WON' && t.state !== 'WON_MATCHED') throw new ConflictException('A supply order can only be added to a won bid');
     // A matched-L1 win is limited to the awarded quantity
     const offer = await this.prisma.matchingOffer.findUnique({ where: { tenderId: t.id } });
@@ -361,7 +361,7 @@ export class OrdersService {
     const quantity = dto.quantity ?? cap ?? t.quantity ?? null;
     if (cap && quantity && quantity > cap) throw new BadRequestException(`This bid was won on a matching offer for ${cap}; the supply order can't be for more`);
     if (t.supplyOrder) throw new ConflictException(`${t.bidNo} already has a supply order`);
-    if (!file) throw new BadRequestException('Attach the supply order PDF');
+    if (!file) throw new BadRequestException('Attach the Supply Order PDF');
     if (!isPdf(file.buffer)) throw new BadRequestException(`${file.originalname} is not a PDF`);
 
     let lines = parseLines(dto.linesJson);
@@ -393,7 +393,7 @@ export class OrdersService {
       });
       await tx.tenderDocument.create({
         data: {
-          tenderId: t.id, supplyOrderId: o.id, type: 'ORDER_DOCUMENT', stage: 'ORDER', title: 'Supply order', fileName: file.originalname,
+          tenderId: t.id, supplyOrderId: o.id, type: 'ORDER_DOCUMENT', stage: 'ORDER', title: 'Supply Order', fileName: file.originalname,
           fileUrl: key, mimeType: 'application/pdf', size: file.size, sha256: sha256(file.buffer), uploadedById: user.id,
         },
       });
@@ -447,9 +447,9 @@ export class OrdersService {
   /** Orders carried over from the old screens: confirm the details once the order PDF is attached. */
   async confirm(id: string, user: AuthUser) {
     const o = await this.load(id, user);
-    if (o.stage !== 'SUPPLY_ORDER') throw new ConflictException('This supply order is already confirmed');
-    if (!(await this.prisma.tenderDocument.count({ where: { supplyOrderId: id, type: 'ORDER_DOCUMENT' } }))) throw new BadRequestException('Attach the supply order PDF first');
-    if (!o.orderNo) throw new BadRequestException('Enter the order number first');
+    if (o.stage !== 'SUPPLY_ORDER') throw new ConflictException('This Supply Order Is Already Confirmed');
+    if (!(await this.prisma.tenderDocument.count({ where: { supplyOrderId: id, type: 'ORDER_DOCUMENT' } }))) throw new BadRequestException('Attach the Supply Order PDF First');
+    if (!o.orderNo) throw new BadRequestException('Enter the Order Number First');
     await this.prisma.$transaction([
       this.prisma.supplyOrder.update({ where: { id }, data: { stage: 'DELIVERY' } }),
       this.prisma.tender.update({ where: { id: o.tender.id }, data: { currentStep: 13 } }),
@@ -502,7 +502,7 @@ export class OrdersService {
 
   async deliveryDone(id: string, user: AuthUser) {
     const o = await this.load(id, user);
-    if (o.stage !== 'DELIVERY') throw new ConflictException(o.stage === 'SUPPLY_ORDER' ? 'Confirm the supply order first' : 'The delivery is already done');
+    if (o.stage !== 'DELIVERY') throw new ConflictException(o.stage === 'SUPPLY_ORDER' ? 'Confirm the Supply Order First' : 'The Delivery Is Already Done');
     const types = new Set((await this.prisma.tenderDocument.findMany({ where: { supplyOrderId: id }, select: { type: true } })).map((d) => d.type));
     const missing = deliveryMissing(this.facts(o, types).delivery);
     if (missing.length) throw new BadRequestException(`Before marking the delivery done, add: ${missing.join(', ')}`);
@@ -524,12 +524,12 @@ export class OrdersService {
 
   async saveAtp(id: string, user: AuthUser, dto: AtpDto) {
     const o = await this.load(id, user);
-    if (!['DELIVERY', 'ATP', 'COMPLETED'].includes(o.stage)) throw new ConflictException(o.stage === 'SUPPLY_ORDER' ? 'Confirm the supply order first' : 'The ATP can no longer be changed');
+    if (!['DELIVERY', 'ATP', 'COMPLETED'].includes(o.stage)) throw new ConflictException(o.stage === 'SUPPLY_ORDER' ? 'Confirm the Supply Order First' : 'The ATP can no longer be changed');
     const countsErr = atpCountsError(dto.dronesTested, dto.dronesPassed);
     if (countsErr) throw new BadRequestException(countsErr);
     const at = new Date(dto.at);
     const clean = (l: string[]) => [...new Set(l.map((x) => x.trim()).filter(Boolean))];
-    if (!clean(dto.techTeam).length && !clean(dto.salesTeam).length) throw new BadRequestException('Add who goes to the ATP');
+    if (!clean(dto.techTeam).length && !clean(dto.salesTeam).length) throw new BadRequestException('Add Who Goes to the ATP');
     const changedTime = !o.atp?.at || o.atp.at.getTime() !== at.getTime() || o.atp.location !== dto.location.trim();
     await this.prisma.atp.upsert({
       where: { supplyOrderId: id },
@@ -559,7 +559,7 @@ export class OrdersService {
   /** Completes the ATP by hand, for orders whose details and files were all in before the rules changed. */
   async completeAtp(id: string, user: AuthUser) {
     const o = await this.load(id, user);
-    if (o.stage !== 'ATP') throw new ConflictException(o.stage === 'SUPPLY_ORDER' || o.stage === 'DELIVERY' ? 'Mark the delivery done first' : 'The ATP is already complete');
+    if (o.stage !== 'ATP') throw new ConflictException(o.stage === 'SUPPLY_ORDER' || o.stage === 'DELIVERY' ? 'Mark the Delivery Done First' : 'The ATP Is Already Complete');
     const types = new Set((await this.prisma.tenderDocument.findMany({ where: { supplyOrderId: id }, select: { type: true } })).map((d) => d.type));
     const missing = atpMissing(this.facts(o, types).atp);
     if (missing.length) throw new BadRequestException(`Before completing the ATP, add: ${missing.join(', ')}`);
@@ -627,7 +627,7 @@ export class OrdersService {
       await this.applySettlement(o, user, now.settled, last);
     }
     // One "payment expected" reminder per invoice: the old one goes, and none once paid
-    await this.reminders.cancel(o.tender.id, 'Payment for invoice ');
+    await this.reminders.cancel(o.tender.id, 'Payment for Invoice');
     if (data.expectedPaymentOn && !now.settled) {
       await this.reminders.schedule({ tenderId: o.tender.id, userIds: [user.id], date: data.expectedPaymentOn, event: 'PAYMENT_EXPECTED', message: `Payment for invoice ${data.invoiceNo} (${o.tender.bidNo}) is expected today` });
     }
@@ -662,7 +662,7 @@ export class OrdersService {
    */
   async payment(id: string, user: AuthUser, dto: PaymentDto, paymentId?: string) {
     const o = await this.load(id, user);
-    if (o.stage !== 'INVOICED' && o.stage !== 'PAYMENT_RECEIVED') throw new ConflictException(o.stage === 'COMPLETED' ? 'Record the invoice first' : 'Payment opens once the invoice is raised');
+    if (o.stage !== 'INVOICED' && o.stage !== 'PAYMENT_RECEIVED') throw new ConflictException(o.stage === 'COMPLETED' ? 'Record the Invoice First' : 'Payment opens once the invoice is raised');
     const current = paymentId ? o.payments.find((p) => p.id === paymentId) : null;
     if (paymentId && !current) throw new NotFoundException();
     const receivedOn = new Date(dto.receivedOn);
@@ -715,7 +715,7 @@ export class OrdersService {
         this.prisma.tender.update({ where: { id: o.tender.id }, data: { currentStep: PAID } }),
       ]);
       await this.done(o.tender.id, 16, user);
-      await this.reminders.cancel(o.tender.id, 'Payment for invoice '); // paid, so "payment expected today" is no longer needed
+      await this.reminders.cancel(o.tender.id, 'Payment for Invoice'); // paid, so "payment expected today" is no longer needed
       await this.notifications.notify({
         target: { roles: ['Admin'], userIds: [o.tender.ownerId ?? o.tender.createdById] }, actorId: user.id, tenderId: o.tender.id,
         type: 'PAYMENT_RECEIVED', message: `Payment settled for supply order ${o.orderNo} (${o.tender.bidNo}) on ${fmtIstDate(on)}.`,
@@ -733,7 +733,7 @@ export class OrdersService {
 
   async saveEpbg(id: string, user: AuthUser, dto: EpbgDto) {
     const o = await this.load(id, user);
-    if (o.stage === 'SUPPLY_ORDER') throw new ConflictException('Confirm the supply order first');
+    if (o.stage === 'SUPPLY_ORDER') throw new ConflictException('Confirm the Supply Order First');
     const doc = await this.prisma.tenderDocument.findFirst({ where: { supplyOrderId: id, type: 'EPBG_DOCUMENT' }, orderBy: { uploadedAt: 'desc' } });
     const data = { number: dto.number.trim(), bank: dto.bank.trim(), amount: dto.amount, submittedOn: new Date(dto.submittedOn), validUntil: new Date(dto.validUntil), docId: doc?.id ?? null };
     const first = !o.epbg;
@@ -824,7 +824,7 @@ export class OrdersService {
     if (o.stage !== 'SUPPLY_ORDER' && o.stage !== 'DELIVERY' && o.stage !== 'ATP') throw new ConflictException('The quantity can be changed until the ATP is done');
     const before = o.quantity ?? o.tender.quantity;
     if (!before) throw new BadRequestException('Enter the order quantity first (Edit order)');
-    if (dto.qtyAfter === before) throw new BadRequestException('The quantity is the same');
+    if (dto.qtyAfter === before) throw new BadRequestException('The Quantity Is the Same');
     const scaled = scaleForQuantity(before, dto.qtyAfter, o.orderValue != null ? Number(o.orderValue) : null, o.delivery?.lines ?? []);
     const letter = await this.prisma.tenderDocument.findFirst({ where: { supplyOrderId: id, type: 'BUYER_LETTER' }, orderBy: { uploadedAt: 'desc' } });
     const newBy = dto.newDeliverBy ? new Date(dto.newDeliverBy) : null;
@@ -897,9 +897,9 @@ export class OrdersService {
     if (!user.permissions.includes(rule.edit)) throw new ForbiddenException('You do not have permission for this action');
     const o = await this.load(id, user);
     if (!rule.stages.includes(o.stage)) throw new ConflictException(`These documents can be added at the ${rule.stages.map((s) => STAGE_LABEL[s]).join(' or ')} stage only`);
-    if (!files?.length) throw new BadRequestException('Choose at least one file');
-    if (consignmentId && (type !== 'DELIVERY_CHALLAN' || !o.consignments.some((c) => c.id === consignmentId))) throw new BadRequestException('Lot not found');
-    if (paymentId && (type !== 'PAYMENT_DOCUMENT' || !o.payments.some((p) => p.id === paymentId))) throw new BadRequestException('Payment record not found');
+    if (!files?.length) throw new BadRequestException('Choose at Least One File');
+    if (consignmentId && (type !== 'DELIVERY_CHALLAN' || !o.consignments.some((c) => c.id === consignmentId))) throw new BadRequestException('Lot Not Found');
+    if (paymentId && (type !== 'PAYMENT_DOCUMENT' || !o.payments.some((p) => p.id === paymentId))) throw new BadRequestException('Payment Record Not Found');
     for (const f of files) {
       if (!ALLOWED_MIME.includes(f.mimetype)) throw new BadRequestException(`${f.originalname}: use PDF, Word, Excel, JPG, PNG or ZIP`);
       if (f.size > MAX_FILE_BYTES) throw new BadRequestException(`${f.originalname} is larger than 25 MB`);
@@ -1037,7 +1037,7 @@ export class OrdersController {
   @RequirePermissions(P.supplyOrders.edit)
   @UseInterceptors(FileInterceptor('file', PDF_LIMIT))
   readPdf(@UploadedFile() file?: Express.Multer.File) {
-    if (!file || !isPdf(file.buffer)) throw new BadRequestException('Choose the supply order PDF');
+    if (!file || !isPdf(file.buffer)) throw new BadRequestException('Choose the Supply Order PDF');
     return this.extraction.readOrder(file.buffer);
   }
 

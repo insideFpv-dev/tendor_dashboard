@@ -31,12 +31,12 @@ export type Specs = Partial<Record<SpecKey, SpecValue>>;
  */
 export const SPEC_FIELDS: { key: SpecKey; label: string; unit: string }[] = [
   { key: 'rangeKm', label: 'Range', unit: 'km' },
-  { key: 'flightTimeMin', label: 'Flight time', unit: 'min' },
+  { key: 'flightTimeMin', label: 'Flight Time', unit: 'min' },
   { key: 'payloadKg', label: 'Payload', unit: 'kg' },
   { key: 'weightKg', label: 'Weight / MTOW', unit: 'kg' },
-  { key: 'altitudeM', label: 'Operating altitude', unit: 'm' },
-  { key: 'tempMinC', label: 'Min temperature', unit: '°C' },
-  { key: 'tempMaxC', label: 'Max temperature', unit: '°C' },
+  { key: 'altitudeM', label: 'Operating Altitude', unit: 'm' },
+  { key: 'tempMinC', label: 'Min Temperature', unit: '°C' },
+  { key: 'tempMaxC', label: 'Max Temperature', unit: '°C' },
 ];
 
 /** Only the kept specs, from a parse. */
@@ -51,7 +51,7 @@ export function specsMissing(specs: unknown): string[] {
   const s = (specs ?? {}) as Record<string, { value?: unknown } | undefined>;
   const empty = (k: SpecKey) => s[k]?.value == null || s[k]?.value === '';
   const out = SPEC_FIELDS.filter(({ key }) => key !== 'tempMinC' && key !== 'tempMaxC' && empty(key)).map((f) => f.label);
-  if (empty('tempMinC') || empty('tempMaxC')) out.push('Operating temperature');
+  if (empty('tempMinC') || empty('tempMaxC')) out.push('Operating Temperature');
   return out;
 }
 

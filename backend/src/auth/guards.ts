@@ -38,7 +38,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     const user = req.user as AuthUser | undefined;
     const path: string = req.path ?? req.url ?? '';
     if (user?.mustChangePassword && !ALLOWED_BEFORE_PASSWORD_SET.some((p) => path.endsWith(p))) {
-      throw new ForbiddenException('Set your own password first');
+      throw new ForbiddenException('Set Your Own Password First');
     }
     // "View as role" is a preview: nothing can be changed until Admin stops it
     if (user?.viewAs && req.method !== 'GET' && !['/auth/view-as', '/auth/view-as/stop', '/auth/logout'].some((p) => path.endsWith(p))) {

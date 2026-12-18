@@ -225,7 +225,7 @@ export class UsersService {
     if (!role) throw new NotFoundException();
     if (role.name === 'Admin' && (dto.permissionKeys || dto.name)) throw new BadRequestException('The Admin role always has full access and cannot be changed');
     if (dto.name && role.isSystem && dto.name !== role.name) {
-      throw new BadRequestException('Built-in roles cannot be renamed');
+      throw new BadRequestException('Built-in Roles Cannot Be Renamed');
     }
     const before = { name: role.name, description: role.description, twoFactor: role.twoFactor, sessionHours: role.sessionHours, permissions: await this.keysOf(id) };
     await this.prisma.role.update({ where: { id }, data: { name: dto.name, description: dto.description, twoFactor: dto.twoFactor, sessionHours: dto.sessionHours } });
@@ -251,7 +251,7 @@ export class UsersService {
     this.onlyAdmin(actor);
     const role = await this.prisma.role.findUnique({ where: { id }, include: { _count: { select: { users: true, extraUsers: true } } } });
     if (!role) throw new NotFoundException();
-    if (role.name === 'Admin') throw new BadRequestException('The Admin role cannot be deleted');
+    if (role.name === 'Admin') throw new BadRequestException('The Admin Role Cannot Be Deleted');
     if (role._count.users > 0) {
       throw new BadRequestException(`${role._count.users} user${role._count.users === 1 ? ' has' : 's have'} this as their main role. Give them another role on Users first.`);
     }

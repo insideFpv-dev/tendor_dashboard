@@ -12,22 +12,22 @@ export interface StepDef { n: number; title: string; who: string; tab: 'bid' | '
 
 /** The 16 steps (rebuild brief v2, Part B). currentStep 17 = everything done (paid). */
 export const STEPS: StepDef[] = [
-  { n: 1, title: 'Upload bid and tech spec', who: 'Sales', tab: 'bid' },
+  { n: 1, title: 'Upload Bid and Tech Spec', who: 'Sales', tab: 'bid' },
   { n: 2, title: 'Feasibility', who: 'Tech', tab: 'bid' },
-  { n: 3, title: 'Cost price', who: 'Tech', tab: 'bid' },
+  { n: 3, title: 'Cost Price', who: 'Tech', tab: 'bid' },
   { n: 4, title: 'Apply on GeM', who: 'Sales', tab: 'bid' },
-  { n: 5, title: 'Pre-bid', who: 'Sales', tab: 'tec' },
-  { n: 6, title: 'TEC team', who: 'Sales picks PM and Sales attendees · Tech picks Tech attendees', tab: 'tec' },
-  { n: 7, title: 'Competitors taking part', who: 'Sales', tab: 'tec' },
-  { n: 8, title: 'Clarifications and Qualifications', who: 'Sales (Tech answers technical points)', tab: 'tec' },
-  { n: 9, title: 'Reverse auction and final prices', who: 'Sales', tab: 'final' },
+  { n: 5, title: 'Pre-Bid', who: 'Sales', tab: 'tec' },
+  { n: 6, title: 'TEC Team', who: 'Sales picks PM and Sales attendees · Tech picks Tech attendees', tab: 'tec' },
+  { n: 7, title: 'Competitors Taking Part', who: 'Sales', tab: 'tec' },
+  { n: 8, title: 'Clarifications and Qualifications', who: 'Sales (Tech Answers Technical Points)', tab: 'tec' },
+  { n: 9, title: 'Reverse Auction and Final Prices', who: 'Sales', tab: 'final' },
   { n: 10, title: 'Result', who: 'Automatic', tab: 'final' },
-  { n: 11, title: 'Supply order', who: 'Sales', tab: 'order' },
+  { n: 11, title: 'Supply Order', who: 'Sales', tab: 'order' },
   { n: 12, title: 'ePBG', who: 'Accounts', tab: 'order' },
   { n: 13, title: 'Delivery', who: 'Sales', tab: 'order' },
   { n: 14, title: 'ATP', who: 'Tech + Sales', tab: 'order' },
-  { n: 15, title: 'CRAC and invoice', who: 'Accounts', tab: 'order' },
-  { n: 16, title: 'Payment received', who: 'Accounts', tab: 'order' },
+  { n: 15, title: 'CRAC and Invoice', who: 'Accounts', tab: 'order' },
+  { n: 16, title: 'Payment Received', who: 'Accounts', tab: 'order' },
 ];
 export const PAID_STEP = 17;
 export const isWon = (s: string) => s === 'WON' || s === 'WON_MATCHED';
@@ -173,30 +173,30 @@ export function stepStatus(n: number, f: FlowFacts): StepStatus {
 /** The next thing to do, who does it, and what's blocking it (Bids panel, My work). */
 export function nextAction(f: FlowFacts, now: Date, fmt: Fmt): { step: number; who: string; text: string; blocked: string | null } {
   const s = f.currentStep;
-  if (f.state === 'NO_BID') return { step: s, who: '—', text: 'Closed as no-bid', blocked: null };
-  if (f.state === 'CANCELLED') return { step: s, who: '—', text: 'Cancelled by the buyer', blocked: null };
+  if (f.state === 'NO_BID') return { step: s, who: '—', text: 'Closed as No-Bid', blocked: null };
+  if (f.state === 'CANCELLED') return { step: s, who: '—', text: 'Cancelled by the Buyer', blocked: null };
   if (f.state === 'LOST') return { step: s, who: '—', text: 'Lost', blocked: null };
   if (f.state === 'DISQUALIFIED') return { step: s, who: '—', text: 'Disqualified', blocked: null };
-  if (s >= PAID_STEP) return { step: 16, who: '—', text: 'Completed and paid', blocked: null };
+  if (s >= PAID_STEP) return { step: 16, who: '—', text: 'Completed and Paid', blocked: null };
   const texts: Record<number, [string, string]> = {
     1: ['Sales', 'Check the details read from the bid and send it to Tech'],
-    2: ['Tech', f.onHold ? 'Decide on the bid (on hold)' : 'Feasibility: check the spec and decide'],
+    2: ['Tech', f.onHold ? 'Decide on the Bid (on Hold)' : 'Feasibility: Check the Spec and Decide'],
     3: ['Tech', 'Enter the cost per unit for each item'],
     4: ['Sales', 'Apply on GeM: documents and quoted price per item'],
     5: ['Sales', 'Pre-bid: attending, not attending, or no pre-bid'],
     6: ['Sales + Tech', !f.projectManagerId || f.salesAttendees === 0 || !f.tecDateTime
       ? 'Set the TEC date and place, project manager and Sales attendees'
-      : 'Tech to pick its TEC attendees'],
+      : 'Tech to Pick Its TEC Attendees'],
     7: ['Sales', 'Enter the competitors taking part in the TEC'],
-    8: ['Sales', f.representationPending ? 'Representation: record the outcome' : 'Record who qualified at the TEC'],
+    8: ['Sales', f.representationPending ? 'Representation: Record the Outcome' : 'Record Who Qualified at the TEC'],
     9: ['Sales', 'Enter the reverse auction and final prices (L1, L2, L3)'],
-    10: ['Sales', 'Respond to the matching offer'],
-    11: ['Sales', 'Enter the supply order'],
+    10: ['Sales', 'Respond to the Matching Offer'],
+    11: ['Sales', 'Enter the Supply Order'],
     12: ['Accounts', 'Record the ePBG'],
     13: ['Sales', 'Delivery: lots, challans, acceptance letter, training sheet and quantities'],
     14: ['Tech + Sales', 'ATP at the client and the drone acceptance certificate'],
-    15: ['Accounts', 'Record the CRAC and the invoice'],
-    16: ['Accounts', 'Record the payment received'],
+    15: ['Accounts', 'Record the CRAC and the Invoice'],
+    16: ['Accounts', 'Record the Payment Received'],
   };
   const [who, text] = texts[s] ?? ['—', ''];
   let blocked: string | null = null;

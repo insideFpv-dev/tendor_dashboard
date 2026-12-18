@@ -29,7 +29,7 @@ interface Data { asOf: string; can: { quoted: boolean; cost: boolean; order: boo
 const TABS = ['Overview', 'Bid & Evaluation', 'Sales Performance', 'Order & Delivery', 'Finance & Collections', 'Tender Records'] as const;
 type Tab = (typeof TABS)[number];
 const OUTCOMES = ['Open', 'Won', 'Lost', 'Passed', 'Cancelled'];
-const PRE_STAGES = ['Feasibility', 'Cost Price', 'Apply on GeM', 'Pre-bid', 'TEC Team', 'Competitors Taking Part', 'Clarifications and Qualifications', 'Reverse Auction and Final Prices', 'Result'];
+const PRE_STAGES = ['Feasibility', 'Cost Price', 'Apply on GeM', 'Pre-Bid', 'TEC Team', 'Competitors Taking Part', 'Clarifications and Qualifications', 'Reverse Auction and Final Prices', 'Result'];
 const ORDER_STAGES = ['Supply Order', 'Delivery', 'ATP', 'CRAC & Invoice', 'Payment', 'Warranty'];
 const BASIS: Record<string, string> = { uploaded: 'Bid Uploaded', submitted: 'Bid Submitted', resolved: 'Bid Decided', so: 'Supply Order Issued', delivered: 'Delivery Completed', invoice: 'Invoice Recorded', paid: 'Fully Paid' };
 const EXC: Record<string, string> = { bid: 'Bid Closes in ≤ 7 Days', delivery: 'Delivery Overdue', payment: 'Payment Overdue', epbg: 'ePBG expiry ≤ 60 days' };
@@ -191,7 +191,7 @@ function Reports() {
     );
   }
   if (tab === 'Bid & Evaluation') {
-    m = [common[0]!, common[1]!, ['TEC Qualification', pct(a.filter((r) => r.qualified).length, s.submitted.length), 'Qualified / Submitted', 'qualified'], ['Upload-to-win', pct(s.won.length, a.length), 'All Uploaded Bids', 'won'],
+    m = [common[0]!, common[1]!, ['TEC Qualification', pct(a.filter((r) => r.qualified).length, s.submitted.length), 'Qualified / Submitted', 'qualified'], ['Upload-to-Win', pct(s.won.length, a.length), 'All Uploaded Bids', 'won'],
       ['Tech Decision Time', days(s.decisionDays), 'Median Upload to Decision', 'pass'], ['Passed / Cancelled', a.filter((r) => r.outcome === 'Passed' || r.outcome === 'Cancelled').length, 'Left Out of the Win Rate', 'closed']];
     body = (
       <>

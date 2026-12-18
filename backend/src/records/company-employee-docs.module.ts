@@ -40,10 +40,10 @@ const FILE_LIMIT = { limits: { fileSize: MAX_FILE_BYTES } };
 const emptyToUndefined = Transform(({ value }) => (value === '' || value === null ? undefined : value));
 
 export const COMPANY_DOC_LABEL: Record<CompanyDocType, string> = {
-  REGISTRATION: 'Registration', EMD_EXEMPTION: 'EMD exemption', MII: 'MII', QUALITY: 'Quality', OEM: 'OEM',
-  FINANCIAL: 'Financial', PAST_PERFORMANCE: 'Past performance', OTHER: 'Other',
+  REGISTRATION: 'Registration', EMD_EXEMPTION: 'EMD Exemption', MII: 'MII', QUALITY: 'Quality', OEM: 'OEM',
+  FINANCIAL: 'Financial', PAST_PERFORMANCE: 'Past Performance', OTHER: 'Other',
 };
-const EMPLOYEE_DOC_LABEL: Record<EmployeeDocType, string> = { AADHAAR: 'Aadhaar card', COMPANY_ID: 'Company ID card', POLICE_VERIFICATION: 'Police verification' };
+const EMPLOYEE_DOC_LABEL: Record<EmployeeDocType, string> = { AADHAAR: 'Aadhaar Card', COMPANY_ID: 'Company ID Card', POLICE_VERIFICATION: 'Police Verification' };
 
 export class CompanyDocDto {
   @IsIn(COMPANY_DOC_TYPES) type!: CompanyDocType;
@@ -74,13 +74,13 @@ export class SendIdsDto {
   @emptyToUndefined @IsOptional() @IsString() tenderId?: string;
   @emptyToUndefined @IsOptional() @IsString() supplyOrderId?: string;
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(30) @IsString({ each: true }) userIds!: string[];
-  @IsEmail({}, { message: 'Enter the buyer’s email address' }) to!: string;
+  @IsEmail({}, { message: 'Enter the Buyer’s Email Address' }) to!: string;
   @emptyToUndefined @IsOptional() @IsString() @MaxLength(1000) note?: string;
 }
 
 function checkFile(f: Express.Multer.File | undefined, required: boolean) {
   if (!f) {
-    if (required) throw new BadRequestException('Choose the file');
+    if (required) throw new BadRequestException('Choose the File');
     return;
   }
   if (!ALLOWED_MIME.includes(f.mimetype)) throw new BadRequestException(`${f.originalname}: use PDF, Word, Excel, JPG, PNG or ZIP`);
@@ -176,7 +176,7 @@ export class CompanyDocsService {
   async attach(tenderId: string, user: AuthUser, ids: string[]) {
     const t = await this.openApplication(tenderId, user);
     const docs = await this.prisma.companyDocument.findMany({ where: { id: { in: ids } } });
-    if (docs.length !== new Set(ids).size) throw new NotFoundException('Document not found');
+    if (docs.length !== new Set(ids).size) throw new NotFoundException('Document Not Found');
     const expired = docs.filter((d) => !canAttach(d.validUntil));
     if (expired.length) throw new BadRequestException(`Expired, can't be attached: ${expired.map((d) => d.title).join(', ')}. Upload the renewed document first.`);
     await this.prisma.tenderCompanyDocument.createMany({ data: docs.map((d) => ({ tenderId, companyDocumentId: d.id, attachedById: user.id })), skipDuplicates: true });
@@ -270,7 +270,7 @@ export class EmployeeDocsService {
     checkFile(file, true);
     const key = this.key();
     const employee = await this.prisma.user.findUnique({ where: { id: dto.userId }, select: { id: true } });
-    if (!employee) throw new NotFoundException('Employee not found');
+    if (!employee) throw new NotFoundException('Employee Not Found');
     let masked: string | null = null;
     if (dto.type === 'AADHAAR') {
       if (!dto.number) throw new BadRequestException('Enter the 12-digit Aadhaar number (only the last 4 digits are kept)');

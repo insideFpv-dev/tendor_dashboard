@@ -228,7 +228,7 @@ export class TendersService {
     const t = await this.loadVisible(id, user);
     const ids = [...new Set(userIds)].filter((u) => u !== (t.ownerId ?? t.createdById));
     const people = await this.prisma.user.findMany({ where: { id: { in: ids }, isActive: true }, select: { id: true, name: true } });
-    if (people.length !== ids.length) throw new BadRequestException('Choose active users as co-workers');
+    if (people.length !== ids.length) throw new BadRequestException('Choose Active Users as Co-Workers');
     const before = t.coWorkers.map((c) => c.userId);
     await this.prisma.$transaction([
       this.prisma.tenderCoWorker.deleteMany({ where: { tenderId: id, userId: { notIn: ids } } }),
@@ -246,7 +246,7 @@ export class TendersService {
     const t = await this.loadVisible(id, user);
     if (userId) {
       const u = await this.prisma.user.findFirst({ where: { id: userId, isActive: true }, select: { id: true } });
-      if (!u) throw new BadRequestException('Choose an active user');
+      if (!u) throw new BadRequestException('Choose an Active User');
     }
     await this.prisma.tender.update({ where: { id }, data: { techAssigneeId: userId } });
     await this.log(id, user.id, 'TECH_ASSIGNED', { to: userId });
@@ -269,7 +269,7 @@ export class TendersService {
     let deactivated: string | null = null;
     if (dto.deactivateUserId) {
       if (!user.permissions.includes(P.users.edit)) throw new ForbiddenException('Switching a user off needs Users & roles Edit');
-      if (dto.deactivateUserId === user.id) throw new BadRequestException('You cannot switch yourself off');
+      if (dto.deactivateUserId === user.id) throw new BadRequestException('You Cannot Switch Yourself Off');
       const gone = await this.prisma.user.update({ where: { id: dto.deactivateUserId }, data: { isActive: false, tokenVersion: { increment: 1 } }, select: { name: true } });
       deactivated = gone.name;
       await this.prisma.permissionLog.create({ data: { actorId: user.id, action: 'USER_ACTIVE', userId: dto.deactivateUserId, userName: gone.name, before: { isActive: true }, after: { isActive: false, bidsMovedTo: owner.name, bids: ids.length } } });
@@ -283,7 +283,7 @@ export class TendersService {
   /** Bids list: add one team member to each selected bid (skips bids they own or are already on). */
   async bulkTeam(user: AuthUser, dto: { ids: string[]; userId: string }) {
     const person = await this.prisma.user.findFirst({ where: { id: dto.userId, isActive: true }, select: { id: true, name: true } });
-    if (!person) throw new BadRequestException('Choose an active user');
+    if (!person) throw new BadRequestException('Choose an Active User');
     const visible = await this.prisma.tender.findMany({
       where: { AND: [{ id: { in: dto.ids } }, visibilityWhere(user)] },
       select: { id: true, ownerId: true, createdById: true, coWorkers: { select: { userId: true } } },
@@ -302,10 +302,10 @@ export class TendersService {
   /** Upload several documents at once, each with a title (e.g. "Technical bid"). */
   async uploadDocuments(id: string, user: AuthUser, type: DocumentType, files: Express.Multer.File[], titles: string[]) {
     const rule = UPLOAD_RULES[type];
-    if (!rule) throw new BadRequestException('These documents can’t be uploaded here');
+    if (!rule) throw new BadRequestException('These Documents Can’t Be Uploaded Here');
     if (![rule.edit].flat().some((p) => user.permissions.includes(p))) throw new ForbiddenException('You do not have permission for this action');
     const t = await this.loadAtSteps(id, user, rule.steps);
-    if (!files?.length) throw new BadRequestException('Choose at least one file');
+    if (!files?.length) throw new BadRequestException('Choose at Least One File');
     for (const f of files) {
       if (!ALLOWED_MIME.includes(f.mimetype)) throw new BadRequestException(`${f.originalname}: use PDF, Word, Excel, JPG, PNG or ZIP`);
       if (f.size > MAX_FILE_BYTES) throw new BadRequestException(`${f.originalname} is larger than 25 MB`);
@@ -327,7 +327,7 @@ export class TendersService {
     }
     await this.log(id, user.id, 'DOCUMENTS_UPLOADED', { type, files: saved.map((d) => d.fileName) });
     if (type === 'PREBID_MOM') await this.flow.prebidMomAdded(id, user);
-    const what = { PREBID_MOM: 'pre-bid minutes file', TEC_DOCUMENT: 'TEC document', CORRIGENDUM: 'corrigendum file', REPRESENTATION_LETTER: 'representation letter' }[type as string] ?? 'application document';
+    const what = { PREBID_MOM: 'pre-bid minutes file', TEC_DOCUMENT: 'TEC Document', CORRIGENDUM: 'corrigendum file', REPRESENTATION_LETTER: 'representation letter' }[type as string] ?? 'application document';
     await this.notifications.notify({
       target: { roles: ['Admin'], userIds: [ownerOf(t)] }, actorId: user.id, tenderId: id,
       type: 'DOCUMENTS_UPLOADED',
@@ -350,7 +350,7 @@ export class TendersService {
    * notifications) and its stored files. Used to clear test bids. Cannot be undone.
    */
   async deleteTender(id: string, user: AuthUser) {
-    if (user.realRole !== 'Admin' || user.viewAs) throw new ForbiddenException('Only Admin can delete a bid');
+    if (user.realRole !== 'Admin' || user.viewAs) throw new ForbiddenException('Only Admin Can Delete a Bid');
     const t = await this.prisma.tender.findUnique({ where: { id }, select: { id: true, bidNo: true, customerName: true, documents: { select: { fileUrl: true } } } });
     if (!t) throw new NotFoundException();
     await this.prisma.tender.delete({ where: { id } }); // every related row cascades
@@ -368,7 +368,7 @@ export class TendersService {
 
   /** Admin only: bids deleted for good, newest first. */
   async deletedBids(user: AuthUser) {
-    if (user.realRole !== 'Admin' || user.viewAs) throw new ForbiddenException('Only Admin can see deleted bids');
+    if (user.realRole !== 'Admin' || user.viewAs) throw new ForbiddenException('Only Admin Can See Deleted Bids');
     const rows = await this.prisma.activityLog.findMany({
       where: { action: 'BID_DELETED', tenderId: null }, orderBy: { createdAt: 'desc' }, take: 500,
       select: { id: true, createdAt: true, details: true, user: { select: { name: true } } },
@@ -488,7 +488,7 @@ export class TendersService {
     this.assertSpecsAccess(user);
     await this.loadVisible(id, user);
     const doc = await this.prisma.tenderDocument.findFirst({ where: { tenderId: id, type: 'TECH_SPEC' }, orderBy: { uploadedAt: 'desc' } });
-    if (!doc) throw new BadRequestException('This bid has no tech specification');
+    if (!doc) throw new BadRequestException('This Bid Has No Tech Specification');
     this.queueSpecs(id, await this.storage.read(doc.fileUrl));
     return { specsStatus: 'READING' };
   }
@@ -546,7 +546,7 @@ export class TendersService {
     } catch (msg) {
       throw new BadRequestException(String(msg));
     }
-    if (!plan.length) throw new BadRequestException('Nothing changed');
+    if (!plan.length) throw new BadRequestException('Nothing Changed');
     if (changes.bidNo && changes.bidNo !== t.bidNo && (await this.prisma.tender.findUnique({ where: { bidNo: changes.bidNo as string } }))) {
       throw new ConflictException(`A tender with Bid No ${changes.bidNo} already exists`);
     }

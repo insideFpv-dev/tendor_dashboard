@@ -20,14 +20,14 @@ const istMidnight = (y: number, m: number, d: number) => Date.UTC(y, m, d) - IST
 const istDay = (v: string | number) => new Date(new Date(v).getTime() + IST).toISOString().slice(0, 10);
 /** Colour groups, as in the brief v2 calendar (mockup 13). */
 const GROUPS: { label: string; cls: string; kinds: string[] }[] = [
-  { label: 'Meetings', cls: 'k-meet', kinds: ['Pre-bid', 'TEC'] },
+  { label: 'Meetings', cls: 'k-meet', kinds: ['Pre-Bid', 'TEC'] },
   { label: 'Deadlines', cls: 'k-dead', kinds: ['Bid Closes', 'Clarification Due'] },
   { label: 'ATP / RA', cls: 'k-atp', kinds: ['ATP', 'Reverse Auction', 'Matching Offer Due'] },
   { label: 'Delivery', cls: 'k-del', kinds: ['Deliver By', 'Dispatch By'] },
   { label: 'ePBG / renewals', cls: 'k-epbg', kinds: ['ePBG expires', 'Warranty Ends'] },
   { label: 'Other', cls: 'k-other', kinds: ['Bid Opens', 'Representation Due'] },
 ];
-const kindClass = (k: string) => (k === 'Representation due' ? 'k-rep' : GROUPS.find((g) => g.kinds.includes(k))?.cls ?? 'k-other');
+const kindClass = (k: string) => (k === 'Representation Due' ? 'k-rep' : GROUPS.find((g) => g.kinds.includes(k))?.cls ?? 'k-other');
 
 /** Pre-bids, TECs, bid closing and opening, ATPs, deliver-by and dispatch-by dates, all in IST. */
 export default function CalendarPage() {

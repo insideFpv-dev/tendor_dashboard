@@ -30,7 +30,7 @@ const ini2 = (name: string) => {
 
 /** Short step names so the stage fits on one line in the list. */
 const SHORT: Record<number, string> = {
-  5: 'Pre-bid', 6: 'TEC Team', 7: 'Competitors', 8: 'Qualification', 9: 'RA & Final Prices', 10: 'Result',
+  5: 'Pre-Bid', 6: 'TEC Team', 7: 'Competitors', 8: 'Qualification', 9: 'RA & Final Prices', 10: 'Result',
   11: 'Supply Order', 12: 'ePBG', 13: 'Delivery', 14: 'ATP', 15: 'CRAC & Invoice', 16: 'Payment',
 };
 const live = (t: TenderRow) => t.state === 'OPEN' || isWon(t.state);

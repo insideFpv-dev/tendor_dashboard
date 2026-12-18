@@ -257,7 +257,7 @@ export const STATE_PILL: Record<TenderState, string> = {
 };
 export const STEPS_TOTAL = 16;
 export const STEP_TITLES = [
-  '', 'Upload Bid and Items', 'Feasibility', 'Cost Price', 'Apply on GeM', 'Pre-bid', 'TEC Team', 'Competitors',
+  '', 'Upload Bid and Items', 'Feasibility', 'Cost Price', 'Apply on GeM', 'Pre-Bid', 'TEC Team', 'Competitors',
   'Clarifications and Qualifications', 'Reverse Auction and Final Prices', 'Result', 'Supply Order', 'ePBG', 'Delivery', 'ATP',
   'CRAC and Invoice', 'Payment Received',
 ];

@@ -105,9 +105,9 @@ export class StorageService {
     if (!k || !s || !Number.isFinite(exp) || exp < Date.now() / 1000) throw new ForbiddenException('This link has expired. Open the document again.');
     const expected = Buffer.from(this.sign(k, n, exp, download));
     const given = Buffer.from(s);
-    if (expected.length !== given.length || !timingSafeEqual(expected, given)) throw new ForbiddenException('Invalid link');
+    if (expected.length !== given.length || !timingSafeEqual(expected, given)) throw new ForbiddenException('Invalid Link');
     const path = this.localPath(k);
-    if (!existsSync(path)) throw new NotFoundException('File not found');
+    if (!existsSync(path)) throw new NotFoundException('File Not Found');
     return path;
   }
 
@@ -118,7 +118,7 @@ export class StorageService {
   /** Path inside the upload folder (never outside it). */
   private localPath(key: string) {
     const p = resolve(this.dir, key);
-    if (!p.startsWith(this.dir + sep)) throw new ForbiddenException('Invalid file path');
+    if (!p.startsWith(this.dir + sep)) throw new ForbiddenException('Invalid File Path');
     return p;
   }
 }

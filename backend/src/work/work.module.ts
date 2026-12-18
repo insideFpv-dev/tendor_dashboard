@@ -14,8 +14,8 @@ import { STEPS } from '../flow/steps';
 import { byDue, reasonGroup, tasksFor, upcoming, waitingOnOthers, type Task, type WorkTender } from './work-rules';
 
 const DAY = 86_400_000;
-const STEP_TITLES = ['', 'Upload', 'Feasibility', 'Cost price', 'Apply on GeM', 'Pre-bid', 'TEC team', 'Competitors', 'Clarifications and Qualifications',
-  'RA and final prices', 'Result', 'Supply order', 'ePBG', 'Delivery', 'ATP', 'CRAC and invoice', 'Payment', 'Paid'];
+const STEP_TITLES = ['', 'Upload', 'Feasibility', 'Cost Price', 'Apply on GeM', 'Pre-Bid', 'TEC Team', 'Competitors', 'Clarifications and Qualifications',
+  'RA and Final Prices', 'Result', 'Supply Order', 'ePBG', 'Delivery', 'ATP', 'CRAC and Invoice', 'Payment', 'Paid'];
 
 @Injectable()
 export class WorkService {
@@ -183,14 +183,14 @@ export class WorkService {
       const base = { title, bidNo: t.bidNo, href: `/tenders/${t.id}` };
       const g = (e?: { googleEventId: string | null; syncError: string | null }) => (e?.syncError ? 'error' as const : e?.googleEventId ? 'sent' as const : null);
       if (t.state === 'OPEN') {
-        if (within(t.bidEndDate) && t.currentStep <= 9) events.push({ ...base, kind: 'Bid closes', at: t.bidEndDate, allDay: false, place: null, google: null });
-        if (within(t.bidOpeningAt) && can(P.bidUpload.view)) events.push({ ...base, kind: 'Bid opens', at: t.bidOpeningAt, allDay: false, place: null, google: null });
-        if (within(t.prebidDateTime) && (can(P.prebid.view) || can(P.bidUpload.view))) events.push({ ...base, kind: 'Pre-bid', at: t.prebidDateTime, allDay: false, place: t.prebidVenue, google: null });
+        if (within(t.bidEndDate) && t.currentStep <= 9) events.push({ ...base, kind: 'Bid Closes', at: t.bidEndDate, allDay: false, place: null, google: null });
+        if (within(t.bidOpeningAt) && can(P.bidUpload.view)) events.push({ ...base, kind: 'Bid Opens', at: t.bidOpeningAt, allDay: false, place: null, google: null });
+        if (within(t.prebidDateTime) && (can(P.prebid.view) || can(P.bidUpload.view))) events.push({ ...base, kind: 'Pre-Bid', at: t.prebidDateTime, allDay: false, place: t.prebidVenue, google: null });
         if (within(t.tecDateTime) && (can(P.tecTeam.view) || can(P.tecTech.view))) events.push({ ...base, kind: 'TEC', at: t.tecDateTime, allDay: true, place: t.tecVenue, google: g(t.calendarEvents[0]) });
-        if (can(P.tecOutcome.view) || can(P.techReview.view)) for (const q of t.queries) if (within(q.replyDue)) events.push({ ...base, kind: 'Clarification due', at: q.replyDue, allDay: false, place: null, google: null });
-        if (t.representation?.outcome === 'PENDING' && within(t.representation.deadline) && can(P.tecOutcome.view)) events.push({ ...base, kind: 'Representation due', at: t.representation.deadline, allDay: false, place: null, google: null });
-        if (within(t.raResult?.at ?? null) && can(P.finalPrices.view)) events.push({ ...base, kind: 'Reverse auction', at: t.raResult!.at!, allDay: false, place: null, google: null });
-        if (t.matchingOffer && !t.matchingOffer.decision && within(t.matchingOffer.respondBy) && can(P.finalPrices.view)) events.push({ ...base, kind: 'Matching offer due', at: t.matchingOffer.respondBy, allDay: false, place: null, google: null });
+        if (can(P.tecOutcome.view) || can(P.techReview.view)) for (const q of t.queries) if (within(q.replyDue)) events.push({ ...base, kind: 'Clarification Due', at: q.replyDue, allDay: false, place: null, google: null });
+        if (t.representation?.outcome === 'PENDING' && within(t.representation.deadline) && can(P.tecOutcome.view)) events.push({ ...base, kind: 'Representation Due', at: t.representation.deadline, allDay: false, place: null, google: null });
+        if (within(t.raResult?.at ?? null) && can(P.finalPrices.view)) events.push({ ...base, kind: 'Reverse Auction', at: t.raResult!.at!, allDay: false, place: null, google: null });
+        if (t.matchingOffer && !t.matchingOffer.decision && within(t.matchingOffer.respondBy) && can(P.finalPrices.view)) events.push({ ...base, kind: 'Matching Offer Due', at: t.matchingOffer.respondBy, allDay: false, place: null, google: null });
       }
       const o = t.supplyOrder;
       if (o && (t.state === 'WON' || t.state === 'WON_MATCHED')) {
@@ -198,12 +198,12 @@ export class WorkService {
         const orderTitle = `${title}${o.orderNo ? ` · ${o.orderNo}` : ''}`;
         const pending = o.stage === 'SUPPLY_ORDER' || o.stage === 'DELIVERY';
         if (pending && (can(P.supplyOrders.view) || can(P.delivery.view))) {
-          if (within(o.dispatchBy)) events.push({ ...base, title: orderTitle, href, kind: 'Dispatch by', at: o.dispatchBy, allDay: true, place: o.deliveryCity, google: null });
-          if (within(o.deliverBy)) events.push({ ...base, title: orderTitle, href, kind: 'Deliver by', at: o.deliverBy, allDay: true, place: o.deliveryCity, google: null });
+          if (within(o.dispatchBy)) events.push({ ...base, title: orderTitle, href, kind: 'Dispatch By', at: o.dispatchBy, allDay: true, place: o.deliveryCity, google: null });
+          if (within(o.deliverBy)) events.push({ ...base, title: orderTitle, href, kind: 'Deliver By', at: o.deliverBy, allDay: true, place: o.deliveryCity, google: null });
         }
         if (o.atp?.at && within(o.atp.at) && can(P.atp.view)) events.push({ ...base, title: orderTitle, href, kind: 'ATP', at: o.atp.at, allDay: false, place: o.atp.location, google: g(o.calendarEvents[0]) });
         if (o.epbg && within(o.epbg.validUntil) && can(P.epbg.view)) events.push({ ...base, title: orderTitle, href, kind: 'ePBG expires', at: o.epbg.validUntil, allDay: true, place: null, google: null });
-        if (within(o.warrantyEndsOn) && can(P.supplyOrders.view)) events.push({ ...base, title: orderTitle, href, kind: 'Warranty ends', at: o.warrantyEndsOn, allDay: true, place: null, google: null });
+        if (within(o.warrantyEndsOn) && can(P.supplyOrders.view)) events.push({ ...base, title: orderTitle, href, kind: 'Warranty Ends', at: o.warrantyEndsOn, allDay: true, place: null, google: null });
       }
     }
     events.sort((a, b) => a.at.getTime() - b.at.getTime());
@@ -358,7 +358,7 @@ export class WorkService {
     // Funnel
     const funnel = [
       { label: 'Uploaded', count: rows.length },
-      { label: 'Tech said yes', count: rows.filter((t) => t.currentStep >= 3 || t.techDecisions[0]?.decision === 'YES').length },
+      { label: 'Tech Said Yes', count: rows.filter((t) => t.currentStep >= 3 || t.techDecisions[0]?.decision === 'YES').length },
       { label: 'Applied on GeM', count: rows.filter((t) => t.appliedAt).length },
       { label: 'Qualified at TEC', count: rows.filter((t) => t.qualified === true).length },
       { label: 'Won', count: won },
@@ -374,7 +374,7 @@ export class WorkService {
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 10)
       .map((t) => ({
         id: t.id, bidNo: t.bidNo, state: t.state,
-        reason: t.state === 'NO_BID' ? t.noBidReason : !can(P.finalPrices.view) && /₹/.test(t.lostReason ?? '') ? 'Lost on price' : t.lostReason,
+        reason: t.state === 'NO_BID' ? t.noBidReason : !can(P.finalPrices.view) && /₹/.test(t.lostReason ?? '') ? 'Lost on Price' : t.lostReason,
       }));
     // Pipeline value: quoted prices of applied bids still open
     const pipeline = can(P.apply.view)

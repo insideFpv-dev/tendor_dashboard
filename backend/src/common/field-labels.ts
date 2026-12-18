@@ -4,15 +4,15 @@
  */
 export const FIELD_LABELS: Record<string, string> = {
   bidNo: 'Bid No', bidReleaseDate: 'Bid Publish Date', bidEndDate: 'Bid Submission Deadline', bidOpeningAt: 'Bid Live Date and Time', quantity: 'Quantity',
-  itemCategory: 'Item category', emdAmount: 'EMD amount', epbgPercent: 'ePBG %', epbgDuration: 'ePBG duration',
-  customerName: 'Customer name', customerAddress: 'Customer address', prebidDateTime: 'Pre-bid date and time',
-  prebidVenue: 'Pre-bid venue', reason: 'Reason', reviewOn: 'Review date',
-  secondInChargeName: '2IC name', secondInChargePhone: '2IC phone', coName: 'CO name', coPhone: 'CO phone',
-  prebidSkipReason: 'Reason for not attending', quotedPrice: 'Quoted price', tecDateTime: 'TEC from', tecDateTo: 'TEC to',
-  tecVenue: 'TEC venue', description: 'Item description', make: 'Manufacturer / Brand', unitCost: 'Unit cost',
-  costPrice: 'Cost price', projectManagerId: 'Project manager', bidderName: 'Bidder name',
-  disqualifyReason: 'Reason for disqualification', finalPrice: 'Final price', orderNo: 'Order no',
-  orderDate: 'Order date', durationMonths: 'Duration (months)', email: 'Email', password: 'Password', name: 'Name',
+  itemCategory: 'Item Category', emdAmount: 'EMD Amount', epbgPercent: 'ePBG %', epbgDuration: 'ePBG duration',
+  customerName: 'Customer Name', customerAddress: 'Customer Address', prebidDateTime: 'Pre-Bid Date and Time',
+  prebidVenue: 'Pre-Bid Venue', reason: 'Reason', reviewOn: 'Review Date',
+  secondInChargeName: '2IC name', secondInChargePhone: '2IC phone', coName: 'CO Name', coPhone: 'CO Phone',
+  prebidSkipReason: 'Reason for Not Attending', quotedPrice: 'Quoted Price', tecDateTime: 'TEC From', tecDateTo: 'TEC To',
+  tecVenue: 'TEC Venue', description: 'Item Description', make: 'Manufacturer / Brand', unitCost: 'Unit Cost',
+  costPrice: 'Cost Price', projectManagerId: 'Project Manager', bidderName: 'Bidder Name',
+  disqualifyReason: 'Reason for Disqualification', finalPrice: 'Final Price', orderNo: 'Order No',
+  orderDate: 'Order Date', durationMonths: 'Duration (months)', email: 'Email', password: 'Password', name: 'Name',
 };
 
 /** "secondInChargePhone must be …" → "2IC phone must be …" (first word only). */

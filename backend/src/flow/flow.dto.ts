@@ -21,7 +21,7 @@ export class ReviewDto {
   @IsOptional() @IsBoolean() quick?: boolean;
 
   @ValidateIf((o) => !o.quick)
-  @IsArray() @ArrayMinSize(1, { message: 'Add at least one spec requirement' }) @ArrayMaxSize(300)
+  @IsArray() @ArrayMinSize(1, { message: 'Add at Least One Spec Requirement' }) @ArrayMaxSize(300)
   @ValidateNested({ each: true }) @Type(() => SpecRowDto)
   requirements!: SpecRowDto[];
 

@@ -22,7 +22,7 @@ export class ContactDto {
   @IsIn(ROLES) role!: (typeof ROLES)[number];
   @PersonName() name!: string;
   @IsOptional() @IsIndianPhone() phone?: string;
-  @IsOptional() @IsEmail({}, { message: 'Enter a valid email address' }) @MaxLength(120) email?: string;
+  @IsOptional() @IsEmail({}, { message: 'Enter a Valid Email Address' }) @MaxLength(120) email?: string;
 }
 
 export class CustomerDto {
@@ -31,7 +31,7 @@ export class CustomerDto {
   @IsOptional() @IsString() @MaxLength(500) address?: string;
   @IsOptional() @PlaceText() city?: string;
   @IsOptional() @PlaceText() state?: string;
-  @IsOptional() @Matches(/^\d{6}$/, { message: 'Pincode is 6 digits' }) pincode?: string;
+  @IsOptional() @Matches(/^\d{6}$/, { message: 'Pincode Is 6 Digits' }) pincode?: string;
   @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => ContactDto) contacts?: ContactDto[];
 }
 
@@ -41,7 +41,7 @@ export class CustomerUpdateDto {
   @IsOptional() @IsString() @MaxLength(500) address?: string;
   @IsOptional() @PlaceText() city?: string;
   @IsOptional() @PlaceText() state?: string;
-  @IsOptional() @Matches(/^\d{6}$/, { message: 'Pincode is 6 digits' }) pincode?: string;
+  @IsOptional() @Matches(/^\d{6}$/, { message: 'Pincode Is 6 Digits' }) pincode?: string;
 }
 
 const TYPES = ['OEM', 'TRADER', 'UNKNOWN'] as const;

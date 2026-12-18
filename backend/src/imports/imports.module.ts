@@ -32,7 +32,7 @@ export class ImportsService {
   constructor(private prisma: PrismaService) {}
 
   private read(file?: Express.Multer.File): string[][] {
-    if (!file) throw new BadRequestException('Choose the Excel file');
+    if (!file) throw new BadRequestException('Choose the Excel File');
     const name = file.originalname.toLowerCase();
     let rows: string[][];
     try {
@@ -47,7 +47,7 @@ export class ImportsService {
 
   private mapping(json: string): Mapping {
     let m: unknown;
-    try { m = JSON.parse(json); } catch { throw new BadRequestException('Column mapping is not valid'); }
+    try { m = JSON.parse(json); } catch { throw new BadRequestException('Column Mapping Is Not Valid'); }
     const out: Mapping = {};
     for (const f of IMPORT_FIELDS) {
       const v = (m as Record<string, unknown>)?.[f.key];
@@ -138,8 +138,8 @@ export class ImportsService {
             bidNo: v.bidNo, customerName: v.customer, organisation: v.organisation, itemCategory: v.item, quantity: v.qty, bidEndDate: v.bidCloses,
             quotedPrice: v.quoted, state, status: STATUS[state], currentStep: 10, createdById: user.id, ownerId: user.id, customerId: custId,
             appliedAt: v.quoted !== null && state !== 'NO_BID' ? v.bidCloses ?? new Date() : null,
-            noBidReason: state === 'NO_BID' ? 'Imported past bid' : null, noBidCategory: state === 'NO_BID' ? 'OTHER' : null,
-            lostReason: state === 'LOST' ? (v.l1Bidder ? `L1 was ${v.l1Bidder}` : 'Imported past bid') : state === 'DISQUALIFIED' ? 'Disqualified at TEC (imported)' : state === 'CANCELLED' ? 'Cancelled: imported past bid' : null,
+            noBidReason: state === 'NO_BID' ? 'Imported Past Bid' : null, noBidCategory: state === 'NO_BID' ? 'OTHER' : null,
+            lostReason: state === 'LOST' ? (v.l1Bidder ? `L1 was ${v.l1Bidder}` : 'Imported Past Bid') : state === 'DISQUALIFIED' ? 'Disqualified at TEC (Imported)' : state === 'CANCELLED' ? 'Cancelled: Imported Past Bid' : null,
             lossCategory: state === 'LOST' ? 'PRICE' : state === 'DISQUALIFIED' ? 'DISQUALIFIED' : null,
             qualified: state === 'DISQUALIFIED' ? false : won || state === 'LOST' ? true : null,
             importBatchId: batch.id,
@@ -174,7 +174,7 @@ export class ImportsService {
   async undo(id: string) {
     const b = await this.prisma.importBatch.findUnique({ where: { id } });
     if (!b) throw new NotFoundException();
-    if (b.undoneAt) throw new ConflictException('This import was already undone');
+    if (b.undoneAt) throw new ConflictException('This Import Was Already Undone');
     if (Date.now() - b.createdAt.getTime() > UNDO_DAYS * 86_400_000) throw new ConflictException(`An import can be undone for ${UNDO_DAYS} days`);
     const touched = await this.prisma.tender.count({ where: { importBatchId: id, OR: [{ supplyOrder: { isNot: null } }, { state: 'OPEN' }] } });
     if (touched) throw new ConflictException('Some imported bids have been worked on since (reopened or given an order); undo is not possible');

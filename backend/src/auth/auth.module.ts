@@ -29,7 +29,7 @@ class ForgotDto {
 }
 class VerifyCodeDto {
   @IsString() @MaxLength(200) ticket!: string;
-  @Matches(/^\d{6}$/, { message: 'Enter the 6-digit code' }) code!: string;
+  @Matches(/^\d{6}$/, { message: 'Enter the 6-Digit Code' }) code!: string;
 }
 class ViewAsDto {
   @IsString() @MaxLength(100) roleId!: string;
@@ -68,7 +68,7 @@ export class AuthService {
     }
     const user = await this.prisma.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } });
     if (!user || !user.isActive || !(await bcrypt.compare(dto.password, user.passwordHash))) {
-      throw new UnauthorizedException('Wrong email or password');
+      throw new UnauthorizedException('Wrong Email or Password');
     }
     this.loginLimiter.clear(email);
     if (user.accessUntil && user.accessUntil < new Date()) throw new UnauthorizedException('Your access has ended. Ask Admin to extend it.');
@@ -100,7 +100,7 @@ export class AuthService {
     if (!this.codeLimiter.hit(row.userId)) throw new HttpException('Too many attempts. Wait 15 minutes and try again.', HttpStatus.TOO_MANY_REQUESTS);
     if (hashToken(`${dto.ticket}:${dto.code}`) !== row.codeHash) {
       await this.prisma.loginCode.update({ where: { id: row.id }, data: { attempts: { increment: 1 } } });
-      throw new UnauthorizedException('Wrong code');
+      throw new UnauthorizedException('Wrong Code');
     }
     await this.prisma.loginCode.update({ where: { id: row.id }, data: { usedAt: new Date() } });
     this.codeLimiter.clear(row.userId);
@@ -121,7 +121,7 @@ export class AuthService {
   async viewAs(user: AuthUser, roleId: string, res: Response) {
     if (user.realRole !== 'Admin') throw new UnauthorizedException('Only Admin can view as a role');
     const role = await this.prisma.role.findUnique({ where: { id: roleId } });
-    if (!role) throw new BadRequestException('Role not found');
+    if (!role) throw new BadRequestException('Role Not Found');
     res.cookie(VIEW_AS_COOKIE, role.id, { httpOnly: true, sameSite: 'lax', secure: process.env.COOKIE_SECURE === 'true', path: '/', maxAge: 2 * 3_600_000 });
     return { role: role.name };
   }
@@ -138,7 +138,7 @@ export class AuthService {
 
   async changePassword(user: AuthUser, dto: ChangePasswordDto, res: Response) {
     const u = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
-    if (!(await bcrypt.compare(dto.currentPassword, u.passwordHash))) throw new BadRequestException('Your current password is wrong');
+    if (!(await bcrypt.compare(dto.currentPassword, u.passwordHash))) throw new BadRequestException('Your Current Password Is Wrong');
     if (dto.newPassword === dto.currentPassword) throw new BadRequestException('Choose a password different from the current one');
     await this.setPassword(u.id, u.email, dto.newPassword);
     const fresh = await this.prisma.user.findUniqueOrThrow({ where: { id: u.id } });
@@ -169,7 +169,7 @@ export class AuthService {
     const link = `${base}/reset-password?token=${token}`;
     const sent = await this.mail.send(
       user.email,
-      'Reset your Tender Dashboard password',
+      'Reset Your Tender Dashboard Password',
       `Hello ${user.name},\n\nUse this link to choose a new password for the insideFPV Tender Dashboard. It works once and expires in ${RESET_MINUTES} minutes:\n\n${link}\n\nIf you didn't ask for this, ignore this email; your password stays the same.\n`,
     );
     return { sent };

@@ -192,7 +192,7 @@ export class TendersController {
     return this.flow.cost(id, u, dto);
   }
 
-  // Step 4: the quoted price, saved as it is typed (before 'Mark as applied')
+  // Step 4: the quoted price, saved as it is typed (before 'Mark as Applied')
   @Put(':id/quote-draft')
   @HttpCode(204)
   @RequirePermissions(P.apply.edit)

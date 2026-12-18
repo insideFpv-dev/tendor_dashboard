@@ -7,22 +7,22 @@ import { P } from '../auth/permissions';
  * Keep in the same order as BID_TITLES in frontend/src/components/Documents.tsx.
  */
 export const BID_DOCUMENT_TITLES = [
-  'Technical bid (BoQ compliance, datasheet)',
-  'Experience (supply orders, last 3 years)',
-  'Past performance (order + performance certificate)',
+  'Technical Bid (BoQ Compliance, Datasheet)',
+  'Experience (Supply Orders, Last 3 Years)',
+  'Past Performance (Order + Performance Certificate)',
   'Bidder turnover (CA certificate, last 3 years)',
-  'OEM authorisation / OEM declaration',
-  'OEM annual turnover',
+  'OEM Authorisation / OEM Declaration',
+  'OEM Annual Turnover',
   'Make in India Class-1 local content certificate',
-  'DPIIT startup recognition',
-  'Udyam (MSE) certificate',
-  'Land-border country declaration (GFR 144(xi))',
-  'No land-border-country components undertaking',
-  'Not banned / debarred undertaking',
-  'GST, PAN and incorporation certificate',
-  'ISO 9001:2015 certificate',
-  'Drone type certificate (QCI) and UIN',
-  'Warranty undertaking / price break-up',
+  'DPIIT Startup Recognition',
+  'Udyam (MSE) Certificate',
+  'Land-Border Country Declaration (GFR 144(xi))',
+  'No Land-Border-Country Components Undertaking',
+  'Not Banned / Debarred Undertaking',
+  'GST, PAN and Incorporation Certificate',
+  'ISO 9001:2015 Certificate',
+  'Drone Type Certificate (QCI) and UIN',
+  'Warranty Undertaking / Price Break-Up',
 ];
 
 /** Who may upload / remove each kind of document, and at which steps (16-step flow). */
