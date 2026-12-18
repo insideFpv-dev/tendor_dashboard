@@ -199,7 +199,7 @@ export function DocList(props: {
               <b>{d.title ?? DOC_LABEL[d.type]}</b>
               {d.duplicateOf && <span className="pill p-warn" style={{ marginLeft: 8 }}>Same file as {d.duplicateOf}</span>}
               <span>
-                {d.fileName}{d.size ? ` · ${kb(d.size)}` : ''}{d.uploadedBy ? ` · ${d.uploadedBy.name}` : ''} · {fmtDateTime(d.uploadedAt)}
+                {[sameName(d) ? '' : d.fileName, d.size ? kb(d.size) : '', d.uploadedBy?.name ?? '', fmtDateTime(d.uploadedAt)].filter(Boolean).join(' · ')}
               </span>
             </div>
             {canPreview(d) && (
@@ -225,6 +225,12 @@ export function DocList(props: {
 }
 
 /** Bid file type from its name, e.g. "turnover-CA.pdf" → the turnover certificate; else the file name. */
+/** The title is just the file name (without its extension): don't show the name twice. */
+function sameName(d: { title?: string | null; fileName: string }): boolean {
+  const norm = (x: string) => x.replace(/\.[^.]+$/, '').trim().toLowerCase();
+  return !!d.title && norm(d.title) === norm(d.fileName);
+}
+
 function guessBidTitle(fileName: string): string {
   const n = fileName.toLowerCase();
   const rules: [RegExp, string][] = [
