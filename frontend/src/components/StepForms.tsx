@@ -6,9 +6,9 @@ import { api } from '@/lib/api';
 import { fmtRange, fromIstInput, toIstInput } from '@/lib/ist';
 import { amountError, futureError, placeError } from '@/lib/rules';
 import { fmtDateTime, inr, SPEC_LABEL, type SpecRow, type Tender } from '@/lib/types';
-import { DocList, DocUploader } from './Documents';
+import { DocList } from './Documents';
 import { Margin } from './Margin';
-import { CompanyDocsOnBid, usePerItem } from './TenderExtras';
+import { usePerItem } from './TenderExtras';
 import { PeoplePicker } from './PeoplePicker';
 import { announceSaved, Choice, stepDone, Field, Footer, ofRole, useEmployees, useStep } from './ui';
 
@@ -183,10 +183,9 @@ function DriveFolder({ tender, onDone }: { tender: Tender; onDone: () => void })
 export function ApplyForm({ tender, onDone }: Props) {
   const { submit, error, busy } = useStep(tender.id, onDone);
   const [price, setPrice] = useState(tender.quotedPrice ?? '');
-  const [company, setCompany] = useState(0);
   const per = usePerItem(tender, 'quotedPerUnit');
   const docs = tender.documents.filter((d) => d.type === 'BID_SUBMISSION');
-  const total = docs.length + company;
+  const total = docs.length;
   const priced = per.has ? per.complete && !per.bad : !!price && !amountError(price);
   const quote = per.has ? per.total : Number(price);
   const checks: [boolean, string][] = [[total > 0, 'At Least One Document Attached'], [docs.every((d) => !!d.title), 'Uploaded Documents Have a Type'], [priced, 'Quoted Price Entered']];
@@ -221,15 +220,13 @@ export function ApplyForm({ tender, onDone }: Props) {
           <p>Technical bid, experience, past performance, bidder and OEM turnover, OEM declaration, Make in India Class-1 certificate, DPIIT and Udyam certificates, land-border and not-banned undertakings, GST / PAN / incorporation, ISO 9001, and the drone type certificate or warranty undertaking if asked. More can be added until final bidding.</p>
         </details>
         <DriveFolder tender={tender} onDone={onDone} />
-        <DocUploader tender={tender} type="BID_SUBMISSION" label="Choose files or drag and drop" onDone={onDone} />
-        <div style={{ marginTop: 10 }}><DocList tender={tender} docs={docs} canRemove onChanged={onDone} empty="No application documents uploaded." /></div>
+        <div style={{ marginTop: 10 }}><DocList tender={tender} docs={docs} canRemove onChanged={onDone} empty="No application documents yet. Link the Google Drive folder above." /></div>
       </div>
 
-      <CompanyDocsOnBid t={tender} editable panel onCount={setCompany} />
       </div>
 
       <aside className="ap-panel ap-sum">
-        {tender.emdExempt && <div className="ap-note"><b>EMD exemption · recorded on the tender</b>Attach the DPIIT recognition from Company documents, and check the exemption against the bid conditions.</div>}
+        {tender.emdExempt && <div className="ap-note"><b>EMD exemption · recorded on the tender</b>Put the DPIIT recognition in the Drive folder, and check the exemption against the bid conditions.</div>}
         {per.has ? (
           <div style={{ marginTop: 16 }}>
             <h3 className="sub">Quoted Price per Unit, per Item</h3>
