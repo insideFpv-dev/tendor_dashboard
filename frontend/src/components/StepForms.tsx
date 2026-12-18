@@ -299,9 +299,9 @@ export function ApplyForm({ tender, onDone }: Props) {
 
       <Footer error={error} busy={busy} label="Mark as applied on GeM"
         note={missingNote([
-          [total > 0, 'an application document'],
+          [total > 0, 'a document'],
           [priced, per.has ? 'the quoted price for every item' : 'the quoted price'],
-          [!tender.emdExempt || emdOk, 'the EMD exemption check'],
+          [!tender.emdExempt || emdOk, 'EMD check'],
         ], 'Ready to record the GeM submission.')}
         disabled={!total || !priced || (tender.emdExempt && !emdOk)}
         onClick={() => submit('apply', per.has ? { prices: per.body } : { quotedPrice: Number(price) })} />
