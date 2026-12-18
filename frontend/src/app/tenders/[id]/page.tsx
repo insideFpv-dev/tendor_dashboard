@@ -836,7 +836,6 @@ function CalBadge({ badge }: { badge: 'minus' | 'check' | 'cross' | 'dot' }) {
 /** Step 5 once recorded: the decision, date and place, who attends, the MOM, and who recorded it. */
 function PrebidRecord({ t, change, momEdit, reload }: { t: Tender; change: React.ReactNode; momEdit: boolean; reload: () => void }) {
   const s = t.steps[4];
-  const [hist, setHist] = useState(false);
   const kind = t.prebidHeld === false ? 'none' : t.prebidAttending === true ? 'yes' : t.prebidAttending === false ? 'no' : 'open';
   const title = { none: 'No Meeting for This Bid', yes: 'We Are Attending', no: 'Not Attending', open: 'Pre-Bid Meeting' }[kind];
   const at = t.prebidDateTime ? new Date(t.prebidDateTime) : null;
@@ -844,7 +843,6 @@ function PrebidRecord({ t, change, momEdit, reload }: { t: Tender; change: React
   const day = at ? at.toLocaleString('en-IN', { day: 'numeric', timeZone: 'Asia/Kolkata' }) : '';
   const people = [...t.prebidAttendees.map((a) => a.user.name), ...(t.prebidOtherAttendees ?? [])];
   const mom = t.documents.filter((d) => d.type === 'PREBID_MOM');
-  const changes = (t.stepLogs ?? []).filter((l) => l.step === 5);
   return (
     <div className="card pbx">
       <div className="pbx-top">
@@ -874,23 +872,11 @@ function PrebidRecord({ t, change, momEdit, reload }: { t: Tender; change: React
 
       {kind === 'yes' && <PrebidMom t={t} editable={momEdit} reload={reload} files={mom.length > 0 ? <DocList tender={t} docs={mom} canRemove={momEdit} onChanged={reload} /> : null} />}
 
-      <div className="pbx-foot">
-        <button type="button" className="pbx-fh" onClick={() => setHist(!hist)} aria-expanded={hist}>
-          <IconHistory size={18} stroke={1.7} aria-hidden="true" />
-          <span>{s?.done ? <>Recorded by <b>{s.done.by}</b> · {fmtDateTime(s.done.at)}</> : 'Not finished yet'}</span>
-          <em>Activity</em><IconChevronDown className={`rc-chev${hist ? ' up' : ''}`} stroke={1.8} aria-hidden="true" />
-        </button>
-        {hist && (
-          <ul className="rc-hist">
-            {changes.length ? changes.map((l) => (
-              <li key={l.id}>
-                <b>{fieldLabel(l.field ?? '')}</b>: <s className="muted">{showValue(l.field ?? '', l.oldValue)}</s> → <b>{showValue(l.field ?? '', l.newValue)}</b>
-                <small>{l.byUser.name} · {fmtShort(l.at)}{l.reason ? ` · “${l.reason}”` : ''}</small>
-              </li>
-            )) : <li className="muted">No changes since it was recorded.</li>}
-          </ul>
-        )}
-      </div>
+      {s?.done && (
+        <div className="pbx-foot">
+          <div className="pbx-fh"><IconHistory size={18} stroke={1.7} aria-hidden="true" /><span>Recorded by <b>{s.done.by}</b> · {fmtDateTime(s.done.at)}</span></div>
+        </div>
+      )}
     </div>
   );
 }

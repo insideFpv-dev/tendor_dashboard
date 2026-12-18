@@ -1925,3 +1925,4 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .pbx-fh em { font-style: normal; color: var(--text); font-weight: 550; }
 [data-theme=dark] .pbx-foot, [data-theme=dark] .pbx-mom-text { background: #1E1E1E; }
 @media (max-width: 760px) { .pbx-top { flex-wrap: wrap; } .pbx-who { border-left: 0; padding-left: 0; } }
+.pbx-fh { cursor: default; }
