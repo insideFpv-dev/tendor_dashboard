@@ -1828,3 +1828,35 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 
 /* Every step drawer has the same width */
 .bp-drawer, .bp-drawer.wide, .bp-drawer.wider, .bp-drawer.mid { width: min(980px, 96vw); }
+
+/* Apply on GeM: same type scale as the other step cards */
+.apx-h { gap: 8px; margin-bottom: 12px; }
+.apx-h h3 { font-size: 14px; font-weight: 650; letter-spacing: 0; }
+.apx-hi { width: 18px; height: 18px; }
+.apx-count { font-size: 11.5px; padding: 2px 8px; }
+.apx-req-btn { font-size: 12.5px; }
+.apx-req { font-size: 12px; }
+.apx-drive { padding: 14px; }
+.apx-drive-h { font-size: 13px; margin-bottom: 10px; gap: 8px; }
+.apx-gd { width: 18px; height: 16px; }
+.apx-drive-row input { height: 36px; font-size: 13px; padding: 0 12px; }
+.apx-link { height: 36px; padding: 0 14px; font-size: 13px; }
+.apx-drive-url { font-size: 13px; padding: 8px 10px; }
+.apx-hint { font-size: 12px; margin-top: 8px; }
+.apx-hint svg { width: 14px; height: 14px; }
+.apx-empty { padding: 22px 16px 6px; }
+.apx-empty svg { width: 90px; height: auto; }
+.apx-empty b { font-size: 13.5px; font-weight: 650; margin-top: 10px; }
+.apx-empty p { font-size: 12.5px; }
+.apx-sub { font-size: 12px; margin: -4px 0 10px; }
+.apx-money { padding: 0 13px; border-radius: 6px; }
+.apx-money span { font-size: 18px; }
+.apx-money input { font-size: 22px; padding: 10px 0; }
+.apx-money small { font-size: 11px; }
+.apx-stat { font-size: 12.5px; padding: 10px 0; }
+.apx-emd { padding: 12px 14px; margin-top: 14px; border-radius: 8px; gap: 10px; }
+.apx-emd-i { width: 18px; height: 18px; }
+.apx-emd b { font-size: 12.5px; }
+.apx-emd p { font-size: 12px; margin: 3px 0 8px; }
+.apx-check { font-size: 12px; }
+.apx-check input { width: 14px; height: 14px; }
