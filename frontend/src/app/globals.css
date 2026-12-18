@@ -1865,3 +1865,9 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .bp-tz { font-weight: 500; color: var(--muted); font-size: .85em; }
 .apx-drive-url { color: var(--text); text-decoration: none; }
 .apx-drive-url:hover { text-decoration: underline; }
+
+/* Next action is amber everywhere (bid tabs, supply order banners, bids board), blocked or not */
+.bp-next, .so-banner.hl, .na-box { background: var(--warn-bg); border-color: color-mix(in srgb, var(--warn) 35%, transparent); border-left-color: var(--warn); }
+.bp-next .bp-ni { background: var(--warn); border-color: var(--warn); }
+.bp-next .bp-nt small, .so-banner.hl .bp-eyebrow, .na-box .eyebrow-sm { color: var(--warn); }
+[data-theme=dark] .bp-next, [data-theme=dark] .so-banner.hl { background: var(--warn-bg); }
