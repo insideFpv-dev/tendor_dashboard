@@ -114,6 +114,30 @@ rollback() {
   exit 1
 }
 
+# ── Google service account (Drive folders, Calendar), from the GitHub secret GOOGLE_SERVICE_ACCOUNT_JSON ──
+# The key is written outside the code folder (owner-only) and backend/.env points at it.
+# Nothing is printed about the key itself. Without the secret, nothing here changes.
+set_env() { # set_env KEY VALUE: add or replace one line in backend/.env
+  local f="$APP_DIR/backend/.env" tmp
+  touch "$f"; tmp="$(mktemp)"
+  grep -v "^$1=" "$f" >"$tmp" || true
+  printf '%s="%s"\n' "$1" "$2" >>"$tmp"
+  cat "$tmp" >"$f"; rm -f "$tmp"
+}
+install_google_key() {
+  [ -n "${GOOGLE_SERVICE_ACCOUNT_JSON:-}" ] || return 0
+  local dir="$HOME/.config/tender" key="$HOME/.config/tender/google-sa.json"
+  ( umask 077; mkdir -p "$dir"; printf '%s' "$GOOGLE_SERVICE_ACCOUNT_JSON" >"$key.new" )
+  if ! node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); if(!j.client_email||!j.private_key) process.exit(1)' "$key.new" 2>/dev/null; then
+    rm -f "$key.new"; say "Google key in the GitHub secret isn't a service account JSON key. Skipped."; return 0
+  fi
+  mv "$key.new" "$key"; chmod 600 "$key"
+  set_env GOOGLE_SERVICE_ACCOUNT_FILE "$key"
+  [ -n "${GOOGLE_DRIVE_USER:-}" ] && set_env GOOGLE_DRIVE_USER "$GOOGLE_DRIVE_USER"
+  say "Google service account key installed."
+}
+install_google_key
+
 build yes || rollback "the build (see the lines above)"
 restart || rollback "the restart"
 healthy || rollback

@@ -19,4 +19,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - name: Update, build and restart
+        env:
+          # Optional: the Google service account JSON key (Drive folders, Calendar). Written to the PC, never printed.
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_DRIVE_USER: ${{ vars.GOOGLE_DRIVE_USER }}
         run: bash "$HOME/tender-system/deploy/deploy.sh"
