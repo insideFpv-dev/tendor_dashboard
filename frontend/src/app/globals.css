@@ -1860,3 +1860,6 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .apx-emd p { font-size: 12px; margin: 3px 0 8px; }
 .apx-check { font-size: 12px; }
 .apx-check input { width: 14px; height: 14px; }
+/* Bid facts: owner and team on one line; time zone beside the time */
+.bp-v .bp-team { margin: 0 0 0 10px; padding-left: 10px; border-left: 1px solid var(--line); }
+.bp-tz { font-weight: 500; color: var(--muted); font-size: .85em; }

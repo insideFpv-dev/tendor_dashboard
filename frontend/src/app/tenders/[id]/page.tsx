@@ -285,8 +285,7 @@ function BidFacts({ t, reload, canSee, onFiles }: { t: Tender; reload: () => voi
     <div className="bp-facts" aria-label="Bid facts">
       <div className="bp-f">
         <label>Owner</label>
-        <div className="bp-v"><Av name={t.owner?.name} /><b>{t.owner?.name ?? 'Not Set'}</b><OwnerPick t={t} onDone={reload} /></div>
-        <TeamLine t={t} reload={reload} />
+        <div className="bp-v"><Av name={t.owner?.name} /><b>{t.owner?.name ?? 'Not Set'}</b><OwnerPick t={t} onDone={reload} /><TeamLine t={t} reload={reload} /></div>
       </div>
       {showTech && (
         <div className="bp-f">
@@ -303,9 +302,9 @@ function BidFacts({ t, reload, canSee, onFiles }: { t: Tender; reload: () => voi
       )}
       <div className="bp-f">
         <label>{t.state === 'OPEN' && (daysLeft ?? 0) >= 0 ? 'Bid Closes' : 'Bid Closed'}</label>
-        <b className={soon(t.bidEndDate) ? 'urgent' : ''}>{t.bidEndDate ? fmtShort(t.bidEndDate) : '—'}</b>
+        <b className={soon(t.bidEndDate) ? 'urgent' : ''}>{t.bidEndDate ? <>{fmtShort(t.bidEndDate)} <span className="bp-tz">IST</span></> : '—'}</b>
         {t.state === 'OPEN' && daysLeft != null && daysLeft >= 0 ? <small>{daysLeft === 0 ? 'Today' : `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`}</small>
-          : (t.stepLogs ?? []).some((l) => l.field === 'bidEndDate') ? <small>IST · Corrected Deadline</small> : <small>IST</small>}
+          : (t.stepLogs ?? []).some((l) => l.field === 'bidEndDate') ? <small>Corrected Deadline</small> : null}
       </div>
       {canSee(4) && t.quotedPrice && (
         <div className="bp-f">
