@@ -1863,3 +1863,5 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 /* Bid facts: owner and team on one line; time zone beside the time */
 .bp-v .bp-team { margin: 0 0 0 10px; padding-left: 10px; border-left: 1px solid var(--line); }
 .bp-tz { font-weight: 500; color: var(--muted); font-size: .85em; }
+.apx-drive-url { color: var(--text); text-decoration: none; }
+.apx-drive-url:hover { text-decoration: underline; }
