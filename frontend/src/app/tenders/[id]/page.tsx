@@ -815,20 +815,39 @@ function prebidChangeable(t: Tender, can: (p: string) => boolean): boolean {
   return t.state === 'OPEN' && (beforeClose || t.currentStep === 5) && can('prebid.edit');
 }
 
+/** A small calendar with a status badge (no meeting, attending, not attending, pending). */
+function CalBadge({ badge }: { badge: 'minus' | 'check' | 'cross' | 'dot' }) {
+  const fill = { minus: '#2B2F36', check: '#1E7A4F', cross: '#B42318', dot: '#B45309' }[badge];
+  return (
+    <svg className="pb-cal" width="46" height="44" viewBox="0 0 46 44" aria-hidden="true">
+      <rect x="2" y="6" width="34" height="32" rx="6" fill="#FFF" stroke="#E3E5E9" />
+      <path d="M2 12a6 6 0 0 1 6-6h22a6 6 0 0 1 6 6v4H2z" fill="#E5484D" />
+      <rect x="9" y="2" width="3.5" height="9" rx="1.75" fill="#9AA0A8" /><rect x="25.5" y="2" width="3.5" height="9" rx="1.75" fill="#9AA0A8" />
+      {[0, 1, 2].map((r) => [0, 1, 2, 3].map((c) => <rect key={`${r}${c}`} x={7 + c * 6.5} y={20 + r * 5.5} width="4" height="3.2" rx="1" fill="#D5D8DD" />))}
+      <circle cx="35" cy="33" r="9.5" fill={fill} stroke="#FFF" strokeWidth="2" />
+      {badge === 'minus' && <path d="M30.5 33h9" stroke="#FFF" strokeWidth="2.2" strokeLinecap="round" />}
+      {badge === 'check' && <path d="M30.8 33.2l2.9 2.9 5-5.3" stroke="#FFF" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />}
+      {badge === 'cross' && <path d="M31.6 29.6l6.8 6.8M38.4 29.6l-6.8 6.8" stroke="#FFF" strokeWidth="2.2" strokeLinecap="round" />}
+      {badge === 'dot' && <circle cx="35" cy="33" r="2.6" fill="#FFF" />}
+    </svg>
+  );
+}
+
 /** Step 5 once recorded: what was decided, as one card, with the Change button in its header. */
 function PrebidRecord({ t, change }: { t: Tender; change: React.ReactNode }) {
   const s = t.steps[4];
   const kind = t.prebidHeld === false ? 'none' : t.prebidAttending === true ? 'yes' : t.prebidAttending === false ? 'no' : 'open';
+  const when = t.prebidDateTime ? `${fmtDateTime(t.prebidDateTime)}${t.prebidVenue ? ` · ${t.prebidVenue}` : ''}` : '';
   const look = {
-    none: { title: 'No Pre-Bid Meeting', sub: 'This bid has no pre-bid meeting.', tone: 'muted', icon: <IconCircleX size={18} stroke={1.8} /> },
-    yes: { title: 'We Are Attending', sub: t.prebidDateTime ? `${fmtDateTime(t.prebidDateTime)}${t.prebidVenue ? ` · ${t.prebidVenue}` : ''}` : 'Date not set', tone: 'good', icon: <IconCircleCheck size={18} stroke={1.8} /> },
-    no: { title: 'Not Attending', sub: t.prebidDateTime ? `${fmtDateTime(t.prebidDateTime)}${t.prebidVenue ? ` · ${t.prebidVenue}` : ''}` : '', tone: 'bad', icon: <IconCircleX size={18} stroke={1.8} /> },
-    open: { title: 'Pre-Bid Meeting', sub: t.prebidDateTime ? `${fmtDateTime(t.prebidDateTime)}${t.prebidVenue ? ` · ${t.prebidVenue}` : ''}` : 'Attendance not recorded yet', tone: 'warn', icon: <IconAlertTriangle size={18} stroke={1.8} /> },
-  }[kind];
+    none: { title: 'No Meeting for This Bid', sub: 'No action required from Sales.', badge: 'minus' },
+    yes: { title: 'We Are Attending', sub: when || 'Date not set', badge: 'check' },
+    no: { title: 'Not Attending', sub: when, badge: 'cross' },
+    open: { title: 'Pre-Bid Meeting', sub: when || 'Attendance not recorded yet', badge: 'dot' },
+  }[kind] as { title: string; sub: string; badge: 'minus' | 'check' | 'cross' | 'dot' };
   return (
     <div className="card pb-rec">
       <div className="pb-rec-h">
-        <span className={`pb-rec-i ${look.tone}`} aria-hidden="true">{look.icon}</span>
+        <CalBadge badge={look.badge} />
         <div className="pb-rec-t"><b>{look.title}</b>{look.sub && <small>{look.sub}</small>}</div>
         {change}
       </div>

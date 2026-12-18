@@ -1889,3 +1889,7 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .pb-rec-f b { color: var(--text); font-weight: 600; }
 [data-theme=dark] .pb-rec-f { background: #1E1E1E; }
 [data-theme=dark] .pb-rec-i.good { background: #18352A; color: #6FD3A0; }
+.pb-cal { flex: none; }
+.pb-rec-h { gap: 14px; padding: 16px; }
+.pb-rec-t b { font-size: 15px; }
+.pb-rec-t small { font-size: 13px; margin-top: 3px; }
