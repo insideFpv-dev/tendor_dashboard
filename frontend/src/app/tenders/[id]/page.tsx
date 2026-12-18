@@ -1,6 +1,6 @@
 'use client';
 
-import { IconAlertTriangle, IconCircleCheck, IconCircleX, IconNote, IconPencil, IconPlus, IconX } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCalculator, IconChevronDown, IconCircleCheck, IconCircleX, IconCopy, IconHistory, IconNote, IconPencil, IconPlus, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -708,6 +708,11 @@ function StepDrawer({ t, id, reload, canSee, onClose }: { t: Tender; id: DrawerI
   const title = typeof id === 'number' ? (ROW_TITLE[id] ?? s?.title ?? '') : id === 'queries' ? 'Clarification Queries' : 'TEC Documents';
   const [st, cls] = s ? (splitWait(t, s.n, can) ?? STATUS_TEXT[s.status]) : ['', ''];
   const admin = can('act_correct.view');
+  // A finished cost price opens as a compact record card, not the full drawer
+  if (id === 3 && s?.status === 'done' && t.costPrice) {
+    return <CostRecord t={t} s={s} phase={phase?.label ?? 'Bid'} status={[st, cls]} canEdit={admin && canCorrectStep(3) && t.state !== 'NO_BID' && t.state !== 'CANCELLED'}
+      reload={reload} onClose={onClose} closeRef={closeRef} />;
+  }
   return (
     <div className="bp-ov" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <section className={`bp-drawer${typeof id === 'number' && WIDE.has(id) ? ' wide' : ''}${typeof id === 'number' && WIDER.has(id) ? ' wider' : ''}`} role="dialog" aria-modal="true" aria-labelledby="bp-dt">
@@ -734,6 +739,95 @@ function StepDrawer({ t, id, reload, canSee, onClose }: { t: Tender; id: DrawerI
           {s?.status === 'done' && !(admin && canCorrectStep(s.n))
             ? <><span className="hint bp-ro">Completed Record · Read-Only</span><button type="button" className="btn pri" onClick={onClose}>Done</button></>
             : <button type="button" className="btn" onClick={onClose}>Close</button>}
+        </footer>
+      </section>
+    </div>
+  );
+}
+
+const ONES = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen',
+  'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+function under100(n: number): string { return n < 20 ? ONES[n]! : `${TENS[Math.floor(n / 10)]}${n % 10 ? `-${ONES[n % 10]}` : ''}`; }
+function under1000(n: number): string {
+  const h = Math.floor(n / 100), r = n % 100;
+  return [h ? `${ONES[h]} hundred` : '', r ? under100(r) : ''].filter(Boolean).join(' and ');
+}
+/** Rupees in words, Indian system: 1,23,45,678 = one crore twenty-three lakh forty-five thousand six hundred and seventy-eight rupees */
+function rupeesInWords(value: number): string {
+  let n = Math.round(Math.abs(value));
+  if (!n) return 'Zero rupees';
+  const parts: string[] = [];
+  const crore = Math.floor(n / 1e7); n %= 1e7;
+  const lakh = Math.floor(n / 1e5); n %= 1e5;
+  const thousand = Math.floor(n / 1000); n %= 1000;
+  if (crore) parts.push(`${crore >= 1000 ? rupeesInWords(crore).replace(/ rupees$/, '').toLowerCase() : under1000(crore)} crore`);
+  if (lakh) parts.push(`${under100(lakh)} lakh`);
+  if (thousand) parts.push(`${under100(thousand)} thousand`);
+  if (n) parts.push((parts.length && n < 100 ? 'and ' : '') + under1000(n));
+  const w = `${parts.join(' ')} rupees`;
+  return w[0]!.toUpperCase() + w.slice(1);
+}
+
+/** Step 3 once recorded: the amount, who recorded it, and any later changes. */
+function CostRecord({ t, s, phase, status, canEdit, reload, onClose, closeRef }: {
+  t: Tender; s: StepRow; phase: string; status: [string, string]; canEdit: boolean; reload: () => void; onClose: () => void;
+  closeRef: React.RefObject<HTMLButtonElement | null>;
+}) {
+  const [hist, setHist] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const amount = Number(t.costPrice);
+  const changes = (t.stepLogs ?? []).filter((l) => l.step === 3);
+  const copy = () => {
+    void navigator.clipboard?.writeText(String(amount)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => undefined);
+  };
+  return (
+    <div className="bp-ov rc-ov" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <section className="rc-card" role="dialog" aria-modal="true" aria-labelledby="rc-t">
+        <header className="rc-h">
+          <span className="rc-ic" aria-hidden="true"><IconCalculator stroke={1.7} /></span>
+          <div className="rc-ht">
+            <div className="bp-eyebrow">{phase} · {DEPT[3] ?? s.who}</div>
+            <h2 id="rc-t">{ROW_TITLE[3] ?? s.title}</h2>
+          </div>
+          <span className={`rc-pill ${status[1]}`}>{status[1] === 'good' && <IconCircleCheck stroke={2} />}{status[0]}</span>
+          <button ref={closeRef} type="button" className="bp-x" aria-label="Close" onClick={onClose}><IconX className="i" stroke={2} /></button>
+        </header>
+        <div className="rc-b">
+          <div className="rc-amt">
+            <b>{inr(amount)}</b>
+            <button type="button" className="rc-copy" onClick={copy} aria-label="Copy amount" title={copied ? 'Copied' : 'Copy amount'}>
+              {copied ? <IconCircleCheck stroke={1.8} /> : <IconCopy stroke={1.8} />}
+            </button>
+            {canEdit && <span className="rc-edit"><CorrectStep tender={t} step={3} onDone={reload} buttonClass="btn pri" /></span>}
+          </div>
+          <p className="rc-words">{rupeesInWords(amount)}</p>
+          {t.items.length > 1 && <div style={{ marginTop: 14 }}><ItemsTable t={t} /></div>}
+          {t.bomItems.length > 0 && (
+            <div className="tw" style={{ marginTop: 14 }}>
+              <table>
+                <thead><tr><th>Item</th><th>Manufacturer / Brand</th><th className="num">Qty</th></tr></thead>
+                <tbody>{t.bomItems.map((b, i) => <tr key={i}><td>{b.description}</td><td>{b.make ?? '—'}</td><td className="num">{b.quantity}</td></tr>)}</tbody>
+              </table>
+            </div>
+          )}
+        </div>
+        <footer className="rc-f">
+          <button type="button" className="rc-fh" onClick={() => setHist(!hist)} aria-expanded={hist}>
+            <IconHistory className="rc-fi" stroke={1.7} aria-hidden="true" />
+            <span><span className="muted">Recorded by </span><b>{s.done?.by ?? '—'}</b><small>{s.done ? fmtDateTime(s.done.at) : ''}</small></span>
+            <IconChevronDown className={`rc-chev${hist ? ' up' : ''}`} stroke={1.8} aria-hidden="true" />
+          </button>
+          {hist && (
+            <ul className="rc-hist">
+              {changes.length ? changes.map((l) => (
+                <li key={l.id}>
+                  <s className="muted">{showValue(l.field ?? '', l.oldValue)}</s> → <b>{showValue(l.field ?? '', l.newValue)}</b>
+                  <small>{l.byUser.name} · {fmtShort(l.at)}{l.reason ? ` · “${l.reason}”` : ''}</small>
+                </li>
+              )) : <li className="muted">No changes since it was recorded.</li>}
+            </ul>
+          )}
         </footer>
       </section>
     </div>

@@ -1754,3 +1754,38 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .ap-drive-row input { flex: 1; min-width: 0; height: 34px; font-size: 13px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; background: var(--surface); color: var(--text); }
 .ap-drive-link { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--accent); }
 .ap-drive .hint { margin: 8px 0 0; }
+
+/* Compact record card (a finished Cost Price) */
+.rc-ov { justify-content: center; align-items: center; padding: 20px; }
+.rc-card { background: var(--surface); width: min(560px, 94vw); max-height: 90vh; overflow: auto; border-radius: 16px; box-shadow: 0 18px 60px rgba(23, 25, 30, .18); display: flex; flex-direction: column; animation: rc-in .16s ease-out; }
+@keyframes rc-in { from { opacity: 0; transform: translateY(6px) scale(.99); } to { opacity: 1; transform: none; } }
+.rc-h { display: flex; align-items: center; gap: 14px; padding: 20px 22px; border-bottom: 1px solid var(--line); }
+.rc-ic { width: 46px; height: 46px; border-radius: 12px; background: #FDECEC; color: #C8202F; display: grid; place-items: center; flex: none; }
+.rc-ic svg { width: 24px; height: 24px; }
+.rc-ht { flex: 1; min-width: 0; }
+.rc-ht h2 { margin: 2px 0 0; font-size: 20px; letter-spacing: -.2px; }
+.rc-pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 650; background: var(--soft, #F1F2F4); color: var(--muted); white-space: nowrap; }
+.rc-pill.good { background: #E6F5EE; color: #1E7A4F; }
+.rc-pill svg { width: 16px; height: 16px; }
+.rc-b { padding: 24px 22px 22px; }
+.rc-amt { display: flex; align-items: center; gap: 10px; }
+.rc-amt > b { font-size: 34px; font-weight: 750; letter-spacing: -.8px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.rc-copy { border: 0; background: none; color: var(--muted); padding: 4px; border-radius: 6px; cursor: pointer; display: grid; place-items: center; }
+.rc-copy:hover { background: var(--soft, #F1F2F4); color: var(--text); }
+.rc-copy svg { width: 18px; height: 18px; }
+.rc-edit { margin-left: auto; }
+.rc-edit .btn { height: 40px; padding: 0 16px; font-size: 14px; }
+.rc-words { margin: 8px 0 0; color: var(--muted); font-size: 13.5px; }
+.rc-f { border-top: 1px solid var(--line); background: #FAFAFB; border-radius: 0 0 16px 16px; }
+.rc-fh { width: 100%; display: flex; align-items: center; gap: 12px; padding: 16px 22px; border: 0; background: none; cursor: pointer; text-align: left; color: var(--text); font: inherit; font-size: 13.5px; }
+.rc-fh > span { flex: 1; }
+.rc-fh small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.rc-fi { width: 20px; height: 20px; color: var(--muted); flex: none; }
+.rc-chev { width: 18px; height: 18px; color: var(--muted); transition: transform .15s; }
+.rc-chev.up { transform: rotate(180deg); }
+.rc-hist { list-style: none; margin: 0; padding: 0 22px 16px 54px; font-size: 13px; }
+.rc-hist li { padding: 6px 0; border-top: 1px solid var(--line); }
+.rc-hist small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+[data-theme=dark] .rc-f { background: #1E1E1E; }
+[data-theme=dark] .rc-ic { background: #3A1C1F; color: #FF8A93; }
+[data-theme=dark] .rc-pill.good { background: #18352A; color: #6FD3A0; }

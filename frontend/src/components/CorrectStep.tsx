@@ -58,7 +58,7 @@ export function showValue(key: string, v: unknown): string {
 export const fieldLabel = (key: string) => LABEL[key]?.label ?? key;
 
 /** Admin-only: change values on a finished step, with a reason. Every change is logged. */
-export function CorrectStep({ tender, step, onDone }: { tender: Tender; step: number; onDone: () => void }) {
+export function CorrectStep({ tender, step, onDone, buttonClass = 'btn sm' }: { tender: Tender; step: number; onDone: () => void; buttonClass?: string }) {
   const fields = FIELDS[step] ?? [];
   const initial = Object.fromEntries(fields.map((f) => [f.key, toInput(f, currentValue(tender, f.key))]));
   const [open, setOpen] = useState(false);
@@ -99,7 +99,7 @@ export function CorrectStep({ tender, step, onDone }: { tender: Tender; step: nu
   }
 
   const button = (
-    <button type="button" className="btn sm" onClick={() => setOpen(true)}>
+    <button type="button" className={buttonClass} onClick={() => setOpen(true)}>
       <IconPencil className="i" stroke={1.8} /> Edit
     </button>
   );
