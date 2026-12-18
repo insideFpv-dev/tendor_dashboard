@@ -10,7 +10,7 @@ import { DocList, DocUploader } from './Documents';
 import { Margin } from './Margin';
 import { CompanyDocsOnBid, usePerItem } from './TenderExtras';
 import { PeoplePicker } from './PeoplePicker';
-import { announceSaved, Choice, Field, Footer, ofRole, useEmployees, useStep } from './ui';
+import { announceSaved, Choice, stepDone, Field, Footer, ofRole, useEmployees, useStep } from './ui';
 
 type Props = { tender: Tender; onDone: () => void };
 
@@ -302,6 +302,7 @@ export function TecTeamForm({ tender, onDone, sales, tech }: Props & { sales: bo
       }
       if (tech) await api(`/tenders/${tender.id}/tec-tech`, { method: 'POST', body: { techAttendeeIds: techIds, otherTechAttendees: techOthers } });
       announceSaved('TEC team saved');
+      stepDone();
       onDone();
     } catch (e) {
       setError((e as Error).message);

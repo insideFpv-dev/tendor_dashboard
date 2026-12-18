@@ -44,6 +44,11 @@ export function announceSaved(message: string) {
 }
 
 /** POST a step and reload, keeping the error to show. */
+/** A step's form was saved: the step drawer closes itself (the activity list shows it as done). */
+export function stepDone() {
+  window.dispatchEvent(new CustomEvent('step-done'));
+}
+
 export function useStep(tenderId: string, onDone: () => void) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -53,6 +58,7 @@ export function useStep(tenderId: string, onDone: () => void) {
     try {
       await api(`/tenders/${tenderId}/${path}`, { method: 'POST', body });
       announceSaved(SAVED[path] ?? 'Saved');
+      stepDone();
       onDone();
     } catch (e) {
       setError((e as Error).message);

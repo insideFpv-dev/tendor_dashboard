@@ -674,10 +674,13 @@ function StepDrawer({ t, id, reload, canSee, onClose }: { t: Tender; id: DrawerI
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', esc);
+    // Saved: close the drawer (the "Saved" message stays on screen; the activity list shows the new status)
+    const done = () => onClose();
+    window.addEventListener('step-done', done);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     closeRef.current?.focus();
-    return () => { window.removeEventListener('keydown', esc); document.body.style.overflow = prev; };
+    return () => { window.removeEventListener('keydown', esc); window.removeEventListener('step-done', done); document.body.style.overflow = prev; };
   }, [onClose]);
   const s = typeof id === 'number' ? t.steps[id - 1] : undefined;
   const phase = typeof id === 'number' ? PHASES.find((x) => x.steps.includes(id)) : PHASES[1];
