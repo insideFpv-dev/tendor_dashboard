@@ -1,6 +1,6 @@
 'use client';
 
-import { IconAlertTriangle, IconChevronDown, IconCircleCheck, IconCircleX, IconCopy, IconHistory, IconNote, IconPencil, IconPlus, IconX } from '@tabler/icons-react';
+import { IconAlertTriangle, IconChevronDown, IconCircleCheck, IconCircleX, IconCopy, IconFileText, IconHistory, IconMapPin, IconNote, IconPencil, IconPlus, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -833,58 +833,105 @@ function CalBadge({ badge }: { badge: 'minus' | 'check' | 'cross' | 'dot' }) {
   );
 }
 
-/** Step 5 once recorded: what was decided, as one card, with the Change button in its header. */
-function PrebidRecord({ t, change }: { t: Tender; change: React.ReactNode }) {
+/** Step 5 once recorded: the decision, date and place, who attends, the MOM, and who recorded it. */
+function PrebidRecord({ t, change, momEdit, reload }: { t: Tender; change: React.ReactNode; momEdit: boolean; reload: () => void }) {
   const s = t.steps[4];
+  const [hist, setHist] = useState(false);
   const kind = t.prebidHeld === false ? 'none' : t.prebidAttending === true ? 'yes' : t.prebidAttending === false ? 'no' : 'open';
-  const when = t.prebidDateTime ? `${fmtDateTime(t.prebidDateTime)}${t.prebidVenue ? ` · ${t.prebidVenue}` : ''}` : '';
-  const look = {
-    none: { title: 'No Meeting for This Bid', sub: 'No action required from Sales.', badge: 'minus' },
-    yes: { title: 'We Are Attending', sub: when || 'Date not set', badge: 'check' },
-    no: { title: 'Not Attending', sub: when, badge: 'cross' },
-    open: { title: 'Pre-Bid Meeting', sub: when || 'Attendance not recorded yet', badge: 'dot' },
-  }[kind] as { title: string; sub: string; badge: 'minus' | 'check' | 'cross' | 'dot' };
+  const title = { none: 'No Meeting for This Bid', yes: 'We Are Attending', no: 'Not Attending', open: 'Pre-Bid Meeting' }[kind];
+  const at = t.prebidDateTime ? new Date(t.prebidDateTime) : null;
+  const month = at ? at.toLocaleString('en-IN', { month: 'short', timeZone: 'Asia/Kolkata' }).toUpperCase() : '';
+  const day = at ? at.toLocaleString('en-IN', { day: 'numeric', timeZone: 'Asia/Kolkata' }) : '';
+  const people = [...t.prebidAttendees.map((a) => a.user.name), ...(t.prebidOtherAttendees ?? [])];
+  const mom = t.documents.filter((d) => d.type === 'PREBID_MOM');
+  const changes = (t.stepLogs ?? []).filter((l) => l.step === 5);
   return (
-    <div className="card pb-rec">
-      <div className="pb-rec-h">
-        <CalBadge badge={look.badge} />
-        <div className="pb-rec-t"><b>{look.title}</b>{look.sub && <small>{look.sub}</small>}</div>
-        {change}
+    <div className="card pbx">
+      <div className="pbx-top">
+        {kind === 'none' || !at ? <CalBadge badge={kind === 'none' ? 'minus' : 'dot'} /> : (
+          <div className={`pbx-date ${kind}`} aria-hidden="true"><small>{month}</small><b>{day}</b></div>
+        )}
+        <div className="pbx-main">
+          <b>{title}</b>
+          {kind === 'none' ? <small>No action required from Sales.</small> : (
+            <small>
+              {at ? fmtDateTime(t.prebidDateTime) : 'Date not set'}
+              {t.prebidVenue && <><span className="pbx-sep" /><IconMapPin size={15} stroke={1.7} />{t.prebidVenue}</>}
+            </small>
+          )}
+        </div>
+        {kind === 'yes' && (
+          <div className="pbx-who">
+            <small>{people.length === 1 ? 'Sales Attendee' : 'Sales Attendees'}</small>
+            <div>{people.length ? people.map((n) => <span key={n} className="pbx-person"><Av name={n} />{n}</span>) : '—'}</div>
+          </div>
+        )}
+        {kind === 'no' && t.prebidSkipReason && (
+          <div className="pbx-who"><small>Reason</small><div className="pbx-reason">{t.prebidSkipReason}</div></div>
+        )}
+        <div className="pbx-act">{change}</div>
       </div>
-      {(kind === 'yes' || kind === 'no') && (
-        <dl className="facts pb-rec-b">
-          {kind === 'yes' && <Fact t="Who Attends" v={names(t.prebidAttendees, t.prebidOtherAttendees) || '—'} />}
-          {kind === 'no' && <Fact t="Reason" v={t.prebidSkipReason} />}
-        </dl>
-      )}
-      {s?.done && <div className="pb-rec-f">Recorded by <b>{s.done.by}</b> · {fmtDateTime(s.done.at)}</div>}
+
+      {kind === 'yes' && <PrebidMom t={t} editable={momEdit} reload={reload} files={mom.length > 0 ? <DocList tender={t} docs={mom} canRemove={momEdit} onChanged={reload} /> : null} />}
+
+      <div className="pbx-foot">
+        <button type="button" className="pbx-fh" onClick={() => setHist(!hist)} aria-expanded={hist}>
+          <IconHistory size={18} stroke={1.7} aria-hidden="true" />
+          <span>{s?.done ? <>Recorded by <b>{s.done.by}</b> · {fmtDateTime(s.done.at)}</> : 'Not finished yet'}</span>
+          <em>Activity</em><IconChevronDown className={`rc-chev${hist ? ' up' : ''}`} stroke={1.8} aria-hidden="true" />
+        </button>
+        {hist && (
+          <ul className="rc-hist">
+            {changes.length ? changes.map((l) => (
+              <li key={l.id}>
+                <b>{fieldLabel(l.field ?? '')}</b>: <s className="muted">{showValue(l.field ?? '', l.oldValue)}</s> → <b>{showValue(l.field ?? '', l.newValue)}</b>
+                <small>{l.byUser.name} · {fmtShort(l.at)}{l.reason ? ` · “${l.reason}”` : ''}</small>
+              </li>
+            )) : <li className="muted">No changes since it was recorded.</li>}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }
 
-/** Step 5: the minutes of the pre-bid meeting, typed in (can be added or changed after the meeting). */
-function MomText({ t, editable, reload }: { t: Tender; editable: boolean; reload: () => void }) {
+/** The MOM section of the Pre-Bid card: the minutes in a grey box, with Edit MOM. */
+function PrebidMom({ t, editable, reload, files }: { t: Tender; editable: boolean; reload: () => void; files: React.ReactNode }) {
   const saved = t.prebidMinutes ?? '';
+  const [editing, setEditing] = useState(!saved && editable);
   const [text, setText] = useState(saved);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  if (!editable) return saved ? <p className="mom-text">{saved}</p> : <p className="muted" style={{ margin: 0 }}>Not filled yet.</p>;
   async function save() {
     setBusy(true); setError('');
     try {
       await api(`/tenders/${t.id}/prebid-minutes`, { method: 'PUT', body: { minutes: text } });
       announceSaved('MOM Saved');
+      setEditing(false);
       reload();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
+  const missing = !saved.trim() && !files;
   return (
-    <div className="mom-edit">
-      <textarea rows={5} value={text} maxLength={10000} onChange={(e) => setText(e.target.value)} aria-label="Minutes of the pre-bid meeting"
-        placeholder="What was discussed and agreed at the pre-bid: clarifications, changes, points to follow up…" />
-      <div className="row" style={{ justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
-        {error && <span className="hint" style={{ color: 'var(--bad)', marginRight: 'auto' }}>{error}</span>}
-        <button type="button" className="btn pri sm" disabled={busy || text.trim() === saved.trim()} onClick={save}>{busy ? 'Saving…' : 'Save MOM'}</button>
+    <div className="pbx-mom">
+      <div className="pbx-mom-h">
+        <IconFileText size={20} stroke={1.7} className="pbx-mom-i" aria-hidden="true" />
+        <b>Minutes of the Meeting (MOM){missing && <span className="req-star">*</span>}</b>
+        {editable && !editing && <button type="button" className="btn sm pbx-outline" onClick={() => { setText(saved); setEditing(true); }}><IconPencil className="i" stroke={1.8} /> {saved ? 'Edit MOM' : 'Add MOM'}</button>}
       </div>
+      {editing ? (
+        <div className="mom-edit">
+          <textarea rows={5} value={text} maxLength={10000} onChange={(e) => setText(e.target.value)} aria-label="Minutes of the pre-bid meeting"
+            placeholder="What was discussed and agreed at the pre-bid: clarifications, changes, points to follow up…" />
+          <div className="row" style={{ justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
+            {error && <span className="hint" style={{ color: 'var(--bad)', marginRight: 'auto' }}>{error}</span>}
+            {saved && <button type="button" className="btn ghost sm" onClick={() => { setEditing(false); setError(''); }}>Cancel</button>}
+            <button type="button" className="btn pri sm" disabled={busy || !text.trim() || text.trim() === saved.trim()} onClick={save}>{busy ? 'Saving…' : 'Save MOM'}</button>
+          </div>
+        </div>
+      ) : saved ? <div className="pbx-mom-text">{saved}</div>
+        : <div className="pbx-mom-text muted">{missing ? 'Not filled yet. The pre-bid step finishes once the MOM is in.' : 'See the attached file.'}</div>}
+      {files && <div style={{ marginTop: 10 }}>{files}</div>}
     </div>
   );
 }
@@ -989,26 +1036,11 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
         );
       })() : <Waiting t={t} n={4} who="Sales" />;
     case 5: {
-      const body = (
-        <Editable canEdit={prebidChangeable(t, can)} hasValue={t.prebidHeld != null || t.prebidAttending != null}
-          form={<PrebidForm tender={t} onDone={reload} />}
-          summary={(change) => <PrebidRecord t={t} change={change} />} />
-      );
-      const mom = t.documents.filter((d) => d.type === 'PREBID_MOM');
       const momEdit = open && t.currentStep <= 9 && can('prebid.edit');
-      const hasMom = mom.length > 0 || !!t.prebidMinutes?.trim();
       return (
-        <>
-          {body}
-          {t.prebidAttending === true && (
-            <div className={`subcard hl-sec${hasMom ? ' ok' : ' warn'}`}>
-              <h3 className="sub">Minutes of the Meeting (MOM)<span className="req-star">*</span></h3>
-              <p className="hint" style={{ margin: '0 0 8px' }}>{hasMom ? 'In. The pre-bid step is done.' : 'Fill in after the meeting: the pre-bid step finishes once the MOM is in.'}</p>
-              <MomText t={t} editable={momEdit} reload={reload} />
-              {mom.length > 0 && <div style={{ marginTop: 10 }}><DocList tender={t} docs={mom} canRemove={momEdit} onChanged={reload} /></div>}
-            </div>
-          )}
-        </>
+        <Editable canEdit={prebidChangeable(t, can)} hasValue={t.prebidHeld != null || t.prebidAttending != null} changeClass="btn pri"
+          form={<PrebidForm tender={t} onDone={reload} />}
+          summary={(change) => <PrebidRecord t={t} change={change} momEdit={momEdit} reload={reload} />} />
       );
     }
     case 6: {
@@ -1179,7 +1211,7 @@ function Waiting({ t, n, who }: { t: Tender; n: number; who: string }) {
 }
 
 /** Shows the form when it's this user's turn; otherwise what was entered. "Change" reopens an editable form. */
-function Editable(props: { canEdit: boolean; form: React.ReactNode; summary: React.ReactNode | ((change: React.ReactNode) => React.ReactNode); hasValue: boolean; changeLabel?: string }) {
+function Editable(props: { canEdit: boolean; form: React.ReactNode; summary: React.ReactNode | ((change: React.ReactNode) => React.ReactNode); hasValue: boolean; changeLabel?: string; changeClass?: string }) {
   const [editing, setEditing] = useState(false);
   // Close the "Change" form once it's saved (the summary above shows the new values)
   useEffect(() => {
@@ -1190,7 +1222,7 @@ function Editable(props: { canEdit: boolean; form: React.ReactNode; summary: Rea
   // First entry: the form in place. Changing what is saved: a pop-up over the step, the saved values stay visible
   if (props.canEdit && !props.hasValue) return <>{props.form}</>;
   const changeBtn = props.canEdit && props.hasValue
-    ? <button type="button" className="btn sm" onClick={() => setEditing(true)}><IconPencil className="i" stroke={1.8} /> {props.changeLabel ?? 'Change'}</button> : null;
+    ? <button type="button" className={props.changeClass ?? 'btn sm'} onClick={() => setEditing(true)}><IconPencil className="i" stroke={1.8} /> {props.changeLabel ?? 'Change'}</button> : null;
   // A summary that places the Change button itself (inside its card)
   if (typeof props.summary === 'function') {
     return (
