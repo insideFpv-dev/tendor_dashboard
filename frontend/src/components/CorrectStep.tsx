@@ -67,12 +67,12 @@ export function CorrectStep({ tender, step, onDone, buttonClass = 'btn sm' }: { 
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  // Bid details: "No pre-bid meeting" (hides the pre-bid date and venue)
-  const hasPrebidToggle = step === 1;
+  // Bid details and Pre-Bid: "No pre-bid meeting" (hides the pre-bid date, venue and reason)
+  const hasPrebidToggle = step === 1 || step === 5;
   const initialNoPre = tender.prebidHeld === false;
   const [noPre, setNoPre] = useState(initialNoPre);
   const toggled = hasPrebidToggle && noPre !== initialNoPre;
-  const hidden = (k: string) => hasPrebidToggle && noPre && (k === 'prebidDateTime' || k === 'prebidVenue');
+  const hidden = (k: string) => hasPrebidToggle && noPre && (k === 'prebidDateTime' || k === 'prebidVenue' || k === 'prebidSkipReason');
 
   const changed = fields.filter((f) => !hidden(f.key) && values[f.key] !== initial[f.key]);
   const count = changed.length + (toggled ? 1 : 0);

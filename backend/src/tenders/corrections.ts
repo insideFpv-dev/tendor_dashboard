@@ -10,7 +10,7 @@ export const CORRECTABLE: Record<number, string[]> = {
       'epbgDuration', 'customerName', 'customerAddress', 'prebidDateTime', 'prebidVenue', 'offerValidityDays', 'deliveryDays', 'prebidHeld'],
   3: ['costPrice'],
   4: ['quotedPrice'],
-  5: ['prebidDateTime', 'prebidVenue', 'prebidSkipReason'],
+  5: ['prebidDateTime', 'prebidVenue', 'prebidSkipReason', 'prebidHeld'],
   6: ['tecDateTime', 'tecDateTo', 'tecVenue'],
   8: ['disqualifyReason'],
 };

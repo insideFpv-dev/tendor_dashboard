@@ -655,7 +655,10 @@ export class TendersService {
     const noPrebid = changes.noPrebid as boolean | undefined;
     delete changes.noPrebid;
     if (noPrebid === true) Object.assign(changes, { prebidHeld: false, prebidDateTime: null, prebidVenue: null });
+    if (noPrebid === true && dto.step === 5) changes.prebidSkipReason = null;
     if (noPrebid === false && t.prebidHeld === false) changes.prebidHeld = null;
+    // A pre-bid date or place entered on a bid marked "no pre-bid": the pre-bid is on again
+    if (noPrebid !== true && t.prebidHeld === false && (changes.prebidDateTime || changes.prebidVenue)) changes.prebidHeld = null;
     let plan: ReturnType<typeof planCorrection>;
     try {
       plan = planCorrection(dto.step, {
