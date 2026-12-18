@@ -195,7 +195,13 @@ export default function TenderPage() {
       </nav>
 
       {phase && <PhasePane t={t} reload={reload} phase={phase} canSee={canSee} onOpen={setDrawer} />}
-      {tab === 'docs' && <div className="bp-pane"><DocsTab t={t} reload={reload} /></div>}
+      {tab === 'docs' && <div className="bp-pane">
+        {(() => {
+          const cur = (t.state === 'OPEN' || isWon(t.state)) ? t.steps.find((s) => s.status === 'now' && canSee(s.n)) : undefined;
+          return <NextBanner t={t} now={cur} blocked={cur ? t.next.blocked : null} canAct={(n) => (STEP_EDIT[n] ?? []).some(can)} onOpen={setDrawer} />;
+        })()}
+        <DocsTab t={t} reload={reload} />
+      </div>}
 
       {can('act_correct.view') && !!t.stepLogs?.length && <Corrections t={t} />}
       {!!t.activityLogs?.length && <div className="bp-activity"><Activity logs={t.activityLogs!.slice(0, 5)} /></div>}
@@ -538,6 +544,29 @@ function rowNote(t: Tender, s: StepRow): string {
   }
 }
 
+/** The Next Action banner. The bid's current step shows on every tab (Documents too). */
+function NextBanner({ t, now, blocked, needOrder, canAct, onOpen, onAddOrder }: {
+  t: Tender; now: StepRow | undefined; blocked: string | null | undefined; needOrder?: boolean;
+  canAct: (n: number) => boolean; onOpen: (id: DrawerId) => void; onAddOrder?: () => void;
+}) {
+  if (!now && !needOrder) return null;
+  const order = t.supplyOrder;
+  const isOrderStep = !!now && now.n >= 11;
+  return (
+    <div className={`bp-next${now && blocked ? ' blocked' : ''}`}>
+      <span className="bp-ni" aria-hidden="true">{now && blocked ? '!' : '→'}</span>
+      <div className="bp-nt">
+        <small>Next Action</small>
+        <b>{now ? (ROW_TITLE[now.n] ?? now.title) : 'Supply Order'}</b>
+        <span>{now ? (blocked ?? now.who) : 'Sales · enter the buyer’s supply order'}</span>
+      </div>
+      {now && !isOrderStep && <button type="button" className="btn pri" onClick={() => onOpen(now.n)}>{canAct(now.n) ? 'Open' : 'View'}<Arr /></button>}
+      {isOrderStep && order && <Link className="btn pri" href={`/orders/${order.id}`}>Open Order<Arr /></Link>}
+      {needOrder && !order && onAddOrder && <button type="button" className="btn pri" onClick={onAddOrder}>Enter Supply Order<Arr /></button>}
+    </div>
+  );
+}
+
 function PhasePane({ t, reload, phase, canSee, onOpen }: {
   t: Tender; reload: () => void; phase: (typeof PHASES)[number]; canSee: (n: number) => boolean; onOpen: (id: DrawerId) => void;
 }) {
@@ -550,8 +579,9 @@ function PhasePane({ t, reload, phase, canSee, onOpen }: {
   const canAct = (n: number) => (STEP_EDIT[n] ?? []).some(can);
   const order = t.supplyOrder;
   const orderStep = phase.id === 'order' || phase.id === 'money';
-  // Next action for THIS tab: the current step if it is here, else the first open step here the user can do
-  const cur0 = live ? rows.find((s) => s.status === 'now') : undefined;
+  // Next action: the bid's current step wherever it is (shown on every tab);
+  // with none, the first open step on this tab that the user can do
+  const cur0 = live ? t.steps.find((s) => s.status === 'now' && canSee(s.n)) : undefined;
   const now = cur0 ?? (live ? rows.find((s) => s.status === 'todo' && canAct(s.n)) : undefined);
   const blocked = cur0 ? t.next.blocked : null;
   const needOrder = phase.id === 'order' && isWon(t.state) && !order && can('supply_orders.edit');
@@ -619,19 +649,7 @@ function PhasePane({ t, reload, phase, canSee, onOpen }: {
 
   return (
     <div className="bp-pane">
-      {(now || needOrder) && (
-        <div className={`bp-next${now && blocked ? ' blocked' : ''}`}>
-          <span className="bp-ni" aria-hidden="true">{now && blocked ? '!' : '→'}</span>
-          <div className="bp-nt">
-            <small>Next Action</small>
-            <b>{now ? (ROW_TITLE[now.n] ?? now.title) : 'Supply Order'}</b>
-            <span>{now ? (blocked ?? now.who) : 'Sales · enter the buyer’s supply order'}</span>
-          </div>
-          {now && !orderStep && <button type="button" className="btn pri" onClick={() => onOpen(now.n)}>{canAct(now.n) ? 'Open' : 'View'}<Arr /></button>}
-          {orderStep && order && <Link className="btn pri" href={`/orders/${order.id}`}>Open Order<Arr /></Link>}
-          {needOrder && <button type="button" className="btn pri" onClick={() => setAdding(true)}>Enter Supply Order<Arr /></button>}
-        </div>
-      )}
+      <NextBanner t={t} now={now} blocked={blocked} needOrder={needOrder} canAct={canAct} onOpen={onOpen} onAddOrder={() => setAdding(true)} />
 
       {phase.id === 'eval' ? (
         <div className="bp-ev">
