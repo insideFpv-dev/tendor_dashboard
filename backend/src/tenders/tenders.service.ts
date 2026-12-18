@@ -650,7 +650,12 @@ export class TendersService {
     if (!user.permissions.includes(P.actCorrect.view)) throw new ForbiddenException('Correcting a finished step needs the "Correct a finished step" permission');
     const t = await this.prisma.tender.findUnique({ where: { id } });
     if (!t) throw new NotFoundException();
-    const changes = Object.fromEntries(Object.entries(dto.changes ?? {}).filter(([, v]) => v !== undefined));
+    const changes: Record<string, unknown> = Object.fromEntries(Object.entries(dto.changes ?? {}).filter(([, v]) => v !== undefined));
+    // Bid details: "No pre-bid meeting" ticked or unticked
+    const noPrebid = changes.noPrebid as boolean | undefined;
+    delete changes.noPrebid;
+    if (noPrebid === true) Object.assign(changes, { prebidHeld: false, prebidDateTime: null, prebidVenue: null });
+    if (noPrebid === false && t.prebidHeld === false) changes.prebidHeld = null;
     let plan: ReturnType<typeof planCorrection>;
     try {
       plan = planCorrection(dto.step, {
@@ -666,6 +671,7 @@ export class TendersService {
 
     const data: Record<string, unknown> = {};
     for (const { field, newValue } of plan) data[field] = DATE_FIELDS.includes(field) && newValue ? new Date(newValue as string) : newValue;
+    if (noPrebid === true) data.prebidAttending = null;
     await this.prisma.$transaction([
       this.prisma.tender.update({ where: { id }, data: data as Prisma.TenderUpdateInput }),
       this.prisma.tenderStepLog.createMany({

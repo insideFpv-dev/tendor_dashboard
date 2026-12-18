@@ -1,7 +1,7 @@
 'use client';
 
 import { IconPencil } from '@tabler/icons-react';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { DateTime24, Dialog } from '@/components/ui';
 import { api } from '@/lib/api';
 import { fmtDate, fmtDateTime, fromIstInput, toIstInput } from '@/lib/ist';
@@ -33,7 +33,7 @@ const FIELDS: Record<number, FieldDef[]> = {
   6: [{ key: 'tecDateTime', label: 'TEC From', kind: 'date' }, { key: 'tecDateTo', label: 'TEC To', kind: 'date' }, { key: 'tecVenue', label: 'TEC Place', kind: 'place' }],
   8: [{ key: 'disqualifyReason', label: 'Reason We Were Not Qualified', kind: 'text' }],
 };
-const LABEL = Object.fromEntries(Object.values(FIELDS).flat().map((f) => [f.key, f]));
+const LABEL: Record<string, FieldDef> = { ...Object.fromEntries(Object.values(FIELDS).flat().map((f) => [f.key, f])), prebidHeld: { key: 'prebidHeld', label: 'Pre-Bid Meeting', kind: 'text' } };
 
 export const canCorrectStep = (step: number) => !!FIELDS[step];
 
@@ -48,6 +48,7 @@ const check = (f: FieldDef, v: string) =>
 
 /** How a logged old/new value is shown. */
 export function showValue(key: string, v: unknown): string {
+  if (key === 'prebidHeld') return v === false ? 'No Pre-Bid' : 'Pre-Bid Held';
   if (v == null || v === '') return '—';
   const f = LABEL[key];
   if (f?.kind === 'money') return inr(v as string);
@@ -66,14 +67,22 @@ export function CorrectStep({ tender, step, onDone, buttonClass = 'btn sm' }: { 
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Bid details: "No pre-bid meeting" (hides the pre-bid date and venue)
+  const hasPrebidToggle = step === 1;
+  const initialNoPre = tender.prebidHeld === false;
+  const [noPre, setNoPre] = useState(initialNoPre);
+  const toggled = hasPrebidToggle && noPre !== initialNoPre;
+  const hidden = (k: string) => hasPrebidToggle && noPre && (k === 'prebidDateTime' || k === 'prebidVenue');
 
-  const changed = fields.filter((f) => values[f.key] !== initial[f.key]);
+  const changed = fields.filter((f) => !hidden(f.key) && values[f.key] !== initial[f.key]);
+  const count = changed.length + (toggled ? 1 : 0);
   const problems = changed.map((f) => check(f, values[f.key] ?? '')).filter(Boolean);
-  useUnsavedPrompt(open && (changed.length > 0 || !!reason.trim()));
+  useUnsavedPrompt(open && (count > 0 || !!reason.trim()));
 
   function close() {
-    if (!okToDiscard(changed.length > 0 || !!reason.trim())) return;
+    if (!okToDiscard(count > 0 || !!reason.trim())) return;
     setValues(initial);
+    setNoPre(initialNoPre);
     setReason('');
     setError('');
     setOpen(false);
@@ -82,10 +91,11 @@ export function CorrectStep({ tender, step, onDone, buttonClass = 'btn sm' }: { 
   async function save() {
     setBusy(true);
     setError('');
-    const changes = Object.fromEntries(changed.map((f) => {
+    const changes: Record<string, unknown> = Object.fromEntries(changed.map((f) => {
       const v = values[f.key] ?? '';
       return [f.key, f.kind === 'date' || f.kind === 'datetime-local' ? fromIstInput(v) : f.kind === 'money' || f.kind === 'number' ? Number(v) : v.trim()];
     }));
+    if (toggled) changes.noPrebid = noPre;
     try {
       await api(`/tenders/${tender.id}/correct`, { method: 'PATCH', body: { step, changes, reason } });
       setOpen(false);
@@ -113,10 +123,19 @@ export function CorrectStep({ tender, step, onDone, buttonClass = 'btn sm' }: { 
       <p className="hint" style={{ margin: '-4px 0 14px' }}>Admin only. The old and new values and your reason are kept in the log.</p>
       <div className="form">
         {fields.map((f) => {
+          const toggle = hasPrebidToggle && f.key === 'prebidDateTime' ? (
+            <div key="no-prebid" className="field full">
+              <label className={`pb-toggle${noPre ? ' on' : ''}`}>
+                <input type="checkbox" checked={noPre} onChange={(e) => setNoPre(e.target.checked)} />
+                <span><b>No Pre-Bid Meeting for This Bid</b><small>{noPre ? 'Pre-bid is recorded as not held; no date or venue needed.' : 'Tick if the bid has no pre-bid; otherwise enter its date and venue.'}</small></span>
+              </label>
+            </div>
+          ) : null;
+          if (hidden(f.key)) return toggle;
           const err = values[f.key] !== initial[f.key] ? check(f, values[f.key] ?? '') : '';
           const type = f.kind === 'money' || f.kind === 'number' ? 'number' : f.kind === 'date' || f.kind === 'datetime-local' ? f.kind : f.kind === 'tel' ? 'tel' : 'text';
           return (
-            <div key={f.key} className={`field ${err ? 'bad' : ''}`}>
+            <Fragment key={f.key}>{toggle}<div className={`field ${err ? 'bad' : ''}`}>
               <label htmlFor={`c-${f.key}`}>{f.label}</label>
               {type === 'datetime-local' ? (
                 <DateTime24 id={`c-${f.key}`} value={values[f.key] ?? ''} invalid={!!err} onChange={(v) => setValues({ ...values, [f.key]: v })} />
@@ -125,7 +144,7 @@ export function CorrectStep({ tender, step, onDone, buttonClass = 'btn sm' }: { 
                   onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
               )}
               {err && <span className="err">{err}</span>}
-            </div>
+            </div></Fragment>
           );
         })}
         <div className="field full">
@@ -136,8 +155,8 @@ export function CorrectStep({ tender, step, onDone, buttonClass = 'btn sm' }: { 
       {error && <div className="alert bad" role="alert" style={{ marginTop: 12 }}>Error: {error}</div>}
       <div className="row" style={{ justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
         <button type="button" className="btn" onClick={close}>Cancel</button>
-        <button type="button" className="btn pri" disabled={busy || !changed.length || !!problems.length || !reason.trim()} onClick={save}>
-          {busy && <span className="spin" />} Save correction{changed.length > 1 ? `s (${changed.length})` : ''}
+        <button type="button" className="btn pri" disabled={busy || !count || !!problems.length || !reason.trim()} onClick={save}>
+          {busy && <span className="spin" />} Save correction{count > 1 ? `s (${count})` : ''}
         </button>
       </div>
     </div>
