@@ -766,11 +766,9 @@ function rupeesInWords(value: number): string {
 
 /** Step 3 once recorded (inside the drawer): the amount, in words, and who recorded it with any later changes. */
 function CostRecord({ t }: { t: Tender }) {
-  const [hist, setHist] = useState(false);
   const [copied, setCopied] = useState(false);
   const s = t.steps[2];
   const amount = Number(t.costPrice);
-  const changes = (t.stepLogs ?? []).filter((l) => l.step === 3);
   const copy = () => {
     void navigator.clipboard?.writeText(String(amount)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => undefined);
   };
@@ -788,21 +786,7 @@ function CostRecord({ t }: { t: Tender }) {
       </div>
       {s?.done && (
         <div className="rc-f">
-          <button type="button" className="rc-fh" onClick={() => setHist(!hist)} aria-expanded={hist}>
-            <IconHistory className="rc-fi" stroke={1.7} aria-hidden="true" />
-            <span><span className="muted">Recorded by </span><b>{s.done.by}</b><small>{fmtDateTime(s.done.at)}</small></span>
-            <IconChevronDown className={`rc-chev${hist ? ' up' : ''}`} stroke={1.8} aria-hidden="true" />
-          </button>
-          {hist && (
-            <ul className="rc-hist">
-              {changes.length ? changes.map((l) => (
-                <li key={l.id}>
-                  <s className="muted">{showValue(l.field ?? '', l.oldValue)}</s> → <b>{showValue(l.field ?? '', l.newValue)}</b>
-                  <small>{l.byUser.name} · {fmtShort(l.at)}{l.reason ? ` · “${l.reason}”` : ''}</small>
-                </li>
-              )) : <li className="muted">No changes since it was recorded.</li>}
-            </ul>
-          )}
+          <div className="rc-fh"><IconHistory className="rc-fi" stroke={1.7} aria-hidden="true" /><span><span className="muted">Recorded by </span><b>{s.done.by}</b><small>{fmtDateTime(s.done.at)}</small></span></div>
         </div>
       )}
     </div>
