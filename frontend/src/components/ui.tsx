@@ -114,7 +114,7 @@ export function Footer(props: { error: string; busy: boolean; disabled?: boolean
         // In the drawer header: the button, and under it what is still missing (amber while it can't be pressed)
         <div className="dh-foot">
           {buttons}
-          {props.note && <span className={`dh-note${props.disabled ? ' warn' : ''}`} title={props.note}>{props.note}</span>}
+          {props.note && <span className={`dh-note${props.disabled ? ' warn' : ''}`} title={typeof props.note === 'string' ? props.note : undefined}>{props.note}</span>}
         </div>,
         slot,
       ) : (
