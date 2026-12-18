@@ -1734,9 +1734,12 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .chip.tone-warn[aria-pressed=true] { background: #C47A16; border-color: #C47A16; color: #fff; }
 .fs-metrics label .fs-edit { float: right; margin: -6px -8px 0 0; padding: 2px 8px; font-size: 12px; }
 
-/* A form's button once everything is filled in: brand accent (same as Next Action) with a short pulse.
-   Not green: green means done / submitted. */
-.btn.pri.ready { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); animation: ready-pulse 1.4s ease-out 2; }
-.btn.pri.ready:hover { background: color-mix(in srgb, var(--accent) 85%, #000); }
-@keyframes ready-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+/* A form's button once everything is filled in: same button, with an accent ring that pulses twice.
+   The fill stays as it is (green would read as submitted). */
+.btn.pri.ready { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); animation: ready-ring 1.4s ease-out 2; }
+@keyframes ready-ring {
+  0% { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+  50% { box-shadow: 0 0 0 2px var(--surface), 0 0 0 8px color-mix(in srgb, var(--accent) 25%, transparent); }
+  100% { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+}
 @media (prefers-reduced-motion: reduce) { .btn.pri.ready { animation: none; } }
