@@ -1,6 +1,6 @@
 'use client';
 
-import { IconBrandGoogleDrive, IconFolder, IconLink, IconListCheck, IconLock, IconPlus, IconRefresh, IconShieldCheck, IconTag, IconTrash, IconX } from '@tabler/icons-react';
+import { IconFolder, IconLink, IconListCheck, IconLock, IconPlus, IconRefresh, IconShieldCheck, IconTag, IconTrash, IconX } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { fmtRange, fromIstInput, toIstInput } from '@/lib/ist';
@@ -154,7 +154,7 @@ function DriveFolder({ tender, onDone }: { tender: Tender; onDone: () => void })
 
   return (
     <div className="apx-drive">
-      <div className="apx-drive-h"><IconBrandGoogleDrive className="apx-gd" stroke={1.6} aria-hidden="true" /><b>Google Drive Folder</b>
+      <div className="apx-drive-h"><DriveLogo /><b>Google Drive Folder</b>
         {linked && !editing && <span className="apx-drive-acts">
           <button type="button" className="btn sm" disabled={!!busy} onClick={() => fetchNow()}><IconRefresh className="i" stroke={1.8} />{busy === 'fetch' ? 'Fetching…' : 'Fetch Now'}</button>
           <button type="button" className="btn ghost sm" disabled={!!busy} onClick={() => setEditing(true)}>Change</button>
@@ -177,6 +177,20 @@ function DriveFolder({ tender, onDone }: { tender: Tender; onDone: () => void })
       {note && <p className="apx-hint" style={{ color: 'var(--good)' }}>{note}</p>}
       {(error || (linked && !editing && tender.appDriveError)) && <p className="apx-hint" style={{ color: 'var(--bad)' }}>{error || tender.appDriveError}</p>}
     </div>
+  );
+}
+
+/** The Google Drive mark, in its colours. */
+function DriveLogo() {
+  return (
+    <svg className="apx-gd" viewBox="0 0 87.3 78" aria-hidden="true">
+      <path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da" />
+      <path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z" fill="#00ac47" />
+      <path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335" />
+      <path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d" />
+      <path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc" />
+      <path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00" />
+    </svg>
   );
 }
 
@@ -271,10 +285,10 @@ export function ApplyForm({ tender, onDone }: Props) {
           <div className="apx-stat"><span>Recorded Quotation</span><b>{quote > 0 ? inr(quote) : '—'}</b></div>
           {saved !== 'idle' && <p className={`hint ap-saved ${saved}`}>{saved === 'saving' ? 'Saving…' : saved === 'saved' ? '✓ Saved' : `Price not saved: ${saveErr || 'check the connection'}`}</p>}
           {tender.emdExempt && (
-            <div className="apx-emd">
+            <div className={`apx-emd${emdOk ? ' ok' : ''}`}>
               <IconShieldCheck className="apx-emd-i" stroke={1.7} aria-hidden="true" />
               <div>
-                <b>EMD Exemption Recorded</b>
+                <b>{emdOk ? 'EMD Exemption Verified' : 'EMD Exemption Recorded'}</b>
                 <p>Include the DPIIT recognition certificate in the folder and check the exemption against the bid conditions.</p>
                 <label className="apx-check"><input type="checkbox" checked={emdOk} onChange={(e) => setEmdOk(e.target.checked)} />I’ve Verified the Exemption</label>
               </div>

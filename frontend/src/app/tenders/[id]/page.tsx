@@ -86,7 +86,8 @@ function splitWait(t: Tender, n: number, can: (p: string) => boolean): [string, 
   return null;
 }
 const WIDE = new Set([1, 2, 4, 6, 8, 9]);
-const WIDER = new Set([4, 8]); // Apply on GeM: documents and summary side by side
+const WIDER = new Set([8]); // TEC result: wide tables side by side
+const MID = new Set([4]); // Apply on GeM: documents and quoted price side by side
 type DrawerId = number | 'queries' | 'tecdocs';
 
 /** Two letters for an avatar: first letters of the first two words, or the first two letters of one word. */
@@ -710,7 +711,7 @@ function StepDrawer({ t, id, reload, canSee, onClose }: { t: Tender; id: DrawerI
   const admin = can('act_correct.view');
   return (
     <div className="bp-ov" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <section className={`bp-drawer${typeof id === 'number' && WIDE.has(id) ? ' wide' : ''}${typeof id === 'number' && WIDER.has(id) ? ' wider' : ''}`} role="dialog" aria-modal="true" aria-labelledby="bp-dt">
+      <section className={`bp-drawer${typeof id === 'number' && WIDE.has(id) ? ' wide' : ''}${typeof id === 'number' && WIDER.has(id) ? ' wider' : ''}${typeof id === 'number' && MID.has(id) ? ' mid' : ''}`} role="dialog" aria-modal="true" aria-labelledby="bp-dt">
         <header className="bp-dh">
           <div>
             <div className="bp-eyebrow">{phase?.label ?? 'Bid'}{s ? ` · ${DEPT[s.n] ?? s.who}` : ''}</div>
