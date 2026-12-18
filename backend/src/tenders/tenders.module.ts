@@ -11,7 +11,7 @@ import { DocumentsModule } from '../documents/documents.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { RemindersModule } from '../reminders/reminders.module';
 import {
-  ApplyDto, BidItemsDto, CancelDto, CompetitorsDto, CorrigendumDto, CostDto, FinalDto, MatchingDecisionDto, MatchingOfferDto, PrebidDto,
+  ApplyDto, BidItemsDto, CancelDto, CompetitorsDto, CorrigendumDto, CostDto, FinalDto, MatchingDecisionDto, MatchingOfferDto, PrebidDto, PrebidMinutesDto,
   QualificationDto, QueryDto, QueryReplyDto, QuoteDraftDto, RaDto, ReasonDto, RepresentationDto, ReviewDto, TecSalesDto, TecTechDto,
 } from '../flow/flow.dto';
 import { FlowService } from '../flow/flow.service';
@@ -217,6 +217,14 @@ export class TendersController {
   @RequirePermissions(P.apply.edit)
   apply(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: ApplyDto) {
     return this.flow.apply(id, u, dto);
+  }
+
+  // Step 5: the minutes of the pre-bid meeting (MOM), typed in after the meeting
+  @Put(':id/prebid-minutes')
+  @HttpCode(204)
+  @RequirePermissions(P.prebid.edit)
+  prebidMinutes(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: PrebidMinutesDto) {
+    return this.flow.prebidMinutes(id, u, dto.minutes);
   }
 
   @Post(':id/prebid')

@@ -149,6 +149,7 @@ export interface Tender extends Omit<TenderRow, 'tec' | 'competitorCount' | 'our
   customer: { id: string; unitName: string; organisation: string | null; contacts: Contact[] } | null;
   disqualifyReason: string | null;
   prebidSkipReason: string | null;
+  prebidMinutes?: string | null;
   prebidAttendees: { user: { id: string; name: string } }[];
   prebidOtherAttendees: string[];
   projectManager: { id: string; name: string } | null;

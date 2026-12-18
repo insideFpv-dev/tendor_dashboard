@@ -232,6 +232,7 @@ model Tender {
   prebidHeld          Boolean?  // step 5: false = this bid has no pre-bid meeting
   prebidAttending     Boolean?
   prebidSkipReason    String?
+  prebidMinutes       String?  // minutes of the pre-bid meeting (MOM), typed in; a MOM file also counts
   prebidOtherAttendees String[] @default([]) // pre-bid attendees who aren't employees (names only)
   tecOtherTech         String[] @default([]) // Tech-side TEC attendees who aren't employees (names only)
   tecOtherSales        String[] @default([]) // Sales-side TEC attendees who aren't employees (names only)

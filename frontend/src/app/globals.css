@@ -1871,3 +1871,5 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .bp-next .bp-ni { background: var(--warn); border-color: var(--warn); }
 .bp-next .bp-nt small, .so-banner.hl .bp-eyebrow, .na-box .eyebrow-sm { color: var(--warn); }
 [data-theme=dark] .bp-next, [data-theme=dark] .so-banner.hl { background: var(--warn-bg); }
+.mom-edit textarea { width: 100%; font: inherit; font-size: 13px; line-height: 1.5; border: 1px solid var(--line); border-radius: 6px; padding: 9px 11px; background: var(--surface); color: var(--text); resize: vertical; }
+.mom-text { margin: 0; white-space: pre-wrap; font-size: 13px; line-height: 1.55; }

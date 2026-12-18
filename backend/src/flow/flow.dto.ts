@@ -73,6 +73,12 @@ export class PrebidDto {
   @ValidateIf((o) => o.kind === 'not_attending') @RequiredText(1000) reason?: string;
   @IsOptional() @IsArray() @IsString({ each: true }) attendeeIds?: string[];
   @Names() otherAttendees?: string[];
+  @IsOptional() @IsString() @MaxLength(10000) minutes?: string; // MOM, typed in (attending only; can come later)
+}
+
+/** The minutes of the pre-bid meeting, typed in after the meeting */
+export class PrebidMinutesDto {
+  @IsString() @MaxLength(10000) minutes!: string;
 }
 
 // Step 6 · TEC team, Sales half: date, place, project manager, Sales attendees

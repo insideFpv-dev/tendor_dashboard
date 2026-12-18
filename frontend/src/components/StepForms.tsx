@@ -321,6 +321,7 @@ export function PrebidForm({ tender, onDone }: Props) {
   const [reason, setReason] = useState(tender.prebidSkipReason ?? '');
   const [ids, setIds] = useState<string[]>(tender.prebidAttendees.map((a) => a.user.id));
   const [others, setOthers] = useState<string[]>(tender.prebidOtherAttendees ?? []);
+  const [minutes, setMinutes] = useState(tender.prebidMinutes ?? '');
   const needsPlace = kind === 'attending';
   const ok = kind === 'no_prebid' || (kind === 'not_attending' && reason.trim().length >= 3)
     || (kind === 'attending' && !!when && !!venue.trim() && !placeError(venue) && ids.length + others.length > 0);
@@ -344,12 +345,20 @@ export function PrebidForm({ tender, onDone }: Props) {
             placeholder="Type a name and press Enter, or pick from Sales" emptyText="Type a name and press Enter"
             hint="People with a login get the date and place and a reminder the day before." />
         )}
+        {kind === 'attending' && (
+          <div className="field full">
+            <label htmlFor="pb-mom">Minutes of the Meeting (MOM)</label>
+            <textarea id="pb-mom" rows={4} value={minutes} maxLength={10000} onChange={(e) => setMinutes(e.target.value)}
+              placeholder="What was discussed and agreed at the pre-bid: clarifications, changes, points to follow up…" />
+            <span className="hint">Can be filled now or after the meeting. The pre-bid step finishes once the MOM is in.</span>
+          </div>
+        )}
         {kind === 'not_attending' && <Field label="Reason for not attending" required full value={reason} onChange={setReason} maxLength={1000} />}
       </div>
       <Footer error={error} busy={busy} label={initialKind ? 'Update Pre-Bid' : 'Save Pre-Bid'} disabled={!ok}
         note={!kind ? 'Missing: whether there is a pre-bid and if we attend.'
           : kind === 'attending' ? missingNote([[!!when, 'the date and time'], [!!venue.trim() && !placeError(venue), 'the place'], [ids.length + others.length > 0, 'who will attend']],
-            'Then attach the minutes of the meeting (MOM): the step finishes once it is in.')
+            minutes.trim() ? 'Ready to save the pre-bid and its minutes.' : 'Save now; add the MOM after the meeting to finish the step.')
           : kind === 'not_attending' ? missingNote([[reason.trim().length >= 3, 'the reason for not attending']]) : undefined}
         onClick={() => submit('prebid', {
           kind,
@@ -358,6 +367,7 @@ export function PrebidForm({ tender, onDone }: Props) {
           reason: kind === 'not_attending' ? reason.trim() : undefined,
           attendeeIds: kind === 'attending' ? ids : [],
           otherAttendees: kind === 'attending' ? others : [],
+          minutes: kind === 'attending' ? minutes : undefined,
         })} />
     </>
   );

@@ -212,7 +212,7 @@ export class FlowService {
     const total = this.perItem(t, dto.prices, dto.quotedPrice, 'quoted');
     // Pre-bid is required: if it isn't recorded yet, the flow waits for it before the TEC team
     // Attending needs the minutes of the meeting (MOM) too
-    const mom = t.prebidAttending === true ? await this.prisma.tenderDocument.count({ where: { tenderId: id, type: 'PREBID_MOM' } }) : 0;
+    const mom = t.prebidAttending === true ? await this.momCount(id) : 0;
     const prebidDone = t.prebidHeld === false || t.prebidAttending === false || (t.prebidAttending === true && mom > 0);
     await this.prisma.$transaction([
       ...(dto.prices ?? []).map((p) => this.prisma.bidItem.update({ where: { id: p.itemId }, data: { quotedPerUnit: p.perUnit } })),
@@ -244,6 +244,7 @@ export class FlowService {
           prebidAttending: dto.kind === 'no_prebid' ? null : attending,
           prebidSkipReason: dto.kind === 'not_attending' ? dto.reason : null,
           prebidOtherAttendees: others,
+          ...(attending && dto.minutes !== undefined ? { prebidMinutes: dto.minutes.trim() || null } : {}),
           ...(when ? { prebidDateTime: when, prebidVenue: dto.prebidVenue } : {}),
         },
       }),
@@ -252,8 +253,8 @@ export class FlowService {
       this.prisma.calendarEvent.deleteMany({ where: { tenderId: id, kind: 'PREBID' } }),
       ...(when ? [this.prisma.calendarEvent.create({ data: { tenderId: id, kind: 'PREBID', start: when, location: dto.prebidVenue } })] : []),
     ]);
-    // Attending: the step finishes once the minutes of the meeting (MOM) are attached
-    const mom = await this.prisma.tenderDocument.count({ where: { tenderId: id, type: 'PREBID_MOM' } });
+    // Attending: the step finishes once the minutes of the meeting (MOM) are in (typed or a file)
+    const mom = await this.momCount(id);
     if (!attending || mom > 0) {
       await this.done(id, 5, user, dto.kind.toUpperCase());
       if (t.currentStep === 5) await this.prisma.tender.update({ where: { id }, data: { currentStep: 6, status: 'TEAM_ASSIGNMENT' } });
@@ -268,6 +269,25 @@ export class FlowService {
         message: `Pre-bid meeting for ${t.bidNo} at ${dto.prebidVenue}`,
       });
     }
+  }
+
+  /** Minutes of the pre-bid meeting: typed text and/or attached files. */
+  private async momCount(id: string): Promise<number> {
+    const [files, t] = await Promise.all([
+      this.prisma.tenderDocument.count({ where: { tenderId: id, type: 'PREBID_MOM' } }),
+      this.prisma.tender.findUnique({ where: { id }, select: { prebidMinutes: true } }),
+    ]);
+    return files + (t?.prebidMinutes?.trim() ? 1 : 0);
+  }
+
+  /** The MOM typed in after the meeting (attending only). Finishes step 5 when the flow waits on it. */
+  async prebidMinutes(id: string, user: AuthUser, minutes: string) {
+    const t = await this.prisma.tender.findUnique({ where: { id }, select: { state: true, prebidAttending: true, currentStep: true } });
+    if (!t) throw new NotFoundException();
+    if (t.state !== 'OPEN' && t.state !== 'WON' && t.state !== 'WON_MATCHED') throw new BadRequestException('This tender is closed.');
+    if (t.prebidAttending !== true) throw new BadRequestException('Record that we are attending the pre-bid first.');
+    await this.prisma.tender.update({ where: { id }, data: { prebidMinutes: minutes.trim() || null } });
+    if (minutes.trim()) await this.prebidMomAdded(id, user);
   }
 
   /** The pre-bid minutes were attached: finish step 5 if we attended and the flow waits on it. */
@@ -859,7 +879,7 @@ export function factsOf(t: Tender & {
     representationPending: t.representation?.outcome === 'PENDING',
     epbgDone: !!t.supplyOrder?.epbg,
     tecDocs: t.documents ? t.documents.filter((d) => d.type === 'TEC_DOCUMENT').length : undefined,
-    prebidMom: t.documents ? t.documents.filter((d) => d.type === 'PREBID_MOM').length : undefined,
+    prebidMom: t.documents ? t.documents.filter((d) => d.type === 'PREBID_MOM').length + (t.prebidMinutes?.trim() ? 1 : 0) : undefined,
   };
 }
 

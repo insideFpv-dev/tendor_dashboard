@@ -809,6 +809,33 @@ function CostRecord({ t }: { t: Tender }) {
   );
 }
 
+/** Step 5: the minutes of the pre-bid meeting, typed in (can be added or changed after the meeting). */
+function MomText({ t, editable, reload }: { t: Tender; editable: boolean; reload: () => void }) {
+  const saved = t.prebidMinutes ?? '';
+  const [text, setText] = useState(saved);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (!editable) return saved ? <p className="mom-text">{saved}</p> : <p className="muted" style={{ margin: 0 }}>Not filled yet.</p>;
+  async function save() {
+    setBusy(true); setError('');
+    try {
+      await api(`/tenders/${t.id}/prebid-minutes`, { method: 'PUT', body: { minutes: text } });
+      announceSaved('MOM Saved');
+      reload();
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  return (
+    <div className="mom-edit">
+      <textarea rows={5} value={text} maxLength={10000} onChange={(e) => setText(e.target.value)} aria-label="Minutes of the pre-bid meeting"
+        placeholder="What was discussed and agreed at the pre-bid: clarifications, changes, points to follow up…" />
+      <div className="row" style={{ justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
+        {error && <span className="hint" style={{ color: 'var(--bad)', marginRight: 'auto' }}>{error}</span>}
+        <button type="button" className="btn pri sm" disabled={busy || text.trim() === saved.trim()} onClick={save}>{busy ? 'Saving…' : 'Save MOM'}</button>
+      </div>
+    </div>
+  );
+}
+
 function TecDocs({ t, reload }: { t: Tender; reload: () => void }) {
   const { can } = useAuth();
   const edit = t.state === 'OPEN' && t.currentStep >= 6 && t.currentStep <= 9 && (can('tec_team.edit') || can('tec_outcome.edit'));
@@ -924,15 +951,16 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
       );
       const mom = t.documents.filter((d) => d.type === 'PREBID_MOM');
       const momEdit = open && t.currentStep <= 9 && can('prebid.edit');
+      const hasMom = mom.length > 0 || !!t.prebidMinutes?.trim();
       return (
         <>
           {body}
           {t.prebidAttending === true && (
-            <div className={`subcard hl-sec${mom.length ? ' ok' : ' warn'}`}>
+            <div className={`subcard hl-sec${hasMom ? ' ok' : ' warn'}`}>
               <h3 className="sub">Minutes of the Meeting (MOM)<span className="req-star">*</span></h3>
-              <p className="hint" style={{ margin: '0 0 8px' }}>{mom.length ? 'Attached. The pre-bid step is done.' : 'Required: the pre-bid step finishes once the MOM is attached.'}</p>
-              {momEdit && <div style={{ marginBottom: 10 }}><DocUploader tender={t} type="PREBID_MOM" label="Attach the MOM" onDone={reload} /></div>}
-              <DocList tender={t} docs={mom} empty="No MOM attached yet." canRemove={momEdit} onChanged={reload} />
+              <p className="hint" style={{ margin: '0 0 8px' }}>{hasMom ? 'In. The pre-bid step is done.' : 'Fill in after the meeting: the pre-bid step finishes once the MOM is in.'}</p>
+              <MomText t={t} editable={momEdit} reload={reload} />
+              {mom.length > 0 && <div style={{ marginTop: 10 }}><DocList tender={t} docs={mom} canRemove={momEdit} onChanged={reload} /></div>}
             </div>
           )}
         </>
