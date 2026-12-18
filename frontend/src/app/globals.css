@@ -1873,3 +1873,19 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 [data-theme=dark] .bp-next, [data-theme=dark] .so-banner.hl { background: var(--warn-bg); }
 .mom-edit textarea { width: 100%; font: inherit; font-size: 13px; line-height: 1.5; border: 1px solid var(--line); border-radius: 6px; padding: 9px 11px; background: var(--surface); color: var(--text); resize: vertical; }
 .mom-text { margin: 0; white-space: pre-wrap; font-size: 13px; line-height: 1.55; }
+
+/* Pre-Bid record: one card with the decision, details and the Change button */
+.pb-rec { padding: 0; overflow: hidden; }
+.pb-rec-h { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.pb-rec-i { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; flex: none; background: var(--surface-2, #F1F2F4); color: var(--muted); }
+.pb-rec-i.good { background: #E6F5EE; color: #1E7A4F; }
+.pb-rec-i.bad { background: var(--bad-bg); color: var(--bad); }
+.pb-rec-i.warn { background: var(--warn-bg); color: var(--warn); }
+.pb-rec-t { flex: 1; min-width: 0; }
+.pb-rec-t b { display: block; font-size: 14px; font-weight: 650; }
+.pb-rec-t small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.pb-rec-b { margin: 0; padding: 12px 16px; border-top: 1px solid var(--line); }
+.pb-rec-f { padding: 10px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); background: #FAFAFB; }
+.pb-rec-f b { color: var(--text); font-weight: 600; }
+[data-theme=dark] .pb-rec-f { background: #1E1E1E; }
+[data-theme=dark] .pb-rec-i.good { background: #18352A; color: #6FD3A0; }

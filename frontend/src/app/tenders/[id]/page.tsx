@@ -727,7 +727,7 @@ function StepDrawer({ t, id, reload, canSee, onClose }: { t: Tender; id: DrawerI
           </div>
         </header>
         <div className="bp-db">
-          {s && admin && canCorrectStep(s.n) && (s.status === 'done' || s.status === 'closed') && t.state !== 'NO_BID' && t.state !== 'CANCELLED' && <div className="bp-correct"><CorrectStep tender={t} step={s.n} onDone={reload} /></div>}
+          {s && admin && canCorrectStep(s.n) && (s.status === 'done' || s.status === 'closed') && t.state !== 'NO_BID' && t.state !== 'CANCELLED' && !(s.n === 5 && prebidChangeable(t, can)) && <div className="bp-correct"><CorrectStep tender={t} step={s.n} onDone={reload} /></div>}
           {typeof id === 'number' ? <StepBody t={t} n={id} reload={reload} canSee={canSee} /> : id === 'queries' ? <QueriesCard t={t} reload={reload} /> : <TecDocs t={t} reload={reload} />}
         </div>
         <footer className="bp-df">
@@ -805,6 +805,40 @@ function CostRecord({ t }: { t: Tender }) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Sales can change the pre-bid until the bid closes (or while the flow waits on it). */
+function prebidChangeable(t: Tender, can: (p: string) => boolean): boolean {
+  const beforeClose = !t.bidEndDate || new Date() < new Date(t.bidEndDate);
+  return t.state === 'OPEN' && (beforeClose || t.currentStep === 5) && can('prebid.edit');
+}
+
+/** Step 5 once recorded: what was decided, as one card, with the Change button in its header. */
+function PrebidRecord({ t, change }: { t: Tender; change: React.ReactNode }) {
+  const s = t.steps[4];
+  const kind = t.prebidHeld === false ? 'none' : t.prebidAttending === true ? 'yes' : t.prebidAttending === false ? 'no' : 'open';
+  const look = {
+    none: { title: 'No Pre-Bid Meeting', sub: 'This bid has no pre-bid meeting.', tone: 'muted', icon: <IconCircleX size={18} stroke={1.8} /> },
+    yes: { title: 'We Are Attending', sub: t.prebidDateTime ? `${fmtDateTime(t.prebidDateTime)}${t.prebidVenue ? ` · ${t.prebidVenue}` : ''}` : 'Date not set', tone: 'good', icon: <IconCircleCheck size={18} stroke={1.8} /> },
+    no: { title: 'Not Attending', sub: t.prebidDateTime ? `${fmtDateTime(t.prebidDateTime)}${t.prebidVenue ? ` · ${t.prebidVenue}` : ''}` : '', tone: 'bad', icon: <IconCircleX size={18} stroke={1.8} /> },
+    open: { title: 'Pre-Bid Meeting', sub: t.prebidDateTime ? `${fmtDateTime(t.prebidDateTime)}${t.prebidVenue ? ` · ${t.prebidVenue}` : ''}` : 'Attendance not recorded yet', tone: 'warn', icon: <IconAlertTriangle size={18} stroke={1.8} /> },
+  }[kind];
+  return (
+    <div className="card pb-rec">
+      <div className="pb-rec-h">
+        <span className={`pb-rec-i ${look.tone}`} aria-hidden="true">{look.icon}</span>
+        <div className="pb-rec-t"><b>{look.title}</b>{look.sub && <small>{look.sub}</small>}</div>
+        {change}
+      </div>
+      {(kind === 'yes' || kind === 'no') && (
+        <dl className="facts pb-rec-b">
+          {kind === 'yes' && <Fact t="Who Attends" v={names(t.prebidAttendees, t.prebidOtherAttendees) || '—'} />}
+          {kind === 'no' && <Fact t="Reason" v={t.prebidSkipReason} />}
+        </dl>
+      )}
+      {s?.done && <div className="pb-rec-f">Recorded by <b>{s.done.by}</b> · {fmtDateTime(s.done.at)}</div>}
     </div>
   );
 }
@@ -936,18 +970,10 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
         );
       })() : <Waiting t={t} n={4} who="Sales" />;
     case 5: {
-      const beforeClose = !t.bidEndDate || new Date() < new Date(t.bidEndDate);
       const body = (
-        <Editable canEdit={open && (beforeClose || t.currentStep === 5) && can('prebid.edit')} hasValue={t.prebidHeld != null || t.prebidAttending != null}
+        <Editable canEdit={prebidChangeable(t, can)} hasValue={t.prebidHeld != null || t.prebidAttending != null}
           form={<PrebidForm tender={t} onDone={reload} />}
-          summary={t.prebidHeld === false ? <p style={{ margin: 0 }}>No pre-bid meeting for this bid.</p> : (
-            <dl className="facts">
-              <Fact t="Date and time" v={fmtDateTime(t.prebidDateTime)} />
-              <Fact t="Place" v={t.prebidVenue} />
-              <Fact t="Attending" v={t.prebidAttending == null ? 'Not Recorded' : t.prebidAttending ? names(t.prebidAttendees, t.prebidOtherAttendees) : 'No'} />
-              {t.prebidAttending === false && <Fact t="Reason" v={t.prebidSkipReason} />}
-            </dl>
-          )} />
+          summary={(change) => <PrebidRecord t={t} change={change} />} />
       );
       const mom = t.documents.filter((d) => d.type === 'PREBID_MOM');
       const momEdit = open && t.currentStep <= 9 && can('prebid.edit');
@@ -1134,7 +1160,7 @@ function Waiting({ t, n, who }: { t: Tender; n: number; who: string }) {
 }
 
 /** Shows the form when it's this user's turn; otherwise what was entered. "Change" reopens an editable form. */
-function Editable(props: { canEdit: boolean; form: React.ReactNode; summary: React.ReactNode; hasValue: boolean; changeLabel?: string }) {
+function Editable(props: { canEdit: boolean; form: React.ReactNode; summary: React.ReactNode | ((change: React.ReactNode) => React.ReactNode); hasValue: boolean; changeLabel?: string }) {
   const [editing, setEditing] = useState(false);
   // Close the "Change" form once it's saved (the summary above shows the new values)
   useEffect(() => {
@@ -1144,12 +1170,21 @@ function Editable(props: { canEdit: boolean; form: React.ReactNode; summary: Rea
   }, []);
   // First entry: the form in place. Changing what is saved: a pop-up over the step, the saved values stay visible
   if (props.canEdit && !props.hasValue) return <>{props.form}</>;
+  const changeBtn = props.canEdit && props.hasValue
+    ? <button type="button" className="btn sm" onClick={() => setEditing(true)}><IconPencil className="i" stroke={1.8} /> {props.changeLabel ?? 'Change'}</button> : null;
+  // A summary that places the Change button itself (inside its card)
+  if (typeof props.summary === 'function') {
+    return (
+      <>
+        {props.summary(changeBtn)}
+        {props.canEdit && editing && <Dialog title={props.changeLabel ?? 'Change'} wide onClose={() => setEditing(false)}>{props.form}</Dialog>}
+      </>
+    );
+  }
   return (
     <>
       {props.summary}
-      {props.canEdit && props.hasValue && (
-        <div className="bp-actions"><button type="button" className="btn sm" onClick={() => setEditing(true)}><IconPencil className="i" stroke={1.8} /> {props.changeLabel ?? 'Change'}</button></div>
-      )}
+      {changeBtn && <div className="bp-actions">{changeBtn}</div>}
       {props.canEdit && editing && <Dialog title={props.changeLabel ?? 'Change'} wide onClose={() => setEditing(false)}>{props.form}</Dialog>}
     </>
   );
