@@ -104,3 +104,9 @@ export class CorrectDto {
   @ValidateNested() @Type(() => CorrectionFieldsDto) changes!: CorrectionFieldsDto;
   @RequiredText(1000) reason!: string;
 }
+
+/** The Google Drive folder with the application documents; empty clears it */
+export class AppDriveDto {
+  @IsOptional() @IsString() @MaxLength(500)
+  url?: string;
+}

@@ -15,7 +15,7 @@ import {
   QualificationDto, QueryDto, QueryReplyDto, QuoteDraftDto, RaDto, ReasonDto, RepresentationDto, ReviewDto, TecSalesDto, TecTechDto,
 } from '../flow/flow.dto';
 import { FlowService } from '../flow/flow.service';
-import { BulkOwnerDto, BulkTeamDto, CorrectDto, CoWorkersDto, SetOwnerDto, TechAssigneeDto, UploadDocumentsDto, UpdateBidFieldsDto } from './dto';
+import { AppDriveDto, BulkOwnerDto, BulkTeamDto, CorrectDto, CoWorkersDto, SetOwnerDto, TechAssigneeDto, UploadDocumentsDto, UpdateBidFieldsDto } from './dto';
 import { TendersService } from './tenders.service';
 
 const PDF_LIMIT = { limits: { fileSize: 25 * 1024 * 1024 } };
@@ -67,6 +67,18 @@ export class TendersController {
     @UploadedFiles() files: Express.Multer.File[],
   ) {
     return this.tenders.uploadDocuments(id, u, dto.type, files, dto.titles());
+  }
+
+  // Application documents from a Google Drive folder: save the link (fetches at once), or fetch again now
+  @Put(':id/app-drive')
+  appDrive(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() dto: AppDriveDto) {
+    return this.tenders.setAppDrive(id, u, dto.url ?? '');
+  }
+
+  @Post(':id/app-drive/fetch')
+  @RequirePermissions(P.apply.edit)
+  fetchAppDrive(@Param('id') id: string, @CurrentUser() u: AuthUser) {
+    return this.tenders.fetchAppDrive(id, u);
   }
 
   @Get(':id/documents/:docId/link')

@@ -4,7 +4,7 @@ import { fmtShort, waited } from '@/lib/types';
 export interface ActivityRow { id: string; action: string; createdAt: string; user: { name: string } | null; details?: unknown }
 
 const ACTION_TEXT: Record<string, string> = {
-  CREATED: 'created this bid', STEP_DONE: 'finished a step', DOCUMENTS_UPLOADED: 'uploaded documents', ITEMS_UPDATED: 'updated the items',
+  CREATED: 'created this bid', STEP_DONE: 'finished a step', DOCUMENTS_UPLOADED: 'uploaded documents', DRIVE_FOLDER_LINKED: 'linked a Google Drive folder', ITEMS_UPDATED: 'updated the items',
   CORRIGENDUM: 'added a corrigendum', QUERY_RECEIVED: 'added a buyer query', QUERY_REPLIED: 'replied to a query', REPRESENTATION_FILED: 'filed a representation',
   RA_SAVED: 'saved the reverse auction', MATCHING_OFFER: 'recorded a matching offer', OWNER_CHANGED: 'changed the owner',
   CO_WORKERS_CHANGED: 'changed the team members', TECH_ASSIGNED: 'assigned the Tech desk work', CANCELLED: 'marked it cancelled by the buyer',

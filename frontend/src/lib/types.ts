@@ -134,6 +134,9 @@ export interface Tender extends Omit<TenderRow, 'tec' | 'competitorCount' | 'our
   ownerId: string | null;
   specs?: Specs | null;
   specsStatus?: SpecsStatus | null;
+  appDriveUrl?: string | null;
+  appDriveSyncedAt?: string | null;
+  appDriveError?: string | null;
   bidReleaseDate: string | null;
   bidOpeningAt: string | null;
   offerValidityDays: number | null;

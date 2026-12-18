@@ -218,6 +218,11 @@ model Tender {
   // { rangeKm: { value, bound?, line? }, flightTimeMin: …, payloadKg: …, edited?: true }
   specs            Json?
   specsStatus      String?  // READING, DONE (something found), NONE (nothing found), FAILED
+  appDriveUrl      String?   // Google Drive folder with the application documents (step 4)
+  appDriveFolderId String?
+  appDriveById     String?   // who linked it; fetched files are recorded as uploaded by them
+  appDriveSyncedAt DateTime?
+  appDriveError    String?
 
   // Stage 3 — Bid participation (Sales)
   secondInChargeName  String?
@@ -342,6 +347,7 @@ model TenderDocument {
   fileName     String
   fileUrl      String       // S3 / R2 key or URL
   sha256       String?      // file fingerprint, to flag the same file uploaded twice on one tender
+  driveFileId  String?      // fetched from the tender's Google Drive folder
   stage        DocumentStage @default(BID)
   supplyOrderId String?
   supplyOrder  SupplyOrder?  @relation(fields: [supplyOrderId], references: [id])
@@ -352,6 +358,7 @@ model TenderDocument {
   @@index([tenderId, type])
   @@index([tenderId, sha256])
   @@index([tenderId, stage])
+  @@index([tenderId, driveFileId])
 }
 
 // Stage 2 — every decision kept as history (On Hold → Yes later, etc.)

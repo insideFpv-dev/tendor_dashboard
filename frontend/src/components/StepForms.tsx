@@ -123,6 +123,61 @@ export function missingNote(checks: [boolean, string][], ready?: string): string
   return `Missing: ${list}.`;
 }
 
+/**
+ * A Google Drive folder for the application documents: once linked, the dashboard copies its PDFs
+ * in (straight away, every 10 minutes, and each time this form opens).
+ */
+function DriveFolder({ tender, onDone }: { tender: Tender; onDone: () => void }) {
+  const linked = !!tender.appDriveUrl;
+  const [editing, setEditing] = useState(!linked);
+  const [url, setUrl] = useState(tender.appDriveUrl ?? '');
+  const [busy, setBusy] = useState<'' | 'save' | 'fetch' | 'remove'>('');
+  const [error, setError] = useState('');
+  const [note, setNote] = useState('');
+
+  async function run(kind: 'save' | 'fetch' | 'remove', fn: () => Promise<{ added?: number } | undefined>) {
+    setBusy(kind); setError(''); setNote('');
+    try {
+      const r = await fn();
+      if (kind !== 'remove') setNote(r?.added ? `${r.added} new PDF${r.added === 1 ? '' : 's'} fetched.` : 'No new PDFs in the folder.');
+      if (kind !== 'fetch') setEditing(kind === 'remove');
+      onDone();
+    } catch (e) { setError((e as Error).message); } finally { setBusy(''); }
+  }
+  const save = () => run('save', () => api<{ added?: number }>(`/tenders/${tender.id}/app-drive`, { method: 'PUT', body: { url } }));
+  const fetchNow = (quiet = false) => quiet
+    ? api<{ added: number }>(`/tenders/${tender.id}/app-drive/fetch`, { method: 'POST' }).then((r) => { if (r.added) onDone(); }).catch(() => undefined)
+    : run('fetch', () => api<{ added: number }>(`/tenders/${tender.id}/app-drive/fetch`, { method: 'POST' }));
+
+  // Opening the form checks the folder for new files
+  useEffect(() => { if (linked) void fetchNow(true); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+
+  return (
+    <div className="ap-drive">
+      <div className="ap-drive-h"><b>Google Drive Folder</b><span className="muted">PDFs in the folder are added here automatically.</span></div>
+      {editing ? (
+        <div className="ap-drive-row">
+          <input type="url" placeholder="https://drive.google.com/drive/folders/…" value={url} onChange={(e) => setUrl(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && url.trim()) save(); }} aria-label="Google Drive folder link" />
+          <button type="button" className="btn pri sm" disabled={!url.trim() || !!busy} onClick={save}>{busy === 'save' ? 'Linking…' : 'Link Folder'}</button>
+          {linked && <button type="button" className="btn ghost sm" disabled={!!busy} onClick={() => { setEditing(false); setUrl(tender.appDriveUrl ?? ''); setError(''); }}>Cancel</button>}
+        </div>
+      ) : (
+        <div className="ap-drive-row">
+          <a className="ap-drive-link" href={tender.appDriveUrl!} target="_blank" rel="noreferrer noopener">{tender.appDriveUrl}</a>
+          <button type="button" className="btn sm" disabled={!!busy} onClick={() => fetchNow()}>{busy === 'fetch' ? 'Fetching…' : 'Fetch Now'}</button>
+          <button type="button" className="btn ghost sm" disabled={!!busy} onClick={() => setEditing(true)}>Change</button>
+          <button type="button" className="btn ghost sm" disabled={!!busy} onClick={() => run('remove', () => api(`/tenders/${tender.id}/app-drive`, { method: 'PUT', body: { url: '' } }))}>Remove</button>
+        </div>
+      )}
+      {linked && !editing && <p className="hint">{tender.appDriveSyncedAt ? `Last checked ${fmtDateTime(tender.appDriveSyncedAt)}` : 'Not checked yet'} · checked again every 10 minutes. Fetched files stay here if they are removed from Drive.</p>}
+      {editing && <p className="hint">Share the folder with the dashboard’s Google account (Viewer). Only PDFs directly in the folder are fetched.</p>}
+      {note && <p className="hint" style={{ color: 'var(--good)' }}>{note}</p>}
+      {(error || (linked && !editing && tender.appDriveError)) && <p className="hint" style={{ color: 'var(--bad)' }}>{error || tender.appDriveError}</p>}
+    </div>
+  );
+}
+
 // ───────────── Step 4 · Sales: apply on GeM ─────────────
 
 export function ApplyForm({ tender, onDone }: Props) {
@@ -165,6 +220,7 @@ export function ApplyForm({ tender, onDone }: Props) {
           <summary>Document requirements from the bid and ATC</summary>
           <p>Technical bid, experience, past performance, bidder and OEM turnover, OEM declaration, Make in India Class-1 certificate, DPIIT and Udyam certificates, land-border and not-banned undertakings, GST / PAN / incorporation, ISO 9001, and the drone type certificate or warranty undertaking if asked. More can be added until final bidding.</p>
         </details>
+        <DriveFolder tender={tender} onDone={onDone} />
         <DocUploader tender={tender} type="BID_SUBMISSION" label="Choose files or drag and drop" onDone={onDone} />
         <div style={{ marginTop: 10 }}><DocList tender={tender} docs={docs} canRemove onChanged={onDone} empty="No application documents uploaded." /></div>
       </div>
@@ -173,9 +229,6 @@ export function ApplyForm({ tender, onDone }: Props) {
       </div>
 
       <aside className="ap-panel ap-sum">
-        <div className="ap-ph"><h3>Application Summary</h3><span className="muted" style={{ fontSize: 12 }}>{total} file{total === 1 ? '' : 's'}</span></div>
-        <div className="ap-stat"><span className="muted">Application Documents</span><b>{docs.length}</b></div>
-        <div className="ap-stat"><span className="muted">Company Documents</span><b>{company}</b></div>
         {tender.emdExempt && <div className="ap-note"><b>EMD exemption · recorded on the tender</b>Attach the DPIIT recognition from Company documents, and check the exemption against the bid conditions.</div>}
         {per.has ? (
           <div style={{ marginTop: 16 }}>

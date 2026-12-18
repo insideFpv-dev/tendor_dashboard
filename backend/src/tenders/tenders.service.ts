@@ -17,6 +17,9 @@ import { redactTender } from '../flow/redact';
 import { nextAction, STEPS, stepStatus } from '../flow/steps';
 import { NotificationsService } from '../notifications/notifications.module';
 import { CalendarSyncService } from '../integrations/integrations.module';
+import { driveFolderId, GoogleDriveClient } from '../integrations/google-drive';
+import { guessBidTitle } from '../documents/bid-titles';
+import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.module';
 import { CorrectDto, UpdateBidFieldsDto } from './dto';
 import { canSeeTender, visibilityWhere } from './visibility';
@@ -334,6 +337,116 @@ export class TendersService {
       message: `${saved.length} ${what}${saved.length === 1 ? '' : 's'} uploaded for ${t.bidNo}: ${saved.map((d) => d.title ?? d.fileName).join(', ')}`,
     });
     return saved;
+  }
+
+  // ──────────────── Application documents from a Google Drive folder (step 4 on) ────────────────
+
+  private driveBusy = new Set<string>();
+
+  /** Save (or clear) the Drive folder link, then fetch its PDFs straight away. */
+  async setAppDrive(id: string, user: AuthUser, url: string) {
+    const rule = UPLOAD_RULES.BID_SUBMISSION!;
+    if (![rule.edit].flat().some((p) => user.permissions.includes(p))) throw new ForbiddenException('You do not have permission for this action');
+    await this.loadAtSteps(id, user, rule.steps);
+    const link = url.trim();
+    if (!link) {
+      await this.prisma.tender.update({ where: { id }, data: { appDriveUrl: null, appDriveFolderId: null, appDriveById: null, appDriveError: null } });
+      return { linked: false };
+    }
+    const folderId = driveFolderId(link);
+    if (!folderId) throw new BadRequestException('Paste a Google Drive folder link, e.g. https://drive.google.com/drive/folders/…');
+    const drive = GoogleDriveClient.fromEnv();
+    if (!drive) throw new BadRequestException('Google Drive isn’t set up on the server yet. Ask Admin to add the Google service account.');
+    let name: string;
+    try { name = await drive.folderName(folderId); } catch (e) { throw new BadRequestException((e as Error).message); }
+    await this.prisma.tender.update({ where: { id }, data: { appDriveUrl: link, appDriveFolderId: folderId, appDriveById: user.id, appDriveError: null } });
+    await this.log(id, user.id, 'DRIVE_FOLDER_LINKED', { folder: name });
+    const added = await this.syncAppDrive(id);
+    return { linked: true, folder: name, added };
+  }
+
+  /** "Fetch now" from the dashboard. */
+  async fetchAppDrive(id: string, user: AuthUser) {
+    await this.loadAtSteps(id, user, UPLOAD_RULES.BID_SUBMISSION!.steps);
+    return { added: await this.syncAppDrive(id, true) };
+  }
+
+  /**
+   * Copies new PDFs from the folder into the application documents. A file is fetched once
+   * (by its Drive id); the same file content already on the bid is skipped. Returns how many were added.
+   */
+  async syncAppDrive(id: string, throwOnError = false): Promise<number> {
+    if (this.driveBusy.has(id)) return 0;
+    this.driveBusy.add(id);
+    try {
+      const t = await this.prisma.tender.findUnique({ where: { id }, select: { id: true, bidNo: true, state: true, currentStep: true, appDriveFolderId: true, appDriveById: true, ownerId: true, createdById: true } });
+      if (!t?.appDriveFolderId || !t.appDriveById) return 0;
+      const rule = UPLOAD_RULES.BID_SUBMISSION!;
+      if (t.state !== 'OPEN' || !rule.steps.includes(t.currentStep)) return 0;
+      const drive = GoogleDriveClient.fromEnv();
+      if (!drive) return 0;
+      try {
+        const files = await drive.listPdfs(t.appDriveFolderId);
+        const have = await this.prisma.tenderDocument.findMany({ where: { tenderId: id }, select: { driveFileId: true, sha256: true } });
+        const seen = new Set(have.map((d: { driveFileId: string | null }) => d.driveFileId).filter(Boolean));
+        const hashes = new Set(have.filter((d: { sha256: string | null }) => d.sha256).map((d: { sha256: string | null }) => d.sha256));
+        const saved: string[] = [];
+        const skipped: string[] = [];
+        for (const f of files) {
+          if (seen.has(f.id)) continue;
+          if (f.size != null && f.size > MAX_FILE_BYTES) { skipped.push(`${f.name} (over 25 MB)`); continue; }
+          const buffer = await drive.download(f.id);
+          if (!isPdf(buffer)) { skipped.push(`${f.name} (not a real PDF)`); continue; }
+          const hash = sha256(buffer);
+          const fileName = /\.pdf$/i.test(f.name) ? f.name : `${f.name}.pdf`;
+          if (hashes.has(hash)) {
+            // Already on the bid (uploaded by hand): remember the Drive file so it isn't checked again
+            await this.prisma.tenderDocument.updateMany({ where: { tenderId: id, sha256: hash, driveFileId: null }, data: { driveFileId: f.id } });
+            continue;
+          }
+          const file = { originalname: fileName, mimetype: 'application/pdf', buffer, size: buffer.length } as Express.Multer.File;
+          const key = await this.storage.upload(file, `${rule.folder}/${id}`);
+          await this.prisma.tenderDocument.create({
+            data: {
+              tenderId: id, type: 'BID_SUBMISSION', stage: stageOf('BID_SUBMISSION'), fileName, fileUrl: key, mimeType: 'application/pdf',
+              size: buffer.length, sha256: hash, driveFileId: f.id, title: guessBidTitle(fileName), uploadedById: t.appDriveById,
+            },
+          });
+          hashes.add(hash);
+          saved.push(fileName);
+        }
+        await this.prisma.tender.update({
+          where: { id },
+          data: { appDriveSyncedAt: new Date(), appDriveError: skipped.length ? `Not fetched: ${skipped.join(', ')}` : null },
+        });
+        if (saved.length) {
+          await this.log(id, t.appDriveById, 'DOCUMENTS_UPLOADED', { type: 'BID_SUBMISSION', files: saved, from: 'Google Drive' });
+          await this.notifications.notify({
+            target: { roles: ['Admin'], userIds: [ownerOf(t)] }, actorId: t.appDriveById, tenderId: id, type: 'DOCUMENTS_UPLOADED',
+            message: `${saved.length} application document${saved.length === 1 ? '' : 's'} fetched from Google Drive for ${t.bidNo}: ${saved.join(', ')}`,
+          });
+        }
+        return saved.length;
+      } catch (e) {
+        const msg = (e as Error).message;
+        await this.prisma.tender.update({ where: { id }, data: { appDriveError: msg, appDriveSyncedAt: new Date() } });
+        if (throwOnError) throw new BadRequestException(msg);
+        return 0;
+      }
+    } finally {
+      this.driveBusy.delete(id);
+    }
+  }
+
+  /** Every 10 minutes: fetch new PDFs for open bids that have a Drive folder linked. */
+  @Cron('*/10 * * * *')
+  async syncAllAppDrives() {
+    if (!GoogleDriveClient.fromEnv()) return;
+    const rows = await this.prisma.tender.findMany({
+      where: { appDriveFolderId: { not: null }, state: 'OPEN', currentStep: { in: UPLOAD_RULES.BID_SUBMISSION!.steps } },
+      select: { id: true },
+    });
+    for (const r of rows) await this.syncAppDrive(r.id).catch((e) => this.logger.warn(`Drive fetch ${r.id}: ${(e as Error).message}`));
   }
 
   /** A 5-minute link to open a document, for anyone who can see the tender and that document's module. */
