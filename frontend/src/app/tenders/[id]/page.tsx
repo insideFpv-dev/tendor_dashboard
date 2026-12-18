@@ -1,6 +1,6 @@
 'use client';
 
-import { IconAlertTriangle, IconCalculator, IconChevronDown, IconCircleCheck, IconCircleX, IconCopy, IconHistory, IconNote, IconPencil, IconPlus, IconX } from '@tabler/icons-react';
+import { IconAlertTriangle, IconChevronDown, IconCircleCheck, IconCircleX, IconCopy, IconHistory, IconNote, IconPencil, IconPlus, IconX } from '@tabler/icons-react';
 import Link from 'next/link';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -708,11 +708,6 @@ function StepDrawer({ t, id, reload, canSee, onClose }: { t: Tender; id: DrawerI
   const title = typeof id === 'number' ? (ROW_TITLE[id] ?? s?.title ?? '') : id === 'queries' ? 'Clarification Queries' : 'TEC Documents';
   const [st, cls] = s ? (splitWait(t, s.n, can) ?? STATUS_TEXT[s.status]) : ['', ''];
   const admin = can('act_correct.view');
-  // A finished cost price opens as a compact record card, not the full drawer
-  if (id === 3 && s?.status === 'done' && t.costPrice) {
-    return <CostRecord t={t} s={s} phase={phase?.label ?? 'Bid'} status={[st, cls]} canEdit={admin && canCorrectStep(3) && t.state !== 'NO_BID' && t.state !== 'CANCELLED'}
-      reload={reload} onClose={onClose} closeRef={closeRef} />;
-  }
   return (
     <div className="bp-ov" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <section className={`bp-drawer${typeof id === 'number' && WIDE.has(id) ? ' wide' : ''}${typeof id === 'number' && WIDER.has(id) ? ' wider' : ''}`} role="dialog" aria-modal="true" aria-labelledby="bp-dt">
@@ -769,53 +764,33 @@ function rupeesInWords(value: number): string {
   return w[0]!.toUpperCase() + w.slice(1);
 }
 
-/** Step 3 once recorded: the amount, who recorded it, and any later changes. */
-function CostRecord({ t, s, phase, status, canEdit, reload, onClose, closeRef }: {
-  t: Tender; s: StepRow; phase: string; status: [string, string]; canEdit: boolean; reload: () => void; onClose: () => void;
-  closeRef: React.RefObject<HTMLButtonElement | null>;
-}) {
+/** Step 3 once recorded (inside the drawer): the amount, in words, and who recorded it with any later changes. */
+function CostRecord({ t }: { t: Tender }) {
   const [hist, setHist] = useState(false);
   const [copied, setCopied] = useState(false);
+  const s = t.steps[2];
   const amount = Number(t.costPrice);
   const changes = (t.stepLogs ?? []).filter((l) => l.step === 3);
   const copy = () => {
     void navigator.clipboard?.writeText(String(amount)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => undefined);
   };
   return (
-    <div className="bp-ov rc-ov" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <section className="rc-card" role="dialog" aria-modal="true" aria-labelledby="rc-t">
-        <header className="rc-h">
-          <span className="rc-ic" aria-hidden="true"><IconCalculator stroke={1.7} /></span>
-          <div className="rc-ht">
-            <div className="bp-eyebrow">{phase} · {DEPT[3] ?? s.who}</div>
-            <h2 id="rc-t">{ROW_TITLE[3] ?? s.title}</h2>
-          </div>
-          <span className={`rc-pill ${status[1]}`}>{status[1] === 'good' && <IconCircleCheck stroke={2} />}{status[0]}</span>
-          <button ref={closeRef} type="button" className="bp-x" aria-label="Close" onClick={onClose}><IconX className="i" stroke={2} /></button>
-        </header>
-        <div className="rc-b">
-          <div className="rc-amt">
-            <b>{inr(amount)}</b>
-            <button type="button" className="rc-copy" onClick={copy} aria-label="Copy amount" title={copied ? 'Copied' : 'Copy amount'}>
-              {copied ? <IconCircleCheck stroke={1.8} /> : <IconCopy stroke={1.8} />}
-            </button>
-            {canEdit && <span className="rc-edit"><CorrectStep tender={t} step={3} onDone={reload} buttonClass="btn pri" /></span>}
-          </div>
-          <p className="rc-words">{rupeesInWords(amount)}</p>
-          {t.items.length > 1 && <div style={{ marginTop: 14 }}><ItemsTable t={t} /></div>}
-          {t.bomItems.length > 0 && (
-            <div className="tw" style={{ marginTop: 14 }}>
-              <table>
-                <thead><tr><th>Item</th><th>Manufacturer / Brand</th><th className="num">Qty</th></tr></thead>
-                <tbody>{t.bomItems.map((b, i) => <tr key={i}><td>{b.description}</td><td>{b.make ?? '—'}</td><td className="num">{b.quantity}</td></tr>)}</tbody>
-              </table>
-            </div>
-          )}
+    <div className="card rc-card">
+      <div className="rc-b">
+        <small className="rc-lbl">Cost Price</small>
+        <div className="rc-amt">
+          <b>{inr(amount)}</b>
+          <button type="button" className="rc-copy" onClick={copy} aria-label="Copy amount" title={copied ? 'Copied' : 'Copy amount'}>
+            {copied ? <IconCircleCheck stroke={1.8} /> : <IconCopy stroke={1.8} />}
+          </button>
         </div>
-        <footer className="rc-f">
+        <p className="rc-words">{rupeesInWords(amount)}</p>
+      </div>
+      {s?.done && (
+        <div className="rc-f">
           <button type="button" className="rc-fh" onClick={() => setHist(!hist)} aria-expanded={hist}>
             <IconHistory className="rc-fi" stroke={1.7} aria-hidden="true" />
-            <span><span className="muted">Recorded by </span><b>{s.done?.by ?? '—'}</b><small>{s.done ? fmtDateTime(s.done.at) : ''}</small></span>
+            <span><span className="muted">Recorded by </span><b>{s.done.by}</b><small>{fmtDateTime(s.done.at)}</small></span>
             <IconChevronDown className={`rc-chev${hist ? ' up' : ''}`} stroke={1.8} aria-hidden="true" />
           </button>
           {hist && (
@@ -828,8 +803,8 @@ function CostRecord({ t, s, phase, status, canEdit, reload, onClose, closeRef }:
               )) : <li className="muted">No changes since it was recorded.</li>}
             </ul>
           )}
-        </footer>
-      </section>
+        </div>
+      )}
     </div>
   );
 }
@@ -892,8 +867,8 @@ function StepBody({ t, n, reload, canSee }: { t: Tender; n: number; reload: () =
     case 3:
       return at(3) && can('costing.edit') ? <CostForm tender={t} onDone={reload} /> : t.costPrice ? (
         <>
-          <dl className="facts"><Fact t="Cost price" v={inr(t.costPrice)} /></dl>
-          {t.items.length > 0 && <div style={{ marginTop: 12 }}><ItemsTable t={t} /></div>}
+          <CostRecord t={t} />
+          {t.items.length > 1 && <div style={{ marginTop: 14 }}><ItemsTable t={t} /></div>}
           {t.bomItems.length > 0 && (
             <div className="tw" style={{ marginTop: 12 }}>
               <table>
